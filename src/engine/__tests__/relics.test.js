@@ -1,5 +1,6 @@
+import fs from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { RELICS_DB, ANOMALIES_DB, RARE_RELICS_DB } from '../../utils/constants';
+import { RELICS_DB, ANOMALIES_DB, RARE_RELICS_DB, GADGETS_DB, CORES_DB, CONSTELLATIONS_DB } from '../../utils/constants';
 import { createSeededRng } from '../prng';
 import {
     buildCuratedRelicPool,
@@ -85,5 +86,20 @@ describe('relics domain logic', () => {
         expect(getSupernovaTargets(blocks, 2, [{ id: 'supernova' }])).toHaveLength(0);
         const hit = getSupernovaTargets(blocks, 3, [{ id: 'supernova' }]);
         expect(hit.map((b) => b.id)).toEqual(['1']);
+    });
+
+    it('provides dedicated custom SVG/WebP artwork for every relic, rare, gadget, core, anomaly, and constellation', () => {
+        const relicSvgSrc = fs.readFileSync('src/components/ui/RelicSvgArtwork.jsx', 'utf8');
+        const entitySvgSrc = fs.readFileSync('src/components/ui/EntitySvgArtwork.jsx', 'utf8');
+        const webpSrc = fs.readFileSync('src/utils/artworkRegistry.js', 'utf8');
+
+        for (const r of RELICS_DB) {
+            expect(relicSvgSrc).toContain(`case '${r.id}':`);
+        }
+        for (const entry of [...RARE_RELICS_DB, ...GADGETS_DB, ...CORES_DB, ...ANOMALIES_DB, ...CONSTELLATIONS_DB]) {
+            const hasSpecial = entitySvgSrc.includes(`case '${entry.id}':`);
+            const hasWebp = webpSrc.includes(`${entry.id}:`);
+            expect(hasSpecial || hasWebp).toBe(true);
+        }
     });
 });

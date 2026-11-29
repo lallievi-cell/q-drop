@@ -3,18 +3,7 @@ import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { GRID_SIZE, COLORS, BLOCK_GLOW, HAZARDS_DB } from '../../utils/constants';
 import { mapVisualToBoardCoords, mapBoardToVisualCoords, predictLandingCell } from '../../engine/grid';
-
-// Premium icons for high-level blocks
-const BLOCK_ICON = {
-    '-3': '💎',
-    '-2': '⚙️',
-    '-1': '🧱',
-    6: '⭐',
-    7: '💎',
-    8: '👑',
-    9: '🔱',
-    10: '✨'
-};
+import { HazardVisual, BlockTierGlyph } from './HazardVisual';
 
 const GameGrid = ({ keyboardCol = null }) => {
     const { blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating, isBigBangAnimating, nextPiece } = useGame();
@@ -115,23 +104,32 @@ const GameGrid = ({ keyboardCol = null }) => {
     return (
         <div className={`relative w-full max-w-[340px] md:max-w-[420px] z-20 flex flex-col items-center transition-transform duration-500 game-interaction-zone ${isBigBangAnimating ? 'animate-big-bang' : ''}`}>
 
-            {/* TRIANGLE DROP INDICATORS (PIXEL PERFECT ALIGNMENT) */}
-            <div className="w-full grid grid-cols-5 px-4 md:px-6 mb-3 z-30 pointer-events-none drop-buttons">
-                {Array(GRID_SIZE).fill(0).map((_, i) => (
-                    <div key={`dot-${i}`} className={`flex justify-center relative drop-col-${i}`}>
-                        {/* Triangle shape */}
-                        <div
-                            className={`w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[10px] transition-all duration-300 ${isButtonBlocked(i)
-                                ? 'border-t-slate-700/30'
-                                : 'border-t-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]'
-                                } ${activePreviewCol === i && !isTargetingGadget ? 'scale-125 translate-y-1' : 'scale-100'}`}
-                        />
-                        {/* Glow pulse */}
-                        {!isButtonBlocked(i) && (
-                            <div className="absolute top-0 w-3 h-3 rounded-full bg-cyan-400/20 animate-ping" style={{ animationDuration: '2s' }} />
-                        )}
-                    </div>
-                ))}
+            {/* VECTOR DROP INDICATORS (PIXEL PERFECT ALIGNMENT) */}
+            <div className="w-full grid grid-cols-5 px-4 md:px-6 mb-2.5 z-30 pointer-events-none drop-buttons">
+                {Array(GRID_SIZE).fill(0).map((_, i) => {
+                    const blocked = isButtonBlocked(i);
+                    const focused = activePreviewCol === i && !isTargetingGadget;
+                    return (
+                        <div key={`dot-${i}`} className={`flex justify-center relative drop-col-${i}`}>
+                            <svg
+                                viewBox="0 0 20 14"
+                                className={`w-4 h-3 transition-all duration-200 ${blocked
+                                    ? 'text-slate-700/35'
+                                    : focused
+                                        ? 'text-cyan-300 scale-125 translate-y-0.5 drop-shadow-[0_0_10px_rgba(34,211,238,0.95)]'
+                                        : 'text-cyan-400/85 drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]'
+                                    }`}
+                                fill="currentColor"
+                                aria-hidden="true"
+                            >
+                                <path d="M10 13L1.5 2.5C1 1.8 1.5 1 2.3 1h15.4c.8 0 1.3.8.8 1.5L10 13z" />
+                            </svg>
+                            {!blocked && (
+                                <div className="absolute top-0 w-3 h-3 rounded-full bg-cyan-400/20 animate-ping" style={{ animationDuration: '2s' }} />
+                            )}
+                        </div>
+                    );
+                })}
             </div>
 
             {/* GAME GRID */}
@@ -166,55 +164,14 @@ const GameGrid = ({ keyboardCol = null }) => {
                         const hazard = gridHazards?.find(h => h.r === r && h.c === c);
 
                         let hazardClass = "";
-                        let hazardContent = null;
-                        if (hazard) {
-                            if (HAZARDS_DB[hazard.type]) {
-                                hazardClass = `border-2 ${HAZARDS_DB[hazard.type].color}`;
-                            }
-
-                            if (hazard.type === 'hotzone') {
-                                hazardContent = (
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="w-1/2 h-1/2 rounded-full bg-red-500/40 blur-md animate-pulse"></div>
-                                        <div className="absolute text-red-500/60 font-black text-2xl md:text-3xl animate-pulse mix-blend-screen" style={{ textShadow: '0 0 10px rgba(239,68,68,0.8)' }}>x5</div>
-                                    </div>
-                                );
-                            } else if (hazard.type === 'nebula') {
-                                hazardContent = <div className="absolute inset-0 flex items-center justify-center"><div className="w-3/4 h-3/4 rounded-full border border-fuchsia-400/30 border-dashed animate-[spin_8s_linear_infinite] flex items-center justify-center"><div className="w-1/2 h-1/2 rounded-full border border-purple-400/40 border-dotted animate-[spin_4s_linear_infinite_reverse]"></div></div></div>;
-                            } else if (hazard.type === 'blackhole') {
-                                hazardContent = <div className="absolute inset-0 flex items-center justify-center"><div className="w-[85%] h-[85%] rounded-full bg-black shadow-[0_0_15px_rgba(0,0,0,1)] border-t-2 border-r border-indigo-900/40 animate-[spin_2s_linear_infinite] flex items-center justify-center"><div className="w-1/2 h-1/2 rounded-full bg-black shadow-[inset_0_0_20px_rgba(0,0,0,1)]"></div></div></div>;
-                            } else if (hazard.type === 'whitehole') {
-                                hazardContent = <div className="absolute inset-0 flex items-center justify-center"><div className="w-1/2 h-1/2 rounded-full bg-white animate-ping opacity-30"></div><div className="w-1/4 h-1/4 rounded-full bg-white shadow-[0_0_15px_rgba(255,255,255,1)]"></div></div>;
-                            } else if (hazard.type === 'corrosive') {
-                                hazardContent = <div className="absolute inset-x-0 bottom-0 h-1/2 bg-green-500/30 animate-pulse"><div className="absolute inset-0 flex items-center justify-center text-[8px] font-black text-green-400/40">ACID</div></div>;
-                            } else if (hazard.type === 'stasis') {
-                                hazardContent = <div className="absolute inset-0 flex items-center justify-center"><div className="w-3/4 h-3/4 border border-amber-500/40 rotate-45 animate-pulse"></div><div className="w-1/2 h-1/2 border border-amber-500/60 -rotate-45 absolute"></div></div>;
-                            } else if (hazard.type === 'prism') {
-                                hazardContent = (
-                                    <div className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/20 via-cyan-500/20 to-yellow-500/20 animate-pulse flex items-center justify-center">
-                                        <div className="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[14px] border-b-white/60 drop-shadow-[0_0_8px_rgba(255,255,255,0.8)] animate-pulse"></div>
-                                        <div className="absolute w-full h-[1px] bg-white/20 rotate-[35deg] blur-sm"></div>
-                                        <div className="absolute w-full h-[1px] bg-white/20 rotate-[-35deg] blur-sm"></div>
-                                    </div>
-                                );
-                            } else if (hazard.type === 'repulsor') {
-                                hazardContent = (
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="absolute inset-0 flex flex-col justify-around py-2 items-center opacity-60">
-                                            {[...Array(3)].map((_, idx) => (
-                                                <div key={idx} className="w-[80%] h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent animate-pulse" style={{ animationDelay: `${idx * 0.2}s` }}></div>
-                                            ))}
-                                        </div>
-                                        <div className="w-6 h-6 rounded-full border border-red-500/40 animate-ping"></div>
-                                    </div>
-                                );
-                            }
+                        if (hazard && HAZARDS_DB[hazard.type]) {
+                            hazardClass = `border-2 ${HAZARDS_DB[hazard.type].color}`;
                         }
 
                         return (
                             <div key={i} className={`grid-cell relative transition-all duration-500 overflow-hidden ${hazardClass}`}>
                                 <div className="absolute inset-0" style={{ transform: `rotate(${-boardAngle}deg)`, transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)' }}>
-                                    {hazardContent && hazardContent}
+                                    {hazard && <HazardVisual type={hazard.type} />}
                                 </div>
                             </div>
                         );
@@ -293,8 +250,8 @@ const GameGrid = ({ keyboardCol = null }) => {
                         const width = `${100 / GRID_SIZE}%`;
                         const height = `${100 / GRID_SIZE}%`;
                         const glowColor = BLOCK_GLOW[block.val] || 'rgba(255,255,255,0.2)';
-                        const icon = BLOCK_ICON[block.val];
                         const hazardUnder = gridHazards?.find(h => h.r === block.r && h.c === block.c);
+                        const tierClass = block.val >= 10 ? 'block-tier-max' : block.val >= 7 ? 'block-tier-high' : block.val >= 4 ? 'block-tier-mid' : '';
 
                         let extraClasses = 'scale-100 opacity-100';
                         if (block.isDestroyed) extraClasses = 'scale-50 opacity-0 blur-sm';
@@ -364,7 +321,7 @@ const GameGrid = ({ keyboardCol = null }) => {
                                 )}
 
                                 <div
-                                    className={`w-full h-full rounded-xl md:rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-black transition-shadow duration-300 relative ${block.val > 0 ? COLORS[block.val] : ''} ${block.val > 0 ? 'glossy-block' : ''} overflow-hidden`}
+                                    className={`w-full h-full rounded-xl md:rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-black transition-shadow duration-300 relative ${block.val > 0 ? COLORS[block.val] : ''} ${block.val > 0 ? 'glossy-block' : ''} ${tierClass} overflow-hidden`}
                                     style={block.val > 0 ? {
                                         boxShadow: block.isMerging
                                             ? `0 0 30px ${glowColor}, 0 0 60px ${glowColor}, inset 0 2px 3px rgba(255,255,255,0.3)`
@@ -413,15 +370,12 @@ const GameGrid = ({ keyboardCol = null }) => {
                                                 textShadow: '0 2px 4px rgba(0,0,0,0.3)'
                                             }}
                                         >
-                                            <>
-                                                {icon && (
-                                                    <span className="text-[9px] md:text-[11px] leading-none mb-[-2px] opacity-90"
-                                                        style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }}>
-                                                        {icon}
-                                                    </span>
-                                                )}
-                                                <span>{block.val}</span>
-                                            </>
+                                            {block.val >= 6 && (
+                                                <span className="mb-[-1px] opacity-90">
+                                                    <BlockTierGlyph val={block.val} />
+                                                </span>
+                                            )}
+                                            <span>{block.val}</span>
                                         </span>
                                     )}
                                 </div>

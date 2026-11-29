@@ -4,10 +4,11 @@ import { useGame } from '../../context/GameContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COLORS, BLOCK_GLOW, formatCompactNumber, getRelicDescriptions, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../../utils/constants';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { BookOpen, Library, Settings, BarChart2, Flame, Sparkles, Zap, Hourglass } from 'lucide-react';
+import { BookOpen, Library, Settings, BarChart2, Flame, Sparkles, Zap, Hourglass, Compass, ArrowUp, ArrowLeft, ArrowRight, ArrowDown } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import CountUp from 'react-countup';
 import RelicIcon from '../ui/RelicIcon';
+import { EntityVisual } from '../ui/EntitySvgArtwork';
 import StatsModal from '../ui/StatsModal';
 import SettingsModal from '../ui/SettingsModal';
 
@@ -218,7 +219,7 @@ const GameHUD = ({ onOpenRules }) => {
                                 onMouseLeave={endPress}
                                 className="ml-0.5 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-red-950/40 border border-red-500/30 active:bg-red-950/60 transition-all flex-shrink-0"
                             >
-                                <span className="text-xs">{activeAnomaly.icon}</span>
+                                <span className="w-3.5 h-3.5 shrink-0 flex items-center justify-center"><EntityVisual id={activeAnomaly.id} /></span>
                                 <span className="text-[7px] font-black text-red-400 uppercase tracking-tighter whitespace-nowrap">{t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}</span>
                             </button>
                         )}
@@ -305,11 +306,11 @@ const GameHUD = ({ onOpenRules }) => {
                                 }}
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                <div className="w-16 h-16 mx-auto mb-2 relative flex items-center justify-center rounded-xl bg-black/40 border border-white/10 shadow-inner">
+                                <div className="w-16 h-16 mx-auto mb-2 relative flex items-center justify-center rounded-xl bg-black/40 border border-white/10 shadow-inner p-1.5">
                                     {tooltip.type === 'relic' ? (
-                                        <RelicIcon id={tooltip.data.id} className="w-full h-full p-2" />
+                                        <RelicIcon id={tooltip.data.id} level={tooltip.data.level} className="w-full h-full" />
                                     ) : (
-                                        <span className="text-4xl drop-shadow-[0_0_15px_rgba(239,68,68,0.8)] leading-none flex items-center justify-center w-full h-full pb-1">{tooltip.data.icon}</span>
+                                        <EntityVisual id={tooltip.data.id} className="w-full h-full drop-shadow-[0_0_12px_rgba(239,68,68,0.75)]" />
                                     )}
                                 </div>
                                 <h3 className={`text-sm font-black uppercase tracking-wider mb-1 ${tooltip.type === 'anomaly' ? 'text-red-400' : 'text-amber-400'
@@ -337,11 +338,13 @@ const GameHUD = ({ onOpenRules }) => {
                                     </p>
                                 )}
                                 {tooltip.data.rarity === 'rare' && (
-                                    <span className="text-[9px] font-bold text-fuchsia-400 uppercase tracking-widest mt-1 block">✨ {t('hud.legendary_relic', 'Reliquia Leggendaria')}</span>
+                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-fuchsia-400 uppercase tracking-widest mt-1.5">
+                                        <Sparkles size={10} /> {t('hud.legendary_relic', 'Reliquia Leggendaria')}
+                                    </span>
                                 )}
                                 {tooltip.data.tier && (
                                     <span className={`text-[9px] font-bold uppercase tracking-widest mt-1.5 block ${tooltip.data.tier === 1 ? 'text-emerald-400' : tooltip.data.tier === 2 ? 'text-blue-400' : 'text-fuchsia-400'}`}>
-                                        {tooltip.data.tier === 1 ? t('hud.tier1', '🟢 T1 Comune') : tooltip.data.tier === 2 ? t('hud.tier2', '🔵 T2 Avanzata') : t('hud.tier3', '🟣 T3 Epica')}
+                                        {tooltip.data.tier === 1 ? t('hud.tier1', 'T1 Comune') : tooltip.data.tier === 2 ? t('hud.tier2', 'T2 Avanzata') : t('hud.tier3', 'T3 Epica')}
                                     </span>
                                 )}
                                 <p className="text-[8px] text-slate-600 mt-2">{t('hud.tap_to_close', 'Tocca per chiudere')}</p>
@@ -393,7 +396,7 @@ const GameHUD = ({ onOpenRules }) => {
                             >
                                 {activeAnomaly?.id === 'entropic'
                                     ? '???'
-                                    : isJoker ? '🌌' : displayedVal
+                                    : isJoker ? <EntityVisual id="dark_matter" className="w-7 h-7" /> : displayedVal
                                 }
                                 {isBoosted && (
                                     <div className="absolute -top-1 -right-1 bg-white text-pink-600 text-[8px] font-black rounded-full w-4 h-4 flex items-center justify-center border border-pink-500 shadow-sm animate-bounce">
@@ -494,21 +497,23 @@ const GameHUD = ({ onOpenRules }) => {
                                 className="bg-slate-900 border border-indigo-500/50 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-6"
                             >
                                 <div className="text-center">
-                                    <h2 className="text-indigo-400 font-black uppercase tracking-widest text-sm mb-1">🎡 {t('relic.giroscopio.name', 'GIROSCOPIO')}</h2>
+                                    <h2 className="text-indigo-400 font-black uppercase tracking-widest text-sm mb-1 flex items-center justify-center gap-1.5">
+                                        <Compass size={16} /> {t('relic.giroscopio.name', 'GIROSCOPIO')}
+                                    </h2>
                                     <p className="text-white font-bold text-lg">{t('hud.choose_gravity', 'SCEGLI LA GRAVITÀ')}</p>
                                 </div>
 
                                 <div className="grid grid-cols-3 grid-rows-3 gap-2">
                                     <div />
-                                    <button onClick={() => setManualGravity('up')} className="w-14 h-14 bg-indigo-600 rounded-xl flex items-center justify-center text-2xl shadow-lg ring-1 ring-white/20 active:scale-90 transition-transform">⬆️</button>
+                                    <button onClick={() => setManualGravity('up')} aria-label="Up" className="w-14 h-14 bg-indigo-600 hover:bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg ring-1 ring-white/20 active:scale-90 transition-all"><ArrowUp size={24} /></button>
                                     <div />
 
-                                    <button onClick={() => setManualGravity('left')} className="w-14 h-14 bg-indigo-600 rounded-xl flex items-center justify-center text-2xl shadow-lg ring-1 ring-white/20 active:scale-90 transition-transform">⬅️</button>
+                                    <button onClick={() => setManualGravity('left')} aria-label="Left" className="w-14 h-14 bg-indigo-600 hover:bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg ring-1 ring-white/20 active:scale-90 transition-all"><ArrowLeft size={24} /></button>
                                     <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center text-xs font-bold text-slate-500 border border-white/5">HUB</div>
-                                    <button onClick={() => setManualGravity('right')} className="w-14 h-14 bg-indigo-600 rounded-xl flex items-center justify-center text-2xl shadow-lg ring-1 ring-white/20 active:scale-90 transition-transform">➡️</button>
+                                    <button onClick={() => setManualGravity('right')} aria-label="Right" className="w-14 h-14 bg-indigo-600 hover:bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg ring-1 ring-white/20 active:scale-90 transition-all"><ArrowRight size={24} /></button>
 
                                     <div />
-                                    <button onClick={() => setManualGravity('down')} className="w-14 h-14 bg-indigo-600 rounded-xl flex items-center justify-center text-2xl shadow-lg ring-1 ring-white/20 active:scale-90 transition-transform">⬇️</button>
+                                    <button onClick={() => setManualGravity('down')} aria-label="Down" className="w-14 h-14 bg-indigo-600 hover:bg-indigo-500 rounded-xl flex items-center justify-center text-white shadow-lg ring-1 ring-white/20 active:scale-90 transition-all"><ArrowDown size={24} /></button>
                                     <div />
                                 </div>
 

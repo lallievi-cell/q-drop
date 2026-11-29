@@ -132,6 +132,29 @@
         pointer-events: none;
     }
 
+    /* ─── PROGRESSIVE BLOCK TIERS (4-6, 7-9, 10) ─── */
+    .block-tier-mid {
+        border: 1.5px solid rgba(255, 255, 255, 0.28);
+        box-shadow:
+            inset 0 0 12px rgba(255, 255, 255, 0.16),
+            0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .block-tier-high {
+        border: 2px solid rgba(254, 240, 138, 0.45);
+        box-shadow:
+            inset 0 0 16px rgba(255, 255, 255, 0.28),
+            0 0 18px rgba(244, 63, 94, 0.35);
+    }
+
+    .block-tier-max {
+        border: 2px solid rgba(255, 255, 255, 0.85);
+        box-shadow:
+            inset 0 0 20px rgba(255, 255, 255, 0.55),
+            0 0 24px rgba(251, 191, 36, 0.65);
+        animation: pulse-border 2s ease-in-out infinite;
+    }
+
     /* ─── BLOCK GLOW EFFECT ─── */
     .block-glow {
         filter: drop-shadow(0 0 6px currentColor);
@@ -572,6 +595,7 @@
     .holo-shimmer::before,
     .breathing-glow,
     .animate-pulse-border,
+    .block-tier-max,
     .animate-spin-slow,
     .drop-indicator,
     .animate-big-bang,

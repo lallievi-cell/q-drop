@@ -1,11 +1,12 @@
 import React from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { RefreshCw, Library, Lock, ArrowRight, Coins, Sparkles } from 'lucide-react';
+import { RefreshCw, Library, Lock, ArrowRight, Coins, Sparkles, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
+import { EntityVisual } from './EntitySvgArtwork';
 import { useTranslation } from '../../hooks/useTranslation';
 import { hasRelicSynergy } from '../../engine/relics';
 
@@ -165,7 +166,7 @@ const GameShop = () => {
                             <motion.div initial={{ opacity: 0, height: 0, scale: 0.9 }} animate={{ opacity: 1, height: 'auto', scale: 1 }} exit={{ opacity: 0, height: 0, scale: 0.9 }}
                                 className="mb-2 overflow-hidden">
                                 <div className="p-2.5 bg-blue-900/30 border border-blue-500/50 rounded-xl text-center flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
-                                    <span className="text-lg">🆕</span>
+                                    <Sparkles size={15} className="text-blue-300 shrink-0" />
                                     <span className="text-[10px] font-bold text-blue-300">{t('shop.unlock_t2')}</span>
                                 </div>
                             </motion.div>
@@ -181,7 +182,7 @@ const GameShop = () => {
                             <motion.div initial={{ opacity: 0, height: 0, scale: 0.9 }} animate={{ opacity: 1, height: 'auto', scale: 1 }} exit={{ opacity: 0, height: 0, scale: 0.9 }}
                                 className="mb-2 overflow-hidden">
                                 <div className="p-2.5 bg-fuchsia-900/40 border border-fuchsia-500/50 rounded-xl text-center flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(192,38,211,0.3)]">
-                                    <span className="text-lg">🌌</span>
+                                    <Sparkles size={15} className="text-fuchsia-300 shrink-0" />
                                     <div className="flex flex-col">
                                         <span className="text-[10px] font-bold text-fuchsia-300">{t('shop.unlock_t3')}</span>
                                         <span className="text-[8px] text-fuchsia-400/80">{t('shop.unlock_t2_l2')}</span>
@@ -237,19 +238,17 @@ const GameShop = () => {
                                         {/* Sweeping Shimmer Effect */}
                                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-[150%] animate-[shimmer_3s_infinite] pointer-events-none z-20" />
 
-                                        {/* Left Icon Area - Sleeker size, translucent background */}
-                                        <div className={`p-2 border-r border-slate-700/50 flex flex-col items-center justify-center w-[80px] flex-shrink-0 relative overflow-hidden z-10`}>
-                                            {/* Colored translucent underlay */}
+                                        {/* Left Icon Area */}
+                                        <div className="p-2 border-r border-slate-700/50 flex flex-col items-center justify-center w-[80px] flex-shrink-0 relative overflow-hidden z-10">
                                             <div className={`absolute inset-0 bg-gradient-to-br ${relic.color} opacity-20`} />
-                                            {/* Icon Highlight Glow */}
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
                                             
-                                            <div className="relative z-10 text-[2.5rem] leading-none mb-1 filter drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]">
-                                                <RelicIcon id={relic.id} />
+                                            <div className="relative z-10 w-12 h-12 mb-1 filter drop-shadow-[0_0_12px_rgba(255,255,255,0.35)]">
+                                                <RelicIcon id={relic.id} tier={relic.tier} level={relic.nextLevel} />
                                             </div>
                                             {relic.isUpgrade && (
-                                                <div className="relative z-10 -mt-1 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded shadow-[0_2px_4px_rgba(0,0,0,0.5)] whitespace-nowrap border border-amber-200/50 tracking-wide uppercase">
-                                                    {relic.nextLevel - 1} ➔ {relic.nextLevel}
+                                                <div className="relative z-10 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded shadow-[0_2px_4px_rgba(0,0,0,0.5)] whitespace-nowrap border border-amber-200/50 tracking-wide uppercase">
+                                                    L{relic.nextLevel - 1} ➔ L{relic.nextLevel}
                                                 </div>
                                             )}
                                         </div>
@@ -268,8 +267,14 @@ const GameShop = () => {
                                                         <span className={`text-[9px] font-black tracking-[0.15em] uppercase px-1.5 py-0.5 rounded-md border ${ts.badge}`}>{ts.label}</span>
                                                     </div>
                                                 </div>
-                                                <p className="text-[10px] text-slate-300/80 leading-relaxed line-clamp-2 pr-1 font-medium font-serif italic drop-shadow-sm">
-                                                    "{t(`relic.${relic.id}.desc${relic.nextLevel > 1 ? 'L'+relic.nextLevel : ''}`, relic.nextLevel === 2 ? relic.descL2 : (relic.nextLevel === 3 ? relic.descL3 : relic.desc))}"
+                                                {relic.isUpgrade && (
+                                                    <p className="text-[9px] text-slate-500 line-clamp-1 mb-0.5">
+                                                        L{relic.nextLevel - 1}: {t(`relic.${relic.id}.desc${relic.nextLevel - 1 > 1 ? 'L' + (relic.nextLevel - 1) : ''}`, relic.nextLevel - 1 === 2 ? relic.descL2 : relic.desc)}
+                                                    </p>
+                                                )}
+                                                <p className="text-[10.5px] text-slate-200/90 leading-relaxed line-clamp-2 pr-1 font-medium drop-shadow-sm">
+                                                    {relic.isUpgrade && <span className="text-amber-400 font-black mr-1">L{relic.nextLevel}:</span>}
+                                                    {t(`relic.${relic.id}.desc${relic.nextLevel > 1 ? 'L'+relic.nextLevel : ''}`, relic.nextLevel === 2 ? relic.descL2 : (relic.nextLevel === 3 ? relic.descL3 : relic.desc))}
                                                 </p>
                                             </div>
                                             
@@ -279,7 +284,7 @@ const GameShop = () => {
                                                     style={{ background: 'linear-gradient(180deg, #f59e0b, #b45309)', color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.5)', boxShadow: '0 4px 12px rgba(245,158,11,0.2), inset 0 1px 1px rgba(255,255,255,0.3)' }}>
                                                     <span className="drop-shadow-sm tracking-wide">{t('shop.buy_button')}</span>
                                                     <div className="w-px h-3 bg-white/30" />
-                                                    <span className="text-amber-100 flex items-center font-bold">🪙 {relic.cost}</span>
+                                                    <span className="text-amber-100 flex items-center gap-1 font-bold"><Coins size={12} className="text-amber-200" /> {relic.cost}</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -299,13 +304,14 @@ const GameShop = () => {
                 {isNextAnomaly && anomalyPreview && (
                     <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3, type: 'spring' }}
                         className="mb-2 p-2.5 rounded-xl border border-red-500/30 bg-red-950/20 backdrop-blur-sm">
-                        <div className="flex items-center gap-2">
-                            <motion.span animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1.5 }} className="text-2xl">
-                                {anomalyPreview.icon}
-                            </motion.span>
+                        <div className="flex items-center gap-2.5">
+                            <motion.div animate={{ scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 1.8 }} className="w-8 h-8 rounded-lg bg-red-950/60 border border-red-500/30 p-1 flex items-center justify-center shrink-0">
+                                <EntityVisual id={anomalyPreview.id} />
+                            </motion.div>
                             <div>
-                                <h3 className="text-[10px] font-black text-red-400 uppercase tracking-wider">
-                                    ⚠️ {t('shop.next_anomaly')}: {t(`anomaly.${anomalyPreview.id}.name`, anomalyPreview.name)}
+                                <h3 className="text-[10px] font-black text-red-400 uppercase tracking-wider flex items-center gap-1">
+                                    <AlertTriangle size={11} className="shrink-0" />
+                                    {t('shop.next_anomaly')}: {t(`anomaly.${anomalyPreview.id}.name`, anomalyPreview.name)}
                                 </h3>
                                 <p className="text-[8px] text-red-300/70 mt-0.5 leading-tight">{t(`anomaly.${anomalyPreview.id}.desc`, anomalyPreview.desc)}</p>
                             </div>
@@ -344,8 +350,8 @@ const GameShop = () => {
                             className="bg-slate-900 border border-red-500/30 p-5 rounded-2xl shadow-2xl flex flex-col items-center max-w-[260px] w-full"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <div className="w-12 h-12 mb-3 rounded-xl bg-slate-800/80 border border-white/10 flex items-center justify-center">
-                                <RelicIcon id={selectedRelicToSell.id} />
+                            <div className="w-14 h-14 mb-3 rounded-xl bg-slate-800/80 border border-white/10 p-1 flex items-center justify-center">
+                                <RelicIcon id={selectedRelicToSell.id} level={selectedRelicToSell.level} rarity={selectedRelicToSell.rarity} />
                             </div>
                             <span className="text-sm text-slate-300 mb-2 text-center">
                                 {t('shop.sell_confirm', { name: t(`relic.${selectedRelicToSell.id}.name`, selectedRelicToSell.name), gold: Math.floor(selectedRelicToSell.cost / 2) })}

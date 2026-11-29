@@ -90,8 +90,8 @@ const RareDraft = () => {
                             </div>
 
                             {/* Icon */}
-                            <div className="w-14 h-14 mx-auto mb-3 mt-1 rounded-xl bg-slate-900/70 border border-white/10 flex items-center justify-center">
-                                <RelicIcon id={relic.id} />
+                            <div className="w-16 h-16 mx-auto mb-3 mt-1 rounded-2xl bg-slate-950/85 border border-fuchsia-400/25 p-1 flex items-center justify-center shadow-lg">
+                                <RelicIcon id={relic.id} rarity="rare" level={relic.level || 1} />
                             </div>
 
                             {/* Name */}

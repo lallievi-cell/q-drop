@@ -23,6 +23,7 @@ export default defineConfig({
           react: ['react', 'react-dom'],
           motion: ['framer-motion'],
           particles: ['@tsparticles/react', '@tsparticles/slim'],
+          icons: ['lucide-react'],
         },
       },
     },

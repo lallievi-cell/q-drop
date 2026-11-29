@@ -7,6 +7,7 @@ import { loadActiveRun } from '../../utils/storage';
 import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import RelicIcon from './RelicIcon';
+import { EntityVisual } from './EntitySvgArtwork';
 import { useTranslation } from '../../hooks/useTranslation';
 
 import logo from '../../assets/logo-qdrop.webp';
@@ -121,21 +122,22 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <div className="flex items-center justify-between mb-2">
                             <button onClick={handlePrevCore} className="p-1.5 text-slate-500 hover:text-white transition-colors active:scale-95"><ChevronLeft size={18} /></button>
 
-                            <div className="flex flex-col items-center justify-center text-center space-y-1 flex-1 px-2 h-16">
+                            <div className="flex flex-col items-center justify-center text-center space-y-1 flex-1 px-2 min-h-[88px]">
                                 <AnimatePresence mode="wait">
                                     <motion.div
                                         key={currentCore.id}
-                                        initial={{ scale: 0.8, opacity: 0, x: -20 }}
+                                        initial={{ scale: 0.85, opacity: 0, x: -16 }}
                                         animate={{ scale: 1, opacity: 1, x: 0 }}
-                                        exit={{ scale: 0.8, opacity: 0, x: 20 }}
+                                        exit={{ scale: 0.85, opacity: 0, x: 16 }}
                                         transition={{ duration: 0.2 }}
                                         className="flex flex-col items-center"
                                     >
-                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-lg mb-1 bg-gradient-to-br ${currentCore.color} ${!isUnlocked ? 'grayscale opacity-50' : 'ring-2 ring-white/20'}`}>
-                                            {currentCore.icon}
+                                        <div className={`w-13 h-13 rounded-2xl p-1 flex items-center justify-center shadow-lg mb-1 relative overflow-hidden bg-slate-950/90 border border-white/15 ${!isUnlocked ? 'grayscale opacity-50' : 'ring-1 ring-cyan-400/30'}`}>
+                                            <div className={`absolute inset-0 bg-gradient-to-br ${currentCore.color} opacity-20 pointer-events-none`} />
+                                            <EntityVisual id={currentCore.id} className="relative z-10 w-full h-full" />
                                         </div>
                                         <h3 className={`text-xs font-black tracking-wide leading-none ${isUnlocked ? 'text-white' : 'text-slate-500'}`}>{t(`core.${currentCore.id}.name`, currentCore.name)}</h3>
-                                        <p className="text-[8px] text-slate-400 mt-0.5 leading-tight">{t(`core.${currentCore.id}.desc`, currentCore.desc)}</p>
+                                        <p className="text-[8.5px] text-slate-400 mt-0.5 leading-tight">{t(`core.${currentCore.id}.desc`, currentCore.desc)}</p>
                                     </motion.div>
                                 </AnimatePresence>
                             </div>
@@ -433,22 +435,38 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 <div className="mt-8">
                                     <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4 px-2">{t('meta.constellations_title', 'Matrice delle Costellazioni')}</h3>
                                     
-                                    {CONSTELLATIONS_DB.map((constellation) => (
-                                        <div key={constellation.id} className="mb-6 bg-slate-900/50 border border-slate-700/50 rounded-2xl p-4 shadow-inner relative overflow-hidden">
+                                    {CONSTELLATIONS_DB.map((constellation) => {
+                                        const unlockedCount = constellation.nodes.filter((n) => unlockedRelics.includes(n.relicId)).length;
+                                        const spinePct = constellation.nodes.length > 0 ? Math.round((unlockedCount / constellation.nodes.length) * 100) : 0;
+                                        return (
+                                        <div key={constellation.id} className="mb-6 bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 shadow-inner relative overflow-hidden">
                                             {/* Subtle animated background glow entirely restricted inside the card bounds */}
-                                            <div className={`absolute -inset-10 opacity-10 blur-3xl rounded-full bg-gradient-to-tr ${constellation.color} pointer-events-none z-0`} />
+                                            <div className={`absolute -inset-10 opacity-15 blur-3xl rounded-full bg-gradient-to-tr ${constellation.color} pointer-events-none z-0`} />
                                             
-                                            <div className="flex items-center gap-3 mb-4 px-1 relative z-10">
-                                                <span className="text-3xl drop-shadow-md">{constellation.icon}</span>
-                                                <div>
-                                                    <h3 className="font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400">{t(constellation.nameKey)}</h3>
-                                                    <p className="text-[10px] text-slate-400/80 mt-0.5">{t(constellation.descKey)}</p>
+                                            <div className="flex items-center justify-between gap-3 mb-4 px-1 relative z-10">
+                                                <div className="flex items-center gap-3">
+                                                    <div className={`w-10 h-10 rounded-xl p-1.5 bg-slate-950/90 border border-white/15 flex items-center justify-center shadow-lg relative overflow-hidden shrink-0`}>
+                                                        <div className={`absolute inset-0 bg-gradient-to-br ${constellation.color} opacity-20`} />
+                                                        <EntityVisual id={constellation.id} className="relative z-10 w-full h-full" />
+                                                    </div>
+                                                    <div>
+                                                        <h3 className="font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400">{t(constellation.nameKey)}</h3>
+                                                        <p className="text-[10px] text-slate-400/80 mt-0.5">{t(constellation.descKey)}</p>
+                                                    </div>
                                                 </div>
+                                                <span className="text-[10px] font-black font-mono px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/10 text-cyan-300 shrink-0">
+                                                    {unlockedCount}/{constellation.nodes.length}
+                                                </span>
                                             </div>
                                             
-                                            <div className="flex flex-col gap-2 relative z-10">
-                                                {/* Draw connecting lines behind nodes */}
-                                                <div className="absolute top-4 bottom-4 left-[27px] w-0.5 bg-slate-700/50 z-0"></div>
+                                            <div className="flex flex-col gap-2.5 relative z-10">
+                                                {/* Illuminated constellation spine behind nodes */}
+                                                <div className="absolute top-6 bottom-6 left-[35px] w-1 -translate-x-1/2 rounded-full bg-slate-800/90 z-0 overflow-hidden">
+                                                    <div
+                                                        className={`w-full bg-gradient-to-b ${constellation.color} transition-all duration-500`}
+                                                        style={{ height: `${spinePct}%` }}
+                                                    />
+                                                </div>
                                                 
                                                 {constellation.nodes.map((node, index) => {
                                                     const relic = RELICS_DB.find(r => r.id === node.relicId);
@@ -461,9 +479,9 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                     return (
                                                         <div key={relic.id} className={`relative z-10 bg-slate-800/90 border ${isUnlocked ? 'border-fuchsia-500/40 shadow-[0_0_15px_rgba(217,70,239,0.15)]' : prevUnlocked ? 'border-slate-500/50 hover:border-slate-400' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between transition-all duration-300`}>
                                                             <div className="flex-1 pr-3 flex items-center gap-3">
-                                                                <div className={`w-12 h-12 rounded-xl flex border items-center justify-center text-2xl flex-shrink-0 transition-all ${
-                                                                    isUnlocked ? `bg-gradient-to-br ${relic.color} border-white/20 shadow-lg` : 
-                                                                    prevUnlocked ? 'bg-slate-700 border-slate-600' : 
+                                                                <div className={`w-12 h-12 rounded-xl flex border items-center justify-center text-2xl flex-shrink-0 transition-all relative ${
+                                                                    isUnlocked ? `bg-gradient-to-br ${relic.color} border-white/25 shadow-lg` : 
+                                                                    prevUnlocked ? 'bg-slate-700 border-slate-500' : 
                                                                     'bg-slate-900 border-slate-800 opacity-40'
                                                                 }`}>
                                                                     {isUnlocked || prevUnlocked ? <RelicIcon id={relic.id} /> : <Lock size={16} className="text-slate-600" />}
@@ -519,7 +537,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                 })}
                                             </div>
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
                         </motion.div>
