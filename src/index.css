@@ -1,0 +1,566 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════
+   Q-DROP AAA DESIGN SYSTEM
+   ═══════════════════════════════════════════════════════ */
+
+@layer base {
+    body {
+        background-color: #020617;
+        overflow: hidden;
+        color: #f1f5f9;
+        font-family: 'Outfit', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+}
+
+@layer components {
+
+    /* ─── GLASSMORPHISM ─── */
+    .glass-panel {
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(24px) saturate(1.5);
+        -webkit-backdrop-filter: blur(24px) saturate(1.5);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow:
+            0 8px 32px rgba(0, 0, 0, 0.6),
+            inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* ─── NEON EFFECTS ─── */
+    .neon-border {
+        border-color: rgba(6, 182, 212, 0.5);
+        box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+    }
+
+    .neon-text {
+        color: #22d3ee;
+        text-shadow: 0 0 10px rgba(6, 182, 212, 0.8), 0 0 30px rgba(6, 182, 212, 0.4);
+    }
+
+    /* ─── PREMIUM NEBULA BACKGROUND ─── */
+    .nebula-bg {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background:
+            radial-gradient(ellipse at 20% 50%, rgba(88, 28, 135, 0.15) 0%, transparent 60%),
+            radial-gradient(ellipse at 80% 20%, rgba(6, 78, 130, 0.2) 0%, transparent 50%),
+            radial-gradient(ellipse at 50% 100%, rgba(15, 23, 42, 0.8) 0%, transparent 70%),
+            radial-gradient(circle at 50% 0%, #0c1222 0%, #020617 100%);
+        animation: nebulaShift 25s ease-in-out infinite alternate;
+    }
+
+    .nebula-bg::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+            radial-gradient(1px 1px at 10% 20%, rgba(255, 255, 255, 0.6), transparent),
+            radial-gradient(1px 1px at 25% 65%, rgba(255, 255, 255, 0.5), transparent),
+            radial-gradient(1px 1px at 40% 30%, rgba(255, 255, 255, 0.4), transparent),
+            radial-gradient(1px 1px at 55% 80%, rgba(255, 255, 255, 0.5), transparent),
+            radial-gradient(1px 1px at 70% 15%, rgba(255, 255, 255, 0.6), transparent),
+            radial-gradient(1px 1px at 85% 55%, rgba(255, 255, 255, 0.4), transparent),
+            radial-gradient(1.5px 1.5px at 15% 45%, rgba(147, 197, 253, 0.7), transparent),
+            radial-gradient(1.5px 1.5px at 60% 40%, rgba(196, 181, 253, 0.6), transparent),
+            radial-gradient(1px 1px at 30% 90%, rgba(255, 255, 255, 0.3), transparent),
+            radial-gradient(1px 1px at 90% 85%, rgba(255, 255, 255, 0.4), transparent),
+            radial-gradient(1px 1px at 5% 70%, rgba(255, 255, 255, 0.3), transparent),
+            radial-gradient(1px 1px at 75% 60%, rgba(255, 255, 255, 0.5), transparent);
+        background-size: 300px 300px;
+        animation: starDrift 80s linear infinite;
+        opacity: 0.6;
+    }
+
+    .nebula-bg::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            radial-gradient(ellipse at 30% 70%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+            radial-gradient(ellipse at 70% 30%, rgba(6, 182, 212, 0.06) 0%, transparent 50%);
+        animation: nebulaShift 35s ease-in-out infinite alternate-reverse;
+    }
+
+    /* ─── VIGNETTE ─── */
+    .vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background: radial-gradient(ellipse at center, transparent 50%, rgba(2, 6, 23, 0.7) 100%);
+    }
+
+    /* ─── GLOSSY BLOCK (ENHANCED) ─── */
+    .glossy-block {
+        position: relative;
+        overflow: hidden;
+        border-radius: 1rem;
+        box-shadow:
+            0 6px 16px rgba(0, 0, 0, 0.5),
+            0 2px 4px rgba(0, 0, 0, 0.3),
+            inset 0 2px 3px rgba(255, 255, 255, 0.25),
+            inset 0 -2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .glossy-block::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 45%;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.05) 100%);
+        border-radius: 1rem 1rem 50% 50%;
+        pointer-events: none;
+    }
+
+    .glossy-block::after {
+        content: "";
+        position: absolute;
+        bottom: 4px;
+        left: 15%;
+        right: 15%;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 50%;
+        filter: blur(2px);
+        pointer-events: none;
+    }
+
+    /* ─── BLOCK GLOW EFFECT ─── */
+    .block-glow {
+        filter: drop-shadow(0 0 6px currentColor);
+    }
+
+    /* ─── GRID CELL ─── */
+    .grid-cell {
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 1rem;
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+        transition: all 0.2s ease;
+    }
+
+    .grid-cell:hover {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(6, 182, 212, 0.15);
+    }
+
+    /* ─── SHOCKWAVE ─── */
+    .shockwave {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        animation: shockwaveExpand 0.6s ease-out forwards;
+        pointer-events: none;
+    }
+
+    /* ─── HOLOGRAPHIC SHIMMER ─── */
+    .holo-shimmer {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .holo-shimmer::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(105deg,
+                transparent 20%,
+                rgba(255, 255, 255, 0.08) 35%,
+                rgba(255, 255, 255, 0.15) 50%,
+                rgba(255, 255, 255, 0.08) 65%,
+                transparent 80%);
+        transform: translateX(-100%);
+        animation: shimmer 3s ease-in-out infinite;
+    }
+
+    /* ─── HUD GLASS ─── */
+    .hud-glass {
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(20px) saturate(1.3);
+        -webkit-backdrop-filter: blur(20px) saturate(1.3);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 1.5rem;
+        box-shadow:
+            0 4px 24px rgba(0, 0, 0, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    /* ─── BREATHING GLOW ─── */
+    .breathing-glow {
+        animation: breathe 2.5s ease-in-out infinite;
+    }
+
+    /* ─── HIDE SCROLLBAR UTILITY ─── */
+    .hide-scrollbar {
+        -ms-overflow-style: none; /* IE and Edge */
+        scrollbar-width: none;    /* Firefox */
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+        display: none;            /* Chrome, Safari, and Opera */
+    }
+}
+
+/* ═══════════════════════════════════════════════════════
+   ANIMATIONS
+   ═══════════════════════════════════════════════════════ */
+
+@keyframes nebulaShift {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.8;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes starDrift {
+    from {
+        transform: translateY(0);
+    }
+
+    to {
+        transform: translateY(-300px);
+    }
+}
+
+@keyframes floatUp {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.5);
+    }
+
+    15% {
+        opacity: 1;
+        transform: translateY(-5px) scale(1.3);
+    }
+
+    30% {
+        opacity: 1;
+        transform: translateY(-15px) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-60px) scale(0.7);
+    }
+}
+
+@keyframes blockEntrance {
+    0% {
+        transform: scale(0) rotate(-180deg);
+        opacity: 0;
+    }
+
+    50% {
+        transform: scale(1.15) rotate(10deg);
+        opacity: 1;
+    }
+
+    70% {
+        transform: scale(0.95) rotate(-5deg);
+    }
+
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+@keyframes blockLand {
+    0% {
+        transform: scaleY(1) scaleX(1);
+    }
+
+    40% {
+        transform: scaleY(0.85) scaleX(1.1);
+    }
+
+    70% {
+        transform: scaleY(1.05) scaleX(0.97);
+    }
+
+    100% {
+        transform: scaleY(1) scaleX(1);
+    }
+}
+
+@keyframes shockwaveExpand {
+    0% {
+        width: 0;
+        height: 0;
+        opacity: 1;
+    }
+
+    100% {
+        width: 120px;
+        height: 120px;
+        opacity: 0;
+        margin: -60px;
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(200%);
+    }
+}
+
+@keyframes gravity-lens {
+    0% {
+        box-shadow: 0 0 60px 20px rgba(168, 85, 247, 0.3), 0 0 120px 40px rgba(255, 255, 255, 0.05);
+    }
+
+    50% {
+        box-shadow: 0 0 100px 40px rgba(168, 85, 247, 0.5), 0 0 200px 80px rgba(255, 255, 255, 0.1);
+    }
+
+    100% {
+        box-shadow: 0 0 60px 20px rgba(168, 85, 247, 0.3), 0 0 120px 40px rgba(255, 255, 255, 0.05);
+    }
+}
+
+@keyframes breathe {
+
+    0%,
+    100% {
+        box-shadow: 0 0 8px rgba(6, 182, 212, 0.3), inset 0 0 8px rgba(6, 182, 212, 0.05);
+    }
+
+    50% {
+        box-shadow: 0 0 20px rgba(6, 182, 212, 0.6), inset 0 0 12px rgba(6, 182, 212, 0.1);
+    }
+}
+
+@keyframes pulse-border {
+
+    0%,
+    100% {
+        box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+    }
+
+    50% {
+        box-shadow: 0 0 30px rgba(6, 182, 212, 0.6);
+    }
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: .5;
+    }
+}
+
+@keyframes scoreCount {
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.3);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* ─── UTILITY ANIMATIONS ─── */
+.animate-pulse-border {
+    animation: pulse-border 2s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+    animation: spin 8s linear infinite;
+}
+
+.animate-block-enter {
+    animation: blockEntrance 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-block-land {
+    animation: blockLand 0.3s ease-out;
+}
+
+.animate-score-pop {
+    animation: scoreCount 0.3s ease-out;
+}
+
+/* ─── DROP INDICATOR ─── */
+.drop-indicator {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: #22d3ee;
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ─── RIPPLE EFFECT ─── */
+.ripple-effect {
+    width: 10px;
+    height: 10px;
+    background: radial-gradient(circle, rgba(6, 182, 212, 0.4) 0%, rgba(6, 182, 212, 0.1) 40%, transparent 70%);
+    animation: rippleExpand 0.6s cubic-bezier(0, 0.55, 0.45, 1) forwards;
+    pointer-events: none;
+}
+
+@keyframes rippleExpand {
+    0% {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(-50%, -50%) scale(12);
+        opacity: 0;
+    }
+}
+
+/* ─── ANOMALY BOSS ROOMS OVERLAYS ─── */
+.anomaly-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: all 1.5s ease-in-out;
+    opacity: 0;
+    mix-blend-mode: overlay;
+}
+
+.anomaly-overlay.active {
+    opacity: 1;
+}
+
+.anomaly-kinetic-room {
+    background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0.3), rgba(153, 27, 27, 0.8));
+    box-shadow: inset 0 0 150px rgba(153, 27, 27, 0.9);
+    mix-blend-mode: multiply;
+}
+
+.anomaly-entropic-room {
+    background: radial-gradient(circle at 50% 50%, rgba(2, 6, 23, 0.9), rgba(0, 0, 0, 1));
+    box-shadow: inset 0 0 150px rgba(0, 0, 0, 1);
+    mix-blend-mode: multiply;
+}
+
+.anomaly-petrifying-room {
+    background: radial-gradient(circle at 50% 50%, rgba(87, 83, 78, 0.4), rgba(28, 25, 23, 0.8));
+    box-shadow: inset 0 0 150px rgba(28, 25, 23, 0.9);
+    mix-blend-mode: multiply;
+}
+
+.anomaly-photonic-room {
+    background: radial-gradient(circle at 50% 50%, rgba(202, 138, 4, 0.3), rgba(113, 63, 18, 0.7));
+    box-shadow: inset 0 0 150px rgba(113, 63, 18, 1);
+    mix-blend-mode: color-burn;
+}
+
+/* Flash entry animation */
+@keyframes anomalyEntryFlash {
+    0% {
+        filter: brightness(1) invert(0);
+    }
+
+    50% {
+        filter: brightness(2) invert(0.1);
+    }
+
+    100% {
+        filter: brightness(1) invert(0);
+    }
+}
+
+.anomaly-entry {
+    animation: anomalyEntryFlash 1.5s ease-out;
+}
+
+/* 🌀 BIG BANG CAOS ANIMATION */
+@keyframes big-bang-rotate {
+    0% {
+        transform: scale(1) rotate(0deg);
+        filter: hue-rotate(0deg) brightness(1);
+    }
+
+    25% {
+        transform: scale(1.1) rotate(90deg);
+        filter: hue-rotate(90deg) brightness(1.5);
+    }
+
+    50% {
+        transform: scale(0.9) rotate(180deg);
+        filter: hue-rotate(180deg) brightness(2);
+    }
+
+    75% {
+        transform: scale(1.05) rotate(270deg);
+        filter: hue-rotate(270deg) brightness(1.5);
+    }
+
+    100% {
+        transform: scale(1) rotate(360deg);
+        filter: hue-rotate(360deg) brightness(1);
+    }
+}
+
+.animate-big-bang {
+    animation: big-bang-rotate 0.5s linear infinite;
+
+}
+
+/* 🎒 TASCA DIMENSIONALE PROMOTION GLOW */
+@keyframes shiny-glow {
+    0%, 100% {
+        box-shadow: 0 0 10px rgba(129, 140, 248, 0.4), inset 0 0 5px rgba(255, 255, 255, 0.2);
+        filter: brightness(1);
+    }
+    50% {
+        box-shadow: 0 0 25px rgba(129, 140, 248, 0.8), inset 0 0 15px rgba(255, 255, 255, 0.4);
+        filter: brightness(1.4) saturate(1.2);
+    }
+}
+
+.shiny-promotion {
+    animation: shiny-glow 1.5s ease-in-out infinite;
+    position: relative;
+    z-index: 30;
+}
+
+.shiny-promotion::after {
+    content: "✨";
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    font-size: 14px;
+    animation: bounce 1.5s infinite;
+}
