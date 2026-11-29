@@ -347,6 +347,38 @@ const RelicTimeline = ({ t }) => {
     );
 };
 
+// 4-RECTANGLE MASKING LOGIC (Reliable click-through)
+const SpotlightMask = ({ spotlightRect, isClickBlocked }) => {
+    if (!spotlightRect) {
+        return <div className="absolute inset-0 bg-slate-950/80 pointer-events-auto" />;
+    }
+
+    const { left, top, width, height } = spotlightRect;
+    const rightWidth = `calc(100% - ${left + width}px)`;
+    const bottomTop = top + height;
+
+    return (
+        <div className="absolute inset-0 pointer-events-none">
+            {/* Top */}
+            <div className="absolute top-0 left-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ height: top }} />
+            {/* Left */}
+            <div className="absolute top-0 left-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top, height, width: left }} />
+            {/* Right */}
+            <div className="absolute top-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top, height, width: rightWidth }} />
+            {/* Bottom */}
+            <div className="absolute bottom-0 left-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top: bottomTop }} />
+            
+            {/* Center / Hole - Handle blocking independently */}
+            {isClickBlocked && (
+                <div 
+                    className="absolute pointer-events-auto bg-transparent transition-all duration-300" 
+                    style={{ top, left, width, height }} 
+                />
+            )}
+        </div>
+    );
+};
+
 const TutorialOverlay = () => {
     const { 
         isTutorialActive, 
@@ -370,9 +402,8 @@ const TutorialOverlay = () => {
         setActiveGadget
     } = useGame();
     
-    // We'll track two sub-flags for the segmented tutorial
-    const [hasSeenIntro, setHasSeenIntro] = useState(false);
-    const [hasSeenShop, setHasSeenShop] = useState(false);
+    const hasSeenIntroRef = React.useRef(hasSeenTutorial);
+    const hasSeenShopRef = React.useRef(hasSeenTutorial);
 
     const [currentSegment, setCurrentSegment] = useState('core');
     const [stepIndex, setStepIndex] = useState(0);
@@ -385,37 +416,40 @@ const TutorialOverlay = () => {
     const steps = useMemo(() => getTutorialSteps(t)[currentSegment] || [], [currentSegment, t]);
     const currentStep = useMemo(() => steps[stepIndex], [steps, stepIndex]);
 
-    // Handle initial state and state transitions
     useEffect(() => {
         if (hasSeenTutorial) {
-            setHasSeenIntro(true);
-            setHasSeenShop(true);
+            hasSeenIntroRef.current = true;
+            hasSeenShopRef.current = true;
         } else {
-            setHasSeenIntro(false);
-            setHasSeenShop(false);
+            hasSeenIntroRef.current = false;
+            hasSeenShopRef.current = false;
         }
     }, [hasSeenTutorial]);
 
     useEffect(() => {
-        if (!isTutorialActive && !hasSeenTutorial) {
-            if (gameState === 'playing' && !hasSeenIntro) {
+        if (isTutorialActive || hasSeenTutorial) return;
+        let timer;
+        if (gameState === 'playing' && !hasSeenIntroRef.current) {
+            timer = setTimeout(() => {
                 setCurrentSegment('core');
                 setStepIndex(0);
+                setObjectiveMet(false);
                 setIsTutorialActive(true);
-            } else if (gameState === 'shop' && !hasSeenShop) {
+            }, 0);
+        } else if (gameState === 'shop' && !hasSeenShopRef.current) {
+            timer = setTimeout(() => {
                 setCurrentSegment('shop');
                 setStepIndex(0);
+                setObjectiveMet(false);
                 setIsTutorialActive(true);
-            }
+            }, 0);
         }
-    }, [gameState, isTutorialActive, hasSeenIntro, hasSeenShop, hasSeenTutorial, setIsTutorialActive]);
-
-    useEffect(() => {
-        setObjectiveMet(false);
-    }, [currentStep, isTutorialActive]);
+        return () => clearTimeout(timer);
+    }, [gameState, isTutorialActive, hasSeenTutorial, setIsTutorialActive]);
 
     const handleNext = useCallback(() => {
         if (currentStep.interactive && !objectiveMet) return;
+        setObjectiveMet(false);
 
         if (stepIndex < steps.length - 1) {
             setStepIndex(prev => prev + 1);
@@ -450,9 +484,9 @@ const TutorialOverlay = () => {
 
             // Group complete
             setIsTutorialActive(false);
-            if (group === SEGMENT_GROUPS.intro) setHasSeenIntro(true);
+            if (group === SEGMENT_GROUPS.intro) hasSeenIntroRef.current = true;
             if (group === SEGMENT_GROUPS.shop) {
-                setHasSeenShop(true);
+                hasSeenShopRef.current = true;
                 setHasSeenTutorial(true); // Fully done
             }
         }
@@ -460,7 +494,7 @@ const TutorialOverlay = () => {
         currentStep, objectiveMet, stepIndex, steps.length, currentSegment, 
         setStepIndex, setBlocks, setMovesLeft, setScore, setGold, setPhase, 
         setTargetScore, setBoardAngle, setGadgets, setCurrentSegment, 
-        setIsTutorialActive, setHasSeenIntro, setHasSeenShop, setHasSeenTutorial
+        setIsTutorialActive, setHasSeenTutorial
     ]);
 
     const handleSkip = useCallback((e) => {
@@ -469,10 +503,11 @@ const TutorialOverlay = () => {
             e.stopPropagation();
         }
         
+        setObjectiveMet(false);
         setIsTutorialActive(false);
         setHasSeenTutorial(true);
-        setHasSeenIntro(true);
-        setHasSeenShop(true);
+        hasSeenIntroRef.current = true;
+        hasSeenShopRef.current = true;
 
         // Reset game state if we skip during 'core' to avoid being stuck with tutorial blocks
         if (currentSegment === 'core') {
@@ -485,7 +520,7 @@ const TutorialOverlay = () => {
             setBoardAngle(0);
             setGadgets(['disruptor', 'dark_matter']);
         }
-    }, [setIsTutorialActive, setHasSeenTutorial, setHasSeenIntro, setHasSeenShop, currentSegment, setBlocks, setMovesLeft, setScore, setGold, setPhase, setTargetScore, setBoardAngle, setGadgets]);
+    }, [setIsTutorialActive, setHasSeenTutorial, currentSegment, setBlocks, setMovesLeft, setScore, setGold, setPhase, setTargetScore, setBoardAngle, setGadgets]);
 
     // Handle initial setup for interactive steps
     useEffect(() => {
@@ -496,23 +531,25 @@ const TutorialOverlay = () => {
                 setShopOffer, setActiveRelics, setActiveGadget
             });
         }
-    }, [currentStep, isTutorialActive]);
+    }, [currentStep, isTutorialActive, setBlocks, setNextPiece, setGadgets, setMovesLeft, setScore, setGold, setPhase, setTargetScore, setBoardAngle, setShopOffer, setActiveRelics, setActiveGadget]);
 
     // Watch for objective completion and auto-advance
     useEffect(() => {
         if (isTutorialActive && currentStep?.interactive && !objectiveMet) {
             // Objective detection
             if (currentStep.objective({ blocks, score, activeGadget })) {
-                setObjectiveMet(true);
-                
                 const isActivationStep = currentStep.id.endsWith('_activate');
                 const delayMs = isActivationStep ? 300 : 1000;
-                
-                const timer = setTimeout(() => {
+
+                const metTimer = setTimeout(() => setObjectiveMet(true), 0);
+                const advanceTimer = setTimeout(() => {
                     handleNext();
                 }, delayMs);
                 
-                return () => clearTimeout(timer);
+                return () => {
+                    clearTimeout(metTimer);
+                    clearTimeout(advanceTimer);
+                };
             }
 
             // FAIL-SAFE: If gadget was consumed but objective NOT met, re-give gadget
@@ -567,16 +604,17 @@ const TutorialOverlay = () => {
                 }
             };
             
-            updateSpotlight();
+            const rafId = requestAnimationFrame(updateSpotlight);
             window.addEventListener('resize', updateSpotlight);
-            // Also update on a slight delay to account for layout shifts
             const timer = setTimeout(updateSpotlight, 100);
             return () => {
+                cancelAnimationFrame(rafId);
                 window.removeEventListener('resize', updateSpotlight);
                 clearTimeout(timer);
             };
         } else {
-            setSpotlightRect(null);
+            const rafId = requestAnimationFrame(() => setSpotlightRect(null));
+            return () => cancelAnimationFrame(rafId);
         }
     }, [currentStep, isTutorialActive]);
 
@@ -599,39 +637,7 @@ const TutorialOverlay = () => {
         }
     };
 
-    // 4-RECTANGLE MASKING LOGIC (Reliable click-through)
-    const SpotlightMask = () => {
-        if (!spotlightRect) {
-            return <div className="absolute inset-0 bg-slate-950/80 pointer-events-auto" />;
-        }
-
-        const { left, top, width, height } = spotlightRect;
-        const rightWidth = `calc(100% - ${left + width}px)`;
-        const bottomTop = top + height;
-
-        const isClickBlocked = !currentStep?.interactive || objectiveMet;
-
-        return (
-            <div className="absolute inset-0 pointer-events-none">
-                {/* Top */}
-                <div className="absolute top-0 left-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ height: top }} />
-                {/* Left */}
-                <div className="absolute top-0 left-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top, height, width: left }} />
-                {/* Right */}
-                <div className="absolute top-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top, height, width: rightWidth }} />
-                {/* Bottom */}
-                <div className="absolute bottom-0 left-0 right-0 bg-slate-950/80 pointer-events-auto transition-all duration-300" style={{ top: bottomTop }} />
-                
-                {/* Center / Hole - Handle blocking independently */}
-                {isClickBlocked && (
-                    <div 
-                        className="absolute pointer-events-auto bg-transparent transition-all duration-300" 
-                        style={{ top, left, width, height }} 
-                    />
-                )}
-            </div>
-        );
-    };
+    const isClickBlocked = !currentStep?.interactive || objectiveMet;
 
     return (
         <AnimatePresence>
@@ -642,7 +648,7 @@ const TutorialOverlay = () => {
                 className="fixed inset-0 z-[200] pointer-events-none"
             >
                 {/* INTERACTIVE BACKGROUND DARKENER */}
-                <SpotlightMask />
+                <SpotlightMask spotlightRect={spotlightRect} isClickBlocked={isClickBlocked} />
 
                 {/* VISUAL SPOTLIGHT (HAS GLOW, BUT NO INTERACTION) */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none">

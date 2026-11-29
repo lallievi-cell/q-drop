@@ -1,10 +1,36 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import {
+    loadMetaSave,
+    saveMetaSave,
+    loadStatsSave,
+    saveStatsSave,
+    loadSettingsSave,
+    saveSettingsSave,
+    loadActiveRun,
+    saveActiveRun,
+    clearActiveRun,
+} from '../utils/storage';
 
 const GameContext = createContext();
 
 export const useGame = () => useContext(GameContext);
 
+const createEmptySessionStats = () => ({
+    maxSingleMoveScore: 0,
+    totalBlocksDestroyed: 0,
+    totalFusions: 0,
+    fusionsByLevel: {},
+    totalGoldEarned: 0,
+    maxComboReached: 0,
+    totalMovesMade: 0,
+    maxStreakReached: 0,
+});
+
 export const GameProvider = ({ children, sfx }) => {
+    const initialMeta = useMemo(() => loadMetaSave(), []);
+    const initialStats = useMemo(() => loadStatsSave(), []);
+    const initialSettings = useMemo(() => loadSettingsSave(), []);
+
     const [blocks, setBlocks] = useState([]);
     const [phase, setPhase] = useState(1);
     const [score, setScore] = useState(0);
@@ -16,37 +42,37 @@ export const GameProvider = ({ children, sfx }) => {
     const [nextPiece, setNextPiece] = useState(1);
     const [activeRelics, setActiveRelics] = useState([]);
     const [shopOffer, setShopOffer] = useState([]);
-    const [runRelicPool, setRunRelicPool] = useState([]); // Array of IDs available this run
-    const [discoveredRelics, setDiscoveredRelics] = useState([]); // Array of discovered relic IDs
+    const [runRelicPool, setRunRelicPool] = useState([]);
+    const [discoveredRelics, setDiscoveredRelics] = useState(() => initialMeta.discoveredRelics);
     const [isAlmanacOpen, setIsAlmanacOpen] = useState(false);
     const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
     const [gameState, setGameState] = useState('menu');
+    const [gameOverReason, setGameOverReason] = useState('moves'); // 'moves' | 'grid'
     const [isAnimating, setIsAnimating] = useState(false);
     const [isBigBangAnimating, setIsBigBangAnimating] = useState(false);
     const [floatingTexts, setFloatingTexts] = useState([]);
     const [screenShake, setScreenShake] = useState(false);
     const [lastEarnedGold, setLastEarnedGold] = useState(0);
     const [reservedPiece, setReservedPiece] = useState(null);
-    const [rerollCost, setRerollCost] = useState(10); // Escalating Shop Reroll Cost
+    const [rerollCost, setRerollCost] = useState(10);
 
     // Gadget states
     const [gadgets, setGadgets] = useState(['disruptor', 'dark_matter']);
     const [activeGadget, setActiveGadget] = useState(null);
-    const [gadgetCooldowns, setGadgetCooldowns] = useState({}); // { id: currentCooldown }
-    const [previousTurnState, setPreviousTurnState] = useState(null);
+    const [gadgetCooldowns, setGadgetCooldowns] = useState({});
 
     // Anomaly states
-    const [activeAnomaly, setActiveAnomaly] = useState(null);         // Current anomaly object or null
-    const [moveCounter, setMoveCounter] = useState(0);                // For Temporal Echo (every 4th free)
-    const [wormholeAvailable, setWormholeAvailable] = useState(false); // For Wormhole relic
-    const [entropicShieldUsed, setEntropicShieldUsed] = useState(false); // Entropic Shield (once per run)
-    const [pendingRareDraft, setPendingRareDraft] = useState(null);   // {choices: [relic1, relic2]} after boss
+    const [activeAnomaly, setActiveAnomaly] = useState(null);
+    const [moveCounter, setMoveCounter] = useState(0);
+    const [wormholeAvailable, setWormholeAvailable] = useState(false);
+    const [entropicShieldUsed, setEntropicShieldUsed] = useState(false);
+    const [pendingRareDraft, setPendingRareDraft] = useState(null);
     const [baseMoves, setBaseMoves] = useState(25);
-    const [pendingAnomaly, setPendingAnomaly] = useState(null);       // Pre-selected anomaly for next phase (shown in shop preview)
+    const [pendingAnomaly, setPendingAnomaly] = useState(null);
 
     // Singularity states
-    const [singularityActive, setSingularityActive] = useState(false);   // Overlay trigger
-    const [phaseScoreMultiplier, setPhaseScoreMultiplier] = useState(1); // 1x default, 2x after singularity
+    const [singularityActive, setSingularityActive] = useState(false);
+    const [phaseScoreMultiplier, setPhaseScoreMultiplier] = useState(1);
 
     // Dynamic Relics Trackers
     const [twinDropCounter, setTwinDropCounter] = useState(0);
@@ -54,7 +80,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [maxBlockReached, setMaxBlockReached] = useState(1);
     const [hasExchangedThisTurn, setHasExchangedThisTurn] = useState(false);
     const [isNextPiecePromoted, setIsNextPiecePromoted] = useState(false);
-    const [forcedRotation, setForcedRotation] = useState(null); // 'cw', 'ccw'
+    const [forcedRotation, setForcedRotation] = useState(null);
     const [isChoosingRotation, setIsChoosingRotation] = useState(false);
     const [nextRotationDelta, setNextRotationDelta] = useState(null);
     const [stasisMovesLeft, setStasisMovesLeft] = useState(0);
@@ -62,167 +88,213 @@ export const GameProvider = ({ children, sfx }) => {
     const [reservedPieceGlow, setReservedPieceGlow] = useState(false);
 
     // Tutorial States
-    const [hasSeenTutorial, setHasSeenTutorial] = useState(false);
+    const [hasSeenTutorial, setHasSeenTutorial] = useState(() => initialMeta.hasSeenTutorial);
     const [isTutorialActive, setIsTutorialActive] = useState(false);
 
-    const [sessionStats, setSessionStats] = useState({
-        maxSingleMoveScore: 0,
-        totalBlocksDestroyed: 0,
-        totalFusions: 0,
-        fusionsByLevel: {}, // { [val]: count }
-        totalGoldEarned: 0,
-        maxComboReached: 0,
-        totalMovesMade: 0,
-        maxStreakReached: 0
-    });
+    // Session & Run Fragment Tracking
+    const [runFragmentsEarned, setRunFragmentsEarned] = useState(0);
+    const [sessionStats, setSessionStats] = useState(createEmptySessionStats);
 
-    // ⚠️ DYNAMIC GRID HAZARDS
-    const [gridHazards, setGridHazards] = useState([]); // [{id, type, r, c, duration}]
+    // Dynamic Grid Hazards
+    const [gridHazards, setGridHazards] = useState([]);
 
-    // 🧬 META-PROGRESSION STATES
-    const [quantumFragments, setQuantumFragments] = useState(0);
-    const [unlockedCores, setUnlockedCores] = useState(['core_standard']);
-    const [selectedCore, setSelectedCore] = useState('core_standard');
-    const [unlockedRelics, setUnlockedRelics] = useState([]); // IDs of Meta-Shop unlocked relics
-    const [metaUpgrades, setMetaUpgrades] = useState({ shopSlots: 3, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 4 });
+    // Meta-Progression States
+    const [quantumFragments, setQuantumFragments] = useState(() => initialMeta.quantumFragments);
+    const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
+    const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
+    const [unlockedRelics, setUnlockedRelicsState] = useState(() => initialMeta.unlockedRelics);
+    const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
 
-    // ⚙️ GLOBAL SETTINGS
-    const [gameSettings, setGameSettings] = useState({
-        masterVolume: 1.0,
-        musicVolume: 0.6,
-        sfxVolume: 1.0,
-        vfxEnabled: true,
-        screenShakeEnabled: true,
-        language: 'it'
-    });
-    
-    // 🏆 GLOBAL PERSISTENT RECORDS
-    const [persistentStats, setPersistentStats] = useState({
-        bestScore: 0,
-        bestPhase: 0,
-        totalPoints: 0,
-        totalFusions: 0,
-        totalWallsDestroyed: 0,
-        totalRuns: 0,
-        maxCombo: 0,
-        maxMerge: 0
-    });
+    // Global Settings
+    const [gameSettings, setGameSettings] = useState(() => initialSettings);
 
-    const isLoaded = React.useRef(false);
+    // Global Persistent Records
+    const [persistentStats, setPersistentStats] = useState(() => initialStats);
 
-    // Load Meta-Progression from LocalStorage on mount
-    useEffect(() => {
-        const savedMeta = localStorage.getItem('qdrop_meta_save');
-        if (savedMeta) {
-            try {
-                const parsed = JSON.parse(savedMeta);
-                if (parsed.quantumFragments !== undefined) setQuantumFragments(parsed.quantumFragments);
-                if (parsed.unlockedCores) setUnlockedCores(parsed.unlockedCores);
-                if (parsed.selectedCore) setSelectedCore(parsed.selectedCore);
-                if (parsed.unlockedRelics) setUnlockedRelics(parsed.unlockedRelics);
-                if (parsed.metaUpgrades) setMetaUpgrades(parsed.metaUpgrades);
-                if (parsed.discoveredRelics) setDiscoveredRelics(parsed.discoveredRelics);
-                if (parsed.hasSeenTutorial !== undefined) setHasSeenTutorial(parsed.hasSeenTutorial);
-            } catch (e) {
-                console.error("Failed to load meta progression", e);
+    // Keep discoveredRelics synchronized when relics are unlocked in Meta-Shop
+    const setUnlockedRelics = useCallback((updater) => {
+        setUnlockedRelicsState((prev) => {
+            const next = typeof updater === 'function' ? updater(prev) : updater;
+            if (next.length > 0) {
+                setDiscoveredRelics((disc) => {
+                    const missing = next.filter((id) => !disc.includes(id));
+                    return missing.length > 0 ? [...disc, ...missing] : disc;
+                });
             }
-        }
-
-        const savedStats = localStorage.getItem('qdrop_stats_save');
-        if (savedStats) {
-            try {
-                const parsedStats = JSON.parse(savedStats);
-                setPersistentStats(prev => ({ ...prev, ...parsedStats }));
-            } catch (e) {
-                console.error("Failed to load global stats", e);
-            }
-        }
-        
-        const savedSettings = localStorage.getItem('qdrop_settings_save');
-        if (savedSettings) {
-            try {
-                const parsedSettings = JSON.parse(savedSettings);
-                setGameSettings(prev => ({ ...prev, ...parsedSettings }));
-            } catch (e) {
-                console.error("Failed to load settings", e);
-            }
-        }
-
-        isLoaded.current = true;
+            return next;
+        });
     }, []);
 
-    // Save Meta-Progression whenever it changes
+    // Persist Meta-Progression
     useEffect(() => {
-        if (!isLoaded.current) return;
-
-        const metaState = {
+        saveMetaSave({
             quantumFragments,
             unlockedCores,
             selectedCore,
             unlockedRelics,
             metaUpgrades,
             discoveredRelics,
-            hasSeenTutorial
-        };
-        localStorage.setItem('qdrop_meta_save', JSON.stringify(metaState));
+            hasSeenTutorial,
+        });
     }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, hasSeenTutorial]);
 
-    // Save Stats whenever they change
+    // Persist Stats
     useEffect(() => {
-        if (!isLoaded.current) return;
-        localStorage.setItem('qdrop_stats_save', JSON.stringify(persistentStats));
+        saveStatsSave(persistentStats);
     }, [persistentStats]);
 
-    // 🏆 AUTO-DISCOVERY SYNC: Any Meta-Unlock is automatically Discovered
+    // Persist Settings & Sync Audio Volumes
     useEffect(() => {
-        if (!isLoaded.current || unlockedRelics.length === 0) return;
-        
-        setDiscoveredRelics(prev => {
-            let changed = false;
-            const newDiscovered = [...prev];
-            unlockedRelics.forEach(id => {
-                if (!newDiscovered.includes(id)) {
-                    newDiscovered.push(id);
-                    changed = true;
-                }
-            });
-            return changed ? newDiscovered : prev;
-        });
-    }, [unlockedRelics]);
-
-    // Save Settings whenever they change and push volumes to SoundEngine
-    useEffect(() => {
-        if (!isLoaded.current) return;
-        localStorage.setItem('qdrop_settings_save', JSON.stringify(gameSettings));
-        
+        saveSettingsSave(gameSettings);
         if (sfx && sfx.updateVolumes) {
             sfx.updateVolumes(
-                gameSettings.masterVolume, 
-                gameSettings.musicVolume, 
+                gameSettings.masterVolume,
+                gameSettings.musicVolume,
                 gameSettings.sfxVolume
             );
         }
     }, [gameSettings, sfx]);
 
-    const earnFragments = (amount) => {
-        setQuantumFragments(prev => prev + amount);
-    };
+    // Persist Active Run when idle in 'playing' or 'shop'
+    useEffect(() => {
+        if (isTutorialActive) return;
+        if (gameState === 'gameover') {
+            clearActiveRun();
+            return;
+        }
+        if ((gameState === 'playing' || gameState === 'shop') && !isAnimating) {
+            saveActiveRun({
+                gameState,
+                blocks,
+                phase,
+                score,
+                targetScore,
+                movesLeft,
+                baseMoves,
+                gold,
+                boardAngle,
+                movesToGravityShift,
+                nextPiece,
+                reservedPiece,
+                reservedPieceGlow,
+                activeRelics,
+                shopOffer,
+                runRelicPool,
+                gadgets,
+                gadgetCooldowns,
+                activeAnomaly,
+                pendingAnomaly,
+                pendingRareDraft,
+                moveCounter,
+                wormholeAvailable,
+                entropicShieldUsed,
+                phaseScoreMultiplier,
+                twinDropCounter,
+                launchStreak,
+                maxBlockReached,
+                hasExchangedThisTurn,
+                isNextPiecePromoted,
+                nextRotationDelta,
+                forcedRotation,
+                stasisMovesLeft,
+                totalWallsDestroyed,
+                rerollCost,
+                lastEarnedGold,
+                gridHazards,
+                sessionStats,
+                selectedCore,
+                runFragmentsEarned,
+            });
+        }
+    }, [
+        isTutorialActive, isAnimating, gameState, blocks, phase, score, targetScore, movesLeft,
+        baseMoves, gold, boardAngle, movesToGravityShift, nextPiece, reservedPiece, reservedPieceGlow,
+        activeRelics, shopOffer, runRelicPool, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
+        pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
+        twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
+        nextRotationDelta, forcedRotation, stasisMovesLeft, totalWallsDestroyed, rerollCost,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned,
+    ]);
 
-    const updatePersistentStats = (newStats) => {
-        setPersistentStats(prev => ({
+    const resumeSavedRun = useCallback(() => {
+        const snapshot = loadActiveRun();
+        if (!snapshot) return false;
+
+        sfx?.init();
+        sfx?.playClick();
+        setBlocks(snapshot.blocks || []);
+        setPhase(snapshot.phase || 1);
+        setScore(snapshot.score || 0);
+        setTargetScore(snapshot.targetScore || 1000);
+        setMovesLeft(snapshot.movesLeft ?? 25);
+        setBaseMoves(snapshot.baseMoves ?? 25);
+        setGold(snapshot.gold || 0);
+        setBoardAngle(snapshot.boardAngle || 0);
+        setMovesToGravityShift(snapshot.movesToGravityShift ?? 5);
+        setNextPiece(snapshot.nextPiece ?? 1);
+        setReservedPiece(snapshot.reservedPiece ?? null);
+        setReservedPieceGlow(Boolean(snapshot.reservedPieceGlow));
+        setActiveRelics(snapshot.activeRelics || []);
+        setShopOffer(snapshot.shopOffer || []);
+        setRunRelicPool(snapshot.runRelicPool || []);
+        setGadgets(snapshot.gadgets || ['disruptor', 'dark_matter']);
+        setActiveGadget(null);
+        setGadgetCooldowns(snapshot.gadgetCooldowns || {});
+        setActiveAnomaly(snapshot.activeAnomaly || null);
+        setPendingAnomaly(snapshot.pendingAnomaly || null);
+        setPendingRareDraft(snapshot.pendingRareDraft || null);
+        setMoveCounter(snapshot.moveCounter || 0);
+        setWormholeAvailable(Boolean(snapshot.wormholeAvailable));
+        setEntropicShieldUsed(Boolean(snapshot.entropicShieldUsed));
+        setPhaseScoreMultiplier(snapshot.phaseScoreMultiplier || 1);
+        setTwinDropCounter(snapshot.twinDropCounter || 0);
+        setLaunchStreak(snapshot.launchStreak || 0);
+        setMaxBlockReached(snapshot.maxBlockReached || 1);
+        setHasExchangedThisTurn(Boolean(snapshot.hasExchangedThisTurn));
+        setIsNextPiecePromoted(Boolean(snapshot.isNextPiecePromoted));
+        setNextRotationDelta(snapshot.nextRotationDelta ?? null);
+        setForcedRotation(snapshot.forcedRotation ?? null);
+        setIsChoosingRotation(false);
+        setStasisMovesLeft(snapshot.stasisMovesLeft || 0);
+        setTotalWallsDestroyed(snapshot.totalWallsDestroyed || 0);
+        setRerollCost(snapshot.rerollCost || 10);
+        setLastEarnedGold(snapshot.lastEarnedGold || 0);
+        setGridHazards(snapshot.gridHazards || []);
+        setSessionStats(snapshot.sessionStats || createEmptySessionStats());
+        if (snapshot.selectedCore) setSelectedCore(snapshot.selectedCore);
+        setRunFragmentsEarned(snapshot.runFragmentsEarned || 0);
+        setIsAnimating(false);
+        setIsBigBangAnimating(false);
+        setSingularityActive(false);
+        setFloatingTexts([]);
+        setGameState(snapshot.gameState);
+        return true;
+    }, [sfx]);
+
+    const clearSavedRunState = useCallback(() => {
+        clearActiveRun();
+    }, []);
+
+    const earnFragments = useCallback((amount) => {
+        setQuantumFragments((prev) => prev + amount);
+        setRunFragmentsEarned((prev) => prev + amount);
+    }, []);
+
+    const updatePersistentStats = useCallback((newStats) => {
+        setPersistentStats((prev) => ({
             ...prev,
-            ...newStats
+            ...newStats,
         }));
-    };
+    }, []);
 
-    const unlockCore = (coreId, cost) => {
+    const unlockCore = useCallback((coreId, cost) => {
         if (quantumFragments >= cost && !unlockedCores.includes(coreId)) {
-            setQuantumFragments(prev => prev - cost);
-            setUnlockedCores(prev => [...prev, coreId]);
+            setQuantumFragments((prev) => prev - cost);
+            setUnlockedCores((prev) => [...prev, coreId]);
             return true;
         }
         return false;
-    };
+    }, [quantumFragments, unlockedCores]);
 
     const value = {
         blocks, setBlocks,
@@ -239,6 +311,7 @@ export const GameProvider = ({ children, sfx }) => {
         activeRelics, setActiveRelics,
         shopOffer, setShopOffer,
         gameState, setGameState,
+        gameOverReason, setGameOverReason,
         isAnimating, setIsAnimating,
         isBigBangAnimating, setIsBigBangAnimating,
         floatingTexts, setFloatingTexts,
@@ -246,7 +319,6 @@ export const GameProvider = ({ children, sfx }) => {
         lastEarnedGold, setLastEarnedGold,
         gadgets, setGadgets,
         activeGadget, setActiveGadget,
-        previousTurnState, setPreviousTurnState,
         // Anomaly system
         activeAnomaly, setActiveAnomaly,
         moveCounter, setMoveCounter,
@@ -268,6 +340,7 @@ export const GameProvider = ({ children, sfx }) => {
         isNextPiecePromoted, setIsNextPiecePromoted,
         // Meta Progression
         quantumFragments, setQuantumFragments, earnFragments,
+        runFragmentsEarned, setRunFragmentsEarned,
         unlockedCores, setUnlockedCores, unlockCore,
         selectedCore, setSelectedCore,
         unlockedRelics, setUnlockedRelics,
@@ -289,7 +362,9 @@ export const GameProvider = ({ children, sfx }) => {
         totalWallsDestroyed, setTotalWallsDestroyed,
         hasSeenTutorial, setHasSeenTutorial,
         isTutorialActive, setIsTutorialActive,
-        gameSettings, setGameSettings
+        gameSettings, setGameSettings,
+        // Active Run Persistence
+        resumeSavedRun, clearSavedRunState,
     };
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

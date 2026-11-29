@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Play, BookOpen, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3 } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB, RELICS_DB, CONSTELLATIONS_DB } from '../../utils/constants';
+import { loadActiveRun } from '../../utils/storage';
 import SettingsModal from './SettingsModal';
+import RelicIcon from './RelicIcon';
 import { useTranslation } from '../../hooks/useTranslation';
 
 import logo from '../../assets/logo-qdrop.png';
@@ -15,7 +17,6 @@ const MainMenu = ({ onStart, onShowRules }) => {
         quantumFragments, 
         setQuantumFragments, 
         unlockedCores, 
-        setUnlockedCores,
         selectedCore, 
         setSelectedCore, 
         unlockCore, 
@@ -27,10 +28,12 @@ const MainMenu = ({ onStart, onShowRules }) => {
         setGameState, 
         setIsTutorialActive,
         setHasSeenTutorial,
-        persistentStats
+        persistentStats,
+        resumeSavedRun,
     } = useGame();
     
     const { t } = useTranslation();
+    const savedRun = React.useMemo(() => loadActiveRun(), []);
 
     const [showStats, setShowStats] = useState(false);
 
@@ -162,6 +165,21 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
                     {/* Primary Action Buttons */}
                     <div className="space-y-2 w-full flex-shrink-0">
+                        {savedRun && (
+                            <motion.button
+                                whileHover={{ scale: 1.02, y: -2 }}
+                                whileTap={{ scale: 0.97 }}
+                                onClick={resumeSavedRun}
+                                className="group relative w-full py-2.5 rounded-2xl text-white font-black text-base flex items-center justify-center overflow-hidden holo-shimmer border border-emerald-400/40"
+                                style={{
+                                    background: 'linear-gradient(180deg, #10b981 0%, #047857 100%)',
+                                    boxShadow: '0 8px 30px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.25)',
+                                }}
+                            >
+                                <RotateCcw className="mr-2.5" size={18} />
+                                {t('main.resume_run', 'CONTINUA RUN')} ({t('ui.phase', 'Fase')} {savedRun.phase})
+                            </motion.button>
+                        )}
                         <motion.button
                             whileHover={{ scale: 1.02, y: -2 }}
                             whileTap={{ scale: 0.97 }}
@@ -374,7 +392,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                                     prevUnlocked ? 'bg-slate-700 border-slate-600' : 
                                                                     'bg-slate-900 border-slate-800 opacity-40'
                                                                 }`}>
-                                                                    {isUnlocked || prevUnlocked ? relic.icon : <Lock size={16} className="text-slate-600" />}
+                                                                    {isUnlocked || prevUnlocked ? <RelicIcon id={relic.id} /> : <Lock size={16} className="text-slate-600" />}
                                                                 </div>
                                                                 <div className="flex-1 overflow-hidden">
                                                                     <h4 className={`font-bold text-[13px] mb-1 ${isUnlocked ? 'text-white' : prevUnlocked ? 'text-slate-200' : 'text-slate-600'}`}>
@@ -400,7 +418,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                                             )}
                                                                         </div>
                                                                     ) : (
-                                                                        <p className="text-[9.5px] leading-tight text-slate-600 pr-2">Moduli Dati Mancanti</p>
+                                                                        <p className="text-[9.5px] leading-tight text-slate-600 pr-2">{t('meta.missing_modules', 'Moduli Dati Mancanti')}</p>
                                                                     )}
                                                                 </div>
                                                             </div>

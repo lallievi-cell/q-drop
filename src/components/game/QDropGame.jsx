@@ -1,19 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useState, useCallback, useEffect } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
+import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 import MainMenu from '../ui/MainMenu';
-import GameRules from '../ui/GameRules';
-import GameShop from '../ui/GameShop';
 import SplashScreen from '../ui/SplashScreen';
 import GameHUD from './GameHUD';
 import GameGrid from './GameGrid';
 import GadgetDock from './GadgetDock';
 import GameOver from './GameOver';
-import RelicAlmanac from '../ui/RelicAlmanac';
 import { AmbientParticles } from '../effects/ParticleEffects';
 import SingularityOverlay from '../effects/SingularityOverlay';
-import TutorialOverlay from './TutorialOverlay';
 import { motion, AnimatePresence } from 'framer-motion';
+
+const GameRules = lazy(() => import('../ui/GameRules'));
+const GameShop = lazy(() => import('../ui/GameShop'));
+const RelicAlmanac = lazy(() => import('../ui/RelicAlmanac'));
+const TutorialOverlay = lazy(() => import('./TutorialOverlay'));
 
 const pageVariants = {
     initial: { opacity: 0, scale: 0.97 },
@@ -30,52 +32,98 @@ const QDropGame = () => {
     const {
         gameState,
         setGameState,
-        sfx,
         screenShake,
         activeAnomaly,
         isAlmanacOpen,
         setIsAlmanacOpen,
+        isStatsModalOpen,
+        isChoosingRotation,
+        activeGadget,
+        setActiveGadget,
         hasSeenTutorial,
-        setIsTutorialActive
+        setIsTutorialActive,
+        isTutorialActive,
+        gameSettings,
+        sfx,
     } = useGame();
 
-    const { startRun } = useGameEngine();
+    const { startRun, handleDrop, exchangeReservedPiece, activateDisruptor, armDarkMatter } = useGameEngine();
 
-    const [showSplash, setShowSplash] = React.useState(true);
-    const [lastActiveState, setLastActiveState] = React.useState(gameState);
+    const [showSplash, setShowSplash] = useState(true);
+    const [lastActiveState, setLastActiveState] = useState('menu');
+    const [keyboardCol, setKeyboardCol] = useState(null);
 
+    // Ensure WebAudio / BGM unlocks on first user gesture anywhere in the app
     useEffect(() => {
-        if (gameState !== 'rules') {
-            setLastActiveState(gameState);
-        }
-        
-        // Auto-trigger tutorial if new player starts playing
-        if (gameState === 'playing' && !hasSeenTutorial) {
+        const unlockAudio = () => sfx?.init();
+        window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+        window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+        return () => {
+            window.removeEventListener('pointerdown', unlockAudio);
+            window.removeEventListener('keydown', unlockAudio);
+        };
+    }, [sfx]);
+
+    const handleStartRun = useCallback(() => {
+        startRun();
+        if (!hasSeenTutorial) {
             setIsTutorialActive(true);
         }
-    }, [gameState, hasSeenTutorial, setIsTutorialActive]);
+    }, [startRun, hasSeenTutorial, setIsTutorialActive]);
 
-    const handleBackFromRules = () => {
+    const handleOpenRules = useCallback((fromState) => {
+        setLastActiveState(fromState);
+        setGameState('rules');
+    }, [setGameState]);
+
+    const handleBackFromRules = useCallback(() => {
         setGameState(lastActiveState);
-    };
+    }, [setGameState, lastActiveState]);
+
+    const handleEscape = useCallback(() => {
+        if (isAlmanacOpen) {
+            setIsAlmanacOpen(false);
+        } else if (activeGadget) {
+            setActiveGadget(null);
+        } else if (gameState === 'rules') {
+            handleBackFromRules();
+        }
+    }, [isAlmanacOpen, setIsAlmanacOpen, activeGadget, setActiveGadget, gameState, handleBackFromRules]);
+
+    useKeyboardControls({
+        enabled: !showSplash && gameState === 'playing' && !isAlmanacOpen && !isStatsModalOpen && !isChoosingRotation && !isTutorialActive,
+        selectedCol: keyboardCol,
+        setSelectedCol: setKeyboardCol,
+        onDrop: handleDrop,
+        onReserve: exchangeReservedPiece,
+        onToggleLaser: activateDisruptor,
+        onToggleJoker: armDarkMatter,
+        onEscape: handleEscape,
+    });
+
+    const effectiveShake = screenShake && gameSettings?.screenShakeEnabled !== false;
 
     return (
-        <div className={`min-h-screen bg-slate-950 flex flex-col items-center justify-start pt-6 p-4 md:p-8 overflow-hidden touch-none select-none relative ${screenShake ? 'shake-animation' : ''}`}>
+        <div className={`min-h-screen bg-slate-950 flex flex-col items-center justify-start pt-6 p-4 md:p-8 overflow-hidden touch-none select-none relative ${effectiveShake ? 'shake-animation' : ''}`}>
 
             {/* AAA Background Layers */}
             <div className={`nebula-bg transition-opacity duration-1000 ${activeAnomaly ? 'opacity-30' : 'opacity-100'}`} />
 
             {/* Anomaly Boss Room Overlay */}
             <div className={`anomaly-overlay ${activeAnomaly ? `active anomaly-${activeAnomaly.id}-room` : ''}`} />
-            <AmbientParticles />
+            {gameSettings?.vfxEnabled !== false && <AmbientParticles />}
             <div className="vignette" />
             <SingularityOverlay />
 
             {/* Relic Almanac Modal */}
-            <RelicAlmanac isOpen={isAlmanacOpen} onClose={() => setIsAlmanacOpen(false)} />
+            <Suspense fallback={null}>
+                {isAlmanacOpen && <RelicAlmanac isOpen={isAlmanacOpen} onClose={() => setIsAlmanacOpen(false)} />}
+            </Suspense>
 
             {/* Interactive Tutorial Overlay */}
-            <TutorialOverlay />
+            <Suspense fallback={null}>
+                <TutorialOverlay />
+            </Suspense>
 
             {/* Cinematic Page Transitions */}
             <AnimatePresence mode="wait">
@@ -86,29 +134,33 @@ const QDropGame = () => {
                 {!showSplash && gameState === 'menu' && (
                     <motion.div key="menu" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
                         className="w-full flex flex-col items-center justify-center min-h-screen">
-                        <MainMenu onStart={startRun} onShowRules={() => setGameState('rules')} />
+                        <MainMenu onStart={handleStartRun} onShowRules={() => handleOpenRules('menu')} />
                     </motion.div>
                 )}
 
                 {!showSplash && gameState === 'rules' && (
                     <motion.div key="rules" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
                         className="fixed inset-0 z-30 w-full flex flex-col items-center">
-                        <GameRules onBack={handleBackFromRules} onStart={startRun} isPlaying={lastActiveState === 'playing'} />
+                        <Suspense fallback={null}>
+                            <GameRules onBack={handleBackFromRules} onStart={handleStartRun} isPlaying={lastActiveState === 'playing'} />
+                        </Suspense>
                     </motion.div>
                 )}
 
                 {!showSplash && gameState === 'shop' && (
                     <motion.div key="shop" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
                         className="fixed inset-0 z-30 w-full flex flex-col items-center">
-                        <GameShop />
+                        <Suspense fallback={null}>
+                            <GameShop />
+                        </Suspense>
                     </motion.div>
                 )}
 
                 {!showSplash && (gameState === 'playing' || gameState === 'gameover') && (
                     <motion.div key="playing" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
                         className="w-full flex flex-col items-center justify-center">
-                        <GameHUD />
-                        <GameGrid />
+                        <GameHUD onOpenRules={() => handleOpenRules('playing')} />
+                        <GameGrid keyboardCol={keyboardCol} />
                         <GadgetDock />
                         {gameState === 'gameover' && <GameOver />}
                     </motion.div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { GRID_SIZE, COLORS, BLOCK_GLOW, HAZARDS_DB } from '../../utils/constants';
+import { mapVisualToBoardCoords, mapBoardToVisualCoords, predictLandingCell } from '../../engine/grid';
 
 // Premium icons for high-level blocks
 const BLOCK_ICON = {
@@ -15,12 +16,21 @@ const BLOCK_ICON = {
     10: '✨'
 };
 
-const GameGrid = () => {
-    const { blocks, boardAngle, floatingTexts, setGameState, activeGadget, gridHazards, activeAnomaly, isAnimating, isBigBangAnimating } = useGame();
-    const { handleDrop, isButtonBlocked, useDisruptorOnTarget, useUnstableCoreOnTarget, useWormholeOnTarget } = useGameEngine();
+const GameGrid = ({ keyboardCol = null }) => {
+    const { blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating, isBigBangAnimating, nextPiece } = useGame();
+    const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = useGameEngine();
     const [hoveredCell, setHoveredCell] = React.useState({ c: null, r: null });
     const [ripples, setRipples] = React.useState([]);
     const gridRef = React.useRef(null);
+
+    const activePreviewCol = hoveredCell.c !== null ? hoveredCell.c : keyboardCol;
+    const isTargetingGadget = activeGadget === 'disruptor' || activeGadget === 'unstable_core' || activeGadget === 'wormhole';
+    const landingPreview = React.useMemo(() => {
+        if (isAnimating || isTargetingGadget || activePreviewCol === null) return null;
+        const internal = predictLandingCell(blocks, boardAngle, activePreviewCol);
+        if (!internal) return null;
+        return mapBoardToVisualCoords(internal.r, internal.c, boardAngle);
+    }, [blocks, boardAngle, activePreviewCol, isAnimating, isTargetingGadget]);
 
     // Calculate cell coordinates from pointer position
     const getCoordsFromPointer = (e) => {
@@ -77,25 +87,11 @@ const GameGrid = () => {
         if (coords.c === null || coords.r === null) return;
 
         if (activeGadget === 'disruptor' || activeGadget === 'unstable_core' || activeGadget === 'wormhole') {
-            // MAP VISUAL (coords.c, coords.r) -> INTERNAL (cB, rB)
-            let cB = coords.c;
-            let rB = coords.r;
-            const normAngle = ((boardAngle % 360) + 360) % 360;
+            const { r: rB, c: cB } = mapVisualToBoardCoords(coords.c, coords.r, boardAngle);
 
-            if (normAngle === 90) {
-                cB = coords.r;
-                rB = GRID_SIZE - 1 - coords.c;
-            } else if (normAngle === 180) {
-                cB = GRID_SIZE - 1 - coords.c;
-                rB = GRID_SIZE - 1 - coords.r;
-            } else if (normAngle === 270) {
-                cB = GRID_SIZE - 1 - coords.r;
-                rB = coords.c;
-            }
-
-            if (activeGadget === 'disruptor') useDisruptorOnTarget(rB, cB);
-            if (activeGadget === 'unstable_core') useUnstableCoreOnTarget(rB, cB);
-            if (activeGadget === 'wormhole') useWormholeOnTarget(rB, cB);
+            if (activeGadget === 'disruptor') triggerDisruptorOnTarget(rB, cB);
+            if (activeGadget === 'unstable_core') triggerUnstableCoreOnTarget(rB, cB);
+            if (activeGadget === 'wormhole') triggerWormholeOnTarget(rB, cB);
             return;
         }
 
@@ -128,7 +124,7 @@ const GameGrid = () => {
                             className={`w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[10px] transition-all duration-300 ${isButtonBlocked(i)
                                 ? 'border-t-slate-700/30'
                                 : 'border-t-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]'
-                                } ${hoveredCell.c === i && activeGadget !== 'disruptor' ? 'scale-125 translate-y-1' : 'scale-100'}`}
+                                } ${activePreviewCol === i && !isTargetingGadget ? 'scale-125 translate-y-1' : 'scale-100'}`}
                         />
                         {/* Glow pulse */}
                         {!isButtonBlocked(i) && (
@@ -237,7 +233,7 @@ const GameGrid = () => {
                     onClick={handleGridClick}
                 >
                     {/* Hover Highlights */}
-                    {activeGadget === 'disruptor' && hoveredCell.c !== null && hoveredCell.r !== null && (
+                    {isTargetingGadget && hoveredCell.c !== null && hoveredCell.r !== null && (
                         <div
                             className="absolute bg-red-500/30 rounded-lg pointer-events-none transition-all duration-75 border-2 border-red-500/60 shadow-[0_0_15px_rgba(239,68,68,0.5)]"
                             style={{
@@ -248,16 +244,31 @@ const GameGrid = () => {
                             }}
                         />
                     )}
-                    {activeGadget !== 'disruptor' && hoveredCell.c !== null && (
+                    {!isTargetingGadget && activePreviewCol !== null && (
                         <div
                             className={`absolute bg-gradient-to-b ${activeGadget === 'dark_matter' ? 'from-fuchsia-500/30 via-fuchsia-500/10' : 'from-cyan-400/20 via-cyan-400/5'} to-transparent pointer-events-none transition-all duration-150`}
                             style={{
-                                left: `${(hoveredCell.c / GRID_SIZE) * 100}%`,
+                                left: `${(activePreviewCol / GRID_SIZE) * 100}%`,
                                 top: 0,
                                 width: `${100 / GRID_SIZE}%`,
                                 height: '100%'
                             }}
                         />
+                    )}
+                    {landingPreview && (
+                        <div
+                            className="absolute p-1.5 pointer-events-none transition-all duration-100"
+                            style={{
+                                left: `${(landingPreview.c / GRID_SIZE) * 100}%`,
+                                top: `${(landingPreview.r / GRID_SIZE) * 100}%`,
+                                width: `${100 / GRID_SIZE}%`,
+                                height: `${100 / GRID_SIZE}%`
+                            }}
+                        >
+                            <div className={`w-full h-full rounded-xl md:rounded-2xl border-2 border-dashed flex items-center justify-center text-lg font-black opacity-45 ${activeGadget === 'dark_matter' ? 'border-fuchsia-400 bg-fuchsia-500/15 text-fuchsia-200' : 'border-cyan-300 bg-cyan-400/10 text-cyan-200'}`}>
+                                {activeAnomaly?.id === 'entropic' ? '?' : activeGadget === 'dark_matter' ? '0' : nextPiece}
+                            </div>
+                        </div>
                     )}
 
                     {/* Ripple effects */}

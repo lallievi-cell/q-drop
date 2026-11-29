@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { getRelicDescriptions } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
+import RelicIcon from './RelicIcon';
 
 const RareDraft = () => {
     const { pendingRareDraft } = useGame();
@@ -83,12 +84,14 @@ const RareDraft = () => {
                             {/* Rare badge */}
                             <div className="absolute top-2 right-2">
                                 <span className="text-[8px] font-black uppercase tracking-widest text-fuchsia-400 bg-fuchsia-950/50 px-1.5 py-0.5 rounded-full border border-fuchsia-500/30">
-                                    Rara
+                                    {t('draft.rare_badge', 'Rara')}
                                 </span>
                             </div>
 
                             {/* Icon */}
-                            <div className="text-4xl mb-3 mt-1">{relic.icon}</div>
+                            <div className="w-14 h-14 mx-auto mb-3 mt-1 rounded-xl bg-slate-900/70 border border-white/10 flex items-center justify-center">
+                                <RelicIcon id={relic.id} />
+                            </div>
 
                             {/* Name */}
                             <h3 className="text-sm font-black text-white mb-1.5 leading-tight">{t(`relic.${relic.id}.name`, relic.name)}</h3>

@@ -12,9 +12,14 @@ import { GADGETS_DB, RARE_RELICS_DB, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, 
 
 const GameShop = () => {
     const {
-        phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly, sfx, metaUpgrades, setIsAlmanacOpen, rerollCost
+        phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly, metaUpgrades, setIsAlmanacOpen, rerollCost
     } = useGame();
     const { t } = useTranslation();
+
+    const ownedTags = React.useMemo(
+        () => new Set(activeRelics.flatMap((r) => r.tags || [])),
+        [activeRelics]
+    );
 
     const isNextAnomaly = !!pendingAnomaly;
     const anomalyPreview = pendingAnomaly;
@@ -217,6 +222,7 @@ const GameShop = () => {
                                     }
                                 };
                                 const ts = getTierStyle(relic.tier);
+                                const hasSynergy = !relic.isUpgrade && (relic.tags || []).some((tag) => ownedTags.has(tag));
                                 return (
                                     <motion.div 
                                         key={`${relic.id}-${rerollKey}`} 
@@ -257,7 +263,14 @@ const GameShop = () => {
                                             <div>
                                                 <div className="flex items-center justify-between mb-1.5 flex-wrap gap-y-1">
                                                     <h4 className="font-extrabold text-slate-100 text-[14px] leading-tight drop-shadow-md pr-1">{t(`relic.${relic.id}.name`, relic.name)}</h4>
-                                                    <span className={`text-[9px] font-black tracking-[0.15em] uppercase px-1.5 py-0.5 rounded-md border ${ts.badge}`}>{ts.label}</span>
+                                                    <div className="flex items-center gap-1">
+                                                        {hasSynergy && (
+                                                            <span className="text-[8px] font-black tracking-wider uppercase px-1.5 py-0.5 rounded-md border bg-cyan-500/15 text-cyan-300 border-cyan-400/30">
+                                                                {t('shop.synergy', 'Sinergia')}
+                                                            </span>
+                                                        )}
+                                                        <span className={`text-[9px] font-black tracking-[0.15em] uppercase px-1.5 py-0.5 rounded-md border ${ts.badge}`}>{ts.label}</span>
+                                                    </div>
                                                 </div>
                                                 <p className="text-[10px] text-slate-300/80 leading-relaxed line-clamp-2 pr-1 font-medium font-serif italic drop-shadow-sm">
                                                     "{t(`relic.${relic.id}.desc${relic.nextLevel > 1 ? 'L'+relic.nextLevel : ''}`, relic.nextLevel === 2 ? relic.descL2 : (relic.nextLevel === 3 ? relic.descL3 : relic.desc))}"
@@ -296,9 +309,9 @@ const GameShop = () => {
                             </motion.span>
                             <div>
                                 <h3 className="text-[10px] font-black text-red-400 uppercase tracking-wider">
-                                    ⚠️ {t('shop.next_anomaly')}: {anomalyPreview.name}
+                                    ⚠️ {t('shop.next_anomaly')}: {t(`anomaly.${anomalyPreview.id}.name`, anomalyPreview.name)}
                                 </h3>
-                                <p className="text-[8px] text-red-300/70 mt-0.5 leading-tight">{anomalyPreview.desc}</p>
+                                <p className="text-[8px] text-red-300/70 mt-0.5 leading-tight">{t(`anomaly.${anomalyPreview.id}.desc`, anomalyPreview.desc)}</p>
                             </div>
                         </div>
                     </motion.div>
@@ -311,7 +324,7 @@ const GameShop = () => {
                         background: isNextAnomaly ? 'linear-gradient(180deg, #dc2626, #991b1b)' : 'linear-gradient(180deg, #3b82f6, #4338ca)',
                         boxShadow: isNextAnomaly ? '0 8px 30px rgba(220,38,38,0.3), inset 0 1px 0 rgba(255,255,255,0.2)' : '0 8px 30px rgba(59,130,246,0.3), inset 0 1px 0 rgba(255,255,255,0.2)'
                     }}>
-                    {isNextAnomaly ? `${t('shop.face_anomaly')} ${anomalyPreview?.name || 'Anomalia'} ➔` : `${t('shop.start_phase')} ${phase + 1} ➔`}
+                    {isNextAnomaly ? `${t('shop.face_anomaly')} ${t(`anomaly.${anomalyPreview?.id}.name`, anomalyPreview?.name || 'Anomalia')} ➔` : `${t('shop.start_phase')} ${phase + 1} ➔`}
                 </motion.button>
             </div>
 
@@ -335,9 +348,11 @@ const GameShop = () => {
                             className="bg-slate-900 border border-red-500/30 p-5 rounded-2xl shadow-2xl flex flex-col items-center max-w-[260px] w-full"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <span className="text-4xl mb-3 shadow-sm">{selectedRelicToSell.icon}</span>
+                            <div className="w-12 h-12 mb-3 rounded-xl bg-slate-800/80 border border-white/10 flex items-center justify-center">
+                                <RelicIcon id={selectedRelicToSell.id} />
+                            </div>
                             <span className="text-sm text-slate-300 mb-2 text-center">
-                                {t('shop.sell_confirm', { name: selectedRelicToSell.name, gold: Math.floor(selectedRelicToSell.cost / 2) })}
+                                {t('shop.sell_confirm', { name: t(`relic.${selectedRelicToSell.id}.name`, selectedRelicToSell.name), gold: Math.floor(selectedRelicToSell.cost / 2) })}
                             </span>
                             <div className="flex flex-col gap-2 mb-4 w-full">
                                 {getRelicDescriptions(selectedRelicToSell).map((lvl) => (
@@ -346,7 +361,7 @@ const GameShop = () => {
                                             LV.{lvl.level}:
                                         </span>
                                         <span className={lvl.level === selectedRelicToSell.level ? 'text-slate-300' : 'text-slate-500'}>
-                                            {lvl.text}
+                                            {t(`relic.${selectedRelicToSell.id}.desc${lvl.level === 1 ? '' : `L${lvl.level}`}`, lvl.text)}
                                         </span>
                                     </div>
                                 ))}

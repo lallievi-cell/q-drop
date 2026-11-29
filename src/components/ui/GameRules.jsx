@@ -2,11 +2,9 @@ import React from 'react';
 import { ChevronLeft, Target, ArrowDown, Zap, Play, Box, Coins, Skull } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BLOCK_GLOW, HAZARDS_DB } from '../../utils/constants';
-import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const GameRules = ({ onBack, onStart, isPlaying }) => {
-    const { setIsTutorialActive, setGameState } = useGame();
     const { t } = useTranslation();
 
     const sections = [

@@ -57,7 +57,6 @@ const RelicIcon = ({ id, className = "" }) => {
         // Gadgets (Active/Consumer)
         disruptor: <Zap className="drop-shadow-[0_0_15px_rgba(244,63,94,1)] text-rose-300" />,
         dark_matter: <Sparkles className="drop-shadow-[0_0_15px_rgba(192,38,211,1)] text-fuchsia-200 animate-pulse" />,
-        time_reversal: <Hourglass className="drop-shadow-[0_0_15px_rgba(45,212,191,1)] text-teal-100" />,
 
 
         // Rare Active Artefacts

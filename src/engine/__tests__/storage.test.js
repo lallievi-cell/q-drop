@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+    DEFAULT_META,
+    DEFAULT_STATS,
+    loadMetaSave,
+    saveMetaSave,
+    loadActiveRun,
+    saveActiveRun,
+    clearActiveRun,
+    exportProfileBackup,
+    parseProfileBackup,
+} from '../../utils/storage';
+
+function createMemoryStorage() {
+    const store = new Map();
+    return {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+        clear: () => store.clear(),
+    };
+}
+
+describe('storage persistence and backups', () => {
+    beforeEach(() => {
+        globalThis.localStorage = createMemoryStorage();
+    });
+
+    it('loads defaults when empty and persists meta progress', () => {
+        expect(loadMetaSave()).toEqual(DEFAULT_META);
+        saveMetaSave({ ...DEFAULT_META, quantumFragments: 250, unlockedRelics: ['recycler'] });
+        expect(loadMetaSave().quantumFragments).toBe(250);
+        expect(loadMetaSave().unlockedRelics).toEqual(['recycler']);
+    });
+
+    it('saves, loads, and clears active runs while ignoring non-active states', () => {
+        saveActiveRun({ gameState: 'playing', phase: 4, score: 3500 });
+        const loaded = loadActiveRun();
+        expect(loaded.phase).toBe(4);
+        expect(loaded.score).toBe(3500);
+
+        saveActiveRun({ gameState: 'gameover', phase: 4, score: 3500 });
+        expect(loadActiveRun()).toBeNull();
+
+        saveActiveRun({ gameState: 'shop', phase: 5, score: 11000 });
+        expect(loadActiveRun().gameState).toBe('shop');
+        clearActiveRun();
+        expect(loadActiveRun()).toBeNull();
+    });
+
+    it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
+        saveMetaSave({ ...DEFAULT_META, quantumFragments: 777 });
+        const raw = exportProfileBackup();
+        const parsed = parseProfileBackup(raw);
+        expect(parsed.meta.quantumFragments).toBe(777);
+        expect(parsed.stats).toEqual(DEFAULT_STATS);
+
+        expect(() => parseProfileBackup('{"invalid":true}')).toThrow();
+    });
+});

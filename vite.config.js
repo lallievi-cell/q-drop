@@ -16,6 +16,17 @@ const base = resolveBasePath()
 
 export default defineConfig({
   base,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom'],
+          motion: ['framer-motion'],
+          particles: ['@tsparticles/react', '@tsparticles/slim'],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -25,11 +36,11 @@ export default defineConfig({
         enabled: true, // This is what allows testing offline in "npm run dev"
         type: 'module'
       },
-      includeAssets: ['icon-192x192.png', 'icon-512x512.png'],
       manifest: {
         name: 'Q-DROP: Quantum Gravity',
         short_name: 'Q-DROP',
         description: 'Un puzzle game premium dove la gravità cambia. Combina blocchi, scatena combo e sfida la rotazione quantistica!',
+        lang: 'it',
         theme_color: '#020617',
         background_color: '#020617',
         display: 'standalone',
@@ -58,6 +69,20 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
+          {
+            urlPattern: /\.(?:mp3|ogg|wav)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'audio-assets-cache',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 365
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

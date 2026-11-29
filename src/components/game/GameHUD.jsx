@@ -4,23 +4,27 @@ import { useGame } from '../../context/GameContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COLORS, BLOCK_GLOW, formatCompactNumber, getRelicDescriptions, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../../utils/constants';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { Volume2, VolumeX, BookOpen, Library, Settings } from 'lucide-react';
+import { BookOpen, Library, Settings, BarChart2 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import CountUp from 'react-countup';
 import RelicIcon from '../ui/RelicIcon';
 import StatsModal from '../ui/StatsModal';
 import SettingsModal from '../ui/SettingsModal';
-import { BarChart2 } from 'lucide-react';
 
-const GameHUD = () => {
+const GameHUD = ({ onOpenRules }) => {
     const {
-        phase, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow, movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier, sfx, setGameState, twinDropCounter, gadgets, gadgetCooldowns, setWormholeAvailable, launchStreak, metaUpgrades, setIsAlmanacOpen,
-        nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, setIsChoosingRotation, hasExchangedThisTurn, isNextPiecePromoted,
+        phase, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow, movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier, setGameState, twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
+        nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
         isStatsModalOpen, setIsStatsModalOpen,
-        totalWallsDestroyed, blocks, gold
+        totalWallsDestroyed, blocks, gold, stasisMovesLeft
     } = useGame();
-    const { exchangeReservedPiece, useActiveArtifact, ALL_GADGETS, setManualGravity } = useGameEngine();
+    const { exchangeReservedPiece, triggerActiveArtifact, ALL_GADGETS, setManualGravity } = useGameEngine();
     const { t } = useTranslation();
+
+    const currentMultipliers = React.useMemo(
+        () => calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length),
+        [activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length]
+    );
 
     const timeWarpRelic = activeRelics.find(r => r.id === 'time_warp');
     const timeWarpLvl = timeWarpRelic ? (timeWarpRelic.level || 1) : 0;
@@ -40,10 +44,6 @@ const GameHUD = () => {
 
     const giroscopioRelic = activeRelics.find(r => r.id === 'giroscopio');
     const giroLvl = giroscopioRelic?.level || 0;
-
-    const prevScoreRef = React.useRef(0);
-    const prevScore = prevScoreRef.current;
-    React.useEffect(() => { prevScoreRef.current = score; }, [score]);
 
     const [showSettings, setShowSettings] = React.useState(false);
 
@@ -84,12 +84,18 @@ const GameHUD = () => {
                                 <span className="text-[9px] font-black text-amber-400">x{phaseScoreMultiplier}</span>
                             </div>
                         )}
-                        {calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length).total > 1 && (
+                        {currentMultipliers.total > 1 && (
                             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-400/10 border border-cyan-400/30 rounded-full">
                                 <span className="text-[9px]">⚡</span>
                                 <span className="text-[9px] font-black text-cyan-400">
-                                    x{calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length).total.toFixed(2)}
+                                    x{currentMultipliers.total.toFixed(2)}
                                 </span>
+                            </div>
+                        )}
+                        {stasisMovesLeft > 0 && (
+                            <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/15 border border-amber-400/40 rounded-full">
+                                <span className="text-[9px]">⏳</span>
+                                <span className="text-[9px] font-black text-amber-300">{stasisMovesLeft}</span>
                             </div>
                         )}
                     </div>
@@ -102,7 +108,7 @@ const GameHUD = () => {
                             className="text-2xl font-black text-white leading-none tracking-tight score-indicator"
                             style={{ textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}
                         >
-                            <CountUp start={prevScore} end={score} duration={0.4} separator="," formattingFn={formatCompactNumber} />
+                            <CountUp end={score} preserveValue duration={0.4} separator="," formattingFn={formatCompactNumber} />
                         </motion.span>
                         <span className="text-[10px] font-bold text-slate-500 target-score-indicator">/ {formatCompactNumber(targetScore)}</span>
                     </div>
@@ -111,7 +117,7 @@ const GameHUD = () => {
                 {/* Right: Moves & Icons */}
                 <div className="flex flex-col items-end gap-1">
                     <div className="flex items-center gap-0.5">
-                        <button onClick={() => setGameState('rules')} className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 active:scale-90 transition-all"><BookOpen size={13} /></button>
+                        <button onClick={() => (onOpenRules ? onOpenRules() : setGameState('rules'))} className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 active:scale-90 transition-all"><BookOpen size={13} /></button>
                         <button onClick={() => setShowSettings(true)} className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 active:scale-90 transition-all">
                             <Settings size={13} />
                         </button>
@@ -207,7 +213,7 @@ const GameHUD = () => {
                                 className="ml-0.5 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-red-950/40 border border-red-500/30 active:bg-red-950/60 transition-all flex-shrink-0"
                             >
                                 <span className="text-xs">{activeAnomaly.icon}</span>
-                                <span className="text-[7px] font-black text-red-400 uppercase tracking-tighter whitespace-nowrap">{activeAnomaly.name}</span>
+                                <span className="text-[7px] font-black text-red-400 uppercase tracking-tighter whitespace-nowrap">{t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}</span>
                             </button>
                         )}
                     </div>
@@ -228,7 +234,7 @@ const GameHUD = () => {
                                     key={`${gId}-${idx}`}
                                     whileHover={{ scale: isOnCooldown ? 1 : 1.05 }}
                                     whileTap={{ scale: isOnCooldown ? 1 : 0.9 }}
-                                    onClick={() => !isOnCooldown && useActiveArtifact(gId)}
+                                    onClick={() => !isOnCooldown && triggerActiveArtifact(gId)}
                                     className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all flex-shrink-0 ${isOnCooldown
                                         ? 'bg-slate-800/40 grayscale opacity-50 cursor-not-allowed border-slate-700'
                                         : isTargeting
@@ -243,7 +249,7 @@ const GameHUD = () => {
                                     {isOnCooldown && (
                                         <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl z-20">
                                             <span className="text-[9px] font-black text-white px-1 py-0.5 bg-black/60 rounded-md">
-                                                {gadgetCooldowns[gId] > 100 ? 'FASE' : gadgetCooldowns[gId]}
+                                                {gadgetCooldowns[gId] > 100 ? t('ui.phase_lock', 'FASE') : gadgetCooldowns[gId]}
                                             </span>
                                         </div>
                                     )}
@@ -302,7 +308,9 @@ const GameHUD = () => {
                                 </div>
                                 <h3 className={`text-sm font-black uppercase tracking-wider mb-1 ${tooltip.type === 'anomaly' ? 'text-red-400' : 'text-amber-400'
                                     }`}>
-                                    {tooltip.data.name}
+                                    {tooltip.type === 'relic'
+                                        ? t(`relic.${tooltip.data.id}.name`, tooltip.data.name)
+                                        : t(`anomaly.${tooltip.data.id}.name`, tooltip.data.name)}
                                 </h3>
                                 {tooltip.type === 'relic' ? (
                                     <div className="flex flex-col gap-2 mt-1">
@@ -312,25 +320,25 @@ const GameHUD = () => {
                                                     LV.{lvl.level}:
                                                 </span>
                                                 <span className={lvl.level === tooltip.data.level ? 'text-slate-200' : 'text-slate-500'}>
-                                                    {lvl.text}
+                                                    {t(`relic.${tooltip.data.id}.desc${lvl.level === 1 ? '' : `L${lvl.level}`}`, lvl.text)}
                                                 </span>
                                             </div>
                                         ))}
                                     </div>
                                 ) : (
                                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                                        {tooltip.data.desc}
+                                        {t(`anomaly.${tooltip.data.id}.desc`, tooltip.data.desc)}
                                     </p>
                                 )}
                                 {tooltip.data.rarity === 'rare' && (
-                                    <span className="text-[9px] font-bold text-fuchsia-400 uppercase tracking-widest mt-1 block">✨ Reliquia Leggendaria</span>
+                                    <span className="text-[9px] font-bold text-fuchsia-400 uppercase tracking-widest mt-1 block">✨ {t('hud.legendary_relic', 'Reliquia Leggendaria')}</span>
                                 )}
                                 {tooltip.data.tier && (
                                     <span className={`text-[9px] font-bold uppercase tracking-widest mt-1.5 block ${tooltip.data.tier === 1 ? 'text-emerald-400' : tooltip.data.tier === 2 ? 'text-blue-400' : 'text-fuchsia-400'}`}>
-                                        {tooltip.data.tier === 1 ? '🟢 T1 Comune' : tooltip.data.tier === 2 ? '🔵 T2 Avanzata' : '🟣 T3 Epica'}
+                                        {tooltip.data.tier === 1 ? t('hud.tier1', '🟢 T1 Comune') : tooltip.data.tier === 2 ? t('hud.tier2', '🔵 T2 Avanzata') : t('hud.tier3', '🟣 T3 Epica')}
                                     </span>
                                 )}
-                                <p className="text-[8px] text-slate-600 mt-2">Tocca per chiudere</p>
+                                <p className="text-[8px] text-slate-600 mt-2">{t('hud.tap_to_close', 'Tocca per chiudere')}</p>
                             </motion.div>
                         </motion.div>
                     )}
@@ -441,7 +449,7 @@ const GameHUD = () => {
                         <div className="flex items-center gap-1.5 mt-1.5 pt-1 border-t border-white/5 w-full justify-center">
                             {/* Prediction Indicator */}
                             <div className="flex flex-col items-center">
-                                <span className="text-[5px] text-slate-500 font-bold uppercase mb-0.5">Proxy</span>
+                                <span className="text-[5px] text-slate-500 font-bold uppercase mb-0.5">{t('hud.next_dir', 'Pross.')}</span>
                                 <div className="text-xs text-amber-500 font-bold drop-shadow-glow">
                                     {nextRotationDelta === 90 ? 'CW ↻' : nextRotationDelta === -90 ? 'CCW ↺' : nextRotationDelta === 180 ? 'INV ↕' : '???'}
                                 </div>
@@ -480,8 +488,8 @@ const GameHUD = () => {
                                 className="bg-slate-900 border border-indigo-500/50 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-6"
                             >
                                 <div className="text-center">
-                                    <h2 className="text-indigo-400 font-black uppercase tracking-widest text-sm mb-1">🎡 GIROSCOPIO</h2>
-                                    <p className="text-white font-bold text-lg">SCEGLI LA GRAVITÀ</p>
+                                    <h2 className="text-indigo-400 font-black uppercase tracking-widest text-sm mb-1">🎡 {t('relic.giroscopio.name', 'GIROSCOPIO')}</h2>
+                                    <p className="text-white font-bold text-lg">{t('hud.choose_gravity', 'SCEGLI LA GRAVITÀ')}</p>
                                 </div>
 
                                 <div className="grid grid-cols-3 grid-rows-3 gap-2">

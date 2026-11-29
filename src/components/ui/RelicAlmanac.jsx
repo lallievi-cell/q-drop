@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { RELICS_DB } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
+import RelicIcon from './RelicIcon';
 
 const RelicAlmanac = ({ isOpen, onClose }) => {
     const { runRelicPool, discoveredRelics, unlockedRelics } = useGame();
@@ -77,9 +78,9 @@ const RelicAlmanac = ({ isOpen, onClose }) => {
                                                         }`}
                                                 >
                                                     <div className="flex gap-4 items-start">
-                                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-inner ${showDetails ? `bg-gradient-to-br ${relic.color || 'from-slate-600 to-slate-700'}` : isLocked ? 'bg-slate-900 border border-slate-700 opacity-50' : 'bg-slate-800 text-slate-600'
+                                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-inner flex-shrink-0 ${showDetails ? `bg-gradient-to-br ${relic.color || 'from-slate-600 to-slate-700'}` : isLocked ? 'bg-slate-900 border border-slate-700 opacity-50' : 'bg-slate-800 text-slate-600'
                                                             }`}>
-                                                            {showDetails ? relic.icon : isLocked ? '🔒' : '?'}
+                                                            {showDetails ? <RelicIcon id={relic.id} /> : isLocked ? '🔒' : '?'}
                                                         </div>
                                                         <div className="flex-1 min-w-0">
                                                             <h4 className={`font-bold truncate ${showDetails ? 'text-white' : 'text-slate-500 italic'}`}>

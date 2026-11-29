@@ -1,31 +1,35 @@
 import React from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Zap, Atom, Undo2, Plus } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Zap, Atom } from 'lucide-react';
+import { useTranslation } from '../../hooks/useTranslation';
 
 const GadgetDock = () => {
     const { gadgets, activeGadget, gameState } = useGame();
-    const { useDarkMatter, activateDisruptor, useTimeReversal } = useGameEngine();
+    const { armDarkMatter, activateDisruptor } = useGameEngine();
+    const { t } = useTranslation();
 
     if (gameState !== 'playing') return null;
 
     const GADGET_DEFS = {
         'disruptor': {
-            name: 'Laser',
+            name: t('gadget.disruptor.name', 'Laser'),
             Icon: Zap,
+            shortcut: 'Q',
             gradient: 'from-orange-500/80 to-red-600/80',
             glow: '#f97316',
             activeGradient: 'from-orange-400 to-red-500',
             action: activateDisruptor
         },
         'dark_matter': {
-            name: 'Joker',
+            name: t('gadget.dark_matter.name', 'Joker'),
             Icon: Atom,
+            shortcut: 'E',
             gradient: 'from-fuchsia-500/80 to-purple-600/80',
             glow: '#d946ef',
             activeGradient: 'from-fuchsia-400 to-purple-500',
-            action: useDarkMatter
+            action: armDarkMatter
         }
     };
 
