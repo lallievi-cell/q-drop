@@ -4,7 +4,7 @@ import { useGame } from '../../context/GameContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COLORS, BLOCK_GLOW, formatCompactNumber, getRelicDescriptions, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../../utils/constants';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { BookOpen, Library, Settings, BarChart2 } from 'lucide-react';
+import { BookOpen, Library, Settings, BarChart2, Flame, Sparkles, Zap, Hourglass } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import CountUp from 'react-countup';
 import RelicIcon from '../ui/RelicIcon';
@@ -16,7 +16,7 @@ const GameHUD = ({ onOpenRules }) => {
         phase, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow, movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier, setGameState, twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
         isStatsModalOpen, setIsStatsModalOpen,
-        totalWallsDestroyed, blocks, gold, stasisMovesLeft
+        totalWallsDestroyed, blocks, gold, stasisMovesLeft, overdriveMovesLeft
     } = useGame();
     const { exchangeReservedPiece, triggerActiveArtifact, ALL_GADGETS, setManualGravity } = useGameEngine();
     const { t } = useTranslation();
@@ -68,11 +68,11 @@ const GameHUD = ({ onOpenRules }) => {
             <div className="flex justify-between items-end w-full px-1">
                 {/* Score & Phase */}
                 <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-1.5 multipliers-indicator">
+                    <div className="flex items-center gap-1.5 flex-wrap multipliers-indicator">
                         <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[8px] font-black text-cyan-400 uppercase tracking-tighter border border-cyan-500/20 phase-indicator">{t('ui.phase', 'Fase')} {phase}</span>
                         {launchStreak > 0 && (
                             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-orange-500/10 border border-orange-500/30 rounded-full">
-                                <span className="text-[9px] animate-pulse">🔥</span>
+                                <Flame size={10} className="text-orange-400 animate-pulse" />
                                 <span className="text-[9px] font-black text-orange-400">
                                     {calculateStreakMultiplier(launchStreak, activeRelics).toFixed(2)}x
                                 </span>
@@ -80,13 +80,13 @@ const GameHUD = ({ onOpenRules }) => {
                         )}
                         {phaseScoreMultiplier > 1 && (
                             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-400/10 border border-amber-400/30 rounded-full">
-                                <span className="text-[9px] animate-pulse">🔯</span>
+                                <Sparkles size={10} className="text-amber-400 animate-pulse" />
                                 <span className="text-[9px] font-black text-amber-400">x{phaseScoreMultiplier}</span>
                             </div>
                         )}
                         {currentMultipliers.total > 1 && (
                             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-400/10 border border-cyan-400/30 rounded-full">
-                                <span className="text-[9px]">⚡</span>
+                                <Zap size={10} className="text-cyan-400" />
                                 <span className="text-[9px] font-black text-cyan-400">
                                     x{currentMultipliers.total.toFixed(2)}
                                 </span>
@@ -94,8 +94,14 @@ const GameHUD = ({ onOpenRules }) => {
                         )}
                         {stasisMovesLeft > 0 && (
                             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/15 border border-amber-400/40 rounded-full">
-                                <span className="text-[9px]">⏳</span>
+                                <Hourglass size={10} className="text-amber-300" />
                                 <span className="text-[9px] font-black text-amber-300">{stasisMovesLeft}</span>
+                            </div>
+                        )}
+                        {overdriveMovesLeft > 0 && (
+                            <div className="flex items-center gap-1 px-1.5 py-0.5 bg-yellow-400/15 border border-yellow-300/40 rounded-full">
+                                <Zap size={10} className="text-yellow-300 animate-pulse" />
+                                <span className="text-[9px] font-black text-yellow-300">OD {overdriveMovesLeft}</span>
                             </div>
                         )}
                     </div>

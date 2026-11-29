@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { RELICS_DB } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
+import { Library, Lock, HelpCircle, X } from 'lucide-react';
 import RelicIcon from './RelicIcon';
 
 const RelicAlmanac = ({ isOpen, onClose }) => {
@@ -36,8 +37,8 @@ const RelicAlmanac = ({ isOpen, onClose }) => {
                     {/* Header */}
                     <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-900/50">
                         <div>
-                            <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                                <span className="text-3xl">📚</span> {t('almanac.title', 'Almanacco delle Reliquie')}
+                            <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
+                                <Library size={26} className="text-emerald-400" /> {t('almanac.title', 'Almanacco delle Reliquie')}
                             </h2>
                             <p className="text-slate-400 text-sm mt-1">
                                 {t('almanac.desc', 'Scopri e studia le reliquie del Multiverso. Quelle illuminate sono disponibili in questa run.')}
@@ -47,7 +48,7 @@ const RelicAlmanac = ({ isOpen, onClose }) => {
                             onClick={onClose}
                             className="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center hover:bg-slate-700 transition-colors"
                         >
-                            ✕
+                            <X size={18} />
                         </button>
                     </div>
 
@@ -80,7 +81,7 @@ const RelicAlmanac = ({ isOpen, onClose }) => {
                                                     <div className="flex gap-4 items-start">
                                                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-inner flex-shrink-0 ${showDetails ? `bg-gradient-to-br ${relic.color || 'from-slate-600 to-slate-700'}` : isLocked ? 'bg-slate-900 border border-slate-700 opacity-50' : 'bg-slate-800 text-slate-600'
                                                             }`}>
-                                                            {showDetails ? <RelicIcon id={relic.id} /> : isLocked ? '🔒' : '?'}
+                                                            {showDetails ? <RelicIcon id={relic.id} /> : isLocked ? <Lock size={18} className="text-slate-400" /> : <HelpCircle size={20} className="text-slate-500" />}
                                                         </div>
                                                         <div className="flex-1 min-w-0">
                                                             <h4 className={`font-bold truncate ${showDetails ? 'text-white' : 'text-slate-500 italic'}`}>

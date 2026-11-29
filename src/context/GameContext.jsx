@@ -103,6 +103,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [isChoosingRotation, setIsChoosingRotation] = useState(false);
     const [nextRotationDelta, setNextRotationDelta] = useState(null);
     const [stasisMovesLeft, setStasisMovesLeft] = useState(0);
+    const [overdriveMovesLeft, setOverdriveMovesLeft] = useState(0);
     const [totalWallsDestroyed, setTotalWallsDestroyed] = useState(0);
     const [reservedPieceGlow, setReservedPieceGlow] = useState(false);
 
@@ -221,6 +222,7 @@ export const GameProvider = ({ children, sfx }) => {
                 nextRotationDelta,
                 forcedRotation,
                 stasisMovesLeft,
+                overdriveMovesLeft,
                 totalWallsDestroyed,
                 rerollCost,
                 lastEarnedGold,
@@ -239,7 +241,7 @@ export const GameProvider = ({ children, sfx }) => {
         activeRelics, shopOffer, runRelicPool, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
-        nextRotationDelta, forcedRotation, stasisMovesLeft, totalWallsDestroyed, rerollCost,
+        nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
         lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun,
     ]);
 
@@ -285,6 +287,7 @@ export const GameProvider = ({ children, sfx }) => {
         setForcedRotation(snapshot.forcedRotation ?? null);
         setIsChoosingRotation(false);
         setStasisMovesLeft(snapshot.stasisMovesLeft || 0);
+        setOverdriveMovesLeft(snapshot.overdriveMovesLeft || 0);
         setTotalWallsDestroyed(snapshot.totalWallsDestroyed || 0);
         setRerollCost(snapshot.rerollCost || 10);
         setLastEarnedGold(snapshot.lastEarnedGold || 0);
@@ -389,6 +392,7 @@ export const GameProvider = ({ children, sfx }) => {
         isChoosingRotation, setIsChoosingRotation,
         nextRotationDelta, setNextRotationDelta,
         stasisMovesLeft, setStasisMovesLeft,
+        overdriveMovesLeft, setOverdriveMovesLeft,
         totalWallsDestroyed, setTotalWallsDestroyed,
         hasSeenTutorial, setHasSeenTutorial,
         isTutorialActive, setIsTutorialActive,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash, Gem, ShoppingBag, Flame, Layers, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB, RELICS_DB, CONSTELLATIONS_DB } from '../../utils/constants';
@@ -82,8 +82,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
                 animate={{ opacity: 1, y: 0 }}
                 className="w-full flex justify-between z-20 flex-none"
             >
-                <div className="flex items-center bg-slate-900/80 backdrop-blur-md rounded-full px-4 py-2 border border-slate-700/50 shadow-[0_0_20px_rgba(34,211,238,0.15)]">
-                    <span className="text-xl mr-2 drop-shadow-md">💠</span>
+                <div className="flex items-center bg-slate-900/80 backdrop-blur-md rounded-full px-4 py-2 border border-slate-700/50 shadow-[0_0_20px_rgba(34,211,238,0.15)] gap-2">
+                    <Gem size={18} className="text-cyan-400 fill-cyan-400/20 drop-shadow-md" />
                     <span className="text-cyan-400 font-black text-lg tracking-wider">{quantumFragments}</span>
                 </div>
                 <button 
@@ -161,9 +161,9 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             ) : isUnlocked ? (
                                 t('main.core_equip', 'Equipaggia')
                             ) : quantumFragments >= currentCore.unlockCost ? (
-                                <><Lock size={14} className="mr-1.5" /> {t('main.core_unlock', 'Sblocca')} ({currentCore.unlockCost} 💠)</>
+                                <><Lock size={14} className="mr-1.5" /> {t('main.core_unlock', 'Sblocca')} ({currentCore.unlockCost} <Gem size={12} className="inline ml-1 text-cyan-300" />)</>
                             ) : (
-                                <><Lock size={14} className="mr-1.5" /> {currentCore.unlockCost} 💠 {t('main.core_insuff', '(Insuff.)')}</>
+                                <><Lock size={14} className="mr-1.5" /> {currentCore.unlockCost} <Gem size={12} className="inline mx-1 text-cyan-300" /> {t('main.core_insuff', '(Insuff.)')}</>
                             )}
                         </button>
                     </div>
@@ -305,7 +305,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 onClick={() => setShowMetaShop(true)}
                                 className="flex-1 py-1.5 rounded-xl hud-glass hover:bg-white/8 text-fuchsia-400 font-black text-[8px] transition-all flex flex-col items-center justify-center uppercase tracking-wider border border-fuchsia-500/20"
                             >
-                                <span>🛒 {t('main.shop')}</span>
+                                <ShoppingBag className="mb-0.5" size={12} /> {t('main.shop')}
                             </motion.button>
                         </div>
 
@@ -355,8 +355,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             </div>
 
                             {/* Current Balance */}
-                            <div className="flex items-center justify-center bg-slate-950 rounded-2xl py-3 mb-6 border border-slate-800">
-                                <span className="text-xl mr-2">💠</span>
+                            <div className="flex items-center justify-center bg-slate-950 rounded-2xl py-3 mb-6 border border-slate-800 gap-2">
+                                <Gem size={20} className="text-cyan-400 fill-cyan-400/20" />
                                 <span className="text-cyan-400 font-black text-2xl">{quantumFragments}</span>
                             </div>
 
@@ -377,11 +377,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                 setMetaUpgrades(prev => ({ ...prev, shopSlots: 4 }));
                                             }
                                         }}
-                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center shadow-md ${metaUpgrades.shopSlots >= 4 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-md ${metaUpgrades.shopSlots >= 4 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
                                             quantumFragments >= 350 ? 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white' : 'bg-slate-700 text-slate-500'
                                             }`}
                                     >
-                                        {metaUpgrades.shopSlots >= 4 ? <CheckCircle2 size={16} /> : <>350💠</>}
+                                        {metaUpgrades.shopSlots >= 4 ? <CheckCircle2 size={16} /> : <>350 <Gem size={12} className="text-cyan-200" /></>}
                                     </button>
                                 </div>
 
@@ -399,11 +399,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                 setMetaUpgrades(prev => ({ ...prev, relicSlots: 5 }));
                                             }
                                         }}
-                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center shadow-md ${metaUpgrades.relicSlots >= 5 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-md ${metaUpgrades.relicSlots >= 5 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
                                             quantumFragments >= 500 ? 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white' : 'bg-slate-700 text-slate-500'
                                             }`}
                                     >
-                                        {metaUpgrades.relicSlots >= 5 ? <CheckCircle2 size={16} /> : <>500💠</>}
+                                        {metaUpgrades.relicSlots >= 5 ? <CheckCircle2 size={16} /> : <>500 <Gem size={12} className="text-cyan-200" /></>}
                                     </button>
                                 </div>
 
@@ -421,11 +421,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                 setMetaUpgrades(prev => ({ ...prev, relicSlots: 6 }));
                                             }
                                         }}
-                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center shadow-md ${metaUpgrades.relicSlots >= 6 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                        className={`px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-md ${metaUpgrades.relicSlots >= 6 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
                                             (quantumFragments >= 1000 && metaUpgrades.relicSlots === 5) ? 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white' : 'bg-slate-700 text-slate-500'
                                             }`}
                                     >
-                                        {metaUpgrades.relicSlots >= 6 ? <CheckCircle2 size={16} /> : <>1000💠</>}
+                                        {metaUpgrades.relicSlots >= 6 ? <CheckCircle2 size={16} /> : <>1000 <Gem size={12} className="text-cyan-200" /></>}
                                     </button>
                                 </div>
 
@@ -512,7 +512,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                                                         : 'bg-slate-900 text-slate-600 border-slate-800 shadow-none'
                                                                 }`}
                                                             >
-                                                                {isUnlocked ? <CheckCircle2 size={16} /> : !prevUnlocked ? <Lock size={14} /> : <span className="drop-shadow-sm">{node.cost} 💠</span>}
+                                                                {isUnlocked ? <CheckCircle2 size={16} /> : !prevUnlocked ? <Lock size={14} /> : <span className="drop-shadow-sm flex items-center gap-1">{node.cost} <Gem size={11} className="text-cyan-200" /></span>}
                                                             </button>
                                                         </div>
                                                     );
@@ -579,23 +579,23 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                         <span className="text-xs font-bold text-slate-200">{persistentStats.totalPoints.toLocaleString()}</span>
                                     </div>
                                     <div className="flex justify-between items-center border-t border-slate-800/50 pt-2">
-                                        <span className="text-[11px] text-slate-400 flex items-center">💠 {t('stats.global.total_runs', 'Runs played')}</span>
+                                        <span className="text-[11px] text-slate-400 flex items-center"><Gem size={12} className="mr-1.5 text-cyan-400" /> {t('stats.global.total_runs', 'Runs played')}</span>
                                         <span className="text-xs font-bold text-slate-200">{persistentStats.totalRuns}</span>
                                     </div>
                                     <div className="flex justify-between items-center border-t border-slate-800/50 pt-2">
-                                        <span className="text-[11px] text-slate-400 flex items-center">🌀 {t('stats.global.total_fusions', 'Lifetime Fusions')}</span>
+                                        <span className="text-[11px] text-slate-400 flex items-center"><Zap size={12} className="mr-1.5 text-fuchsia-400" /> {t('stats.global.total_fusions', 'Lifetime Fusions')}</span>
                                         <span className="text-xs font-bold text-slate-200">{persistentStats.totalFusions}</span>
                                     </div>
                                     <div className="flex justify-between items-center border-t border-slate-800/50 pt-2">
-                                        <span className="text-[11px] text-slate-400 flex items-center">🪨 {t('stats.global.total_walls', 'Walls Cleared')}</span>
+                                        <span className="text-[11px] text-slate-400 flex items-center"><Layers size={12} className="mr-1.5 text-stone-400" /> {t('stats.global.total_walls', 'Walls Cleared')}</span>
                                         <span className="text-xs font-bold text-slate-200">{persistentStats.totalWallsDestroyed}</span>
                                     </div>
                                     <div className="flex justify-between items-center border-t border-slate-800/50 pt-2">
-                                        <span className="text-[11px] text-slate-400 flex items-center">⚡ {t('stats.global.max_combo', 'Best Combo')}</span>
+                                        <span className="text-[11px] text-slate-400 flex items-center"><Flame size={12} className="mr-1.5 text-amber-400" /> {t('stats.global.max_combo', 'Best Combo')}</span>
                                         <span className="text-xs font-bold text-amber-400">x{persistentStats.maxCombo}</span>
                                     </div>
                                     <div className="flex justify-between items-center border-t border-slate-800/50 pt-2">
-                                        <span className="text-[11px] text-slate-400 flex items-center">🔋 {t('stats.global.max_merge', 'Highest Block')}</span>
+                                        <span className="text-[11px] text-slate-400 flex items-center"><Trophy size={12} className="mr-1.5 text-emerald-400" /> {t('stats.global.max_merge', 'Highest Block')}</span>
                                         <span className="text-xs font-bold text-emerald-400">[{persistentStats.maxMerge}]</span>
                                     </div>
                                 </div>

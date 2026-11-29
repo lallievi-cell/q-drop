@@ -65,8 +65,9 @@ describe('scoring and phase progression', () => {
         expect(getBlockBaseValuePoints(2)).toBe(50);
         expect(getBlockBaseValuePoints(4)).toBe(150);
         expect(getBlockBaseValuePoints(10)).toBe(15000);
-        expect(calculateNextTargetScore(5, 4000)).toBe(10000);
-        expect(calculateNextTargetScore(11, 200000)).toBe(370000);
+        expect(calculateNextTargetScore(5, 4000)).toBe(7500);
+        expect(calculateNextTargetScore(7, 14000)).toBe(26000);
+        expect(calculateNextTargetScore(11, 175000)).toBe(330000);
     });
 
     it('computes phase reward including rollover cap, greedy core, and golden contract L3', () => {

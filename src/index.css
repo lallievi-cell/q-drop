@@ -563,4 +563,22 @@
     right: -5px;
     font-size: 14px;
     animation: bounce 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nebula-bg,
+    .nebula-bg::before,
+    .nebula-bg::after,
+    .holo-shimmer::before,
+    .breathing-glow,
+    .animate-pulse-border,
+    .animate-spin-slow,
+    .drop-indicator,
+    .animate-big-bang,
+    .shiny-promotion,
+    .shiny-promotion::after,
+    .shake-animation {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+    }
 }

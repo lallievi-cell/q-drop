@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { getRelicDescriptions } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
+import { Gem } from 'lucide-react';
 import RelicIcon from './RelicIcon';
 
 const RareDraft = () => {
@@ -44,7 +45,7 @@ const RareDraft = () => {
                     transition={{ delay: 0.2 }}
                     className="text-center mb-6"
                 >
-                    <span className="text-4xl mb-2 block">💎</span>
+                    <Gem size={34} className="mx-auto mb-2 text-fuchsia-400 fill-fuchsia-400/20 drop-shadow-[0_0_12px_rgba(232,121,249,0.6)]" />
                     <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-b from-purple-200 to-fuchsia-400"
                         style={{ textShadow: '0 0 30px rgba(168,85,247,0.3)' }}>
                         {t('draft.title', 'Reliquia Rara!')}

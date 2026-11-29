@@ -3,7 +3,7 @@ import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Copy, Check, Calendar, Hash } from 'lucide-react';
+import { Copy, Check, Calendar, Hash, Gem } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const GameOver = () => {
@@ -97,7 +97,7 @@ const GameOver = () => {
                 <div className="border-t border-slate-700/50 pt-4 mt-2">
                     <p className="text-[10px] text-violet-400 uppercase tracking-[0.15em] font-bold mb-1">{t('gameover.fragments', 'Bilancio Frammenti')}</p>
                     <div className="flex items-center justify-center gap-2">
-                        <span className="text-xl drop-shadow-md">💠</span>
+                        <Gem size={20} className="text-cyan-400 fill-cyan-400/20 drop-shadow-md" />
                         <span className="text-2xl font-black text-white">{quantumFragments}</span>
                         {runFragmentsEarned > 0 && (
                             <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">

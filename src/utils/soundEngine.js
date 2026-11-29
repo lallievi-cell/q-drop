@@ -26,10 +26,17 @@ class SoundEngine {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) {
                 this.ctx = new AudioCtx();
+                this.filter = this.ctx.createBiquadFilter();
+                this.filter.type = 'lowpass';
+                this.filter.frequency.setValueAtTime(8500, this.ctx.currentTime);
+                this.filter.Q.setValueAtTime(0.7, this.ctx.currentTime);
+
                 this.compressor = this.ctx.createDynamicsCompressor();
                 this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
                 this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
                 this.compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+
+                this.filter.connect(this.compressor);
                 this.compressor.connect(this.ctx.destination);
             }
         }
@@ -95,7 +102,7 @@ class SoundEngine {
         gain.gain.linearRampToValueAtTime(finalVol, now + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
-        gain.connect(this.compressor || this.ctx.destination);
+        gain.connect(this.filter || this.compressor || this.ctx.destination);
         osc.start(now);
         osc.stop(now + duration + 0.02);
     }
@@ -109,12 +116,27 @@ class SoundEngine {
         if (freq > 3000) freq = 3000; // Cap di sicurezza per combo estreme
         this.playTone(freq, 'sine', 0.28, 0.14, freq * 1.06);
         this.playTone(freq * 1.5, 'triangle', 0.25, 0.09);
+        if (combo >= 3) {
+            setTimeout(() => this.playTone(Math.min(3200, freq * 2), 'sine', 0.22, 0.07), 55);
+        }
+        if (combo >= 5) {
+            setTimeout(() => this.playTone(Math.min(3600, freq * 2.5), 'triangle', 0.24, 0.06), 110);
+        }
     }
 
     playRotate() { this.playTone(110, 'sawtooth', 0.45, 0.09, 55); }
+    playWallCrack() {
+        this.playTone(190, 'triangle', 0.12, 0.12, 95);
+        this.playTone(340, 'square', 0.06, 0.05, 160);
+    }
     playCrash() {
         this.playTone(95, 'square', 0.25, 0.16, 38);
         this.playTone(140, 'sawtooth', 0.18, 0.08, 45);
+    }
+    playSingularity() {
+        this.playTone(95, 'sawtooth', 0.95, 0.22, 28);
+        setTimeout(() => this.playTone(523.25, 'sine', 0.45, 0.12, 1046.5), 140);
+        setTimeout(() => this.playTone(783.99, 'triangle', 0.55, 0.1, 1567.98), 260);
     }
 
     // SFX Hazards

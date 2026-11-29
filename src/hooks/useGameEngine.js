@@ -6,6 +6,7 @@ import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets 
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
 import { applyGravityStep } from '../engine/gravity';
 import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
+import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets } from '../engine/relics';
 
 const ALL_GADGETS = [...GADGETS_DB, ...RARE_RELICS_DB.filter(r => r.type === 'active')];
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -73,6 +74,7 @@ export const useGameEngine = () => {
         isChoosingRotation, setIsChoosingRotation,
         rerollCost, setRerollCost,
         stasisMovesLeft, setStasisMovesLeft,
+        overdriveMovesLeft, setOverdriveMovesLeft,
         totalWallsDestroyed, setTotalWallsDestroyed,
         sessionStats, setSessionStats,
         gameSettings,
@@ -90,6 +92,10 @@ export const useGameEngine = () => {
     const metronomoShieldActiveRef = useRef(true); // Lv3 Streak Shield
     const superconduttoreCapTurnsRef = useRef(0); // Lv3 Reward tracker
     const phaseTunerCounterRef = useRef(0); // Lv3 Recharge tracker
+
+    useEffect(() => {
+        overdriveMovesLeftRef.current = overdriveMovesLeft;
+    }, [overdriveMovesLeft]);
 
     // Guard to prevent multiple simultaneous drop sequences
     const processingRef = useRef(false);
@@ -328,50 +334,19 @@ export const useGameEngine = () => {
     }, [nextRand]);
 
     const generateShopOffer = useCallback(() => {
-        const available = RELICS_DB
-            .filter(r => runRelicPool.includes(r.id)) // Filter by current run's curated pool
-            .filter(r => {
-                const owned = activeRelics.find(ar => ar.id === r.id);
-                const currentLevel = owned ? (owned.level || 1) : 0;
-                if (currentLevel >= 3) return false;
-
-                const nextLevel = currentLevel + 1;
-                const minPhase = r.minPhase || 1;
-                const tier = r.tier || 1;
-                
-                // Staggering logic: 
-                // Tier 1: L1 (minPhase), L2 (minPhase + 2), L3 (minPhase + 5)
-                // Others: L1 (minPhase), L2 (minPhase + 3), L3 (minPhase + 6)
-                let offset = (nextLevel - 1) * 3;
-                if (tier === 1) {
-                    offset = nextLevel === 2 ? 2 : (nextLevel === 3 ? 5 : 0);
-                }
-                
-                const requiredPhase = minPhase + offset;
-                
-                return phase >= requiredPhase;
-            })
-            .filter(r => !r.isUnlockable || unlockedRelics.includes(r.id))
-            .map(r => {
-                const owned = activeRelics.find(ar => ar.id === r.id);
-                const currentLevel = owned ? (owned.level || 1) : 0;
-                const nextLevel = currentLevel + 1;
-
-                let baseCost = r.cost;
-                if (nextLevel === 2) baseCost = Math.ceil(r.cost * 1.5); // 50% increase for L2
-                if (nextLevel === 3) baseCost = Math.ceil(r.cost * 2.2); // 120% increase for L3 (Mastery)
-
-                const finalCost = selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
-
-                return {
-                    ...r,
-                    cost: finalCost,
-                    isUpgrade: !!owned,
-                    nextLevel: nextLevel
-                };
-            });
-        const shuffled = shuffleArray(available, nextRand);
-        setShopOffer(shuffled.slice(0, metaUpgrades?.shopSlots || 3));
+        const offer = generateShopOfferList(
+            {
+                relicsDb: RELICS_DB,
+                runRelicPool,
+                activeRelics,
+                unlockedRelics,
+                phase,
+                selectedCore,
+            },
+            metaUpgrades?.shopSlots || 3,
+            nextRand
+        );
+        setShopOffer(offer);
     }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, metaUpgrades, runRelicPool, nextRand]);
 
 
@@ -1092,7 +1067,7 @@ export const useGameEngine = () => {
                                 addFloatingText(rock.c, rock.r, '+5 💰', false, '#fbbf24');
                             }
                             addFloatingText(rock.c, rock.r + 0.5, "CRACK!", false, '#cbd5e1');
-                            sfx.playCrash();
+                            sfx.playWallCrack();
                         }
                     });
 
@@ -1147,25 +1122,22 @@ export const useGameEngine = () => {
                     }
                 }
 
-                if (combo >= 3 && activeRelics.some(r => r.id === 'supernova')) {
-                    // Ignore blocks just spawned by relics in the same loop to prevent infinite loops (Phoenix)
-                    const onesOnGrid = currentBlocks.filter(b => b.val === 1 && !b.isDestroyed && !b.isRelicSpawned);
-                    if (onesOnGrid.length > 0) {
-                        onesOnGrid.forEach(b => {
-                            b.isDestroyed = true;
-                            stepScore += 30;
-                            addFloatingText(b.c, b.r, '+30 💥', false, '#fb7185');
-                        });
-                        sfx.playCrash();
-                        addFloatingText(2, 2, 'SUPERNOVA!', true, '#f43e5e');
-                    }
+                const onesOnGrid = getSupernovaTargets(currentBlocks, combo, activeRelics);
+                if (onesOnGrid.length > 0) {
+                    onesOnGrid.forEach(b => {
+                        b.isDestroyed = true;
+                        stepScore += 30;
+                        addFloatingText(b.c, b.r, '+30 💥', false, '#fb7185');
+                    });
+                    sfx.playCrash();
+                    addFloatingText(2, 2, 'SUPERNOVA!', true, '#f43e5e');
                 }
 
                 if (stepScore > 100) triggerShake();
 
                 // Singularity: pause for dramatic overlay
                 if (singularityTriggered) {
-                    sfx.playCrash();
+                    sfx.playSingularity();
                     vibrate([100, 50, 100, 50, 200]);
                     triggerShake();
                     await delay(1800);
@@ -1421,23 +1393,17 @@ export const useGameEngine = () => {
                     // Pre-select anomaly for the NEXT phase (so shop preview matches)
                     const upcomingPhase = phase + 1;
                     if (upcomingPhase % ANOMALY_INTERVAL === 0) {
-                        const pool = [...ANOMALIES_DB];
-                        setPendingAnomaly(pool[Math.floor(nextRand() * pool.length)]);
+                        setPendingAnomaly(pickPhaseAnomaly(ANOMALIES_DB, nextRand));
                     } else {
                         setPendingAnomaly(null);
                     }
 
                     // Boss reward: rare relic draft
                     if (activeAnomaly) {
-                        const ownedIds = activeRelics.map(r => r.id);
-                        const available = RARE_RELICS_DB.filter(r => !ownedIds.includes(r.id));
-                        if (available.length >= 2) {
-                            const shuffled = shuffleArray(available, nextRand);
-                            setPendingRareDraft({ choices: shuffled.slice(0, 2) });
-                        } else if (available.length === 1) {
-                            setPendingRareDraft({ choices: available });
+                        const draft = buildRareDraftChoices(RARE_RELICS_DB, activeRelics, nextRand);
+                        if (draft) {
+                            setPendingRareDraft(draft);
                         }
-                        // If no rares left, skip draft
                         setActiveAnomaly(null);
                     }
 
@@ -1804,6 +1770,7 @@ export const useGameEngine = () => {
         }
         let newAngle = boardAngle;
         let finalGravityDir = gravityDir;
+        let rotatedThisTurn = false;
 
         if (newMoves <= 0) {
             newMoves = getBaseMovesToShift();
@@ -1858,18 +1825,12 @@ export const useGameEngine = () => {
                 return newCDs;
             });
 
+            rotatedThisTurn = true;
             // Activate Overdrive
-            const overdriveRelic = activeRelics.find(r => r.id === 'overdrive');
-            if (overdriveRelic) {
-                const ovLvl = overdriveRelic.level || 1;
-                overdriveMovesLeftRef.current = (ovLvl >= 2) ? 5 : 3;
-            }
-
-            // Old Quake logic removed
-
-            // Decrease overdrive timer if active
-            if (overdriveMovesLeftRef.current > 0) {
-                overdriveMovesLeftRef.current -= 1;
+            const ovMoves = getOverdriveActivationMoves(activeRelics);
+            if (ovMoves > 0) {
+                overdriveMovesLeftRef.current = ovMoves;
+                setOverdriveMovesLeft(ovMoves);
             }
 
             // ── ANOMALIES APPLY ──
@@ -2122,6 +2083,11 @@ export const useGameEngine = () => {
         setMovesToGravityShift(newMoves);
 
         // Rare Relic: Temporal Echo — every 4th move is free
+        if (!rotatedThisTurn && overdriveMovesLeftRef.current > 0) {
+            overdriveMovesLeftRef.current = Math.max(0, overdriveMovesLeftRef.current - 1);
+            setOverdriveMovesLeft(overdriveMovesLeftRef.current);
+        }
+
         const newMoveCount = moveCounter + 1;
         setMoveCounter(newMoveCount);
 
@@ -2167,7 +2133,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, addFloatingText, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, nextRand]);
+    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, addFloatingText, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
@@ -2254,10 +2220,10 @@ export const useGameEngine = () => {
         });
 
         // Activate Overdrive
-        const overdriveRelic = activeRelics.find(r => r.id === 'overdrive');
-        if (overdriveRelic) {
-            const ovLvl = overdriveRelic.level || 1;
-            overdriveMovesLeftRef.current = (ovLvl >= 2) ? 5 : 3;
+        const ovMovesManual = getOverdriveActivationMoves(activeRelics);
+        if (ovMovesManual > 0) {
+            overdriveMovesLeftRef.current = ovMovesManual;
+            setOverdriveMovesLeft(ovMovesManual);
         }
 
         // Petrifying Anomaly: spawn 1 wall on rotation
@@ -2338,7 +2304,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, addFloatingText, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, nextRand]);
+    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, addFloatingText, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand]);
 
 
     const startRun = useCallback((options = {}) => {
@@ -2350,12 +2316,7 @@ export const useGameEngine = () => {
         setIsDailyRun(dailyMode);
 
         // Initialize Curated Relic Pool
-        // Initialize Curated Relic Pool (Only include unlocked relics if they are marked as isUnlockable)
-        const isAvailable = (r) => !r.isUnlockable || unlockedRelics.includes(r.id);
-        const t1 = shuffleArray(RELICS_DB.filter(r => r.tier === 1 && isAvailable(r)), nextRand).slice(0, 8).map(r => r.id);
-        const t2 = shuffleArray(RELICS_DB.filter(r => r.tier === 2 && isAvailable(r)), nextRand).slice(0, 6).map(r => r.id);
-        const t3 = shuffleArray(RELICS_DB.filter(r => r.tier === 3 && isAvailable(r)), nextRand).slice(0, 4).map(r => r.id);
-        setRunRelicPool([...t1, ...t2, ...t3]);
+        setRunRelicPool(buildCuratedRelicPool(RELICS_DB, unlockedRelics, nextRand));
 
         sfx.init();
         sfx.playClick();
@@ -2434,13 +2395,14 @@ export const useGameEngine = () => {
         processingRef.current = false;
         eclipseCounterRef.current = 0;
         overdriveMovesLeftRef.current = 0;
+        setOverdriveMovesLeft(0);
         superconduttoreCapTurnsRef.current = 0;
         metronomoShieldActiveRef.current = true;
         wormholeSelectionRef.current = null;
         phaseTunerCounterRef.current = 0;
 
         setIsAnimating(false);
-    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, setFloatingTexts, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, nextRand]);
+    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, setFloatingTexts, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const nextPhase = useCallback(async () => {
         sfx.playClick();
@@ -2456,14 +2418,15 @@ export const useGameEngine = () => {
         // Use pre-selected anomaly from shop, or pick one if somehow missing
         let anomaly = pendingAnomaly;
         if (nextPhaseNum % ANOMALY_INTERVAL === 0 && !anomaly) {
-            const pool = [...ANOMALIES_DB];
-            anomaly = pool[Math.floor(nextRand() * pool.length)];
+            anomaly = pickPhaseAnomaly(ANOMALIES_DB, nextRand);
         } else if (nextPhaseNum % ANOMALY_INTERVAL !== 0) {
             anomaly = null;
         }
         setActiveAnomaly(anomaly);
         setPendingAnomaly(null);
         setStasisMovesLeft(0);
+        overdriveMovesLeftRef.current = 0;
+        setOverdriveMovesLeft(0);
 
         // --- 🔘 ANOMALY: ORIZZONTE DEGLI EVENTI (Permanent Central Black Hole) ---
         if (anomaly?.id === 'event_horizon') {
@@ -2547,7 +2510,7 @@ export const useGameEngine = () => {
         // Defer fusions and gravity settling until the grid is visible and transition finished
         await delay(600);
         await processFusionsAndGravity(newBlocks, 0, currentGrav);
-    }, [sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, buildGrid, setBlocks, setGameState, setActiveGadget, processFusionsAndGravity, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, nextRand]);
+    }, [sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, buildGrid, setBlocks, setGameState, setActiveGadget, processFusionsAndGravity, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, setOverdriveMovesLeft, nextRand]);
 
 
     const triggerActiveArtifact = useCallback(async (id) => {

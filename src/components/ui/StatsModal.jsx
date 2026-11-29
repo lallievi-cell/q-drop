@@ -14,7 +14,7 @@ const StatsModal = ({ isOpen, onClose }) => {
 
     const statItems = [
         { label: t('stats.max_pts_move', 'Punti Max per Mossa'), value: formatCompactNumber(sessionStats.maxSingleMoveScore), icon: <Zap size={14} className="text-yellow-400" /> },
-        { label: t('stats.total_gold', 'Oro Totale Guadagnato'), value: `${sessionStats.totalGoldEarned} 💰`, icon: <Coins size={14} className="text-amber-500" /> },
+        { label: t('stats.total_gold', 'Oro Totale Guadagnato'), value: formatCompactNumber(sessionStats.totalGoldEarned), icon: <Coins size={14} className="text-amber-500" /> },
         { label: t('stats.max_combo', 'Combo Max Raggiunta'), value: `x${sessionStats.maxComboReached}`, icon: <TrendingUp size={14} className="text-pink-400" /> },
         { label: t('stats.max_streak', 'Serie Drop Max'), value: `v${sessionStats.maxStreakReached}`, icon: <Zap size={14} className="text-orange-500" /> },
         { label: t('stats.total_moves', 'Mosse Totali Effettuate'), value: sessionStats.totalMovesMade, icon: <Target size={14} className="text-cyan-400" /> },

@@ -1,12 +1,13 @@
 import React from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { RefreshCw, Library, Lock, ArrowRight } from 'lucide-react';
+import { RefreshCw, Library, Lock, ArrowRight, Coins, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
 import { useTranslation } from '../../hooks/useTranslation';
+import { hasRelicSynergy } from '../../engine/relics';
 
 import { GADGETS_DB, RARE_RELICS_DB, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, CORES_DB, getRelicDescriptions, calculateMaxRelicSlots } from '../../utils/constants';
 
@@ -15,11 +16,6 @@ const GameShop = () => {
         phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly, metaUpgrades, setIsAlmanacOpen, rerollCost
     } = useGame();
     const { t } = useTranslation();
-
-    const ownedTags = React.useMemo(
-        () => new Set(activeRelics.flatMap((r) => r.tags || [])),
-        [activeRelics]
-    );
 
     const isNextAnomaly = !!pendingAnomaly;
     const anomalyPreview = pendingAnomaly;
@@ -69,15 +65,15 @@ const GameShop = () => {
                         {t('shop.phase_title', { phase })}
                     </h2>
                     <div className="inline-flex items-center gap-1 text-emerald-400 font-bold text-[10px] bg-emerald-900/20 px-2.5 py-0.5 rounded-full border border-emerald-500/20 mt-1">
-                        + {lastEarnedGold} {t('shop.coins')} ✨
+                        + {lastEarnedGold} {t('shop.coins')} <Sparkles size={11} />
                     </div>
                 </motion.div>
 
                 {/* Gold Status Bar */}
                 <div className="flex items-center gap-2 mb-2">
                     <div className="hud-glass px-3 py-1.5 flex items-center gap-1.5 flex-shrink-0">
-                        <span className="text-lg font-black text-amber-400" style={{ textShadow: '0 0 15px rgba(251,191,36,0.4)' }}>
-                            💰 {gold}
+                        <span className="text-lg font-black text-amber-400 flex items-center gap-1.5" style={{ textShadow: '0 0 15px rgba(251,191,36,0.4)' }}>
+                            <Coins size={16} className="text-amber-400" /> {gold}
                         </span>
                     </div>
                     <div className="flex bg-slate-800/50 p-0.5 rounded-lg flex-1 border border-slate-700/50 shadow-inner">
@@ -222,7 +218,7 @@ const GameShop = () => {
                                     }
                                 };
                                 const ts = getTierStyle(relic.tier);
-                                const hasSynergy = !relic.isUpgrade && (relic.tags || []).some((tag) => ownedTags.has(tag));
+                                const hasSynergy = hasRelicSynergy(relic, activeRelics);
                                 return (
                                     <motion.div 
                                         key={`${relic.id}-${rerollKey}`} 

@@ -26,7 +26,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
         {
             icon: <Coins className="text-yellow-400" size={18} />,
             title: t('rules.sec4.title', "Economia e Reliquie"),
-            text: <>{t('rules.sec4.text1', 'I punti incassati generano 💰 ')}<span className="text-yellow-400 font-bold">{t('rules.sec4.text_span', 'Oro')}</span>{t('rules.sec4.text2', ". Nello Shop puoi acquistare Reliquie (es. ")}<span className="text-indigo-400 font-bold">{t('rules.sec4.text_span2', 'Tasca Dimensionale')}</span>{t('rules.sec4.text3', " che regala +15 Oro a fusione istantanea al Liv 3).")}</>
+            text: <>{t('rules.sec4.text1', 'I punti incassati generano ')}<span className="text-yellow-400 font-bold">{t('rules.sec4.text_span', 'Oro')}</span>{t('rules.sec4.text2', ". Nello Shop puoi acquistare Reliquie (es. ")}<span className="text-indigo-400 font-bold">{t('rules.sec4.text_span2', 'Tasca Dimensionale')}</span>{t('rules.sec4.text3', " che regala +15 Oro a fusione istantanea al Liv 3).")}</>
         },
         {
             icon: <Skull className="text-fuchsia-400" size={18} />,
