@@ -17,6 +17,7 @@ const SettingsModal = ({ onClose }) => {
         setSelectedCore, 
         setUnlockedRelics,
         setDiscoveredRelics,
+        setSeenDiscoveries,
         setHasSeenTutorial,
         setPersistentStats,
         clearSavedRunState,
@@ -57,6 +58,7 @@ const SettingsModal = ({ onClose }) => {
             setUnlockedRelics(restored.meta.unlockedRelics);
             setMetaUpgrades(restored.meta.metaUpgrades);
             setDiscoveredRelics(restored.meta.discoveredRelics);
+            setSeenDiscoveries(restored.meta.seenDiscoveries || []);
             setHasSeenTutorial(Boolean(restored.meta.hasSeenTutorial));
             setPersistentStats(restored.stats);
             if (restored.settings) setGameSettings(restored.settings);
@@ -301,6 +303,7 @@ const SettingsModal = ({ onClose }) => {
                                                 setSelectedCore(DEFAULT_META.selectedCore);
                                                 setUnlockedRelics([]);
                                                 setDiscoveredRelics([]);
+                                                setSeenDiscoveries([]);
                                                 setHasSeenTutorial(false);
                                                 setPersistentStats({ ...DEFAULT_STATS });
                                                 clearSavedRunState();

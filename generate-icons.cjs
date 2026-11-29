@@ -2,7 +2,7 @@ const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
 
-const logoPath = path.join(__dirname, 'src', 'assets', 'logo-qdrop.png');
+const logoPath = path.join(__dirname, 'src', 'assets', 'logo-qdrop.webp');
 const publicDir = path.join(__dirname, 'public');
 
 const sizes = [192, 512];

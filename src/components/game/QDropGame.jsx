@@ -8,9 +8,10 @@ import GameHUD from './GameHUD';
 import GameGrid from './GameGrid';
 import GadgetDock from './GadgetDock';
 import GameOver from './GameOver';
+import DiscoveryToast from './DiscoveryToast';
 import { AmbientParticles } from '../effects/ParticleEffects';
 import SingularityOverlay from '../effects/SingularityOverlay';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 
 const GameRules = lazy(() => import('../ui/GameRules'));
 const GameShop = lazy(() => import('../ui/GameShop'));
@@ -64,8 +65,8 @@ const QDropGame = () => {
         };
     }, [sfx]);
 
-    const handleStartRun = useCallback(() => {
-        startRun();
+    const handleStartRun = useCallback((options) => {
+        startRun(options);
         if (!hasSeenTutorial) {
             setIsTutorialActive(true);
         }
@@ -104,6 +105,7 @@ const QDropGame = () => {
     const effectiveShake = screenShake && gameSettings?.screenShakeEnabled !== false;
 
     return (
+        <MotionConfig reducedMotion={gameSettings?.vfxEnabled === false ? 'always' : 'user'}>
         <div className={`min-h-screen bg-slate-950 flex flex-col items-center justify-start pt-6 p-4 md:p-8 overflow-hidden touch-none select-none relative ${effectiveShake ? 'shake-animation' : ''}`}>
 
             {/* AAA Background Layers */}
@@ -159,6 +161,7 @@ const QDropGame = () => {
                 {!showSplash && (gameState === 'playing' || gameState === 'gameover') && (
                     <motion.div key="playing" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
                         className="w-full flex flex-col items-center justify-center">
+                        <DiscoveryToast isTutorialActive={isTutorialActive} />
                         <GameHUD onOpenRules={() => handleOpenRules('playing')} />
                         <GameGrid keyboardCol={keyboardCol} />
                         <GadgetDock />
@@ -181,6 +184,7 @@ const QDropGame = () => {
         }
       `}} />
         </div>
+        </MotionConfig>
     );
 };
 

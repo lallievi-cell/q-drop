@@ -10,6 +10,7 @@ export const DEFAULT_META = {
     unlockedRelics: [],
     metaUpgrades: { shopSlots: 3, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 4 },
     discoveredRelics: [],
+    seenDiscoveries: [],
     hasSeenTutorial: false,
 };
 
@@ -22,6 +23,8 @@ export const DEFAULT_STATS = {
     totalRuns: 0,
     maxCombo: 0,
     maxMerge: 0,
+    dailyBestScore: 0,
+    dailyLastDate: null,
 };
 
 export const DEFAULT_SETTINGS = {

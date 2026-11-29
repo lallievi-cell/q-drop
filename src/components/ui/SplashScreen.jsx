@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import logo from '../../assets/logo-qdrop.png';
+import logo from '../../assets/logo-qdrop.webp';
 
 const SplashScreen = ({ onFinish }) => {
     React.useEffect(() => {

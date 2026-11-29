@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     loadMetaSave,
     saveMetaSave,
@@ -10,6 +10,7 @@ import {
     saveActiveRun,
     clearActiveRun,
 } from '../utils/storage';
+import { hashSeed, nextSeededState } from '../engine/prng';
 
 const GameContext = createContext();
 
@@ -44,6 +45,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [shopOffer, setShopOffer] = useState([]);
     const [runRelicPool, setRunRelicPool] = useState([]);
     const [discoveredRelics, setDiscoveredRelics] = useState(() => initialMeta.discoveredRelics);
+    const [seenDiscoveries, setSeenDiscoveries] = useState(() => initialMeta.seenDiscoveries || []);
     const [isAlmanacOpen, setIsAlmanacOpen] = useState(false);
     const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
     const [gameState, setGameState] = useState('menu');
@@ -55,6 +57,23 @@ export const GameProvider = ({ children, sfx }) => {
     const [lastEarnedGold, setLastEarnedGold] = useState(0);
     const [reservedPiece, setReservedPiece] = useState(null);
     const [rerollCost, setRerollCost] = useState(10);
+
+    // Seeded Run / Daily Challenge states
+    const [runSeed, setRunSeed] = useState('QDROP');
+    const [isDailyRun, setIsDailyRun] = useState(false);
+    const rngStateRef = useRef(hashSeed('QDROP'));
+
+    const initRunRng = useCallback((seedStr, explicitState = null) => {
+        const cleanSeed = String(seedStr || 'QDROP');
+        setRunSeed(cleanSeed);
+        rngStateRef.current = explicitState !== null ? (explicitState >>> 0) : hashSeed(cleanSeed);
+    }, []);
+
+    const nextRand = useCallback(() => {
+        const { value, nextState } = nextSeededState(rngStateRef.current);
+        rngStateRef.current = nextState;
+        return value;
+    }, []);
 
     // Gadget states
     const [gadgets, setGadgets] = useState(['disruptor', 'dark_matter']);
@@ -125,6 +144,10 @@ export const GameProvider = ({ children, sfx }) => {
         });
     }, []);
 
+    const markDiscoverySeen = useCallback((type) => {
+        setSeenDiscoveries((prev) => (prev.includes(type) ? prev : [...prev, type]));
+    }, []);
+
     // Persist Meta-Progression
     useEffect(() => {
         saveMetaSave({
@@ -134,9 +157,10 @@ export const GameProvider = ({ children, sfx }) => {
             unlockedRelics,
             metaUpgrades,
             discoveredRelics,
+            seenDiscoveries,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, hasSeenTutorial]);
 
     // Persist Stats
     useEffect(() => {
@@ -204,6 +228,9 @@ export const GameProvider = ({ children, sfx }) => {
                 sessionStats,
                 selectedCore,
                 runFragmentsEarned,
+                runSeed,
+                isDailyRun,
+                rngState: rngStateRef.current,
             });
         }
     }, [
@@ -213,7 +240,7 @@ export const GameProvider = ({ children, sfx }) => {
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, totalWallsDestroyed, rerollCost,
-        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun,
     ]);
 
     const resumeSavedRun = useCallback(() => {
@@ -222,6 +249,8 @@ export const GameProvider = ({ children, sfx }) => {
 
         sfx?.init();
         sfx?.playClick();
+        initRunRng(snapshot.runSeed || 'QDROP', snapshot.rngState ?? null);
+        setIsDailyRun(Boolean(snapshot.isDailyRun));
         setBlocks(snapshot.blocks || []);
         setPhase(snapshot.phase || 1);
         setScore(snapshot.score || 0);
@@ -269,7 +298,7 @@ export const GameProvider = ({ children, sfx }) => {
         setFloatingTexts([]);
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx]);
+    }, [sfx, initRunRng]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -345,8 +374,9 @@ export const GameProvider = ({ children, sfx }) => {
         selectedCore, setSelectedCore,
         unlockedRelics, setUnlockedRelics,
         metaUpgrades, setMetaUpgrades,
-        // Hazard System
+        // Hazard & Discovery System
         gridHazards, setGridHazards,
+        seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
         runRelicPool, setRunRelicPool,
@@ -363,6 +393,8 @@ export const GameProvider = ({ children, sfx }) => {
         hasSeenTutorial, setHasSeenTutorial,
         isTutorialActive, setIsTutorialActive,
         gameSettings, setGameSettings,
+        // Seed & Daily Challenge
+        runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand,
         // Active Run Persistence
         resumeSavedRun, clearSavedRunState,
     };

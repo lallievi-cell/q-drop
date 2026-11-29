@@ -1,14 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { Copy, Check, Calendar, Hash } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const GameOver = () => {
-    const { score, phase, quantumFragments, runFragmentsEarned, maxBlockReached, sessionStats, gameOverReason, setGameState } = useGame();
+    const { score, phase, quantumFragments, runFragmentsEarned, maxBlockReached, sessionStats, gameOverReason, runSeed, isDailyRun, setGameState } = useGame();
     const { startRun } = useGameEngine();
     const { t } = useTranslation();
+    const [copiedSeed, setCopiedSeed] = useState(false);
+
+    const handleCopySeed = () => {
+        if (!runSeed || !navigator.clipboard) return;
+        navigator.clipboard.writeText(runSeed).then(() => {
+            setCopiedSeed(true);
+            setTimeout(() => setCopiedSeed(false), 1800);
+        }).catch(() => {});
+    };
 
     // Fire red confetti on mount
     React.useEffect(() => {
@@ -96,6 +106,32 @@ const GameOver = () => {
                         )}
                     </div>
                 </div>
+
+                {/* Run Seed Pill */}
+                {runSeed && (
+                    <div className="border-t border-slate-700/50 pt-3 mt-3 flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            {isDailyRun ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/30 text-amber-300 text-[9px] font-black uppercase shrink-0">
+                                    <Calendar size={10} /> {t('gameover.daily_badge', 'Daily')}
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500 shrink-0">
+                                    <Hash size={11} /> {t('gameover.seed_label', 'Seed')}
+                                </span>
+                            )}
+                            <span className="font-mono font-bold text-slate-300 truncate">{runSeed}</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleCopySeed}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold transition-colors shrink-0 border border-white/10"
+                        >
+                            {copiedSeed ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                            <span>{copiedSeed ? t('gameover.copied', 'Copiato!') : t('gameover.copy', 'Copia')}</span>
+                        </button>
+                    </div>
+                )}
             </motion.div>
 
             <div className="w-full flex flex-col items-center gap-3">
@@ -116,15 +152,29 @@ const GameOver = () => {
                     {t('gameover.back', 'TORNA AL LABORATORIO')}
                 </motion.button>
 
-                <motion.button
+                <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: 1.0 }}
-                    onClick={startRun}
-                    className="text-slate-400 hover:text-white text-xs uppercase font-bold tracking-widest transition-colors z-10"
+                    transition={{ delay: 0.85 }}
+                    className="flex items-center justify-center gap-5 z-10"
                 >
-                    {t('gameover.retry', 'Riprova Rapida')}
-                </motion.button>
+                    {runSeed && (
+                        <button
+                            type="button"
+                            onClick={() => startRun({ seed: runSeed, isDaily: isDailyRun })}
+                            className="text-cyan-400 hover:text-cyan-300 text-xs uppercase font-bold tracking-widest transition-colors"
+                        >
+                            {t('gameover.retry_seed', 'Riprova Seed')}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => startRun()}
+                        className="text-slate-400 hover:text-white text-xs uppercase font-bold tracking-widest transition-colors"
+                    >
+                        {t('gameover.retry', 'Nuova Run')}
+                    </button>
+                </motion.div>
             </div>
         </motion.div>
     );

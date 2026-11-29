@@ -188,7 +188,7 @@
   "gameover.max_combo": "Max Combo",
   "gameover.fragments": "Fragments Balance",
   "gameover.back": "BACK TO LAB",
-  "gameover.retry": "Quick Retry",
+  "gameover.retry": "New Run",
 
   "shop.synergy": "Synergy",
 
@@ -394,5 +394,27 @@
   "constellation.anomaly": "Radiation & Anomalies",
   "constellation.anomaly.desc": "Exploiting field hazards for your own gain.",
   
-  "almanac.decode_terminal": "Decode this artifact in the Syncro Terminal"
+  "almanac.decode_terminal": "Decode this artifact in the Syncro Terminal",
+  "main.daily_run": "Daily Challenge",
+  "main.daily_best": "Today's best: {score}",
+  "main.seed_toggle": "Seed",
+  "main.seed_placeholder": "Enter shareable seed...",
+  "main.seed_go": "Start",
+  "gameover.daily_badge": "Daily",
+  "gameover.seed_label": "Seed",
+  "gameover.copy": "Copy",
+  "gameover.copied": "Copied!",
+  "gameover.retry_seed": "Retry Seed",
+  "discovery.badge": "Discovery",
+  "discovery.close": "Close",
+  "discovery.wall": "Wall: blocks the path. Smash walls by merging adjacent blocks.",
+  "discovery.ice": "Frozen Block: locked in place until the board rotates or merges.",
+  "discovery.hotzone": "Hot Zone: boosts points scored by merges on this tile.",
+  "discovery.nebula": "Nebula: mutates blocks that land on or pass through it.",
+  "discovery.blackhole": "Black Hole: consumes blocks pushed inside it.",
+  "discovery.whitehole": "White Hole: spawns new blocks after each rotation.",
+  "discovery.corrosive": "Corrosive Tile: reduces block value by 1 or damages walls.",
+  "discovery.stasis": "Stasis Field: locks pieces onto this tile against gravity.",
+  "discovery.prism": "Prism: splits a level 3+ block into an adjacent fragment.",
+  "discovery.repulsor": "Repulsor: deflects incoming blocks in the opposite direction."
 }

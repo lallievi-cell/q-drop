@@ -4,6 +4,8 @@ import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, H
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked } from '../engine/grid';
 import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
+import { applyGravityStep } from '../engine/gravity';
+import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
 
 const ALL_GADGETS = [...GADGETS_DB, ...RARE_RELICS_DB.filter(r => r.type === 'active')];
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -74,7 +76,11 @@ export const useGameEngine = () => {
         totalWallsDestroyed, setTotalWallsDestroyed,
         sessionStats, setSessionStats,
         gameSettings,
-        clearSavedRunState
+        clearSavedRunState,
+        isDailyRun,
+        setIsDailyRun,
+        initRunRng,
+        nextRand
     } = useGame();
 
     const wormholeSelectionRef = useRef(null); // {id, r, c}
@@ -87,9 +93,11 @@ export const useGameEngine = () => {
 
     // Guard to prevent multiple simultaneous drop sequences
     const processingRef = useRef(false);
+    const floatingIdRef = useRef(0);
 
     const addFloatingText = useCallback((c, r, text, isCombo = false, customColor = null) => {
-        const id = Date.now() + Math.random();
+        floatingIdRef.current += 1;
+        const id = `ft_${Date.now()}_${floatingIdRef.current}`;
         setFloatingTexts(prev => [...prev, { id, c, r, text, isCombo, color: customColor }]);
         setTimeout(() => setFloatingTexts(prev => prev.filter(t => t.id !== id)), 1000);
     }, [setFloatingTexts]);
@@ -216,7 +224,7 @@ export const useGameEngine = () => {
         if (phase >= 6) hzChance = 0.80;
         if (phase >= 10) hzChance = 0.95;
 
-        if (Math.random() < hzChance) {
+        if (nextRand() < hzChance) {
             let numToSpawn = 1;
             if (phase >= 9) numToSpawn = 4;
             else if (phase >= 6) numToSpawn = 3;
@@ -234,7 +242,7 @@ export const useGameEngine = () => {
                     });
                 });
 
-                const target = adjacents.length > 0 ? adjacents[Math.floor(Math.random() * adjacents.length)] : empties[Math.floor(Math.random() * empties.length)];
+                const target = adjacents.length > 0 ? adjacents[Math.floor(nextRand() * adjacents.length)] : empties[Math.floor(nextRand() * empties.length)];
                 allHazards.push({ id: `hz_${Date.now()}_${i}`, type: 'hotzone', r: target.r, c: target.c });
             }
         }
@@ -254,14 +262,14 @@ export const useGameEngine = () => {
         }
 
         let instantType = null;
-        if (Math.random() < malusChance && malusPool.length > 0) {
-            const type = malusPool[Math.floor(Math.random() * malusPool.length)];
+        if (nextRand() < malusChance && malusPool.length > 0) {
+            const type = malusPool[Math.floor(nextRand() * malusPool.length)];
             if (type === 'ice' || type === 'portal') {
                 instantType = type;
             } else {
                 const finalEmpties = getFreeCells();
                 if (finalEmpties.length > 0) {
-                    const target = finalEmpties[Math.floor(Math.random() * finalEmpties.length)];
+                    const target = finalEmpties[Math.floor(nextRand() * finalEmpties.length)];
                     allHazards.push({ id: `malus_${Date.now()}`, type, r: target.r, c: target.c });
                 }
             }
@@ -269,12 +277,12 @@ export const useGameEngine = () => {
 
         setGridHazards(allHazards);
         return instantType;
-    }, [phase, activeRelics, setGridHazards, buildGrid, gridHazards]);
+    }, [phase, activeRelics, setGridHazards, buildGrid, gridHazards, nextRand]);
 
 
 
     const getNextPieceLocal = useCallback((currentMax = 1) => {
-        const r = Math.random();
+        const r = nextRand();
 
         // 🧪 Relic: Quantum Infuser
         const infuserRelic = activeRelics.find(rel => rel.id === 'quantum_infuser');
@@ -282,7 +290,7 @@ export const useGameEngine = () => {
             const lvl = infuserRelic.level || 1;
             const superChance = 0.08; // 8% base chance for a special spawn
             if (r < superChance) {
-                const subR = Math.random();
+                const subR = nextRand();
                 if (lvl === 1) return 5;
                 if (lvl === 2) return subR < 0.6 ? 5 : 6;
                 // Level 3: 50% [5], 30% [6], 20% [7]
@@ -301,23 +309,23 @@ export const useGameEngine = () => {
             if (r < 0.50) return 1; if (r < 0.85) return 2; return 3;
         }
         if (r < 0.70) return 1; return 2;
-    }, [activeRelics]);
+    }, [activeRelics, nextRand]);
 
     useEffect(() => {
         if (nextRotationDelta === null && activeRelics.some(r => r.id === 'giroscopio')) {
             const deltas = [90, -90, 180];
-            setNextRotationDelta(deltas[Math.floor(Math.random() * deltas.length)]);
+            setNextRotationDelta(deltas[Math.floor(nextRand() * deltas.length)]);
         }
-    }, [nextRotationDelta, setNextRotationDelta, activeRelics]);
+    }, [nextRotationDelta, setNextRotationDelta, activeRelics, nextRand]);
 
     const generateWallValue = useCallback((currentPhase) => {
         if (currentPhase < 5) return -1; // Stone
-        if (currentPhase < 7) return Math.random() < 0.4 ? -2 : -1; // 40% Metal (up from 30%)
-        const rand = Math.random();
+        if (currentPhase < 7) return nextRand() < 0.4 ? -2 : -1; // 40% Metal (up from 30%)
+        const rand = nextRand();
         if (rand < 0.3) return -3;       // 30% Obsidian (up from 20%)
         if (rand < 0.7) return -2;       // 40% Metal
         return -1;                       // 30% Stone
-    }, []);
+    }, [nextRand]);
 
     const generateShopOffer = useCallback(() => {
         const available = RELICS_DB
@@ -362,223 +370,22 @@ export const useGameEngine = () => {
                     nextLevel: nextLevel
                 };
             });
-        const shuffled = available.sort(() => 0.5 - Math.random());
+        const shuffled = shuffleArray(available, nextRand);
         setShopOffer(shuffled.slice(0, metaUpgrades?.shopSlots || 3));
-    }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, metaUpgrades, runRelicPool]);
+    }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, metaUpgrades, runRelicPool, nextRand]);
 
 
     const applyGravity = useCallback((currentBlocks, dir) => {
-        let grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
-        currentBlocks.forEach(b => {
-            if (!b.isDestroyed && b.r >= 0 && b.r < GRID_SIZE && b.c >= 0 && b.c < GRID_SIZE) {
-                grid[b.r][b.c] = b;
-            }
+        const { moved, floatingTexts: texts } = applyGravityStep(currentBlocks, dir, {
+            gridHazards,
+            activeRelics,
+            rng: nextRand,
         });
-
-        let moved = false;
-        const newFragments = [];
-
-        const getIterationOrder = () => {
-            const cells = [];
-            if (dir === 'down') {
-                for (let r = GRID_SIZE - 2; r >= 0; r--) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: 1, dc: 0 });
-            } else if (dir === 'up') {
-                for (let r = 1; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: -1, dc: 0 });
-            } else if (dir === 'right') {
-                for (let c = GRID_SIZE - 2; c >= 0; c--) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: 1 });
-            } else if (dir === 'left') {
-                for (let c = 1; c < GRID_SIZE; c++) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: -1 });
-            }
-            return cells;
-        };
-
-        const cells = getIterationOrder();
-
-        cells.forEach(({ r, c, dr, dc }) => {
-            const movingBlock = grid[r][c];
-            if (movingBlock) {
-                if (movingBlock.isFrozen) return;
-
-                let currR = r;
-                let currC = c;
-                let fellIntoBlackhole = false;
-
-                const ballastRelic = activeRelics.find(rel => rel.id === 'ballast');
-                const bLvl = ballastRelic ? (ballastRelic.level || 1) : 0;
-                const bThreshold = bLvl >= 2 ? 5 : 6;
-
-                while (true) {
-                    let nextR = currR + dr;
-                    let nextC = currC + dc;
-
-                    if (nextR < 0 || nextR >= GRID_SIZE || nextC < 0 || nextC >= GRID_SIZE) break;
-
-                    const target = grid[nextR][nextC];
-                    if (target) {
-                        // ⚓ Relic: Ballast (Swap/Crush)
-                        if (bLvl > 0 && !target.isFrozen && target.val > 0 && target.val <= 2 && movingBlock.val >= bThreshold) {
-                            if (bLvl === 3 && target.val === 1) {
-                                // ⚓ Crush
-                                target.isDestroyed = true;
-                                movingBlock.val = Math.min(10, movingBlock.val + 1);
-                                addFloatingText(target.c, target.r, '⚓ SCHIACCIATO!', false, '#3b82f6');
-                                grid[nextR][nextC] = null;
-                                currR = nextR; currC = nextC;
-                                moved = true;
-                                continue;
-                            } else {
-                                // ⚓ Swap
-                                target.r = currR; target.c = currC;
-                                grid[currR][currC] = target;
-                                addFloatingText(target.c, target.r, '⚓ ZAVORRA!', false, '#64748b');
-                                currR = nextR; currC = nextC;
-                                grid[currR][currC] = null; // Clear path for movingBlock
-                                moved = true;
-                                continue;
-                            }
-                        }
-                        break;
-                    }
-
-                    const isBlackhole = gridHazards.some(h => h.type === 'blackhole' && h.r === nextR && h.c === nextC);
-                    if (isBlackhole) {
-                        const hasParadox = activeRelics.some(r => r.id === 'controlled_paradox');
-                        if (hasParadox) {
-                            if (movingBlock.val < 0) { // Wall or Hazard-type block
-                                fellIntoBlackhole = true;
-                                currR = nextR; currC = nextC;
-                                break;
-                            } else {
-                                // Piece (val > 0) - Allowed to land/pass through under Controlled Paradox
-                            }
-                        } else {
-                            fellIntoBlackhole = true;
-                            currR = nextR; currC = nextC;
-                            break;
-                        }
-                    }
-
-                    // 🛡️ REPUlSOR Check (Deflection)
-                    const isRepulsor = gridHazards.some(h => h.type === 'repulsor' && h.r === nextR && h.c === nextC);
-                    if (isRepulsor) {
-                        // Deflect lateral (if vertical gravity, try horiz; if horiz, try vert)
-                        const lateralDirs = dr !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]];
-                        let deflected = false;
-                        for (const [ldr, ldc] of lateralDirs) {
-                            const lr = nextR + ldr;
-                            const lc = nextC + ldc;
-                            if (lr >= 0 && lr < GRID_SIZE && lc >= 0 && lc < GRID_SIZE && !grid[lr][lc]) {
-                                currR = lr; currC = lc;
-                                deflected = true;
-                                break;
-                            }
-                        }
-                        if (deflected) {
-                            moved = true;
-                            continue;
-                        } else {
-                            break; // Blocked, stop here
-                        }
-                    }
-
-                    currR = nextR;
-                    currC = nextC;
-                }
-
-                if (fellIntoBlackhole) {
-                    movingBlock.isDestroyed = true;
-                    movingBlock.isBlackholed = true;
-                    if (grid[r][c] === movingBlock) grid[r][c] = null;
-                    moved = true;
-                } else if (currR !== r || currC !== c) {
-                    if (grid[r][c] === movingBlock) grid[r][c] = null;
-                    grid[currR][currC] = movingBlock;
-                    movingBlock.r = currR;
-                    movingBlock.c = currC;
-                    movingBlock.isFalling = true; // Mark as falling for visual effects
-                    moved = true;
-                }
-
-                // NEBULA CHECK (End of movement)
-                if (grid[currR] && grid[currR][currC] && !grid[currR][currC].isDestroyed && grid[currR][currC].val > 0 && !grid[currR][currC].isMutated) {
-                    if (gridHazards.some(h => h.type === 'nebula' && h.r === currR && h.c === currC)) {
-                        const hasParadox = activeRelics.some(r => r.id === 'controlled_paradox');
-                        if (hasParadox) {
-                            if (grid[currR][currC].val < 10) {
-                                grid[currR][currC].val += 1;
-                                addFloatingText(currC, currR, '+1 🌌', false, '#a855f7');
-                            }
-                        } else {
-                            grid[currR][currC].val = Math.random() < 0.5 ? 1 : 2;
-                            addFloatingText(currC, currR, '🌌 MUTATO!', false, '#d946ef');
-                        }
-                        grid[currR][currC].isMutated = true; // Mark to prevent infinite mutations
-                        moved = true;
-                    }
-                }
-
-                // 🧪 CORROSIVE CHECK (End of movement)
-                if (grid[currR] && grid[currR][currC] && !grid[currR][currC].isDestroyed && !grid[currR][currC].isCorroded) {
-                    if (gridHazards.some(h => h.type === 'corrosive' && h.r === currR && h.c === currC)) {
-                        const b = grid[currR][currC];
-                        if (b.val > 0) {
-                            b.val -= 1;
-                            addFloatingText(currC, currR, '🧪 CORROSO!', false, '#4ade80');
-                            if (b.val <= 0) b.isDestroyed = true;
-                        } else if (b.val < 0) {
-                            b.val += 1; // Damage wall (+1 towards 0)
-                            addFloatingText(currC, currR, '🧪 DISCIOLTO!', false, '#4ade80');
-                        }
-                        b.isCorroded = true;
-                        moved = true;
-                    }
-                }
-
-                // 💎 PRISM CHECK (End of movement)
-                if (grid[currR] && grid[currR][currC] && !grid[currR][currC].isDestroyed && grid[currR][currC].val >= 3 && !grid[currR][currC].isPrismed) {
-                    if (gridHazards.some(h => h.type === 'prism' && h.r === currR && h.c === currC)) {
-                        const b = grid[currR][currC];
-                        // Find empty adjacent cell for fragment
-                        const neighbors = [[-1,0],[1,0],[0,-1],[0,1]];
-                        let fragmentCell = null;
-                        for (const [fdr, fdc] of neighbors) {
-                            const fr = currR + fdr; const fc = currC + fdc;
-                            if (fr >= 0 && fr < GRID_SIZE && fc >= 0 && fc < GRID_SIZE && !grid[fr][fc]) {
-                                fragmentCell = { r: fr, c: fc };
-                                break;
-                            }
-                        }
-
-                        if (fragmentCell) {
-                            const oldVal = b.val;
-                            b.val = oldVal - 1;
-                            const fragment = {
-                                id: 'frag_' + Date.now() + Math.random(),
-                                val: oldVal - 1,
-                                r: fragmentCell.r,
-                                c: fragmentCell.c,
-                                isNew: true
-                            };
-                            // We can't push to currentBlocks directly here easily but we can add to grid
-                            grid[fragmentCell.r][fragmentCell.c] = fragment;
-                            newFragments.push(fragment);
-                            addFloatingText(currC, currR, '💎 RIFRAZIONE!', false, '#f472b6');
-                            b.isPrismed = true;
-                            moved = true;
-                            // Note: We'll need a way to persist this new block back to currentBlocksArg
-                        }
-                    }
-                }
-            }
+        texts.forEach(({ c, r, text, isCombo, color }) => {
+            addFloatingText(c, r, text, isCombo, color);
         });
-        
-        if (newFragments.length > 0) {
-            currentBlocks.push(...newFragments);
-            moved = true; // Signal that the board state has changed and needs re-settling
-        }
-
         return moved;
-    }, [gridHazards, activeRelics, addFloatingText]);
+    }, [gridHazards, activeRelics, addFloatingText, nextRand]);
 
     const findFusions = useCallback((currentBlocks, dir) => (
         findPureFusions(currentBlocks, dir, activeRelics, gridHazards)
@@ -696,8 +503,8 @@ export const useGameEngine = () => {
                     let emptyCells = [];
                     for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
                     if (emptyCells.length > 0) {
-                        const cell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-                        currentBlocks.push({ id: Math.random().toString(), val: 3, r: cell.r, c: cell.c, isNew: true });
+                        const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                        currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true });
                         addFloatingText(cell.c, cell.r, '⚪ BUCO BIANCO!', true, '#ffffff');
                         sfx.playBling();
                     }
@@ -766,7 +573,7 @@ export const useGameEngine = () => {
                                 // Destroy random wall
                                 const allWalls = currentBlocks.filter(b => b.val < 0 && !b.isDestroyed);
                                 if (allWalls.length > 0) {
-                                    const targetWall = allWalls[Math.floor(Math.random() * allWalls.length)];
+                                    const targetWall = allWalls[Math.floor(nextRand() * allWalls.length)];
                                     targetWall.isDestroyed = true;
                                     setTotalWallsDestroyed(prev => prev + 1);
                                     addFloatingText(targetWall.c, targetWall.r, '⚙️ COMBUSTIONE!', false, '#ef4444');
@@ -913,7 +720,7 @@ export const useGameEngine = () => {
                                 // Congela un pezzo [1] casuale non congelato
                                 const candidates = currentBlocks.filter(b => b.val === 1 && !b.isFrozen && !b.isDestroyed);
                                 if (candidates.length > 0) {
-                                    const target = candidates[Math.floor(Math.random() * candidates.length)];
+                                    const target = candidates[Math.floor(nextRand() * candidates.length)];
                                     target.isFrozen = true;
                                     addFloatingText(target.c, target.r, '🧊 LOOP!', false, '#67e8f9');
                                 }
@@ -1045,7 +852,7 @@ export const useGameEngine = () => {
                             if (recyclerLvl === 3) chance = 1.00; // L3: 100%
 
                             // Se il "tiro di dado" ha successo, diamo 1 singola mossa
-                            if (Math.random() <= chance) {
+                            if (nextRand() <= chance) {
                                 const moveBonus = 1; // Hard cap a 1 mossa per fusione
                                 setMovesLeft(m => Math.min(baseMoves, m + moveBonus));
                                 totalMovesGained += moveBonus;
@@ -1074,7 +881,7 @@ export const useGameEngine = () => {
                         if (isGod && lvl === 3) rollSuccess = true;
                         else if (isMega) {
                             const chance = lvl === 1 ? 0.15 : 0.30;
-                            if (Math.random() < chance) rollSuccess = true;
+                            if (nextRand() < chance) rollSuccess = true;
                         }
 
                         if (rollSuccess) {
@@ -1112,13 +919,13 @@ export const useGameEngine = () => {
                             if (phoenixRelic) {
                                 const level = phoenixRelic.level || 1;
                                 const chance = level === 1 ? 0.3 : level === 2 ? 0.6 : 1.0;
-                                if (Math.random() < chance) {
+                                if (nextRand() < chance) {
                                     b.isDestroyed = false;
                                     // Phoenix L3: 8+ blocks return intact
                                     if (level === 3 && b.val >= 8) {
                                         // Keeping exact value
                                     } else {
-                                        b.val = (level >= 2 && Math.random() < 0.5) ? 2 : 1;
+                                        b.val = (level >= 2 && nextRand() < 0.5) ? 2 : 1;
                                     }
                                     b.isNew = true;
                                     b.isRelicSpawned = true; // Anti-infinite-loop flag
@@ -1224,11 +1031,11 @@ export const useGameEngine = () => {
                     if (scavengerRelic) {
                         const level = scavengerRelic.level || 1;
                         const chance = level === 1 ? 0.20 : 0.40;
-                        if (Math.random() < chance) {
+                        if (nextRand() < chance) {
                             const goldGain = level === 3 ? 15 : 5;
                             goldEarnedInTurn += goldGain;
                             addFloatingText(f.center.c, f.center.r, `+${goldGain} 💰`, false, '#fbbf24');
-                            if (level === 3 && Math.random() < 0.10) earnFragments(1);
+                            if (level === 3 && nextRand() < 0.10) earnFragments(1);
                         }
                     }
 
@@ -1243,10 +1050,10 @@ export const useGameEngine = () => {
                         for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
 
                         for (let i = 0; i < numClones && emptyCells.length > 0; i++) {
-                            const index = Math.floor(Math.random() * emptyCells.length);
+                            const index = Math.floor(nextRand() * emptyCells.length);
                             const cell = emptyCells[index];
                             emptyCells.splice(index, 1);
-                            currentBlocks.push({ id: Math.random().toString(), val: cloneVal, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
+                            currentBlocks.push({ id: nextRand().toString(), val: cloneVal, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
                             grid[cell.r][cell.c] = { isDestroyed: false };
                             addFloatingText(cell.c, cell.r, '🪞', false, '#cbd5e1');
                         }
@@ -1276,7 +1083,7 @@ export const useGameEngine = () => {
                                 goldEarnedInTurn += 15;
                                 addFloatingText(rock.c, rock.r - 1, '+15 💰', false, '#fbbf24');
                                 if (bulldozerLvl === 3) {
-                                    currentBlocks.push({ id: Math.random().toString(), val: Math.random() > 0.5 ? 2 : 1, r: rock.r, c: rock.c, isNew: true });
+                                    currentBlocks.push({ id: nextRand().toString(), val: nextRand() > 0.5 ? 2 : 1, r: rock.r, c: rock.c, isNew: true });
                                 }
                             }
                         } else {
@@ -1330,12 +1137,12 @@ export const useGameEngine = () => {
                     }
                 });
 
-                if (cascadeAmpLvl === 3 && combo >= 5 && Math.random() < 0.6) {
+                if (cascadeAmpLvl === 3 && combo >= 5 && nextRand() < 0.6) {
                     let emptyCells = [];
                     for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
                     if (emptyCells.length > 0) {
-                        const cell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-                        currentBlocks.push({ id: Math.random().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
+                        const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                        currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
                         addFloatingText(cell.c, cell.r, '⚪', false, '#ffffff');
                     }
                 }
@@ -1443,7 +1250,7 @@ export const useGameEngine = () => {
                                 b.val += 1;
                                 addFloatingText(b.c, b.r, '🌌 PARADOSSO +1!', false, '#a855f7');
                             } else {
-                                b.val = Math.random() < 0.5 ? 1 : 2;
+                                b.val = nextRand() < 0.5 ? 1 : 2;
                                 addFloatingText(b.c, b.r, '🌌 MUTAZIONE!', false, '#a855f7');
                             }
                             b.mutatedByNebula = true;
@@ -1492,13 +1299,13 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained };
-    }, [findFusions, findSequentialFusions, gold, activeRelics, sfx, addFloatingText, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed]);
+    }, [findFusions, findSequentialFusions, gold, activeRelics, sfx, addFloatingText, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
         if (numericBlocks.length === 0) return currentBlocks;
 
-        const target = numericBlocks[Math.floor(Math.random() * numericBlocks.length)];
+        const target = numericBlocks[Math.floor(nextRand() * numericBlocks.length)];
         const grid = buildGrid(currentBlocks);
         
         // Find empty adjacent cells
@@ -1510,7 +1317,7 @@ export const useGameEngine = () => {
         ].filter(n => n.r >= 0 && n.r < GRID_SIZE && n.c >= 0 && n.c < GRID_SIZE && !grid[n.r][n.c]);
 
         if (neighbors.length > 0) {
-            const nextCell = neighbors[Math.floor(Math.random() * neighbors.length)];
+            const nextCell = neighbors[Math.floor(nextRand() * neighbors.length)];
             
             sfx.playCrash();
             triggerShake();
@@ -1530,7 +1337,7 @@ export const useGameEngine = () => {
             return res.blocks;
         }
         return currentBlocks;
-    }, [buildGrid, sfx, triggerShake, addFloatingText, applyGravity, processFusionsAndGravity, setBlocks]);
+    }, [buildGrid, sfx, triggerShake, addFloatingText, applyGravity, processFusionsAndGravity, setBlocks, nextRand]);
 
     const handleMutantDecay = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0);
@@ -1538,7 +1345,7 @@ export const useGameEngine = () => {
 
         const maxVal = Math.max(...numericBlocks.map(b => b.val));
         const candidates = numericBlocks.filter(b => b.val === maxVal);
-        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const target = candidates[Math.floor(nextRand() * candidates.length)];
 
         sfx.playNebula();
         addFloatingText(target.c, target.r, '🦠 DECADIMENTO!', true, '#10b981');
@@ -1553,7 +1360,7 @@ export const useGameEngine = () => {
 
         const res = await processFusionsAndGravity(currentBlocks, 0, gravDir);
         return res.blocks;
-    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity]);
+    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity, nextRand]);
 
     const handleRitualSacrifice = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0);
@@ -1561,7 +1368,7 @@ export const useGameEngine = () => {
 
         const minVal = Math.min(...numericBlocks.map(b => b.val));
         const candidates = numericBlocks.filter(b => b.val === minVal);
-        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const target = candidates[Math.floor(nextRand() * candidates.length)];
 
         sfx.playMerge(3);
         addFloatingText(target.c, target.r, '🩸 SACRIFICIO!', true, '#e11d48');
@@ -1583,7 +1390,7 @@ export const useGameEngine = () => {
 
         const res = await processFusionsAndGravity(currentBlocks, 0, gravDir);
         return res.blocks;
-    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity]);
+    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity, nextRand]);
 
     const checkGameState = useCallback((finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
         setTimeout(() => {
@@ -1615,7 +1422,7 @@ export const useGameEngine = () => {
                     const upcomingPhase = phase + 1;
                     if (upcomingPhase % ANOMALY_INTERVAL === 0) {
                         const pool = [...ANOMALIES_DB];
-                        setPendingAnomaly(pool[Math.floor(Math.random() * pool.length)]);
+                        setPendingAnomaly(pool[Math.floor(nextRand() * pool.length)]);
                     } else {
                         setPendingAnomaly(null);
                     }
@@ -1625,7 +1432,7 @@ export const useGameEngine = () => {
                         const ownedIds = activeRelics.map(r => r.id);
                         const available = RARE_RELICS_DB.filter(r => !ownedIds.includes(r.id));
                         if (available.length >= 2) {
-                            const shuffled = [...available].sort(() => 0.5 - Math.random());
+                            const shuffled = shuffleArray(available, nextRand);
                             setPendingRareDraft({ choices: shuffled.slice(0, 2) });
                         } else if (available.length === 1) {
                             setPendingRareDraft({ choices: available });
@@ -1636,9 +1443,15 @@ export const useGameEngine = () => {
 
                     setGameState('shop');
                     
-                    // 🏆 GLOBAL STATS: Update Best Phase
-                    updatePersistentStats({ 
-                        bestPhase: Math.max(persistentStats.bestPhase, phase) 
+                    // 🏆 GLOBAL STATS: Update Best Phase (+ Daily Best)
+                    const todayDailySeed = getDailySeed();
+                    const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
+                    updatePersistentStats({
+                        bestPhase: Math.max(persistentStats.bestPhase, phase),
+                        ...(isDailyRun ? {
+                            dailyBestScore: Math.max(prevDailyBest, currentScore),
+                            dailyLastDate: todayDailySeed
+                        } : {})
                     });
                 } else if (currentMovesLeft <= 0) {
                     // Rare Relic: Entropic Shield — survive 1 game over per run
@@ -1653,8 +1466,14 @@ export const useGameEngine = () => {
                         setGameState('gameover');
                         
                         // 🏆 GLOBAL STATS: Update Records on Game Over
+                        const todayDailySeed = getDailySeed();
+                        const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
                         updatePersistentStats({
                             bestScore: Math.max(persistentStats.bestScore, currentScore),
+                            ...(isDailyRun ? {
+                                dailyBestScore: Math.max(prevDailyBest, currentScore),
+                                dailyLastDate: todayDailySeed
+                            } : {}),
                             totalPoints: persistentStats.totalPoints + currentScore,
                             totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
                             totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
@@ -1687,8 +1506,14 @@ export const useGameEngine = () => {
                         } else {
                             setGameOverReason('grid');
                             setGameState('gameover');
+                            const todayDailySeed = getDailySeed();
+                            const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
                             updatePersistentStats({
                                 bestScore: Math.max(persistentStats.bestScore, currentScore),
+                                ...(isDailyRun ? {
+                                    dailyBestScore: Math.max(prevDailyBest, currentScore),
+                                    dailyLastDate: todayDailySeed
+                                } : {}),
                                 totalPoints: persistentStats.totalPoints + currentScore,
                                 totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
                                 totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
@@ -1701,7 +1526,7 @@ export const useGameEngine = () => {
                 return currentScore;
             });
         }, 100);
-    }, [sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, setScore, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, addFloatingText, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats]);
+    }, [sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, setScore, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, addFloatingText, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate]);
 
     const handleDrop = useCallback(async (btnIndex) => {
         if (processingRef.current || gameState !== 'playing' || movesLeft <= 0) return;
@@ -1747,7 +1572,7 @@ export const useGameEngine = () => {
         if (bounceRelic && cellsTraveled >= 4) {
             const bounceLvl = bounceRelic.level || 1;
             const bounceChance = bounceLvl === 1 ? 0.3 : bounceLvl === 2 ? 0.6 : 1.0;
-            if (Math.random() < bounceChance) {
+            if (nextRand() < bounceChance) {
                 isBounceTriggered = true;
                 if (bounceLvl === 3) {
                     setGold(g => g + 10);
@@ -1788,7 +1613,7 @@ export const useGameEngine = () => {
 
         const twinLvl = twinRelic?.level || 1;
                             const valToSpawn = (isTwinDrop && twinLvl === 3 && piezaActual > 0) ? Math.min(10, piezaActual + 1) : piezaActual;
-        const newBlock = { id: Math.random().toString(), val: valToSpawn, r: startR, c: startC, isNew: true, isSniperShot, isFromPocket: isNextPiecePromoted };
+        const newBlock = { id: nextRand().toString(), val: valToSpawn, r: startR, c: startC, isNew: true, isSniperShot, isFromPocket: isNextPiecePromoted };
         let newBlocksArray = [newBlock];
 
         if (isTwinDrop) {
@@ -1803,7 +1628,7 @@ export const useGameEngine = () => {
                 else if (btnIndex > 0 && grid[btnIndex - 1][startC + dc] === null) twinR = btnIndex - 1;
             }
             if (twinC !== startC || twinR !== startR) {
-                newBlocksArray.push({ id: Math.random().toString(), val: valToSpawn, r: twinR, c: twinC, isNew: true, isSniperShot: false, isFromPocket: isNextPiecePromoted });
+                newBlocksArray.push({ id: nextRand().toString(), val: valToSpawn, r: twinR, c: twinC, isNew: true, isSniperShot: false, isFromPocket: isNextPiecePromoted });
                 addFloatingText(startC, startR, '👯 DOPPIO!', false, '#fb7185');
             }
         }
@@ -1862,7 +1687,7 @@ export const useGameEngine = () => {
                             addFloatingText(b.c, b.r, '🌌 +1', false, '#a855f7');
                         }
                     } else {
-                        b.val = Math.random() < 0.5 ? 1 : 2;
+                        b.val = nextRand() < 0.5 ? 1 : 2;
                         addFloatingText(b.c, b.r, '🌌 MUTATO!', false, '#d946ef');
                     }
                 }
@@ -1889,7 +1714,7 @@ export const useGameEngine = () => {
                 if (viableBlocks.length > 0) {
                     const minVal = Math.min(...viableBlocks.map(v => v.val));
                     const targets = viableBlocks.filter(v => v.val === minVal);
-                    const target = targets[Math.floor(Math.random() * targets.length)];
+                    const target = targets[Math.floor(nextRand() * targets.length)];
 
                     if (eclLvl === 3) {
                         target.val = 3;
@@ -1986,7 +1811,7 @@ export const useGameEngine = () => {
 
             // 🎡 Relic: Giroscopio - Rotation choice logic
             const giroscopioRelic = activeRelics.find(r => r.id === 'giroscopio');
-            let delta = nextRotationDelta !== null ? nextRotationDelta : deltas[Math.floor(Math.random() * deltas.length)];
+            let delta = nextRotationDelta !== null ? nextRotationDelta : deltas[Math.floor(nextRand() * deltas.length)];
 
             if (giroscopioRelic?.level === 2 && forcedRotation) {
                 delta = (forcedRotation === 'cw') ? 90 : -90;
@@ -2015,7 +1840,7 @@ export const useGameEngine = () => {
             setBoardAngle(newAngle);
 
             // Pick next prediction
-            const nextDelta = deltas[Math.floor(Math.random() * deltas.length)];
+            const nextDelta = deltas[Math.floor(nextRand() * deltas.length)];
             setNextRotationDelta(nextDelta);
 
             sfx.playRotate();
@@ -2071,7 +1896,7 @@ export const useGameEngine = () => {
                     }
                 }
                 if (empties.length > 0) {
-                    const cell = empties[Math.floor(Math.random() * empties.length)];
+                    const cell = empties[Math.floor(nextRand() * empties.length)];
                     const wallVal = generateWallValue(phase);
                     currentBlocks.push({ id: 'rock_rot_' + Date.now(), val: wallVal, r: cell.r, c: cell.c });
                     addFloatingText(cell.c, cell.r, wallVal === -3 ? '💎' : wallVal === -2 ? '⚙️' : '🪨', false, '#78716c');
@@ -2094,8 +1919,8 @@ export const useGameEngine = () => {
                 for (const [drr, dcc] of neighbors) {
                     const nr = wh.r + drr; const nc = wh.c + dcc;
                     if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
-                        const newVal = Math.random() < 0.6 ? 1 : 2;
-                        currentBlocks.push({ id: 'wh_spawn_' + Date.now() + Math.random(), val: newVal, r: nr, c: nc, isNew: true });
+                        const newVal = nextRand() < 0.6 ? 1 : 2;
+                        currentBlocks.push({ id: 'wh_spawn_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
                         addFloatingText(nc, nr, '⚪ SPUTATO!', false, '#ffffff');
                         break; 
                     }
@@ -2124,7 +1949,7 @@ export const useGameEngine = () => {
                     if (phase >= 10) numToFreeze = 3;
                     else if (phase >= 6) numToFreeze = 2;
                     
-                    const shuffled = [...numBlocks].sort(() => 0.5 - Math.random());
+                    const shuffled = shuffleArray(numBlocks, nextRand);
                     const targets = shuffled.slice(0, numToFreeze);
                     
                     targets.forEach(target => {
@@ -2138,7 +1963,7 @@ export const useGameEngine = () => {
                 const entLvl = entRelic?.level || 0;
 
                 const pairsToSwap = entLvl === 3 ? 2 : 1;
-                let shuffled = [...numBlocks].sort(() => 0.5 - Math.random());
+                let shuffled = shuffleArray(numBlocks, nextRand);
 
                 for (let i = 0; i < pairsToSwap; i++) {
                     if (shuffled.length >= 2) {
@@ -2234,8 +2059,8 @@ export const useGameEngine = () => {
                         }
                     }
                     if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-                        const bonusBlock = { id: Math.random().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
                         currentBlocks.push(bonusBlock);
                         
                         addFloatingText(target.c, target.r, '🔌 SOVRACCARICO [10]!', false, '#eab308');
@@ -2272,7 +2097,7 @@ export const useGameEngine = () => {
             });
 
             if (targetCells.length > 0) {
-                targetCells.sort(() => 0.5 - Math.random());
+                targetCells = shuffleArray(targetCells, nextRand);
                 if (quakeLvl === 1) targetCells = [targetCells[0]]; // L1: Only one random [1]
 
                 targetCells.forEach(b => {
@@ -2329,7 +2154,7 @@ export const useGameEngine = () => {
             const pCap = pLvl === 1 ? 6 : (pLvl === 2 ? 8 : 10);
             const pChance = pLvl === 1 ? 0.3 : (pLvl === 2 ? 0.6 : 1.0);
 
-            if (reservedPiece < pCap && Math.random() < pChance) {
+            if (reservedPiece < pCap && nextRand() < pChance) {
                 setReservedPiece(prev => prev + 1);
                 setReservedPieceGlow(true);
                 addFloatingText(2, 2, '🎒 TASCA +1', false, '#818cf8');
@@ -2342,7 +2167,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, addFloatingText, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter]);
+    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, addFloatingText, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, nextRand]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
@@ -2389,7 +2214,7 @@ export const useGameEngine = () => {
         if (instantHazardType === 'ice') {
             const numBlocks = finalBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
             if (numBlocks.length > 0) {
-                const target = numBlocks[Math.floor(Math.random() * numBlocks.length)];
+                const target = numBlocks[Math.floor(nextRand() * numBlocks.length)];
                 target.isFrozen = true;
                 sfx.playIce();
                 addFloatingText(target.c, target.r, '🧊 CONGELATO!', false, '#38bdf8');
@@ -2397,7 +2222,7 @@ export const useGameEngine = () => {
         } else if (instantHazardType === 'portal') {
             const numBlocks = finalBlocks.filter(b => !b.isDestroyed && b.val > 0);
             if (numBlocks.length >= 2) {
-                const shuffled = [...numBlocks].sort(() => 0.5 - Math.random());
+                const shuffled = shuffleArray(numBlocks, nextRand);
                 const b1 = shuffled[0];
                 const b2 = shuffled[1];
                 const tempR = b1.r; const tempC = b1.c;
@@ -2445,7 +2270,7 @@ export const useGameEngine = () => {
                 }
             }
             if (empties.length > 0) {
-                const cell = empties[Math.floor(Math.random() * empties.length)];
+                const cell = empties[Math.floor(nextRand() * empties.length)];
                 const wallVal = generateWallValue(phase);
                 finalBlocks.push({ id: 'rock_man_rot_' + Date.now(), val: wallVal, r: cell.r, c: cell.c });
                 addFloatingText(cell.c, cell.r, wallVal === -3 ? '💎' : wallVal === -2 ? '⚙️' : '🪨', false, '#78716c');
@@ -2463,8 +2288,8 @@ export const useGameEngine = () => {
             for (const [drr, dcc] of neighbors) {
                 const nr = wh.r + drr; const nc = wh.c + dcc;
                 if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
-                    const newVal = Math.random() < 0.6 ? 1 : 2;
-                    finalBlocks.push({ id: 'wh_spawn_man_' + Date.now() + Math.random(), val: newVal, r: nr, c: nc, isNew: true });
+                    const newVal = nextRand() < 0.6 ? 1 : 2;
+                    finalBlocks.push({ id: 'wh_spawn_man_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
                     addFloatingText(nc, nr, '⚪ SPUTATO!', false, '#ffffff');
                     break;
                 }
@@ -2502,7 +2327,7 @@ export const useGameEngine = () => {
 
         // Pick next prediction
         const deltas = [90, -90, 180];
-        setNextRotationDelta(deltas[Math.floor(Math.random() * deltas.length)]);
+        setNextRotationDelta(deltas[Math.floor(nextRand() * deltas.length)]);
 
         // 3. Final Stability Check
         const effectiveMovesLeftFinal = nextMovesLeft + movesGainedInTurn;
@@ -2513,16 +2338,23 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, addFloatingText, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards]);
+    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, addFloatingText, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, nextRand]);
 
 
-    const startRun = useCallback(() => {
+    const startRun = useCallback((options = {}) => {
+        const dailyMode = Boolean(options?.isDaily);
+        const seed = dailyMode
+            ? getDailySeed()
+            : (typeof options?.seed === 'string' && options.seed.trim() ? options.seed.trim() : generateRandomSeed());
+        initRunRng(seed);
+        setIsDailyRun(dailyMode);
+
         // Initialize Curated Relic Pool
         // Initialize Curated Relic Pool (Only include unlocked relics if they are marked as isUnlockable)
         const isAvailable = (r) => !r.isUnlockable || unlockedRelics.includes(r.id);
-        const t1 = RELICS_DB.filter(r => r.tier === 1 && isAvailable(r)).sort(() => 0.5 - Math.random()).slice(0, 8).map(r => r.id);
-        const t2 = RELICS_DB.filter(r => r.tier === 2 && isAvailable(r)).sort(() => 0.5 - Math.random()).slice(0, 6).map(r => r.id);
-        const t3 = RELICS_DB.filter(r => r.tier === 3 && isAvailable(r)).sort(() => 0.5 - Math.random()).slice(0, 4).map(r => r.id);
+        const t1 = shuffleArray(RELICS_DB.filter(r => r.tier === 1 && isAvailable(r)), nextRand).slice(0, 8).map(r => r.id);
+        const t2 = shuffleArray(RELICS_DB.filter(r => r.tier === 2 && isAvailable(r)), nextRand).slice(0, 6).map(r => r.id);
+        const t3 = shuffleArray(RELICS_DB.filter(r => r.tier === 3 && isAvailable(r)), nextRand).slice(0, 4).map(r => r.id);
         setRunRelicPool([...t1, ...t2, ...t3]);
 
         sfx.init();
@@ -2608,7 +2440,7 @@ export const useGameEngine = () => {
         phaseTunerCounterRef.current = 0;
 
         setIsAnimating(false);
-    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, setFloatingTexts, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece]);
+    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, setFloatingTexts, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, nextRand]);
 
     const nextPhase = useCallback(async () => {
         sfx.playClick();
@@ -2625,7 +2457,7 @@ export const useGameEngine = () => {
         let anomaly = pendingAnomaly;
         if (nextPhaseNum % ANOMALY_INTERVAL === 0 && !anomaly) {
             const pool = [...ANOMALIES_DB];
-            anomaly = pool[Math.floor(Math.random() * pool.length)];
+            anomaly = pool[Math.floor(nextRand() * pool.length)];
         } else if (nextPhaseNum % ANOMALY_INTERVAL !== 0) {
             anomaly = null;
         }
@@ -2671,8 +2503,8 @@ export const useGameEngine = () => {
 
         let newBlocks = [...blocks];
         newBlocks.forEach(b => {
-            if (b.val === 1 && Math.random() > 0.3) b.isDestroyed = true;
-            if (b.val === 2 && Math.random() > 0.6) b.isDestroyed = true;
+            if (b.val === 1 && nextRand() > 0.3) b.isDestroyed = true;
+            if (b.val === 2 && nextRand() > 0.6) b.isDestroyed = true;
             if (b.val === -1) b.isDestroyed = true;
         });
         newBlocks = newBlocks.filter(b => !b.isDestroyed);
@@ -2698,7 +2530,7 @@ export const useGameEngine = () => {
                 }
             }
         }
-        emptyCells = emptyCells.sort(() => 0.5 - Math.random());
+        emptyCells = shuffleArray(emptyCells, nextRand);
 
         for (let i = 0; i < rocksToSpawn && i < emptyCells.length; i++) {
             const wallVal = generateWallValue(nextPhaseNum);
@@ -2715,7 +2547,7 @@ export const useGameEngine = () => {
         // Defer fusions and gravity settling until the grid is visible and transition finished
         await delay(600);
         await processFusionsAndGravity(newBlocks, 0, currentGrav);
-    }, [sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, buildGrid, setBlocks, setGameState, setActiveGadget, processFusionsAndGravity, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly]);
+    }, [sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, buildGrid, setBlocks, setGameState, setActiveGadget, processFusionsAndGravity, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, nextRand]);
 
 
     const triggerActiveArtifact = useCallback(async (id) => {
@@ -2752,7 +2584,7 @@ export const useGameEngine = () => {
             const positions = currentAlive.map(b => ({ r: b.r, c: b.c }));
 
             for (let i = positions.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
+                const j = Math.floor(nextRand() * (i + 1));
                 [positions[i], positions[j]] = [positions[j], positions[i]];
             }
 
@@ -2791,7 +2623,7 @@ export const useGameEngine = () => {
         }
 
 
-    }, [gadgetCooldowns, setBlocks, sfx, addFloatingText, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay]);
+    }, [gadgetCooldowns, setBlocks, sfx, addFloatingText, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay, nextRand]);
 
     // Claim a rare relic from boss draft
     const claimRareRelic = useCallback((relic) => {
@@ -2824,7 +2656,7 @@ export const useGameEngine = () => {
             setActiveGadget(null);
         }
 
-        const newBlock = { id: Math.random().toString(), val: piezaActual, r, c, isNew: true, isFromPocket: isNextPiecePromoted };
+        const newBlock = { id: nextRand().toString(), val: piezaActual, r, c, isNew: true, isFromPocket: isNextPiecePromoted };
         let currentBlocks = [...blocks, newBlock];
         setBlocks(currentBlocks);
         setWormholeAvailable(false);
@@ -2940,8 +2772,8 @@ export const useGameEngine = () => {
                         }
                     }
                     if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-                        const bonusBlock = { id: Math.random().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
                         currentBlocks.push(bonusBlock);
                         
                         addFloatingText(target.c, target.r, '🔌 SOVRACCARICO [10]!', false, '#eab308');
@@ -2978,7 +2810,7 @@ export const useGameEngine = () => {
             const pCap = pLvl === 1 ? 6 : (pLvl === 2 ? 8 : 10);
             const pChance = pLvl === 1 ? 0.3 : (pLvl === 2 ? 0.6 : 1.0);
 
-            if (reservedPiece < pCap && Math.random() < pChance) {
+            if (reservedPiece < pCap && nextRand() < pChance) {
                 setReservedPiece(prev => prev + 1);
                 setReservedPieceGlow(true);
                 addFloatingText(2, 2, '🎒 TASCA +1', false, '#818cf8');
@@ -2990,7 +2822,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, addFloatingText, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats]);
+    }, [wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, addFloatingText, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
 
     const armDarkMatter = useCallback(() => {
         if (!gadgets.includes('dark_matter')) return;

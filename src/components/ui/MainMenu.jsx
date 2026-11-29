@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3, RotateCcw } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, CheckCircle2, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB, RELICS_DB, CONSTELLATIONS_DB } from '../../utils/constants';
 import { loadActiveRun } from '../../utils/storage';
+import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import RelicIcon from './RelicIcon';
 import { useTranslation } from '../../hooks/useTranslation';
 
-import logo from '../../assets/logo-qdrop.png';
+import logo from '../../assets/logo-qdrop.webp';
 import bgMusic from '../../assets/bg-music.mp3';
 
 const MainMenu = ({ onStart, onShowRules }) => {
@@ -36,6 +37,10 @@ const MainMenu = ({ onStart, onShowRules }) => {
     const savedRun = React.useMemo(() => loadActiveRun(), []);
 
     const [showStats, setShowStats] = useState(false);
+    const [showSeedInput, setShowSeedInput] = useState(false);
+    const [customSeed, setCustomSeed] = useState('');
+    const todayDailySeed = getDailySeed();
+    const todayDailyBest = persistentStats?.dailyLastDate === todayDailySeed ? (persistentStats?.dailyBestScore || 0) : 0;
 
     // Gestione Musica
     React.useEffect(() => {
@@ -183,7 +188,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <motion.button
                             whileHover={{ scale: 1.02, y: -2 }}
                             whileTap={{ scale: 0.97 }}
-                            onClick={onStart}
+                            onClick={() => onStart({ seed: showSeedInput && customSeed.trim() ? customSeed.trim() : undefined })}
                             className="group relative w-full py-2.5 rounded-2xl text-white font-black text-lg flex items-center justify-center overflow-hidden holo-shimmer"
                             style={{
                                 background: 'linear-gradient(180deg, #22d3ee 0%, #2563eb 100%)',
@@ -193,6 +198,75 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             <Play className="mr-3" size={20} fill="currentColor" />
                             {t('main.start_run')}
                         </motion.button>
+
+                        {/* Daily Challenge + Optional Seed Toggle */}
+                        <div className="flex gap-2 w-full">
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.97 }}
+                                onClick={() => onStart({ isDaily: true })}
+                                className="flex-1 py-2 px-3 rounded-xl hud-glass hover:bg-amber-500/15 text-amber-300 font-black text-[10px] transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider border border-amber-400/25"
+                            >
+                                <Calendar size={13} className="shrink-0" />
+                                <span className="truncate">{t('main.daily_run', 'Sfida del Giorno')}</span>
+                                {todayDailyBest > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-mono text-[9px] shrink-0">
+                                        {todayDailyBest.toLocaleString()}
+                                    </span>
+                                )}
+                            </motion.button>
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.97 }}
+                                onClick={() => setShowSeedInput(v => !v)}
+                                className={`px-3 py-2 rounded-xl hud-glass font-black text-[10px] transition-all flex items-center justify-center gap-1 uppercase tracking-wider border ${showSeedInput || customSeed.trim() ? 'text-cyan-300 border-cyan-400/40 bg-cyan-500/10' : 'text-slate-400 border-white/10 hover:text-slate-200'}`}
+                            >
+                                <Hash size={12} />
+                                <span>{t('main.seed_toggle', 'Seed')}</span>
+                            </motion.button>
+                        </div>
+
+                        <AnimatePresence>
+                            {showSeedInput && (
+                                <motion.div
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: 'auto' }}
+                                    exit={{ opacity: 0, height: 0 }}
+                                    className="overflow-hidden"
+                                >
+                                    <div className="flex items-center gap-1.5 pt-0.5">
+                                        <div className="flex-1 flex items-center bg-slate-900/90 border border-cyan-500/30 rounded-xl px-2.5 py-1.5">
+                                            <Hash size={12} className="text-cyan-400 mr-1.5 shrink-0" />
+                                            <input
+                                                type="text"
+                                                value={customSeed}
+                                                onChange={(e) => setCustomSeed(e.target.value.slice(0, 32))}
+                                                placeholder={t('main.seed_placeholder', 'Inserisci seed condivisibile...')}
+                                                aria-label={t('main.seed_placeholder', 'Inserisci seed condivisibile...')}
+                                                className="w-full bg-transparent text-xs font-mono text-white placeholder-slate-500 focus:outline-none"
+                                            />
+                                            {customSeed && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCustomSeed('')}
+                                                    className="text-slate-500 hover:text-white ml-1"
+                                                    aria-label={t('discovery.close', 'Chiudi')}
+                                                >
+                                                    <X size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => onStart({ seed: customSeed.trim() || undefined })}
+                                            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-wider shrink-0"
+                                        >
+                                            {t('main.seed_go', 'Avvia')}
+                                        </button>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
 
                         <div className="flex gap-2 w-full">
                             <motion.button
