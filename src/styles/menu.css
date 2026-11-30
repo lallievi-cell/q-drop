@@ -1,14 +1,16 @@
 .qdrop-menu {
-    min-height: 100svh;
+    --menu-pad-top: max(10px, env(safe-area-inset-top));
+    --menu-pad-bottom: max(12px, env(safe-area-inset-bottom));
+    min-height: 100dvh;
     padding:
-        max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-        max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+        var(--menu-pad-top) max(18px, env(safe-area-inset-right))
+        var(--menu-pad-bottom) max(18px, env(safe-area-inset-left));
 }
 
 .qdrop-menu-shell {
     display: grid;
     width: min(100%, 1120px);
-    min-height: calc(100svh - 32px);
+    min-height: calc(100dvh - var(--menu-pad-top) - var(--menu-pad-bottom));
     grid-template-rows: auto 1fr auto;
     margin-inline: auto;
 }
@@ -35,7 +37,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     align-items: center;
     gap: clamp(35px, 7vw, 105px);
-    padding: clamp(25px, 5.2vh, 60px) clamp(0px, 2vw, 24px);
+    padding: clamp(14px, 3dvh, 40px) clamp(0px, 2vw, 24px);
 }
 
 .qdrop-menu-intro {
@@ -46,7 +48,7 @@
 }
 
 .qdrop-menu-wordmark {
-    width: min(100%, 396px);
+    width: min(100%, clamp(164px, 43dvh, 396px));
     margin-left: -13px;
 }
 
@@ -88,9 +90,16 @@
     font-size: .8125rem;
 }
 
+.qdrop-seed-dialog {
+    display: grid;
+    gap: 16px;
+}
+
+.qdrop-seed-dialog h2 { min-height: 31px; padding-right: 42px; }
+
 .qdrop-seed-form {
     display: flex;
-    width: min(100%, 370px);
+    min-width: 0;
     gap: 7px;
 }
 
@@ -124,7 +133,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
-    height: clamp(210px, 43svh, 410px);
+    height: clamp(170px, 43dvh, 410px);
     place-items: center;
     overflow: hidden;
     border-bottom: 1px solid var(--qdrop-line);
@@ -245,37 +254,94 @@
 
 @media (max-width: 739px) {
     .qdrop-menu { padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)); }
-    .qdrop-menu-shell { width: min(100%, 480px); min-height: 0; }
+    .qdrop-menu-shell { width: min(100%, 480px); }
     .qdrop-menu-header { min-height: 46px; padding-bottom: 4px; }
-    .qdrop-menu-stage { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 21px 0; }
+    .qdrop-menu-stage { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 14px; padding: 14px 0; }
     .qdrop-menu-intro { gap: 8px; }
-    .qdrop-menu-wordmark { width: clamp(175px, 60vw, 280px); margin-left: 0; justify-self: center; }
-    .qdrop-menu-description { max-width: 100%; font-size: .975rem; }
+    .qdrop-menu-wordmark { width: min(100%, clamp(152px, 54vw, 244px)); margin-left: 0; justify-self: center; }
+    .qdrop-menu-description { max-width: 100%; font-size: .9375rem; line-height: 1.35; }
     .qdrop-menu-actions { width: 100%; gap: 8px; margin-top: 7px; }
     .qdrop-play-button { min-height: 47px; }
-    .qdrop-core-chamber { height: clamp(158px, 25svh, 218px); }
+    .qdrop-core-chamber { height: clamp(145px, 22dvh, 205px); }
     .qdrop-core-selector { padding-top: 7px; }
-    .qdrop-menu-nav { gap: 2px 6px; }
-    .qdrop-menu-nav .qdrop-button { padding-inline: .55rem; }
+    .qdrop-menu-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding-top: 5px; }
+    .qdrop-menu-nav .qdrop-button { flex-direction: column; min-height: 47px; gap: 3px; padding: 4px 0; font-size: .75rem; }
+    .qdrop-menu-nav .qdrop-button span { min-width: 0; text-wrap: balance; }
 }
 
-@media (max-width: 739px) and (max-height: 700px) {
-    .qdrop-menu-stage { gap: 14px; padding-block: 14px; }
-    .qdrop-menu-wordmark { width: clamp(164px, 55vw, 242px); }
+@media (max-width: 739px) and (max-height: 800px), (orientation: landscape) and (max-height: 480px) {
+    .qdrop-menu-stage { gap: 10px; padding-block: 10px; }
+    .qdrop-menu-wordmark { width: min(100%, clamp(148px, 48vw, 220px)); }
     .qdrop-menu-intro { gap: 6px; }
-    .qdrop-core-bay { display: grid; grid-template-columns: clamp(78px, 24vw, 121px) minmax(0, 1fr); }
+    .qdrop-menu-actions { gap: 5px; margin-top: 4px; }
+    .qdrop-core-bay { display: grid; grid-template-columns: clamp(75px, 24vw, 121px) 44px minmax(0, 1fr) 44px; }
     .qdrop-core-chamber {
+        grid-column: 1;
         grid-row: span 2;
         height: 100%;
-        min-height: 112px;
         border-right: 1px solid var(--qdrop-line);
         border-bottom: 0;
         border-radius: 14px 0 0 14px;
     }
     .qdrop-core-ring { width: 82%; height: auto; max-width: none; }
-    .qdrop-core-selector { gap: 0; padding-inline: 2px; }
-    .qdrop-core-selector .qdrop-button { width: 44px; }
+    .qdrop-core-selector { display: contents; }
+    .qdrop-core-copy { grid-column: 2 / -1; grid-row: 1; padding: 7px 7px 3px; }
     .qdrop-core-copy h2 { font-size: 1rem; line-height: 1.2; }
-    .qdrop-core-copy p { font-size: .8125rem; }
-    .qdrop-core-status, .qdrop-core-action { margin-bottom: 4px; }
+    .qdrop-core-copy p { margin-top: 3px; font-size: .8125rem; }
+    .qdrop-core-selector button { grid-row: 2; }
+    .qdrop-core-selector button:first-child { grid-column: 2; }
+    .qdrop-core-selector button:last-child { grid-column: 4; }
+    .qdrop-core-status, .qdrop-core-action {
+        grid-column: 3;
+        grid-row: 2;
+        justify-content: center;
+        gap: 5px;
+        max-width: 100%;
+        padding-inline: 4px;
+        margin-bottom: 3px;
+    }
+}
+
+@media (max-width: 359px) {
+    .qdrop-menu-nav .qdrop-button { font-size: .6875rem; }
+}
+
+@media (max-width: 739px) and (max-height: 600px) and (orientation: portrait) {
+    .qdrop-menu { --menu-pad-top: max(6px, env(safe-area-inset-top)); --menu-pad-bottom: max(7px, env(safe-area-inset-bottom)); }
+    .qdrop-menu-header { padding-bottom: 1px; }
+    .qdrop-menu-stage { gap: 5px; padding-block: 4px; }
+    .qdrop-menu-wordmark { width: min(100%, clamp(136px, 46vw, 196px)); }
+    .qdrop-menu-description { font-size: .875rem; }
+    .qdrop-play-button { min-height: 44px; }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
+    .qdrop-menu-shell { width: min(100%, 920px); }
+    .qdrop-menu-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 4vw, 36px); padding-block: 9px; }
+    .qdrop-menu-wordmark { width: min(100%, 42dvh); margin-left: 0; }
+    .qdrop-menu-intro { gap: 5px; }
+    .qdrop-menu-description { max-width: 100%; font-size: .875rem; }
+    .qdrop-menu-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)); gap: 5px; margin-top: 4px; }
+    .qdrop-play-button { min-height: 44px; gap: 5px; padding: 6px 8px; font-size: .875rem; }
+    .qdrop-resume-phase { display: none; }
+    .qdrop-menu-modes { gap: 0; margin-left: -5px; }
+    .qdrop-menu-modes .qdrop-button { padding-inline: 5px; }
+    .qdrop-core-bay { grid-template-columns: clamp(68px, 23%, 110px) 44px minmax(0, 1fr) 44px; }
+    .qdrop-core-chamber { height: clamp(110px, 36dvh, 200px); }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
+    .qdrop-menu { --menu-pad-top: max(7px, env(safe-area-inset-top)); --menu-pad-bottom: max(9px, env(safe-area-inset-bottom)); }
+    .qdrop-menu-header { min-height: 48px; padding-bottom: 3px; }
+    .qdrop-menu-nav { padding-top: 5px; }
+    .qdrop-menu-wordmark { width: min(100%, 38dvh); }
+}
+
+@media (orientation: landscape) and (max-width: 739px), (orientation: landscape) and (max-height: 480px) {
+    .qdrop-core-chamber { height: 100%; min-height: 110px; }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 360px) {
+    .qdrop-menu-stage { padding-block: 5px; }
+    .qdrop-menu-description { display: none; }
 }

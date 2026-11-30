@@ -119,9 +119,9 @@ const SettingsModal = ({ onClose }) => {
                 </div>
 
                 {/* Content */}
-                <div className="p-4 sm:p-5 flex-1 overflow-y-auto min-h-0">
+                <div className="qdrop-settings-body p-4 sm:p-5 flex-1 overflow-y-auto min-h-0">
                     {activeTab === 'audio' && (
-                        <div className="space-y-6">
+                        <div className="qdrop-audio-settings space-y-6">
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center text-sm font-bold">
                                     <span className="text-slate-300">{t('settings.master_volume')}</span>
@@ -164,8 +164,8 @@ const SettingsModal = ({ onClose }) => {
                     )}
 
                     {activeTab === 'graphics' && (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
+                        <div className="qdrop-graphics-settings space-y-4">
+                            <div className="qdrop-language-setting flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
                                 <div className="pr-4">
                                     <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.language')}</h4>
                                     <p className="qdrop-setting-description">{t('settings.language.desc')}</p>

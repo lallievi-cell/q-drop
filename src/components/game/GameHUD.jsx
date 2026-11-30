@@ -10,6 +10,7 @@ import GameBrand from '../ui/GameBrand';
 import RelicIcon from '../ui/RelicIcon';
 import { EntityVisual } from '../ui/EntitySvgArtwork';
 import StatsModal from '../ui/StatsModal';
+import DiscoveryToast from './DiscoveryToast';
 
 const directionControls = [
     { direction: 'up', Icon: ArrowUp },
@@ -153,40 +154,46 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
             </div>
 
             <div className="qdrop-loadout">
-                <div className="qdrop-loadout-title relic-slots-indicator">
-                    <span className="qdrop-label">{t('hud.relics')}</span>
-                    <span className="qdrop-number">{relicCount}/{calculateMaxRelicSlots(metaUpgrades, activeRelics)}</span>
+                <div className="qdrop-loadout-head">
+                    <div className="qdrop-loadout-title relic-slots-indicator">
+                        <span className="qdrop-label">{t('hud.relics')}</span>
+                        <span className="qdrop-number">{relicCount}/{calculateMaxRelicSlots(metaUpgrades, activeRelics)}</span>
+                    </div>
+                    <DiscoveryToast />
                 </div>
                 {(activeRelics.length > 0 || activeAnomaly) && (
-                    <div className="qdrop-relic-rack">
-                        {activeAnomaly && (
-                            <button type="button" className="qdrop-button qdrop-anomaly-button" onClick={() => setDetail({ kind: 'anomaly', item: activeAnomaly })}>
-                                <EntityVisual id={activeAnomaly.id} className="w-6 h-6 shrink-0" />
-                                {t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}
-                            </button>
+                    <div className="qdrop-relic-racks">
+                        {activeArtifacts.length > 0 && (
+                            <div className="qdrop-relic-rack">
+                                {activeArtifacts.map(artifact => {
+                                    const cooldown = gadgetCooldowns[artifact.id];
+                                    const title = t(`relic.${artifact.id}.name`, artifact.name);
+                                    return (
+                                        <button key={artifact.id} type="button" className="qdrop-button qdrop-artifact-button" disabled={cooldown > 0 || isAnimating}
+                                            aria-pressed={activeGadget === artifact.id} onClick={() => triggerActiveArtifact(artifact.id)} aria-label={title} title={title}>
+                                            <RelicIcon id={artifact.id} size={18} className="qdrop-relic-icon" />
+                                            {cooldown > 0 && <span className="qdrop-relic-level">{cooldown > 100 ? t('ui.phase_lock') : cooldown}</span>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         )}
-                        {activeRelics.map(relic => (
-                            <button key={relic.id} type="button" className="qdrop-button qdrop-icon-button qdrop-relic-button" onClick={() => setDetail({ kind: 'relic', item: relic })}
-                                aria-label={t(`relic.${relic.id}.name`, relic.name)} title={t(`relic.${relic.id}.name`, relic.name)}>
-                                <RelicIcon id={relic.id} size={18} level={relic.level} />
-                                <span className="qdrop-relic-level">{relic.level || 1}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
-                {activeArtifacts.length > 0 && (
-                    <div className="qdrop-relic-rack">
-                        {activeArtifacts.map(artifact => {
-                            const cooldown = gadgetCooldowns[artifact.id];
-                            const title = t(`relic.${artifact.id}.name`, artifact.name);
-                            return (
-                                <button key={artifact.id} type="button" className="qdrop-button qdrop-artifact-button" disabled={cooldown > 0 || isAnimating}
-                                    aria-pressed={activeGadget === artifact.id} onClick={() => triggerActiveArtifact(artifact.id)} aria-label={title} title={title}>
-                                    <RelicIcon id={artifact.id} size={18} />
-                                    {cooldown > 0 && <span>{cooldown > 100 ? t('ui.phase_lock') : cooldown}</span>}
+                        <div className="qdrop-relic-rack">
+                            {activeAnomaly && (
+                                <button type="button" className="qdrop-button qdrop-anomaly-button" onClick={() => setDetail({ kind: 'anomaly', item: activeAnomaly })}
+                                    aria-label={t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)} title={t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}>
+                                    <EntityVisual id={activeAnomaly.id} className="w-6 h-6 shrink-0" />
+                                    <span>{t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}</span>
                                 </button>
-                            );
-                        })}
+                            )}
+                            {activeRelics.map(relic => (
+                                <button key={relic.id} type="button" className="qdrop-button qdrop-icon-button qdrop-relic-button" onClick={() => setDetail({ kind: 'relic', item: relic })}
+                                    aria-label={t(`relic.${relic.id}.name`, relic.name)} title={t(`relic.${relic.id}.name`, relic.name)}>
+                                    <RelicIcon id={relic.id} size={18} level={relic.level} className="qdrop-relic-icon" />
+                                    <span className="qdrop-relic-level">{relic.level || 1}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>

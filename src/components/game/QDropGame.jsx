@@ -9,7 +9,6 @@ import GameHUD from './GameHUD';
 import GameGrid from './GameGrid';
 import GadgetDock from './GadgetDock';
 import GameOver from './GameOver';
-import DiscoveryToast from './DiscoveryToast';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useTranslation } from '../../hooks/useTranslation';
 import { TARGETED_GADGETS } from '../../utils/constants';
@@ -184,10 +183,11 @@ const QDropGame = () => {
                         className="qdrop-arena">
                         <div className="qdrop-arena-layout" inert={boardBlocked}>
                             <GameHUD actions={actions} onOpenRules={() => handleOpenRules('playing')} onOpenSettings={() => setShowSettings(true)} showEffects={showEffects} />
-                            <GameGrid actions={actions} keyboardCol={keyboardCol} shake={effectiveShake} showEffects={showEffects} />
+                            <div className="qdrop-board-slot">
+                                <GameGrid actions={actions} keyboardCol={keyboardCol} shake={effectiveShake} showEffects={showEffects} />
+                            </div>
                             <GadgetDock actions={actions} />
                         </div>
-                        <DiscoveryToast isTutorialActive={isTutorialActive} />
                         {gameState === 'gameover' && <GameOver onRestart={startRun} />}
                     </motion.main>
                 )}

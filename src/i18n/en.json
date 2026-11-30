@@ -336,7 +336,7 @@
   "rules.h3.desc": "Absolute void. Any block dragged by gravity into this cell will be obliterated.",
 
   "rules.h4.title": "Quantum Portals",
-  "rules.h4.desc": "Instant teleport. Blocks falling into the Blue portal (A) will instantly exit the Orange portal (B) with their speed intact.",
+  "rules.h4.desc": "After a rotation, portals can instantly swap the positions of two numbered blocks.",
 
   "rules.h5.title": "White Hole",
   "rules.h5.desc": "Matter generator. Upon rotation, spits a [1] or [2] piece. Careful not to clog the grid!",
@@ -354,7 +354,7 @@
   "rules.h9.desc": "Kinetic deflection. Blocks cannot stop here, deflected laterally during gravitational fall.",
 
   "rules.events.title": "Cataclysmic Events",
-  "rules.e1.title": "The Singularity (Value 11)",
+  "rules.e1.title": "The Singularity",
   "rules.e1.desc1": "The pinnacle of the game. Achieved by fusing three max [10] blocks. Obliterates ",
   "rules.e1.strong": "all walls",
   "rules.e1.desc2": " and grants permanent Score multiplier.",

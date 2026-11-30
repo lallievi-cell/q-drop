@@ -39,7 +39,7 @@ const getTutorialSteps = (t) => ({
             id: 'launch_info',
             title: t('tutorial.launch_info.title', "Il Lancio Tattico"),
             text: t('tutorial.launch_info.text', "Usa la precisione quantica per posizionare i tuoi blocchi. Clicca su una colonna della griglia o usa gli indicatori a freccia sopra di essa per lanciare il pezzo attuale."),
-            highlight: '.next-piece-indicator, .game-interaction-zone',
+            highlight: '.drop-buttons',
             icon: <MousePointer2 className="text-blue-400" />,
             position: 'top'
         },
@@ -379,6 +379,19 @@ const SpotlightMask = ({ spotlightRect, isClickBlocked }) => {
     );
 };
 
+function getTutorialArea(spotlight) {
+    if (!spotlight) return undefined;
+
+    const { top, left, width, height } = spotlight;
+    const right = window.innerWidth - left - width;
+    const bottom = window.innerHeight - top - height;
+    if (window.innerWidth > window.innerHeight && Math.max(left, right) >= 166) {
+        return left >= right ? { right: window.innerWidth - left } : { left: left + width };
+    }
+    if (Math.max(top, bottom) < 86) return undefined;
+    return top >= bottom ? { bottom: window.innerHeight - top } : { top: top + height };
+}
+
 const TutorialOverlay = () => {
     const { 
         isTutorialActive, 
@@ -620,23 +633,6 @@ const TutorialOverlay = () => {
 
     if (!isTutorialActive || !currentStep) return null;
 
-    // Calculate modal placement to avoid spotlight overlap
-    const getModalClasses = () => {
-        const base = "relative w-full max-w-sm pointer-events-auto qdrop-tutorial-panel overflow-hidden z-[210] transition-all duration-500 mx-auto ";
-        
-        if (!spotlightRect) return base;
-
-        const screenMid = window.innerHeight / 2;
-        const spotlightMid = spotlightRect.top + (spotlightRect.height / 2);
-
-        // More aggressive offsets to keep out of the way
-        if (spotlightMid < screenMid) {
-            return base + "mt-auto mb-2";
-        } else {
-            return base + "mb-auto mt-2";
-        }
-    };
-
     const isClickBlocked = !currentStep?.interactive || objectiveMet;
 
     return (
@@ -674,13 +670,16 @@ const TutorialOverlay = () => {
                     )}
                 </svg>
 
-                <div className={`absolute inset-x-0 inset-y-0 flex flex-col items-center ${currentStep.interactive ? 'p-2' : 'p-6'} pointer-events-none`}>
+                <div className="qdrop-tutorial-space" style={getTutorialArea(spotlightRect)}>
                     <motion.div
                         key={`${currentSegment}-${stepIndex}`}
                         initial={{ scale: 0.9, y: 20, opacity: 0 }}
                         animate={{ scale: 1, y: 0, opacity: 1 }}
                         exit={{ scale: 0.9, y: 20, opacity: 0 }}
-                        className={getModalClasses()}
+                        className="qdrop-tutorial-panel"
+                        data-interactive={Boolean(currentStep.interactive)}
+                        role="region"
+                        aria-label={t('main.tutorial')}
                     >
                         {/* Progress Bar */}
                         <div className="absolute top-0 inset-x-0 h-1 flex">
@@ -704,7 +703,7 @@ const TutorialOverlay = () => {
                             }).flat()}
                         </div>
 
-                        <div className={currentStep.interactive ? "p-3 px-4" : "p-6"}>
+                        <div className="qdrop-tutorial-copy">
                             {!currentStep.interactive ? (
                                 <>
                                     <div className="flex items-center gap-4 mb-4">
@@ -720,12 +719,12 @@ const TutorialOverlay = () => {
                                             </div>
                                         </div>
                                     </div>
-                                    <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                                    <p className="text-sm text-slate-300 leading-relaxed">
                                         {currentStep.text}
                                     </p>
                                 </>
                             ) : (
-                                <div className="flex flex-col gap-2 mb-3">
+                                <div className="flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
                                             <div className="w-6 h-6 text-xs rounded-lg bg-slate-800 flex items-center justify-center border border-slate-700/50">
@@ -755,32 +754,24 @@ const TutorialOverlay = () => {
                             )}
 
                             {currentStep.showTimeline && <RelicTimeline t={t} />}
-
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={handleSkip}
-                                    className={`flex-1 ${currentStep.interactive ? 'py-1.5' : 'py-3'} rounded-2xl text-[10px] font-bold text-slate-400 hud-glass hover:bg-white/10 active:scale-95 z-[220] transition-all uppercase tracking-widest pointer-events-auto`}
-                                >
-                                    {t('tutorial.ui.skip', 'Salta')}
-                                </button>
-                                <button
-                                    onClick={handleNext}
-                                    disabled={currentStep.interactive && !objectiveMet}
-                                    className={`flex-[2] ${currentStep.interactive ? 'py-1.5' : 'py-3'} rounded-2xl text-[10px] font-black text-white flex items-center justify-center gap-2 transition-all uppercase tracking-widest ${
-                                        currentStep.interactive && !objectiveMet
-                                        ? 'bg-slate-800 text-slate-600 grayscale cursor-not-allowed'
-                                        : 'bg-gradient-to-r from-cyan-600 to-blue-700 shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-95'
-                                    }`}
-                                >
-                                    {objectiveMet ? "Ok" : (stepIndex === steps.length - 1 && currentSegment === 'boss' ? t('tutorial.ui.finish', 'Fine') : t('tutorial.ui.next', 'Avanti'))}
-                                    <ChevronRight size={14} />
-                                </button>
-                            </div>
                         </div>
 
-                        {/* Cosmetic Glows */}
-                        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-cyan-500/10 blur-[50px] rounded-full" />
-                        <div className="absolute -top-10 -right-10 w-32 h-32 bg-blue-500/10 blur-[50px] rounded-full" />
+                        <div className="qdrop-tutorial-actions">
+                            <button
+                                onClick={handleSkip}
+                                className="qdrop-button qdrop-quiet-button"
+                            >
+                                {t('tutorial.ui.skip', 'Salta')}
+                            </button>
+                            <button
+                                onClick={handleNext}
+                                disabled={currentStep.interactive && !objectiveMet}
+                                className="qdrop-button qdrop-button-primary"
+                            >
+                                {objectiveMet ? "Ok" : (stepIndex === steps.length - 1 && currentSegment === 'boss' ? t('tutorial.ui.finish', 'Fine') : t('tutorial.ui.next', 'Avanti'))}
+                                <ChevronRight size={14} />
+                            </button>
+                        </div>
                     </motion.div>
                 </div>
             </motion.div>
