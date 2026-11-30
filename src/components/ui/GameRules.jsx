@@ -36,15 +36,15 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
     ];
 
     return (
-        <div className="h-screen text-slate-100 flex flex-col items-center relative w-full bg-slate-950">
+        <div className="qdrop-rules-screen text-slate-100 flex flex-col items-center relative w-full">
             {/* ═══ FIXED HEADER ═══ */}
-            <div className="w-full max-w-md flex-shrink-0 px-4 pt-4">
+            <div className="w-full qdrop-rules-width flex-shrink-0 px-4 pt-4">
                 <div className="flex items-center justify-between mb-3">
                     <motion.button
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         onClick={onBack}
-                        className="flex items-center text-cyan-400 font-bold hover:text-cyan-300 transition-colors hud-glass px-2.5 py-1.5 text-xs"
+                        className="qdrop-button qdrop-quiet-button"
                     >
                         <ChevronLeft size={16} className="mr-0.5" /> {isPlaying ? t('rules.back', 'Torna al Gioco') : t('rules.menu', 'Menu')}
                     </motion.button>
@@ -54,7 +54,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
             </div>
 
             {/* ═══ SCROLLABLE CONTENT ═══ */}
-            <div className="w-full max-w-md flex-1 min-h-0 overflow-y-auto px-4 pb-2">
+            <div className="w-full qdrop-rules-width flex-1 min-h-0 overflow-y-auto px-4 pb-2">
                 <div className="space-y-2.5">
                     {sections.map((s, idx) => (
                         <motion.div
@@ -91,7 +91,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-sky-400">{t('rules.b1.title', 'Blocchi Numerici')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.b1.desc', 'Fondi 3 blocchi uguali per aumentarne il numerale. Più alto è il numero, maggiori i punti in palio.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.b1.desc', 'Fondi 3 blocchi uguali per aumentarne il numerale. Più alto è il numero, maggiori i punti in palio.')}</p>
                                 </div>
                             </div>
 
@@ -126,8 +126,8 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div className="mt-1">
                                     <h4 className="text-xs font-bold text-slate-300">{t('rules.b2.title', 'Muri (Ostacoli 1-2-3 Livelli)')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.b2.desc1', 'I muri bloccano le cascate. Ricevono ')}<strong className="text-white">{t('rules.b2.strong', '1 colpo')}</strong>{t('rules.b2.desc2', ' per fusione adiacente. Romperli dà ')}<span className="text-amber-400 font-bold">{t('rules.b2.span', '500pt bonus')}</span>{t('rules.b2.desc3', ' con certe reliquie.')}</p>
-                                    <p className="text-[10px] text-slate-400 leading-tight mt-1">{t('rules.b2.desc4', "Esistono muri a 3 strati (scuri), 2 strati (grigi), e 1 strato (mattoni). Rompili dal basso verso l'alto.")}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.b2.desc1', 'I muri bloccano le cascate. Ricevono ')}<strong className="text-white">{t('rules.b2.strong', '1 colpo')}</strong>{t('rules.b2.desc2', ' per fusione adiacente. Romperli dà ')}<span className="text-amber-400 font-bold">{t('rules.b2.span', '500pt bonus')}</span>{t('rules.b2.desc3', ' con certe reliquie.')}</p>
+                                    <p className="qdrop-rule-copy mt-1">{t('rules.b2.desc4', "Esistono muri a 3 strati (scuri), 2 strati (grigi), e 1 strato (mattoni). Rompili dal basso verso l'alto.")}</p>
                                 </div>
                             </div>
 
@@ -143,7 +143,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-fuchsia-400">{t('rules.b3.title', 'Joker (Materia Oscura)')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.b3.desc', "Un blocco jolly rarissimo. Assume automaticamente il valore di qualsiasi blocco numerico adiacente con cui può chiudere una fusione al contatto.")}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.b3.desc', "Un blocco jolly rarissimo. Assume automaticamente il valore di qualsiasi blocco numerico adiacente con cui può chiudere una fusione al contatto.")}</p>
                                 </div>
                             </div>
 
@@ -158,7 +158,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-sky-300">{t('rules.b4.title', 'Ghiaccio Corrotto')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.b4.desc', "Blocchi numerici ibernati. Non cadono per gravità e non si fondono direttamente. Devi completare una fusione a loro adiacente per scioglierli.")}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.b4.desc', "Blocchi numerici ibernati. Non cadono per gravità e non si fondono direttamente. Devi completare una fusione a loro adiacente per scioglierli.")}</p>
                                 </div>
                             </div>
 
@@ -177,7 +177,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-red-400">{t('rules.h1.title', 'Hotzone (Punti x5)')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h1.desc', 'Cella ultra-energetica. Qualsiasi blocco che si fonde trovandosi su questa cella garantisce il quintuplo dei punti base.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h1.desc', 'Cella ultra-energetica. Qualsiasi blocco che si fonde trovandosi su questa cella garantisce il quintuplo dei punti base.')}</p>
                                 </div>
                             </div>
 
@@ -192,7 +192,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-fuchsia-400">{t('rules.h2.title', 'Nebulosa Mutagena')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h2.desc', 'Cella radioattiva. Se un blocco si ferma qui sopra a fine turno, muterà casualmente in un blocco di livello inferiore (1 o 2) perdendo il suo valore.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h2.desc', 'Cella radioattiva. Se un blocco si ferma qui sopra a fine turno, muterà casualmente in un blocco di livello inferiore (1 o 2) perdendo il suo valore.')}</p>
                                 </div>
                             </div>
 
@@ -207,7 +207,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-slate-500">{t('rules.h3.title', 'Buco Nero')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h3.desc', 'Vuoto assoluto. Qualsiasi blocco che viene trascinato dalla gravità e cade in questa cella verrà obliterato e rimosso dalla plancia temporaneamente.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h3.desc', 'Vuoto assoluto. Qualsiasi blocco che viene trascinato dalla gravità e cade in questa cella verrà obliterato e rimosso dalla plancia temporaneamente.')}</p>
                                 </div>
                             </div>
 
@@ -227,7 +227,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-blue-400">{t('rules.h4.title', 'Portali Quantici')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h4.desc', 'Teletrasporto istantaneo. I blocchi che cadono nel portale Azzurro (A) usciranno immediatamente, mantenendo la loro velocità gravitazionale, dal portale Arancione (B).')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h4.desc', 'Teletrasporto istantaneo. I blocchi che cadono nel portale Azzurro (A) usciranno immediatamente, mantenendo la loro velocità gravitazionale, dal portale Arancione (B).')}</p>
                                 </div>
                             </div>
 
@@ -241,7 +241,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-white">{t('rules.h5.title', 'Buco Bianco')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h5.desc', 'Generatore di materia. Ad ogni rotazione, "sputa" un blocco di valore [1] o [2] in una cella libera. Attento a non farti intasare la plancia!')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h5.desc', 'Generatore di materia. Ad ogni rotazione, "sputa" un blocco di valore [1] o [2] in una cella libera. Attento a non farti intasare la plancia!')}</p>
                                 </div>
                             </div>
 
@@ -255,7 +255,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-green-400">{t('rules.h6.title', 'Pozza Corrosiva')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h6.desc', 'Danno posizionale. Riduce di 1 il valore dei blocchi che ci atterrano sopra. Estremamente utile per sciogliere i Muri senza usare mosse!')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h6.desc', 'Danno posizionale. Riduce di 1 il valore dei blocchi che ci atterrano sopra. Estremamente utile per sciogliere i Muri senza usare mosse!')}</p>
                                 </div>
                             </div>
 
@@ -269,7 +269,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-amber-500">{t('rules.h7.title', 'Campo di Stasi')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h7.desc', 'Parcheggio tattico. I blocchi su questa cella non possono fondersi. Usalo per salvare pezzi preziosi per il momento perfetto.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h7.desc', 'Parcheggio tattico. I blocchi su questa cella non possono fondersi. Usalo per salvare pezzi preziosi per il momento perfetto.')}</p>
                                 </div>
                             </div>
 
@@ -283,7 +283,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-fuchsia-400">{t('rules.h8.title', 'Prisma di Rifrazione')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h8.desc', 'Sdoppiamento aritmetico. Se un pezzo [3+] atterra qui, si spacca in due blocchi di valore inferiore. Utile per moltiplicare i pezzi sul campo.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h8.desc', 'Sdoppiamento aritmetico. Se un pezzo [3+] atterra qui, si spacca in due blocchi di valore inferiore. Utile per moltiplicare i pezzi sul campo.')}</p>
                                 </div>
                             </div>
 
@@ -297,7 +297,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-red-500">{t('rules.h9.title', 'Repulsore Magnetico')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.h9.desc', 'Deviazione cinetica. Non permette ai blocchi di fermarsi sopra, deviandoli lateralmente durante la caduta gravitazionale.')}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.h9.desc', 'Deviazione cinetica. Non permette ai blocchi di fermarsi sopra, deviandoli lateralmente durante la caduta gravitazionale.')}</p>
                                 </div>
                             </div>
 
@@ -316,7 +316,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                                 <div>
                                     <h4 className="text-xs font-bold text-amber-400">{t('rules.e1.title', 'La Singolarità (Valore 11)')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('rules.e1.desc1', "L'apice del gioco. Si ottiene fondendo tre blocchi di valore massimo [10]. Causa l'obliterazione di ")}<strong className="text-white">{t('rules.e1.strong', 'tutti i muri')}</strong>{t('rules.e1.desc2', " sulla plancia, danni enormi in un'area 3x3 radiante e applica un moltiplicatore Punti permanente per il resto del livello.")}</p>
+                                    <p className="qdrop-rule-copy">{t('rules.e1.desc1', "L'apice del gioco. Si ottiene fondendo tre blocchi di valore massimo [10]. Causa l'obliterazione di ")}<strong className="text-white">{t('rules.e1.strong', 'tutti i muri')}</strong>{t('rules.e1.desc2', " sulla plancia, danni enormi in un'area 3x3 radiante e applica un moltiplicatore Punti permanente per il resto del livello.")}</p>
                                 </div>
                             </div>
 
@@ -326,7 +326,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
             </div>
 
             {/* ═══ FIXED BOTTOM ═══ */}
-            <div className="w-full max-w-md flex-shrink-0 px-4 pb-4 pt-2">
+            <div className="w-full qdrop-rules-width flex-shrink-0 px-4 pb-4 pt-2">
                 <motion.button
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}

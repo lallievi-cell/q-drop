@@ -1,4 +1,5 @@
 export const GRID_SIZE = 5;
+export const TARGETED_GADGETS = ['disruptor', 'unstable_core', 'wormhole'];
 
 // AAA BLOCK PALETTE — Vivid gradients with per-level glow colors
 export const COLORS = {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { HelpCircle } from 'lucide-react';
 import { RELICS_DB, RARE_RELICS_DB, GADGETS_DB } from '../../utils/constants';
 import { CustomRelicSvg } from './RelicSvgArtwork';
@@ -15,7 +14,7 @@ const ALL_RELIC_META = new Map([
 const TIER_RING_CLASSES = {
     rare: 'ring-1 ring-fuchsia-400/50 shadow-[inset_0_0_10px_rgba(217,70,239,0.28)]',
     gadget: 'ring-1 ring-cyan-400/40 shadow-[inset_0_0_8px_rgba(34,211,238,0.22)]',
-    3: 'ring-1 ring-amber-400/45 shadow-[inset_0_0_10px_rgba(245,158,11,0.25)]',
+    3: 'ring-1 ring-purple-400/45 shadow-[inset_0_0_10px_rgba(192,132,252,0.22)]',
     2: 'ring-1 ring-sky-400/35 shadow-[inset_0_0_8px_rgba(56,189,248,0.18)]',
     1: 'ring-1 ring-emerald-400/25',
 };
@@ -53,20 +52,9 @@ const RelicIcon = ({ id, tier, rarity, level, size, className = '' }) => {
             {/* Subtle top glass sheen */}
             <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent opacity-30 pointer-events-none" />
 
-            <motion.div
-                className="relative z-10 flex items-center justify-center w-[88%] h-[88%]"
-                animate={compact ? undefined : {
-                    y: [0, -1.5, 0],
-                    filter: ['brightness(1)', 'brightness(1.18)', 'brightness(1)'],
-                }}
-                transition={compact ? undefined : {
-                    duration: 3.2,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                }}
-            >
+            <div className="relative z-10 flex items-center justify-center w-[88%] h-[88%]">
                 {artwork}
-            </motion.div>
+            </div>
 
             {/* Optional Level Gem Pips */}
             {typeof level === 'number' && level > 0 && !compact && (

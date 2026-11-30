@@ -622,7 +622,7 @@ const TutorialOverlay = () => {
 
     // Calculate modal placement to avoid spotlight overlap
     const getModalClasses = () => {
-        const base = "relative w-full max-w-sm pointer-events-auto shadow-2xl rounded-3xl overflow-hidden border border-slate-700/50 bg-slate-900/90 backdrop-blur-xl z-[210] transition-all duration-500 mx-auto ";
+        const base = "relative w-full max-w-sm pointer-events-auto qdrop-tutorial-panel overflow-hidden z-[210] transition-all duration-500 mx-auto ";
         
         if (!spotlightRect) return base;
 

@@ -75,49 +75,51 @@ const SettingsModal = ({ onClose }) => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[999] bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+            className="qdrop-overlay qdrop-settings-overlay"
         >
             <motion.div
                 initial={{ scale: 0.9, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.9, y: 20 }}
-                className="w-full max-w-sm bg-slate-900 border-2 border-slate-700/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                className="qdrop-dialog qdrop-settings-panel"
+                role="dialog" aria-modal="true" aria-labelledby="qdrop-settings-title"
+                onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
             >
                 {/* Header */}
-                <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+                <div className="qdrop-settings-header flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Settings className="text-slate-400" size={20} />
-                        <h2 className="text-xl font-black text-white uppercase tracking-wider">{t('settings.title')}</h2>
+                        <h2 id="qdrop-settings-title">{t('settings.title')}</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 bg-slate-800 hover:bg-red-500/20 hover:text-red-400 text-slate-400 rounded-lg transition-colors">
+                    <button type="button" autoFocus onClick={onClose} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('discovery.close')}>
                         <X size={20} />
                     </button>
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b border-slate-800 bg-slate-900">
+                <div className="qdrop-settings-tabs">
                     <button 
                         onClick={() => setActiveTab('audio')} 
-                        className={`flex-1 py-3 text-xs font-bold uppercase transition-all flex items-center gap-2 justify-center ${activeTab === 'audio' ? 'bg-cyan-900/40 text-cyan-400 border-b-2 border-cyan-500' : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'}`}
+                        className="qdrop-button qdrop-quiet-button" aria-pressed={activeTab === 'audio'}
                     >
                         <Volume2 size={16} /> {t('settings.audio')}
                     </button>
                     <button 
                         onClick={() => setActiveTab('graphics')} 
-                        className={`flex-1 py-3 text-xs font-bold uppercase transition-all flex items-center gap-2 justify-center ${activeTab === 'graphics' ? 'bg-fuchsia-900/40 text-fuchsia-400 border-b-2 border-fuchsia-500' : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'}`}
+                        className="qdrop-button qdrop-quiet-button" aria-pressed={activeTab === 'graphics'}
                     >
                         <Monitor size={16} /> {t('settings.graphics')}
                     </button>
                     <button 
                         onClick={() => setActiveTab('data')} 
-                        className={`flex-1 py-3 text-xs font-bold uppercase transition-all flex items-center gap-2 justify-center ${activeTab === 'data' ? 'bg-emerald-900/40 text-emerald-400 border-b-2 border-emerald-500' : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'}`}
+                        className="qdrop-button qdrop-quiet-button" aria-pressed={activeTab === 'data'}
                     >
                         <Database size={16} /> {t('settings.data')}
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="p-5 flex-1 overflow-y-auto min-h-[300px]">
+                <div className="p-4 sm:p-5 flex-1 overflow-y-auto min-h-0">
                     {activeTab === 'audio' && (
                         <div className="space-y-6">
                             <div className="space-y-2">
@@ -166,18 +168,18 @@ const SettingsModal = ({ onClose }) => {
                             <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
                                 <div className="pr-4">
                                     <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.language')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('settings.language.desc')}</p>
+                                    <p className="qdrop-setting-description">{t('settings.language.desc')}</p>
                                 </div>
                                 <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700">
                                     <button 
                                         onClick={() => updateSetting('language', 'it')}
-                                        className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${gameSettings.language === 'it' ? 'bg-fuchsia-600 text-white' : 'text-slate-500 hover:text-white'}`}
+                                        className="qdrop-button qdrop-icon-button" aria-pressed={gameSettings.language === 'it'}
                                     >
                                         IT
                                     </button>
                                     <button 
                                         onClick={() => updateSetting('language', 'en')}
-                                        className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${gameSettings.language === 'en' ? 'bg-fuchsia-600 text-white' : 'text-slate-500 hover:text-white'}`}
+                                        className="qdrop-button qdrop-icon-button" aria-pressed={gameSettings.language === 'en'}
                                     >
                                         EN
                                     </button>
@@ -187,11 +189,12 @@ const SettingsModal = ({ onClose }) => {
                             <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
                                 <div className="pr-2">
                                     <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.vfx')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('settings.vfx.desc')}</p>
+                                    <p className="qdrop-setting-description">{t('settings.vfx.desc')}</p>
                                 </div>
                                 <button 
+                                    type="button" role="switch" aria-checked={Boolean(gameSettings.vfxEnabled)} aria-label={t('settings.vfx')}
                                     onClick={() => updateSetting('vfxEnabled', !gameSettings.vfxEnabled)}
-                                    className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${gameSettings.vfxEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
+                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.vfxEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
                                 >
                                     <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
                                 </button>
@@ -200,11 +203,12 @@ const SettingsModal = ({ onClose }) => {
                             <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
                                 <div className="pr-2">
                                     <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.shake')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('settings.shake.desc')}</p>
+                                    <p className="qdrop-setting-description">{t('settings.shake.desc')}</p>
                                 </div>
                                 <button 
+                                    type="button" role="switch" aria-checked={Boolean(gameSettings.screenShakeEnabled)} aria-label={t('settings.shake')}
                                     onClick={() => updateSetting('screenShakeEnabled', !gameSettings.screenShakeEnabled)}
-                                    className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${gameSettings.screenShakeEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
+                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.screenShakeEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
                                 >
                                     <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
                                 </button>
@@ -213,11 +217,12 @@ const SettingsModal = ({ onClose }) => {
                             <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
                                 <div className="pr-2">
                                     <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.turbo', 'Modalità Turbo')}</h4>
-                                    <p className="text-[10px] text-slate-400 leading-tight">{t('settings.turbo.desc', 'Velocizza animazioni di caduta e cascate.')}</p>
+                                    <p className="qdrop-setting-description">{t('settings.turbo.desc', 'Velocizza animazioni di caduta e cascate.')}</p>
                                 </div>
                                 <button 
+                                    type="button" role="switch" aria-checked={Boolean(gameSettings.turboMode)} aria-label={t('settings.turbo')}
                                     onClick={() => updateSetting('turboMode', !gameSettings.turboMode)}
-                                    className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${gameSettings.turboMode ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'}`}
+                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.turboMode ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'}`}
                                 >
                                     <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
                                 </button>

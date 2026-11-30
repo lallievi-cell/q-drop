@@ -10,7 +10,7 @@ import RelicIcon from './RelicIcon';
 import { EntityVisual } from './EntitySvgArtwork';
 import { useTranslation } from '../../hooks/useTranslation';
 
-import logo from '../../assets/logo-qdrop.webp';
+import GameBrand from './GameBrand';
 import bgMusic from '../../assets/bg-music.mp3';
 
 const MainMenu = ({ onStart, onShowRules }) => {
@@ -26,6 +26,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
         setUnlockedRelics, 
         metaUpgrades, 
         setMetaUpgrades, 
+        isAlmanacOpen,
         setIsAlmanacOpen, 
         setGameState, 
         setIsTutorialActive,
@@ -76,257 +77,128 @@ const MainMenu = ({ onStart, onShowRules }) => {
     };
 
     return (
-        <div className="fixed inset-0 text-slate-100 flex flex-col p-4 sm:pb-6 overflow-hidden w-full bg-slate-950 pointer-events-auto">
+        <main className="qdrop-menu">
+            <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showSettings || isAlmanacOpen}>
+                <header className="qdrop-menu-header">
+                    <span className="qdrop-fragment-balance" title={t('gameover.fragments')}>
+                        <Gem size={18} aria-hidden="true" />
+                        <span className="qdrop-number">{quantumFragments}</span>
+                    </span>
+                    <button type="button" onClick={() => setShowSettings(true)} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
+                        aria-label={t('settings.title')} title={t('settings.title')}>
+                        <Settings size={20} aria-hidden="true" />
+                    </button>
+                </header>
 
-            <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="w-full flex justify-between z-20 flex-none"
-            >
-                <div className="flex items-center bg-slate-900/80 backdrop-blur-md rounded-full px-4 py-2 border border-slate-700/50 shadow-[0_0_20px_rgba(34,211,238,0.15)] gap-2">
-                    <Gem size={18} className="text-cyan-400 fill-cyan-400/20 drop-shadow-md" />
-                    <span className="text-cyan-400 font-black text-lg tracking-wider">{quantumFragments}</span>
-                </div>
-                <button 
-                    onClick={() => setShowSettings(true)}
-                    className="p-3 bg-slate-900/80 backdrop-blur-md rounded-full border border-slate-700/50 text-slate-400 hover:text-white transition-colors"
-                >
-                    <Settings size={20} />
-                </button>
-            </motion.div>
+                <div className="qdrop-menu-stage">
+                    <section className="qdrop-menu-intro">
+                        <GameBrand as="h1" className="qdrop-menu-wordmark" />
+                        <p className="qdrop-menu-description">{t('main.game_description')}</p>
 
-            {/* Main Content Area */}
-            <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
-                className="w-full max-w-md mx-auto flex flex-col flex-1 min-h-0 justify-between gap-2"
-            >
-                {/* Upper Section: Logo */}
-                <div className="flex-1 flex flex-col items-center justify-center min-h-[100px] w-full px-4 mb-4">
-                    <img
-                        src={logo}
-                        alt="Q-DROP Logo"
-                        className="w-full max-w-[300px] sm:max-w-[340px] h-auto object-contain drop-shadow-[0_0_40px_rgba(34,211,238,0.3)]"
-                    />
-                </div>
+                        <div className="qdrop-menu-actions">
+                            {savedRun && (
+                                <button type="button" onClick={resumeSavedRun} className="qdrop-button qdrop-button-primary qdrop-play-button">
+                                    <Play size={18} fill="currentColor" aria-hidden="true" />
+                                    <span>{t('main.resume_run')}</span>
+                                    <span className="qdrop-resume-phase">{t('ui.phase')} {savedRun.phase}</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => onStart({ seed: showSeedInput && customSeed.trim() ? customSeed.trim() : undefined })}
+                                className={`qdrop-button qdrop-play-button ${savedRun ? '' : 'qdrop-button-primary'}`}
+                            >
+                                {savedRun ? <RotateCcw size={18} aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
+                                <span>{t(savedRun ? 'main.new_run' : 'main.start_run')}</span>
+                            </button>
+                        </div>
 
-                {/* Lower Section: Controls */}
-                <div className="w-full flex flex-col gap-3 flex-none mt-auto pb-4">
-                    {/* Laboratory / Core Selection */}
-                    <div className="w-full bg-slate-900/60 backdrop-blur-xl border border-slate-700/50 rounded-3xl px-4 py-3 shadow-2xl relative overflow-hidden flex-shrink-0">
-                        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-500 to-transparent opacity-50"></div>
+                        <div className="qdrop-menu-modes">
+                            <button type="button" onClick={() => onStart({ isDaily: true })} className="qdrop-button qdrop-quiet-button">
+                                <Calendar size={16} aria-hidden="true" />
+                                <span>{t('main.daily_run')}</span>
+                                {todayDailyBest > 0 && <span className="qdrop-number qdrop-daily-best">{todayDailyBest.toLocaleString()}</span>}
+                            </button>
+                            <button type="button" onClick={() => setShowSeedInput(open => !open)} className="qdrop-button qdrop-quiet-button"
+                                aria-expanded={showSeedInput} aria-controls={showSeedInput ? 'qdrop-seed-form' : undefined}>
+                                <Hash size={16} aria-hidden="true" />
+                                {t('main.seed_toggle')}
+                            </button>
+                        </div>
 
-                        <h2 className="text-center text-[8px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-1.5">{t('main.core_selector', 'Nucleo Operativo')}</h2>
+                        {showSeedInput && (
+                            <form id="qdrop-seed-form" className="qdrop-seed-form" onSubmit={event => {
+                                event.preventDefault();
+                                onStart({ seed: customSeed.trim() || undefined });
+                            }}>
+                                <input type="text" value={customSeed} maxLength={32} onChange={event => setCustomSeed(event.target.value)}
+                                    placeholder={t('main.seed_placeholder')} aria-label={t('main.seed_placeholder')} />
+                                <button type="submit" className="qdrop-button">{t('main.seed_go')}</button>
+                            </form>
+                        )}
+                    </section>
 
-                        <div className="flex items-center justify-between mb-2">
-                            <button onClick={handlePrevCore} className="p-1.5 text-slate-500 hover:text-white transition-colors active:scale-95"><ChevronLeft size={18} /></button>
-
-                            <div className="flex flex-col items-center justify-center text-center space-y-1 flex-1 px-2 min-h-[88px]">
-                                <AnimatePresence mode="wait">
-                                    <motion.div
-                                        key={currentCore.id}
-                                        initial={{ scale: 0.85, opacity: 0, x: -16 }}
-                                        animate={{ scale: 1, opacity: 1, x: 0 }}
-                                        exit={{ scale: 0.85, opacity: 0, x: 16 }}
-                                        transition={{ duration: 0.2 }}
-                                        className="flex flex-col items-center"
-                                    >
-                                        <div className={`w-13 h-13 rounded-2xl p-1 flex items-center justify-center shadow-lg mb-1 relative overflow-hidden bg-slate-950/90 border border-white/15 ${!isUnlocked ? 'grayscale opacity-50' : 'ring-1 ring-cyan-400/30'}`}>
-                                            <div className={`absolute inset-0 bg-gradient-to-br ${currentCore.color} opacity-20 pointer-events-none`} />
-                                            <EntityVisual id={currentCore.id} className="relative z-10 w-full h-full" />
-                                        </div>
-                                        <h3 className={`text-xs font-black tracking-wide leading-none ${isUnlocked ? 'text-white' : 'text-slate-500'}`}>{t(`core.${currentCore.id}.name`, currentCore.name)}</h3>
-                                        <p className="text-[8.5px] text-slate-400 mt-0.5 leading-tight">{t(`core.${currentCore.id}.desc`, currentCore.desc)}</p>
+                    <section className="qdrop-core-bay" data-core={currentCore.id} aria-labelledby="qdrop-core-title">
+                        <div className="qdrop-core-chamber" aria-hidden="true">
+                            <div className="qdrop-core-ring">
+                                <AnimatePresence mode="wait" initial={false}>
+                                    <motion.div key={currentCore.id} className="qdrop-core-art"
+                                        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .16 }}>
+                                        <EntityVisual id={currentCore.id} />
                                     </motion.div>
                                 </AnimatePresence>
                             </div>
-
-                            <button onClick={handleNextCore} className="p-2 text-slate-500 hover:text-white transition-colors active:scale-95"><ChevronRight size={20} /></button>
+                            <span className="qdrop-core-contact qdrop-core-contact-left" />
+                            <span className="qdrop-core-contact qdrop-core-contact-right" />
                         </div>
 
-                        {/* Core Action Button */}
-                        <button
-                            onClick={handleCoreAction}
-                            disabled={!isUnlocked && quantumFragments < currentCore.unlockCost}
-                            className={`w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center transition-all ${isSelected
-                                ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50 cursor-default'
-                                : isUnlocked
-                                    ? 'bg-slate-700 hover:bg-slate-600 text-white shadow-md'
-                                    : quantumFragments >= currentCore.unlockCost
-                                        ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30 active:scale-95'
-                                        : 'bg-slate-800 text-slate-600 cursor-not-allowed'
-                                }`}
-                        >
-                            {isSelected ? (
-                                <><ShieldCheck size={14} className="mr-1.5" /> {t('main.core_equipped', 'Equipaggiato')}</>
-                            ) : isUnlocked ? (
-                                t('main.core_equip', 'Equipaggia')
-                            ) : quantumFragments >= currentCore.unlockCost ? (
-                                <><Lock size={14} className="mr-1.5" /> {t('main.core_unlock', 'Sblocca')} ({currentCore.unlockCost} <Gem size={12} className="inline ml-1 text-cyan-300" />)</>
-                            ) : (
-                                <><Lock size={14} className="mr-1.5" /> {currentCore.unlockCost} <Gem size={12} className="inline mx-1 text-cyan-300" /> {t('main.core_insuff', '(Insuff.)')}</>
-                            )}
-                        </button>
-                    </div>
+                        <div className="qdrop-core-selector">
+                            <button type="button" onClick={handlePrevCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
+                                aria-label={t('main.core_previous')}>
+                                <ChevronLeft size={22} aria-hidden="true" />
+                            </button>
+                            <div className="qdrop-core-copy" aria-live="polite">
+                                <h2 id="qdrop-core-title">{t(`core.${currentCore.id}.name`, currentCore.name)}</h2>
+                                <p>{t(`core.${currentCore.id}.desc`, currentCore.desc)}</p>
+                            </div>
+                            <button type="button" onClick={handleNextCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
+                                aria-label={t('main.core_next')}>
+                                <ChevronRight size={22} aria-hidden="true" />
+                            </button>
+                        </div>
 
-                    {/* Primary Action Buttons */}
-                    <div className="space-y-2 w-full flex-shrink-0">
-                        {savedRun && (
-                            <motion.button
-                                whileHover={{ scale: 1.02, y: -2 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={resumeSavedRun}
-                                className="group relative w-full py-2.5 rounded-2xl text-white font-black text-base flex items-center justify-center overflow-hidden holo-shimmer border border-emerald-400/40"
-                                style={{
-                                    background: 'linear-gradient(180deg, #10b981 0%, #047857 100%)',
-                                    boxShadow: '0 8px 30px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.25)',
-                                }}
-                            >
-                                <RotateCcw className="mr-2.5" size={18} />
-                                {t('main.resume_run', 'CONTINUA RUN')} ({t('ui.phase', 'Fase')} {savedRun.phase})
-                            </motion.button>
-                        )}
-                        <motion.button
-                            whileHover={{ scale: 1.02, y: -2 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => onStart({ seed: showSeedInput && customSeed.trim() ? customSeed.trim() : undefined })}
-                            className="group relative w-full py-2.5 rounded-2xl text-white font-black text-lg flex items-center justify-center overflow-hidden holo-shimmer"
-                            style={{
-                                background: 'linear-gradient(180deg, #22d3ee 0%, #2563eb 100%)',
-                                boxShadow: '0 10px 40px rgba(6,182,212,0.4), 0 0 1px rgba(255,255,255,0.3), inset 0 1px 0 rgba(255,255,255,0.3)',
-                            }}
-                        >
-                            <Play className="mr-3" size={20} fill="currentColor" />
-                            {t('main.start_run')}
-                        </motion.button>
-
-                        {/* Daily Challenge + Optional Seed Toggle */}
-                        <div className="flex gap-2 w-full">
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={() => onStart({ isDaily: true })}
-                                className="flex-1 py-2 px-3 rounded-xl hud-glass hover:bg-amber-500/15 text-amber-300 font-black text-[10px] transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider border border-amber-400/25"
-                            >
-                                <Calendar size={13} className="shrink-0" />
-                                <span className="truncate">{t('main.daily_run', 'Sfida del Giorno')}</span>
-                                {todayDailyBest > 0 && (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-mono text-[9px] shrink-0">
-                                        {todayDailyBest.toLocaleString()}
-                                    </span>
+                        {isSelected ? (
+                            <p className="qdrop-core-status"><ShieldCheck size={16} aria-hidden="true" />{t('main.core_equipped')}</p>
+                        ) : (
+                            <button type="button" onClick={handleCoreAction} disabled={!isUnlocked && quantumFragments < currentCore.unlockCost}
+                                className="qdrop-button qdrop-core-action">
+                                {isUnlocked ? t('main.core_equip') : (
+                                    <>
+                                        <Lock size={15} aria-hidden="true" />
+                                        {t('main.core_unlock')}
+                                        <Gem size={14} aria-hidden="true" />
+                                        {currentCore.unlockCost}
+                                    </>
                                 )}
-                            </motion.button>
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={() => setShowSeedInput(v => !v)}
-                                className={`px-3 py-2 rounded-xl hud-glass font-black text-[10px] transition-all flex items-center justify-center gap-1 uppercase tracking-wider border ${showSeedInput || customSeed.trim() ? 'text-cyan-300 border-cyan-400/40 bg-cyan-500/10' : 'text-slate-400 border-white/10 hover:text-slate-200'}`}
-                            >
-                                <Hash size={12} />
-                                <span>{t('main.seed_toggle', 'Seed')}</span>
-                            </motion.button>
-                        </div>
-
-                        <AnimatePresence>
-                            {showSeedInput && (
-                                <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    exit={{ opacity: 0, height: 0 }}
-                                    className="overflow-hidden"
-                                >
-                                    <div className="flex items-center gap-1.5 pt-0.5">
-                                        <div className="flex-1 flex items-center bg-slate-900/90 border border-cyan-500/30 rounded-xl px-2.5 py-1.5">
-                                            <Hash size={12} className="text-cyan-400 mr-1.5 shrink-0" />
-                                            <input
-                                                type="text"
-                                                value={customSeed}
-                                                onChange={(e) => setCustomSeed(e.target.value.slice(0, 32))}
-                                                placeholder={t('main.seed_placeholder', 'Inserisci seed condivisibile...')}
-                                                aria-label={t('main.seed_placeholder', 'Inserisci seed condivisibile...')}
-                                                className="w-full bg-transparent text-xs font-mono text-white placeholder-slate-500 focus:outline-none"
-                                            />
-                                            {customSeed && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setCustomSeed('')}
-                                                    className="text-slate-500 hover:text-white ml-1"
-                                                    aria-label={t('discovery.close', 'Chiudi')}
-                                                >
-                                                    <X size={12} />
-                                                </button>
-                                            )}
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => onStart({ seed: customSeed.trim() || undefined })}
-                                            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-wider shrink-0"
-                                        >
-                                            {t('main.seed_go', 'Avvia')}
-                                        </button>
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-
-                        <div className="flex gap-2 w-full">
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={onShowRules}
-                                className="flex-1 py-2 rounded-xl hud-glass hover:bg-white/8 text-slate-400 font-black text-[9px] transition-all flex items-center justify-center uppercase tracking-wider"
-                            >
-                                <Info className="mr-1.5" size={12} /> {t('main.rules')}
-                            </motion.button>
-
-                            {/* Relic Almanac Button */}
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={() => setIsAlmanacOpen(true)}
-                                className="flex-1 py-1.5 rounded-xl hud-glass hover:bg-white/8 text-emerald-400 font-black text-[8px] transition-all flex flex-col items-center justify-center uppercase tracking-wider border border-emerald-500/10"
-                            >
-                                <Library className="mb-0.5" size={12} /> {t('main.almanac')}
-                            </motion.button>
-
-                            {/* Hall of Fame Button */}
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={() => setShowStats(true)}
-                                className="flex-1 py-1.5 rounded-xl hud-glass hover:bg-white/8 text-amber-400 font-black text-[8px] transition-all flex flex-col items-center justify-center uppercase tracking-wider border border-amber-500/20"
-                            >
-                                <Trophy className="mb-0.5" size={12} /> {t('main.records', 'Records')}
-                            </motion.button>
-
-                            {/* Meta Shop Button */}
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.97 }}
-                                onClick={() => setShowMetaShop(true)}
-                                className="flex-1 py-1.5 rounded-xl hud-glass hover:bg-white/8 text-fuchsia-400 font-black text-[8px] transition-all flex flex-col items-center justify-center uppercase tracking-wider border border-fuchsia-500/20"
-                            >
-                                <ShoppingBag className="mb-0.5" size={12} /> {t('main.shop')}
-                            </motion.button>
-                        </div>
-
-                        {/* Replay Tutorial Button */}
-                        <motion.button
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => {
-                                setHasSeenTutorial(false);
-                                setGameState('playing');
-                                setIsTutorialActive(true);
-                            }}
-                            className="w-full py-2 rounded-xl hud-glass hover:bg-white/8 text-sky-400 font-bold text-[10px] transition-all flex items-center justify-center uppercase tracking-[0.2em] border border-sky-500/20"
-                        >
-                            <Play className="mr-2" size={12} /> {t('main.tutorial')}
-                        </motion.button>
-                    </div>
+                            </button>
+                        )}
+                    </section>
                 </div>
-            </motion.div>
+
+                <nav className="qdrop-menu-nav" aria-label={t('main.menu_links')}>
+                    <button type="button" onClick={onShowRules} className="qdrop-button qdrop-quiet-button"><Info size={17} aria-hidden="true" />{t('main.rules')}</button>
+                    <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-quiet-button"><Library size={17} aria-hidden="true" />{t('main.almanac')}</button>
+                    <button type="button" onClick={() => setShowStats(true)} className="qdrop-button qdrop-quiet-button"><Trophy size={17} aria-hidden="true" />{t('main.records')}</button>
+                    <button type="button" onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-quiet-button"><ShoppingBag size={17} aria-hidden="true" />{t('main.shop')}</button>
+                    <button type="button" className="qdrop-button qdrop-quiet-button" onClick={() => {
+                        setHasSeenTutorial(false);
+                        setGameState('playing');
+                        setIsTutorialActive(true);
+                    }}>
+                        <Play size={17} aria-hidden="true" />{t('main.tutorial')}
+                    </button>
+                </nav>
+            </div>
 
             {/* Meta-Shop Modal Overlay */}
             <AnimatePresence>
@@ -335,23 +207,22 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+                        className="qdrop-overlay"
                     >
                         <motion.div
                             initial={{ y: 50, scale: 0.95 }}
                             animate={{ y: 0, scale: 1 }}
                             exit={{ y: 50, scale: 0.95 }}
-                            className="w-full max-w-md bg-slate-900 border border-fuchsia-500/30 rounded-3xl p-6 shadow-2xl relative overflow-hidden"
+                            className="qdrop-dialog qdrop-meta-panel"
                         >
-                            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500"></div>
 
                             {/* Modal Header */}
                             <div className="flex justify-between items-center mb-6">
                                 <div>
-                                    <h2 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 to-pink-400">{t('main.syncro_terminal', 'Terminal Sincro')}</h2>
+                                    <h2 className="qdrop-section-heading">{t('main.syncro_terminal', 'Terminal Sincro')}</h2>
                                     <p className="text-xs text-slate-400">{t('main.syncro_desc', 'Sblocchi permanenti')}</p>
                                 </div>
-                                <button onClick={() => setShowMetaShop(false)} className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-full transition-colors active:scale-95">
+                                <button onClick={() => setShowMetaShop(false)} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('discovery.close')}>
                                     <X size={20} />
                                 </button>
                             </div>
@@ -553,26 +424,25 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+                        className="qdrop-overlay"
                     >
                         <motion.div
                             initial={{ y: 50, scale: 0.95 }}
                             animate={{ y: 0, scale: 1 }}
                             exit={{ y: 50, scale: 0.95 }}
-                            className="w-full max-w-sm bg-slate-900 border border-amber-500/30 rounded-3xl p-6 shadow-2xl relative overflow-hidden"
+                            className="qdrop-dialog qdrop-records-panel"
                         >
-                            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600"></div>
 
                             {/* Modal Header */}
                             <div className="flex justify-between items-center mb-6">
                                 <div className="flex items-center gap-2">
                                     <Trophy size={20} className="text-amber-500" />
                                     <div>
-                                        <h2 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-200">{t('stats.global.title', 'Records')}</h2>
+                                        <h2 className="qdrop-section-heading">{t('stats.global.title', 'Records')}</h2>
                                         <p className="text-[10px] text-slate-400 uppercase tracking-widest">{t('main.records_desc', 'Lifetime Milestones')}</p>
                                     </div>
                                 </div>
-                                <button onClick={() => setShowStats(false)} className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-full transition-colors active:scale-95">
+                                <button onClick={() => setShowStats(false)} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('discovery.close')}>
                                     <X size={20} />
                                 </button>
                             </div>
@@ -635,7 +505,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
             <AnimatePresence>
                 {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
             </AnimatePresence>
-        </div>
+        </main>
     );
 };
 

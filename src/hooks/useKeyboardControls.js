@@ -15,11 +15,15 @@ export function useKeyboardControls({
     onEscape,
 }) {
     useEffect(() => {
-        if (!enabled) return;
-
         const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                onEscape();
+                return;
+            }
+            if (!enabled) return;
+
             const tag = e.target?.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable || e.target?.closest?.('[role="dialog"]')) return;
 
             if (e.key >= '1' && e.key <= String(GRID_SIZE)) {
                 e.preventDefault();
@@ -58,9 +62,6 @@ export function useKeyboardControls({
             } else if (lower === 'e') {
                 e.preventDefault();
                 onToggleJoker();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                onEscape();
             }
         };
 
