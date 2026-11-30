@@ -1,1 +1,146 @@
-/* App.css is empty because we use Tailwind CSS in index.css */
+:root {
+    color-scheme: dark;
+    --qdrop-background: #0b1215;
+    --qdrop-panel: #151f23;
+    --qdrop-raised: #1d2b30;
+    --qdrop-line: #34464b;
+    --qdrop-line-subtle: #26373b;
+    --qdrop-ink: #f1f7f4;
+    --qdrop-muted: #acbeba;
+    --qdrop-accent: #acf2db;
+    --qdrop-accent-ink: #132a23;
+    --qdrop-warning: #ffd095;
+    --qdrop-danger: #ffabad;
+    --qdrop-radius: 10px;
+    --qdrop-mono: ui-monospace, "SFMono-Regular", "Consolas", monospace;
+    --qdrop-ease: cubic-bezier(.22, .72, .25, 1);
+}
+
+body {
+    overflow: visible;
+    background: var(--qdrop-background);
+    color: var(--qdrop-ink);
+}
+
+.qdrop-app {
+    position: relative;
+    isolation: isolate;
+    min-height: 100svh;
+}
+
+.qdrop-room {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 50% 48%, #20393b 0, transparent 64%),
+        linear-gradient(154deg, #131e22, var(--qdrop-background) 72%);
+}
+
+.qdrop-room::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background:
+        repeating-linear-gradient(90deg, #c5e3e009 0 1px, transparent 1px 48px),
+        repeating-linear-gradient(0deg, #c5e3e009 0 1px, transparent 1px 48px),
+        repeating-radial-gradient(circle at 50% 48%, transparent 0 67px, #b4dcd615 68px 69px, transparent 70px 96px);
+    mask-image: radial-gradient(ellipse at center, #000, transparent 76%);
+}
+
+.qdrop-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 44px;
+    padding: .6rem .9rem;
+    border: 1px solid var(--qdrop-line);
+    border-radius: var(--qdrop-radius);
+    background: var(--qdrop-panel);
+    color: var(--qdrop-ink);
+    font-size: .875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms;
+}
+
+.qdrop-button:not(:disabled):hover,
+.qdrop-button[aria-pressed="true"] {
+    background: var(--qdrop-raised);
+    border-color: #809a96;
+}
+
+.qdrop-button:not(:disabled):active {
+    transform: translateY(1px);
+}
+
+.qdrop-button:disabled {
+    opacity: .54;
+    cursor: not-allowed;
+}
+
+.qdrop-button-primary,
+.qdrop-button-primary:not(:disabled):hover {
+    background: var(--qdrop-accent);
+    border-color: var(--qdrop-accent);
+    color: var(--qdrop-accent-ink);
+    box-shadow: 0 2px 0 #4f8f79;
+}
+
+.qdrop-button-primary:not(:disabled):hover {
+    background: #c4ffeb;
+}
+
+.qdrop-icon-button {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 0;
+}
+
+.qdrop-quiet-button {
+    background: transparent;
+    border-color: transparent;
+    color: var(--qdrop-muted);
+}
+
+.qdrop-button:focus-visible,
+.qdrop-app :where(button, input, select, a):focus-visible {
+    outline: 2px solid var(--qdrop-accent);
+    outline-offset: 3px;
+}
+
+.qdrop-label {
+    color: var(--qdrop-muted);
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.qdrop-number {
+    font-family: var(--qdrop-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.045em;
+}
+
+.qdrop-brand {
+    display: block;
+}
+
+.qdrop-brand img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.qdrop-app .hud-glass {
+    border-color: var(--qdrop-line-subtle);
+    background: var(--qdrop-panel);
+    backdrop-filter: none;
+    box-shadow: none;
+}
+
+.qdrop-app[data-vfx="off"] :is(.block-tier-max, .animate-pulse, .animate-bounce, .animate-spin-slow, .breathing-glow, .shiny-promotion, .animate-big-bang, .anomaly-overlay) {
+    animation: none;
+}

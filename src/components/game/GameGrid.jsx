@@ -1,425 +1,347 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import { useGameEngine } from '../../hooks/useGameEngine';
-import { GRID_SIZE, COLORS, BLOCK_GLOW, HAZARDS_DB } from '../../utils/constants';
+import { useTranslation } from '../../hooks/useTranslation';
+import { GRID_SIZE, COLORS, BLOCK_GLOW, HAZARDS_DB, TARGETED_GADGETS } from '../../utils/constants';
 import { mapVisualToBoardCoords, mapBoardToVisualCoords, predictLandingCell } from '../../engine/grid';
 import { HazardVisual, BlockTierGlyph } from './HazardVisual';
+import SingularityOverlay from '../effects/SingularityOverlay';
 
-const GameGrid = ({ keyboardCol = null }) => {
-    const { blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating, isBigBangAnimating, nextPiece } = useGame();
-    const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = useGameEngine();
-    const [hoveredCell, setHoveredCell] = React.useState({ c: null, r: null });
-    const [ripples, setRipples] = React.useState([]);
-    const gridRef = React.useRef(null);
+const EMPTY_CELL = { c: null, r: null };
+const TURN_DURATION = 500;
+const TURN_EASING = 'cubic-bezier(.42, .05, .28, 1)';
 
-    const activePreviewCol = hoveredCell.c !== null ? hoveredCell.c : keyboardCol;
-    const isTargetingGadget = activeGadget === 'disruptor' || activeGadget === 'unstable_core' || activeGadget === 'wormhole';
+function getTurnFrames(from, to) {
+    const steps = Math.ceil(Math.abs(to - from) / 15);
+    return Array.from({ length: steps + 1 }, (_, index) => {
+        const angle = from + (to - from) * (index / steps);
+        const radians = angle * Math.PI / 180;
+        const scale = 1 / Math.max(1, Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+        return { transform: `rotate(${angle}deg) scale(${scale})` };
+    });
+}
+
+const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
+    const {
+        blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating,
+        isBigBangAnimating, isChoosingRotation, movesToGravityShift, stasisMovesLeft, movesLeft, nextPiece,
+    } = useGame();
+    const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = actions;
+    const { t } = useTranslation();
+    const [hoveredCell, setHoveredCell] = useState(EMPTY_CELL);
+    const [focusedColumn, setFocusedColumn] = useState(null);
+    const inputRef = useRef(null);
+    const trayRef = useRef(null);
+    const previousAngle = useRef(boardAngle);
+
+    const activePreviewCol = hoveredCell.c ?? focusedColumn ?? keyboardCol;
+    const targeting = TARGETED_GADGETS.includes(activeGadget);
+    const canLaunch = !isAnimating && !isChoosingRotation && movesLeft > 0 && !targeting;
     const landingPreview = React.useMemo(() => {
-        if (isAnimating || isTargetingGadget || activePreviewCol === null) return null;
-        const internal = predictLandingCell(blocks, boardAngle, activePreviewCol);
-        if (!internal) return null;
-        return mapBoardToVisualCoords(internal.r, internal.c, boardAngle);
-    }, [blocks, boardAngle, activePreviewCol, isAnimating, isTargetingGadget]);
+        if (!canLaunch || activePreviewCol == null) return null;
+        const cell = predictLandingCell(blocks, boardAngle, activePreviewCol);
+        return cell && mapBoardToVisualCoords(cell.r, cell.c, boardAngle);
+    }, [blocks, boardAngle, activePreviewCol, canLaunch]);
 
-    // Calculate cell coordinates from pointer position
-    const getCoordsFromPointer = (e) => {
-        if (!gridRef.current) return { c: null, r: null };
-        const rect = gridRef.current.getBoundingClientRect();
+    useLayoutEffect(() => {
+        const from = previousAngle.current;
+        previousAngle.current = boardAngle;
+        if (!showEffects || !isAnimating || from === boardAngle || !trayRef.current?.animate) return;
 
-        // Robust coordinate extraction for Mouse and Touch events
-        let clientX, clientY;
-        if (e.clientX !== undefined) {
-            clientX = e.clientX;
-            clientY = e.clientY;
-        } else if (e.touches && e.touches[0]) {
-            clientX = e.touches[0].clientX;
-            clientY = e.touches[0].clientY;
-        } else if (e.changedTouches && e.changedTouches[0]) {
-            clientX = e.changedTouches[0].clientX;
-            clientY = e.changedTouches[0].clientY;
-        } else {
-            return { c: null, r: null };
-        }
+        const turn = trayRef.current.animate(getTurnFrames(from, boardAngle), { duration: TURN_DURATION, easing: TURN_EASING });
+        return () => turn.cancel();
+    }, [boardAngle, isAnimating, showEffects]);
 
-        const x = clientX - rect.left;
-        const y = clientY - rect.top;
-        const colWidth = rect.width / GRID_SIZE;
-        const rowHeight = rect.height / GRID_SIZE;
-        const col = Math.floor(x / colWidth);
-        const row = Math.floor(y / rowHeight);
-
-        return {
-            c: (col >= 0 && col < GRID_SIZE) ? col : null,
-            r: (row >= 0 && row < GRID_SIZE) ? row : null
-        };
+    const getPointerCell = ({ clientX, clientY }) => {
+        const rect = inputRef.current.getBoundingClientRect();
+        const c = Math.floor((clientX - rect.left) / rect.width * GRID_SIZE);
+        const r = Math.floor((clientY - rect.top) / rect.height * GRID_SIZE);
+        return c >= 0 && c < GRID_SIZE && r >= 0 && r < GRID_SIZE ? { c, r } : EMPTY_CELL;
     };
 
-    const handlePointerMove = (e) => {
-        setHoveredCell(getCoordsFromPointer(e));
+    const trackPointer = (event) => {
+        const cell = getPointerCell(event);
+        setHoveredCell(current => current.c === cell.c && current.r === cell.r ? current : cell);
     };
 
-    const handlePointerDown = (e) => {
-        setHoveredCell(getCoordsFromPointer(e));
-    };
+    const handleGridClick = (event) => {
+        if (isAnimating || isChoosingRotation) return;
+        const { c, r } = getPointerCell(event);
+        if (c === null) return;
 
-    const handlePointerUp = () => {
-        setHoveredCell({ c: null, r: null });
-    };
-
-    const handlePointerLeave = () => {
-        setHoveredCell({ c: null, r: null });
-    };
-
-    // Handle click
-    const handleGridClick = (e) => {
-        const coords = getCoordsFromPointer(e);
-        if (coords.c === null || coords.r === null) return;
-
-        if (activeGadget === 'disruptor' || activeGadget === 'unstable_core' || activeGadget === 'wormhole') {
-            const { r: rB, c: cB } = mapVisualToBoardCoords(coords.c, coords.r, boardAngle);
-
-            if (activeGadget === 'disruptor') triggerDisruptorOnTarget(rB, cB);
-            if (activeGadget === 'unstable_core') triggerUnstableCoreOnTarget(rB, cB);
-            if (activeGadget === 'wormhole') triggerWormholeOnTarget(rB, cB);
+        if (!targeting) {
+            if (canLaunch && !isButtonBlocked(c)) handleDrop(c);
             return;
         }
 
-        // Get click position relative to the grid for ripple
-        const rect = gridRef.current.getBoundingClientRect();
-
-        let clientX = e.clientX !== undefined ? e.clientX : (e.changedTouches ? e.changedTouches[0].clientX : 0);
-        let clientY = e.clientY !== undefined ? e.clientY : (e.changedTouches ? e.changedTouches[0].clientY : 0);
-
-        const x = clientX - rect.left;
-        const y = clientY - rect.top;
-
-        // Create ripple
-        const rippleId = Date.now() + Math.random();
-        setRipples(prev => [...prev, { id: rippleId, x, y }]);
-        setTimeout(() => setRipples(prev => prev.filter(r => r.id !== rippleId)), 600);
-
-        handleDrop(coords.c);
+        const cell = mapVisualToBoardCoords(c, r, boardAngle);
+        if (activeGadget === 'disruptor') triggerDisruptorOnTarget(cell.r, cell.c);
+        if (activeGadget === 'unstable_core') triggerUnstableCoreOnTarget(cell.r, cell.c);
+        if (activeGadget === 'wormhole') triggerWormholeOnTarget(cell.r, cell.c);
     };
 
     return (
-        <div className={`relative w-full max-w-[340px] md:max-w-[420px] z-20 flex flex-col items-center transition-transform duration-500 game-interaction-zone ${isBigBangAnimating ? 'animate-big-bang' : ''}`}>
-
-            {/* VECTOR DROP INDICATORS (PIXEL PERFECT ALIGNMENT) */}
-            <div className="w-full grid grid-cols-5 px-4 md:px-6 mb-2.5 z-30 pointer-events-none drop-buttons">
-                {Array(GRID_SIZE).fill(0).map((_, i) => {
-                    const blocked = isButtonBlocked(i);
-                    const focused = activePreviewCol === i && !isTargetingGadget;
-                    return (
-                        <div key={`dot-${i}`} className={`flex justify-center relative drop-col-${i}`}>
-                            <svg
-                                viewBox="0 0 20 14"
-                                className={`w-4 h-3 transition-all duration-200 ${blocked
-                                    ? 'text-slate-700/35'
-                                    : focused
-                                        ? 'text-cyan-300 scale-125 translate-y-0.5 drop-shadow-[0_0_10px_rgba(34,211,238,0.95)]'
-                                        : 'text-cyan-400/85 drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]'
-                                    }`}
-                                fill="currentColor"
-                                aria-hidden="true"
-                            >
-                                <path d="M10 13L1.5 2.5C1 1.8 1.5 1 2.3 1h15.4c.8 0 1.3.8.8 1.5L10 13z" />
-                            </svg>
-                            {!blocked && (
-                                <div className="absolute top-0 w-3 h-3 rounded-full bg-cyan-400/20 animate-ping" style={{ animationDuration: '2s' }} />
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* GAME GRID */}
-            <div
-                className={`w-full aspect-square relative glass-panel rounded-[2rem] p-2.5 md:p-3 overflow-hidden transition-colors duration-1000 game-grid ${activeGadget === 'disruptor' ? 'ring-2 ring-red-500/50 shadow-[0_0_30px_rgba(239,68,68,0.3)] border border-white/8' :
-                    activeAnomaly ? 'border-2 z-10' : 'border border-white/8'
-                    } ${activeAnomaly?.id === 'kinetic' ? 'border-red-500/80 shadow-[0_0_60px_rgba(220,38,38,0.3)]' : ''
-                    } ${activeAnomaly?.id === 'entropic' ? 'border-slate-500/80 shadow-[0_0_60px_rgba(15,23,42,0.6)]' : ''
-                    } ${activeAnomaly?.id === 'petrifying' ? 'border-stone-400/80 shadow-[0_0_60px_rgba(87,83,78,0.5)]' : ''
-                    } ${activeAnomaly?.id === 'photonic' ? 'border-yellow-400/80 shadow-[0_0_60px_rgba(234,179,8,0.3)]' : ''
-                    } ${activeAnomaly?.id === 'event_horizon' ? 'border-indigo-500/80 shadow-[0_0_60px_rgba(67,56,202,0.4),_inset_0_0_40px_rgba(0,0,0,0.8)]' : ''
-                    } ${activeAnomaly?.id === 'seismic' ? 'border-orange-600/80 shadow-[0_0_60px_rgba(234,88,12,0.4)]' : ''}`}
-                style={{
-                    transform: `rotate(${boardAngle}deg)`,
-                    transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 1s ease, border-color 1s ease',
-                    boxShadow: activeGadget === 'disruptor' || activeAnomaly ? undefined : '0 25px 80px rgba(0,0,0,0.8), 0 0 1px rgba(255,255,255,0.1)'
-                }}
-            >
-                {/* 🔘 ANOMALY: Event Horizon Center distortion */}
-                {activeAnomaly?.id === 'event_horizon' && (
-                    <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-                        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.8)_0%,rgba(67,56,202,0.1)_30%,transparent_70%)] opacity-60"></div>
-                        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-indigo-500/10 animate-pulse"></div>
-                    </div>
-                )}
-
-                {/* Background grid cells */}
-                <div className="absolute inset-2.5 md:inset-3 grid grid-cols-5 gap-1.5 md:gap-2 z-0">
-                    {Array(GRID_SIZE * GRID_SIZE).fill(0).map((_, i) => {
-                        const r = Math.floor(i / GRID_SIZE);
-                        const c = i % GRID_SIZE;
-                        const hazard = gridHazards?.find(h => h.r === r && h.c === c);
-
-                        let hazardClass = "";
-                        if (hazard && HAZARDS_DB[hazard.type]) {
-                            hazardClass = `border-2 ${HAZARDS_DB[hazard.type].color}`;
-                        }
-
-                        return (
-                            <div key={i} className={`grid-cell relative transition-all duration-500 overflow-hidden ${hazardClass}`}>
-                                <div className="absolute inset-0" style={{ transform: `rotate(${-boardAngle}deg)`, transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)' }}>
-                                    {hazard && <HazardVisual type={hazard.type} />}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {/* Click overlay with ripple */}
-                <div
-                    ref={gridRef}
-                    className={`absolute inset-0 z-40 touch-none ${activeGadget === 'disruptor' ? 'cursor-crosshair' : 'cursor-pointer'}`}
-                    style={{ transform: `rotate(${-boardAngle}deg)` }}
-                    onPointerMove={handlePointerMove}
-                    onPointerDown={handlePointerDown}
-                    onPointerUp={handlePointerUp}
-                    onPointerLeave={handlePointerLeave}
-                    onClick={handleGridClick}
-                >
-                    {/* Hover Highlights */}
-                    {isTargetingGadget && hoveredCell.c !== null && hoveredCell.r !== null && (
-                        <div
-                            className="absolute bg-red-500/30 rounded-lg pointer-events-none transition-all duration-75 border-2 border-red-500/60 shadow-[0_0_15px_rgba(239,68,68,0.5)]"
-                            style={{
-                                left: `${(hoveredCell.c / GRID_SIZE) * 100}%`,
-                                top: `${(hoveredCell.r / GRID_SIZE) * 100}%`,
-                                width: `${100 / GRID_SIZE}%`,
-                                height: `${100 / GRID_SIZE}%`
-                            }}
-                        />
-                    )}
-                    {!isTargetingGadget && activePreviewCol !== null && (
-                        <div
-                            className={`absolute bg-gradient-to-b ${activeGadget === 'dark_matter' ? 'from-fuchsia-500/30 via-fuchsia-500/10' : 'from-cyan-400/20 via-cyan-400/5'} to-transparent pointer-events-none transition-all duration-150`}
-                            style={{
-                                left: `${(activePreviewCol / GRID_SIZE) * 100}%`,
-                                top: 0,
-                                width: `${100 / GRID_SIZE}%`,
-                                height: '100%'
-                            }}
-                        />
-                    )}
-                    {landingPreview && (
-                        <div
-                            className="absolute p-1.5 pointer-events-none transition-all duration-100"
-                            style={{
-                                left: `${(landingPreview.c / GRID_SIZE) * 100}%`,
-                                top: `${(landingPreview.r / GRID_SIZE) * 100}%`,
-                                width: `${100 / GRID_SIZE}%`,
-                                height: `${100 / GRID_SIZE}%`
-                            }}
-                        >
-                            <div className={`w-full h-full rounded-xl md:rounded-2xl border-2 border-dashed flex items-center justify-center text-lg font-black opacity-45 ${activeGadget === 'dark_matter' ? 'border-fuchsia-400 bg-fuchsia-500/15 text-fuchsia-200' : 'border-cyan-300 bg-cyan-400/10 text-cyan-200'}`}>
-                                {activeAnomaly?.id === 'entropic' ? '?' : activeGadget === 'dark_matter' ? '0' : nextPiece}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Ripple effects */}
-                    {ripples.map(ripple => (
-                        <div
-                            key={ripple.id}
-                            className="absolute rounded-full pointer-events-none ripple-effect bg-white/30"
-                            style={{
-                                left: ripple.x,
-                                top: ripple.y,
-                                transform: 'translate(-50%, -50%)',
-                            }}
-                        />
-                    ))}
-                </div>
-
-                {/* Blocks layer */}
-                <div className="absolute inset-2.5 md:inset-3 z-10 overflow-visible pointer-events-none">
-                    {blocks.map(block => {
-                        const left = `${(block.c / GRID_SIZE) * 100}%`;
-                        const top = `${(block.r / GRID_SIZE) * 100}%`;
-                        const width = `${100 / GRID_SIZE}%`;
-                        const height = `${100 / GRID_SIZE}%`;
-                        const glowColor = BLOCK_GLOW[block.val] || 'rgba(255,255,255,0.2)';
-                        const hazardUnder = gridHazards?.find(h => h.r === block.r && h.c === block.c);
-                        const tierClass = block.val >= 10 ? 'block-tier-max' : block.val >= 7 ? 'block-tier-high' : block.val >= 4 ? 'block-tier-mid' : '';
-
-                        let extraClasses = 'scale-100 opacity-100';
-                        if (block.isDestroyed) extraClasses = 'scale-50 opacity-0 blur-sm';
-                        else if (block.isMerging) extraClasses = 'scale-110 brightness-150';
-
-                        return (
-                            <div
-                                key={block.id}
-                                data-block-id={block.id}
-                                className={`absolute p-0.5 md:p-1 transition-all duration-300 ease-out ${extraClasses}`}
-                                style={{ left, top, width, height }}
-                            >
-                                {/* Hazard Bleed-through Auras (Only show when NOT falling) */}
-                                {hazardUnder && !block.isDestroyed && !block.isFalling && (
-                                    <div className="absolute inset-[-2px] md:inset-[-4px] rounded-xl md:rounded-2xl pointer-events-none z-0">
-                                        {hazardUnder.type === 'hotzone' && (
-                                            <div className="absolute inset-0 border-2 border-red-500/80 shadow-[0_0_15px_rgba(239,68,68,0.8)] rounded-xl md:rounded-2xl animate-pulse mix-blend-screen"></div>
-                                        )}
-                                        {hazardUnder.type === 'nebula' && (
-                                            <div className="absolute inset-[-4px] md:inset-[-6px] border-2 border-fuchsia-400/80 border-dashed rounded-full animate-[spin_4s_linear_infinite] opacity-80"></div>
-                                        )}
-                                        {hazardUnder.type === 'blackhole' && (
-                                            <div className="absolute inset-[-4px] shadow-[0_0_20px_rgba(0,0,0,0.9),inset_0_0_10px_rgba(0,0,0,1)] rounded-xl md:rounded-2xl border border-indigo-900/40 mix-blend-multiply bg-black/10"></div>
-                                        )}
-                                        {hazardUnder.type === 'whitehole' && (
-                                            <div className="absolute inset-0 shadow-[0_0_15px_white] rounded-xl animate-pulse ring-2 ring-white/50 blur-[2px]"></div>
-                                        )}
-                                        {hazardUnder.type === 'corrosive' && (
-                                            <div className="absolute inset-0 bg-green-500/20 rounded-xl border-x-4 border-green-500/40 animate-pulse"></div>
-                                        )}
-                                        {hazardUnder.type === 'stasis' && (
-                                            <div className="absolute inset-[-4px] border-2 border-amber-500/60 rounded-xl md:rounded-2xl shadow-[0_0_10px_rgba(245,158,11,0.5)] flex items-center justify-center overflow-hidden">
-                                                <div className="w-full h-[1px] bg-amber-500/30 rotate-45 animate-pulse"></div>
-                                                <div className="w-full h-[1px] bg-amber-500/30 -rotate-45 absolute animate-pulse"></div>
-                                            </div>
-                                        )}
-                                        {hazardUnder.type === 'prism' && (
-                                            <div className="absolute inset-[-2px] border border-white/40 rounded-xl bg-gradient-to-tr from-fuchsia-500/10 via-cyan-500/10 to-yellow-500/10 animate-pulse"></div>
-                                        )}
-                                        {hazardUnder.type === 'repulsor' && (
-                                            <div className="absolute inset-0 border-t-4 border-red-500/60 rounded-xl animate-bounce"></div>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Shockwave on merge */}
-                                {block.isMerging && (
-                                    <div
-                                        className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
-                                    >
-                                        <div
-                                            className="shockwave"
-                                            style={{
-                                                borderColor: glowColor,
-                                                boxShadow: `0 0 20px ${glowColor}`
-                                            }}
-                                        />
-                                    </div>
-                                )}
-
-                                {/* Frozen Overlay Layer */}
-                                {block.isFrozen && (
-                                    <div className="absolute inset-0 z-30 rounded-xl md:rounded-2xl border-2 border-sky-300/60 shadow-[inset_0_0_15px_rgba(125,211,252,0.8),0_0_15px_rgba(125,211,252,0.5)] bg-sky-100/30 backdrop-blur-[2px] backdrop-brightness-125 overflow-hidden flex items-center justify-center pointer-events-none">
-                                        <div className="absolute inset-0 bg-gradient-to-br from-white/40 to-transparent mix-blend-overlay"></div>
-                                        <div className="w-[150%] h-[150%] bg-[linear-gradient(45deg,transparent_25%,rgba(255,255,255,0.2)_25%,rgba(255,255,255,0.2)_50%,transparent_50%,transparent_75%,rgba(255,255,255,0.2)_75%,rgba(255,255,255,0.2)_100%)] bg-[length:20px_20px] mix-blend-overlay opacity-50"></div>
-                                    </div>
-                                )}
-
-                                <div
-                                    className={`w-full h-full rounded-xl md:rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-black transition-shadow duration-300 relative ${block.val > 0 ? COLORS[block.val] : ''} ${block.val > 0 ? 'glossy-block' : ''} ${tierClass} overflow-hidden`}
-                                    style={block.val > 0 ? {
-                                        boxShadow: block.isMerging
-                                            ? `0 0 30px ${glowColor}, 0 0 60px ${glowColor}, inset 0 2px 3px rgba(255,255,255,0.3)`
-                                            : `0 4px 12px rgba(0,0,0,0.4), 0 0 8px ${glowColor.replace('0.6', '0.15')}, inset 0 2px 3px rgba(255,255,255,0.25), inset 0 -2px 6px rgba(0,0,0,0.4)`
-                                    } : {}}
-                                >
-
-                                    {/* AAA CSS Walls */}
-                                    {block.val === -1 && (
-                                        <div className="absolute inset-0 bg-stone-700 before:absolute before:inset-0 before:bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] before:from-stone-500/40 before:to-transparent border-t-2 border-l-2 border-stone-500 shadow-[inset_-4px_-4px_10px_rgba(0,0,0,0.6)]">
-                                            <div className="w-full h-full opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,#000_5px,#000_6px)]"></div>
-                                        </div>
-                                    )}
-                                    {block.val === -2 && (
-                                        <div className="absolute inset-0 bg-slate-600 before:absolute before:inset-0 before:bg-gradient-to-br before:from-slate-400 before:to-slate-800 border-2 border-slate-400 shadow-[inset_0_0_15px_rgba(0,0,0,0.8)]">
-                                            <div className="absolute inset-[15%] border border-slate-400/30 flex items-center justify-center bg-slate-800/50 shadow-inner">
-                                                <div className="w-2 h-2 rounded-full bg-cyan-400/80 shadow-[0_0_8px_rgba(34,211,238,0.8)]"></div>
-                                            </div>
-                                            <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
-                                            <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
-                                            <div className="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
-                                            <div className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
-                                        </div>
-                                    )}
-                                    {block.val === -3 && (
-                                        <div className="absolute inset-0 bg-indigo-950 before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] before:from-purple-900/50 before:to-black border border-indigo-500/30 shadow-[inset_0_0_20px_rgba(0,0,0,1)] flex items-center justify-center">
-                                            <div className="w-3/4 h-3/4 bg-black rotate-45 border border-fuchsia-500/20 shadow-[0_0_15px_rgba(192,38,211,0.3)]"></div>
-                                            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
-                                        </div>
-                                    )}
-                                    {block.val === 0 && (
-                                        <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 border border-white/40 shadow-[inset_0_0_20px_rgba(255,255,255,0.5),0_0_15px_rgba(236,72,153,0.6)] flex items-center justify-center overflow-hidden">
-                                            <div className="absolute w-full h-full bg-[conic-gradient(from_0deg,transparent_0_340deg,white_360deg)] animate-[spin_2s_linear_infinite] opacity-50"></div>
-                                            <div className="w-[85%] h-[85%] rounded-md bg-gradient-to-br from-indigo-900 via-purple-900 to-black flex items-center justify-center shadow-inner z-10">
-                                                <div className="w-2 h-2 rounded-full bg-white animate-ping"></div>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {block.val > 0 && (
-                                        <span
-                                            className="drop-shadow-lg relative z-10 flex flex-col items-center leading-none"
-                                            style={{
-                                                transform: `rotate(${-boardAngle}deg)`,
-                                                transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                                                textShadow: '0 2px 4px rgba(0,0,0,0.3)'
-                                            }}
-                                        >
-                                            {block.val >= 6 && (
-                                                <span className="mb-[-1px] opacity-90">
-                                                    <BlockTierGlyph val={block.val} />
-                                                </span>
-                                            )}
-                                            <span>{block.val}</span>
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Floating Texts */}
-            <div className="absolute inset-0 pointer-events-none z-50"
-                style={{ transform: `rotate(${boardAngle}deg)`, transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
-            >
-                {floatingTexts.map(ft => (
-                    <div
-                        key={ft.id}
-                        className="absolute pointer-events-none"
-                        style={{
-                            left: `${((ft.c + 0.5) / GRID_SIZE) * 100}%`,
-                            top: `${((ft.r + 0.5) / GRID_SIZE) * 100}%`,
-                            transform: `translate(-50%, -50%) rotate(${-boardAngle}deg)`,
-                            transition: 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        }}
+        <div className={`qdrop-board game-interaction-zone ${showEffects && isBigBangAnimating ? 'animate-big-bang' : ''}`}>
+            <div className="qdrop-launch-rail drop-buttons" role="group" aria-label={t('hud.launch_columns')}>
+                {Array.from({ length: GRID_SIZE }, (_, col) => (
+                    <button
+                        key={col}
+                        type="button"
+                        className={`qdrop-launch-key drop-col-${col}`}
+                        disabled={!canLaunch || isButtonBlocked(col)}
+                        data-aimed={landingPreview?.c === col}
+                        aria-label={t('hud.launch_column', { column: col + 1 })}
+                        aria-keyshortcuts={String(col + 1)}
+                        onClick={() => handleDrop(col)}
+                        onFocus={() => setFocusedColumn(col)}
+                        onBlur={() => setFocusedColumn(null)}
+                        onPointerEnter={event => { if (event.pointerType !== 'touch') setHoveredCell({ c: col, r: null }); }}
+                        onPointerLeave={() => setHoveredCell(EMPTY_CELL)}
                     >
-                        <div
-                            className="font-black text-2xl md:text-4xl opacity-0 whitespace-nowrap text-center"
-                            style={{
-                                animation: 'floatUp 1s cubic-bezier(0.1, 0.8, 0.2, 1) forwards',
-                                color: ft.color || (ft.isCombo ? '#f59e0b' : '#22d3ee'),
-                                textShadow: `0 0 20px ${ft.color || (ft.isCombo ? 'rgba(245,158,11,0.8)' : 'rgba(34,211,238,0.8)')}, 0 4px 8px rgba(0,0,0,0.8)`
-                            }}
-                        >
-                            {ft.text}
-                            {ft.isCombo && (
-                                <span className="text-xs md:text-sm block text-center mt-[-4px] text-amber-200 tracking-[0.2em] font-black"
-                                    style={{ textShadow: '0 0 10px rgba(245,158,11,0.6)' }}>
-                                    COMBO!
-                                </span>
-                            )}
-                        </div>
-                    </div>
+                        <ChevronDown size={22} strokeWidth={2.4} aria-hidden="true" />
+                    </button>
                 ))}
             </div>
 
+            <div className={`qdrop-board-bezel ${shake ? 'qdrop-board-impact' : ''}`}
+                data-imminent={movesToGravityShift <= 1 && stasisMovesLeft === 0}
+                data-anomaly={activeAnomaly?.id}
+                data-targeting={targeting}
+            >
+                <div className="qdrop-board-window">
+                    <div className="game-grid qdrop-game-tray" ref={trayRef} aria-hidden="true" style={{
+                        transform: `rotate(${boardAngle}deg)`,
+                        '--counter-turn': `${-boardAngle}deg`,
+                        '--turn-duration': showEffects ? `${TURN_DURATION}ms` : '0ms',
+                        '--turn-easing': TURN_EASING,
+                    }}>
+                        {/* 🔘 ANOMALY: Event Horizon Center distortion */}
+                        {activeAnomaly?.id === 'event_horizon' && (
+                            <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+                                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.8)_0%,rgba(67,56,202,0.1)_30%,transparent_70%)] opacity-60"></div>
+                                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-indigo-500/10 animate-pulse"></div>
+                            </div>
+                        )}
+
+                        {/* Background grid cells */}
+                        <div className="qdrop-wells">
+                            {Array(GRID_SIZE * GRID_SIZE).fill(0).map((_, i) => {
+                                const r = Math.floor(i / GRID_SIZE);
+                                const c = i % GRID_SIZE;
+                                const hazard = gridHazards?.find(h => h.r === r && h.c === c);
+
+                                let hazardClass = "";
+                                if (hazard && HAZARDS_DB[hazard.type]) {
+                                    hazardClass = `border-2 ${HAZARDS_DB[hazard.type].color}`;
+                                }
+
+                                return (
+                                    <div key={i} className={`grid-cell qdrop-well ${hazardClass}`}>
+                                        <div className="absolute inset-0 qdrop-upright">
+                                            {hazard && <HazardVisual type={hazard.type} />}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Blocks layer */}
+                        <div className="qdrop-blocks">
+                            {blocks.map(block => {
+                                const left = `${(block.c / GRID_SIZE) * 100}%`;
+                                const top = `${(block.r / GRID_SIZE) * 100}%`;
+                                const width = `${100 / GRID_SIZE}%`;
+                                const height = `${100 / GRID_SIZE}%`;
+                                const glowColor = BLOCK_GLOW[block.val] || 'rgba(255,255,255,0.2)';
+                                const hazardUnder = gridHazards?.find(h => h.r === block.r && h.c === block.c);
+                                const tierClass = block.val >= 10 ? 'block-tier-max' : block.val >= 7 ? 'block-tier-high' : block.val >= 4 ? 'block-tier-mid' : '';
+
+                                const mergeTarget = block.isDestroyed ? block.mergeTarget : null;
+                                const blockState = mergeTarget ? 'converge' : block.isDestroyed ? 'spent' : block.isMerging ? 'merge' : undefined;
+
+                                return (
+                                    <div
+                                        key={block.id}
+                                        data-block-id={block.id}
+                                        className="qdrop-block"
+                                        data-motion={blockState}
+                                        style={{
+                                            left, top, width, height,
+                                            '--merge-x': mergeTarget ? `${(mergeTarget.c - block.c) * 100}%` : undefined,
+                                            '--merge-y': mergeTarget ? `${(mergeTarget.r - block.r) * 100}%` : undefined,
+                                        }}
+                                    >
+                                        {/* Hazard Bleed-through Auras (Only show when NOT falling) */}
+                                        {hazardUnder && !block.isDestroyed && !block.isFalling && (
+                                            <div className="absolute inset-[-2px] md:inset-[-4px] rounded-xl md:rounded-2xl pointer-events-none z-0">
+                                                {hazardUnder.type === 'hotzone' && (
+                                                    <div className="absolute inset-0 border-2 border-red-500/80 shadow-[0_0_15px_rgba(239,68,68,0.8)] rounded-xl md:rounded-2xl animate-pulse mix-blend-screen"></div>
+                                                )}
+                                                {hazardUnder.type === 'nebula' && (
+                                                    <div className="absolute inset-[-4px] md:inset-[-6px] border-2 border-fuchsia-400/80 border-dashed rounded-full animate-[spin_4s_linear_infinite] opacity-80"></div>
+                                                )}
+                                                {hazardUnder.type === 'blackhole' && (
+                                                    <div className="absolute inset-[-4px] shadow-[0_0_20px_rgba(0,0,0,0.9),inset_0_0_10px_rgba(0,0,0,1)] rounded-xl md:rounded-2xl border border-indigo-900/40 mix-blend-multiply bg-black/10"></div>
+                                                )}
+                                                {hazardUnder.type === 'whitehole' && (
+                                                    <div className="absolute inset-0 shadow-[0_0_15px_white] rounded-xl animate-pulse ring-2 ring-white/50 blur-[2px]"></div>
+                                                )}
+                                                {hazardUnder.type === 'corrosive' && (
+                                                    <div className="absolute inset-0 bg-green-500/20 rounded-xl border-x-4 border-green-500/40 animate-pulse"></div>
+                                                )}
+                                                {hazardUnder.type === 'stasis' && (
+                                                    <div className="absolute inset-[-4px] border-2 border-amber-500/60 rounded-xl md:rounded-2xl shadow-[0_0_10px_rgba(245,158,11,0.5)] flex items-center justify-center overflow-hidden">
+                                                        <div className="w-full h-[1px] bg-amber-500/30 rotate-45 animate-pulse"></div>
+                                                        <div className="w-full h-[1px] bg-amber-500/30 -rotate-45 absolute animate-pulse"></div>
+                                                    </div>
+                                                )}
+                                                {hazardUnder.type === 'prism' && (
+                                                    <div className="absolute inset-[-2px] border border-white/40 rounded-xl bg-gradient-to-tr from-fuchsia-500/10 via-cyan-500/10 to-yellow-500/10 animate-pulse"></div>
+                                                )}
+                                                {hazardUnder.type === 'repulsor' && (
+                                                    <div className="absolute inset-0 border-t-4 border-red-500/60 rounded-xl animate-bounce"></div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Shockwave on merge */}
+                                        {showEffects && block.isMerging && (
+                                            <div
+                                                className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
+                                            >
+                                                <div
+                                                    className="shockwave"
+                                                    style={{
+                                                        borderColor: glowColor,
+                                                        boxShadow: `0 0 20px ${glowColor}`
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Frozen Overlay Layer */}
+                                        {block.isFrozen && (
+                                            <div className="absolute inset-0 z-30 rounded-xl md:rounded-2xl border-2 border-sky-300/60 shadow-[inset_0_0_15px_rgba(125,211,252,0.8),0_0_15px_rgba(125,211,252,0.5)] bg-sky-100/30 backdrop-blur-[2px] backdrop-brightness-125 overflow-hidden flex items-center justify-center pointer-events-none">
+                                                <div className="absolute inset-0 bg-gradient-to-br from-white/40 to-transparent mix-blend-overlay"></div>
+                                                <div className="w-[150%] h-[150%] bg-[linear-gradient(45deg,transparent_25%,rgba(255,255,255,0.2)_25%,rgba(255,255,255,0.2)_50%,transparent_50%,transparent_75%,rgba(255,255,255,0.2)_75%,rgba(255,255,255,0.2)_100%)] bg-[length:20px_20px] mix-blend-overlay opacity-50"></div>
+                                            </div>
+                                        )}
+
+                                        <div
+                                            className={`w-full h-full rounded-xl md:rounded-2xl flex items-center justify-center text-2xl md:text-3xl font-black transition-shadow duration-300 relative ${block.val > 0 ? COLORS[block.val] : ''} ${block.val > 0 ? 'glossy-block' : ''} ${tierClass} overflow-hidden`}
+                                            style={block.val > 0 ? {
+                                                boxShadow: block.isMerging
+                                                    ? `0 0 30px ${glowColor}, 0 0 60px ${glowColor}, inset 0 2px 3px rgba(255,255,255,0.3)`
+                                                    : `0 4px 12px rgba(0,0,0,0.4), 0 0 8px ${glowColor.replace('0.6', '0.15')}, inset 0 2px 3px rgba(255,255,255,0.25), inset 0 -2px 6px rgba(0,0,0,0.4)`
+                                            } : {}}
+                                        >
+
+                                            {/* AAA CSS Walls */}
+                                            {block.val === -1 && (
+                                                <div className="absolute inset-0 bg-stone-700 before:absolute before:inset-0 before:bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] before:from-stone-500/40 before:to-transparent border-t-2 border-l-2 border-stone-500 shadow-[inset_-4px_-4px_10px_rgba(0,0,0,0.6)]">
+                                                    <div className="w-full h-full opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,#000_5px,#000_6px)]"></div>
+                                                </div>
+                                            )}
+                                            {block.val === -2 && (
+                                                <div className="absolute inset-0 bg-slate-600 before:absolute before:inset-0 before:bg-gradient-to-br before:from-slate-400 before:to-slate-800 border-2 border-slate-400 shadow-[inset_0_0_15px_rgba(0,0,0,0.8)]">
+                                                    <div className="absolute inset-[15%] border border-slate-400/30 flex items-center justify-center bg-slate-800/50 shadow-inner">
+                                                        <div className="w-2 h-2 rounded-full bg-cyan-400/80 shadow-[0_0_8px_rgba(34,211,238,0.8)]"></div>
+                                                    </div>
+                                                    <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                                                    <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                                                    <div className="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                                                    <div className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                                                </div>
+                                            )}
+                                            {block.val === -3 && (
+                                                <div className="absolute inset-0 bg-indigo-950 before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] before:from-purple-900/50 before:to-black border border-indigo-500/30 shadow-[inset_0_0_20px_rgba(0,0,0,1)] flex items-center justify-center">
+                                                    <div className="w-3/4 h-3/4 bg-black rotate-45 border border-fuchsia-500/20 shadow-[0_0_15px_rgba(192,38,211,0.3)]"></div>
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
+                                                </div>
+                                            )}
+                                            {block.val === 0 && (
+                                                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 border border-white/40 shadow-[inset_0_0_20px_rgba(255,255,255,0.5),0_0_15px_rgba(236,72,153,0.6)] flex items-center justify-center overflow-hidden">
+                                                    <div className="absolute w-full h-full bg-[conic-gradient(from_0deg,transparent_0_340deg,white_360deg)] animate-[spin_2s_linear_infinite] opacity-50"></div>
+                                                    <div className="w-[85%] h-[85%] rounded-md bg-gradient-to-br from-indigo-900 via-purple-900 to-black flex items-center justify-center shadow-inner z-10">
+                                                        <div className="w-2 h-2 rounded-full bg-white animate-ping"></div>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {block.val > 0 && (
+                                                <span
+                                                    className="drop-shadow-lg relative z-10 flex flex-col items-center leading-none qdrop-upright"
+                                                    style={{
+                                                        textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                                                    }}
+                                                >
+                                                    {block.val >= 6 && (
+                                                        <span className="mb-[-1px] opacity-90">
+                                                            <BlockTierGlyph val={block.val} />
+                                                        </span>
+                                                    )}
+                                                    <span>{block.val}</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div
+                        ref={inputRef}
+                        className="qdrop-board-input"
+                        data-targeting={targeting}
+                        data-joker={activeGadget === 'dark_matter'}
+                        onPointerMove={trackPointer}
+                        onPointerDown={trackPointer}
+                        onPointerUp={event => { if (event.pointerType === 'touch') setHoveredCell(EMPTY_CELL); }}
+                        onPointerCancel={() => setHoveredCell(EMPTY_CELL)}
+                        onPointerLeave={() => setHoveredCell(EMPTY_CELL)}
+                        onClick={handleGridClick}
+                    >
+                        {targeting && hoveredCell.r !== null && !isAnimating && (
+                            <div className="qdrop-target-cell" style={{
+                                '--aim-col': hoveredCell.c,
+                                '--aim-row': hoveredCell.r,
+                            }} />
+                        )}
+                        {landingPreview && (
+                            <>
+                                <div className="qdrop-launch-trace" style={{
+                                    '--aim-col': landingPreview.c,
+                                    '--aim-row': landingPreview.r,
+                                }} />
+                                <div className="qdrop-landing-cell" style={{
+                                    '--aim-col': landingPreview.c,
+                                    '--aim-row': landingPreview.r,
+                                }}>
+                                    <span>{activeAnomaly?.id === 'entropic' ? '?' : activeGadget === 'dark_matter' ? '0' : nextPiece}</span>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    <div className="qdrop-score-effects" aria-hidden="true">
+                        {floatingTexts.map(effect => {
+                            const position = mapBoardToVisualCoords(effect.r, effect.c, boardAngle);
+                            return (
+                                <div key={effect.id} className="qdrop-floating-score" data-combo={effect.isCombo} style={{
+                                    left: `${Math.max(12, Math.min(88, (position.c + .5) * 100 / GRID_SIZE))}%`,
+                                    top: `${Math.max(10, Math.min(92, (position.r + .5) * 100 / GRID_SIZE))}%`,
+                                    '--point-color': effect.color || (effect.isCombo ? '#ffd095' : '#e1fff6'),
+                                }}>
+                                    <span>{effect.text}</span>
+                                    {effect.isCombo && <small>{t('ui.combo')}</small>}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <SingularityOverlay showEffects={showEffects} />
+                </div>
+            </div>
         </div>
     );
 };

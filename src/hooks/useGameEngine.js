@@ -907,6 +907,9 @@ export const useGameEngine = () => {
                                     addFloatingText(b.c, b.r, '🔥', false, '#f97316');
                                 }
                             }
+                            if (b.isDestroyed) {
+                                b.mergeTarget = { r: f.center.r, c: f.center.c };
+                            }
                         }
 
                         // ── SINGULARITY CHECK ──
@@ -940,7 +943,7 @@ export const useGameEngine = () => {
                             setPhaseScoreMultiplier(prev => prev + 1);
 
                             // Trigger overlay
-                            setSingularityActive(true);
+                            setSingularityActive({ r: f.center.r, c: f.center.c });
                         }
 
                         [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dr, dc]) => {
@@ -1141,6 +1144,7 @@ export const useGameEngine = () => {
                     vibrate([100, 50, 100, 50, 200]);
                     triggerShake();
                     await delay(1800);
+                    setSingularityActive(false);
                 }
 
                 setBlocks([...currentBlocks]);
@@ -3001,6 +3005,7 @@ export const useGameEngine = () => {
         sellRelic,
         rerollShop,
         isButtonBlocked,
+        getBaseMovesToShift,
 
         triggerShake,
         applyGravity,

@@ -24,40 +24,41 @@ const StatsModal = ({ isOpen, onClose }) => {
     return createPortal(
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[999] flex items-center justify-center p-4">
+                <div className="qdrop-overlay qdrop-settings-overlay">
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                        className="absolute inset-0"
                     />
                     
                     <motion.div
                         initial={{ scale: 0.9, opacity: 0, y: 20 }}
                         animate={{ scale: 1, opacity: 1, y: 0 }}
                         exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                        className="relative w-full max-w-[420px] bg-slate-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+                        className="qdrop-dialog qdrop-settings-panel"
+                        role="dialog" aria-modal="true" aria-labelledby="qdrop-stats-title"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="flex justify-between items-center p-6 border-b border-white/5 bg-slate-800/50">
+                        <div className="qdrop-settings-header flex justify-between items-center">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-400">
                                     <BarChart2 size={24} />
                                 </div>
                                 <div>
-                                    <h2 className="text-xl font-black text-white uppercase tracking-tighter">{t('stats.title')}</h2>
+                                    <h2 id="qdrop-stats-title">{t('stats.title')}</h2>
                                     <p className="text-[10px] font-black text-cyan-500/60 uppercase tracking-widest">{t('stats.session')}</p>
                                 </div>
                             </div>
-                            <button onClick={onClose} className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-slate-400 hover:text-white transition-all">
+                            <button type="button" autoFocus onClick={onClose} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('discovery.close')}>
                                 <X size={20} />
                             </button>
                         </div>
 
                         {/* Content */}
-                        <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide">
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
                             
                             {/* --- MULTIPLIERS SECTION --- */}
                             <section>
