@@ -41,6 +41,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
     const [showStats, setShowStats] = useState(false);
     const [showSeedInput, setShowSeedInput] = useState(false);
     const [customSeed, setCustomSeed] = useState('');
+    const seedButtonRef = React.useRef(null);
     const todayDailySeed = getDailySeed();
     const todayDailyBest = persistentStats?.dailyLastDate === todayDailySeed ? (persistentStats?.dailyBestScore || 0) : 0;
 
@@ -64,6 +65,10 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
     const handleNextCore = () => setViewingCoreIdx(v => (v + 1) % CORES_DB.length);
     const handlePrevCore = () => setViewingCoreIdx(v => (v - 1 + CORES_DB.length) % CORES_DB.length);
+    const closeSeed = () => {
+        setShowSeedInput(false);
+        requestAnimationFrame(() => seedButtonRef.current?.focus());
+    };
 
     const handleCoreAction = () => {
         if (!isUnlocked) {
@@ -78,7 +83,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
     return (
         <main className="qdrop-menu">
-            <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showSettings || isAlmanacOpen}>
+            <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showSettings || isAlmanacOpen || showSeedInput}>
                 <header className="qdrop-menu-header">
                     <span className="qdrop-fragment-balance" title={t('gameover.fragments')}>
                         <Gem size={18} aria-hidden="true" />
@@ -105,7 +110,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             )}
                             <button
                                 type="button"
-                                onClick={() => onStart({ seed: showSeedInput && customSeed.trim() ? customSeed.trim() : undefined })}
+                                onClick={() => onStart()}
                                 className={`qdrop-button qdrop-play-button ${savedRun ? '' : 'qdrop-button-primary'}`}
                             >
                                 {savedRun ? <RotateCcw size={18} aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
@@ -119,23 +124,13 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 <span>{t('main.daily_run')}</span>
                                 {todayDailyBest > 0 && <span className="qdrop-number qdrop-daily-best">{todayDailyBest.toLocaleString()}</span>}
                             </button>
-                            <button type="button" onClick={() => setShowSeedInput(open => !open)} className="qdrop-button qdrop-quiet-button"
-                                aria-expanded={showSeedInput} aria-controls={showSeedInput ? 'qdrop-seed-form' : undefined}>
+                            <button type="button" ref={seedButtonRef} onClick={() => setShowSeedInput(true)} className="qdrop-button qdrop-quiet-button"
+                                aria-haspopup="dialog" aria-expanded={showSeedInput}>
                                 <Hash size={16} aria-hidden="true" />
                                 {t('main.seed_toggle')}
                             </button>
                         </div>
 
-                        {showSeedInput && (
-                            <form id="qdrop-seed-form" className="qdrop-seed-form" onSubmit={event => {
-                                event.preventDefault();
-                                onStart({ seed: customSeed.trim() || undefined });
-                            }}>
-                                <input type="text" value={customSeed} maxLength={32} onChange={event => setCustomSeed(event.target.value)}
-                                    placeholder={t('main.seed_placeholder')} aria-label={t('main.seed_placeholder')} />
-                                <button type="submit" className="qdrop-button">{t('main.seed_go')}</button>
-                            </form>
-                        )}
                     </section>
 
                     <section className="qdrop-core-bay" data-core={currentCore.id} aria-labelledby="qdrop-core-title">
@@ -186,19 +181,39 @@ const MainMenu = ({ onStart, onShowRules }) => {
                 </div>
 
                 <nav className="qdrop-menu-nav" aria-label={t('main.menu_links')}>
-                    <button type="button" onClick={onShowRules} className="qdrop-button qdrop-quiet-button"><Info size={17} aria-hidden="true" />{t('main.rules')}</button>
-                    <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-quiet-button"><Library size={17} aria-hidden="true" />{t('main.almanac')}</button>
-                    <button type="button" onClick={() => setShowStats(true)} className="qdrop-button qdrop-quiet-button"><Trophy size={17} aria-hidden="true" />{t('main.records')}</button>
-                    <button type="button" onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-quiet-button"><ShoppingBag size={17} aria-hidden="true" />{t('main.shop')}</button>
+                    <button type="button" onClick={onShowRules} className="qdrop-button qdrop-quiet-button"><Info size={17} aria-hidden="true" /><span>{t('main.rules')}</span></button>
+                    <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-quiet-button"><Library size={17} aria-hidden="true" /><span>{t('main.almanac')}</span></button>
+                    <button type="button" onClick={() => setShowStats(true)} className="qdrop-button qdrop-quiet-button"><Trophy size={17} aria-hidden="true" /><span>{t('main.records')}</span></button>
+                    <button type="button" onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-quiet-button"><ShoppingBag size={17} aria-hidden="true" /><span>{t('main.shop')}</span></button>
                     <button type="button" className="qdrop-button qdrop-quiet-button" onClick={() => {
                         setHasSeenTutorial(false);
                         setGameState('playing');
                         setIsTutorialActive(true);
                     }}>
-                        <Play size={17} aria-hidden="true" />{t('main.tutorial')}
+                        <Play size={17} aria-hidden="true" /><span>{t('main.tutorial')}</span>
                     </button>
                 </nav>
             </div>
+
+            {showSeedInput && (
+                <div className="qdrop-overlay qdrop-overlay-seed" onClick={closeSeed}>
+                    <section className="qdrop-dialog qdrop-seed-dialog" role="dialog" aria-modal="true" aria-labelledby="qdrop-seed-title"
+                        onClick={event => event.stopPropagation()}
+                        onKeyDown={event => { if (event.key === 'Escape') closeSeed(); }}>
+                        <h2 id="qdrop-seed-title">{t('main.seed_toggle')}</h2>
+                        <button type="button" autoFocus onClick={closeSeed} className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-dialog-close"
+                            aria-label={t('discovery.close')}><X size={19} aria-hidden="true" /></button>
+                        <form className="qdrop-seed-form" onSubmit={event => {
+                            event.preventDefault();
+                            onStart({ seed: customSeed.trim() || undefined });
+                        }}>
+                            <input type="text" value={customSeed} maxLength={32} onChange={event => setCustomSeed(event.target.value)}
+                                placeholder={t('main.seed_placeholder')} aria-label={t('main.seed_placeholder')} />
+                            <button type="submit" className="qdrop-button qdrop-button-primary">{t('main.seed_go')}</button>
+                        </form>
+                    </section>
+                </div>
+            )}
 
             {/* Meta-Shop Modal Overlay */}
             <AnimatePresence>

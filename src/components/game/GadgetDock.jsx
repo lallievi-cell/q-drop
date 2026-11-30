@@ -28,9 +28,9 @@ const GadgetDock = ({ actions }) => {
                 return (
                     <button key={id} type="button" className={`qdrop-button gadget-${id}`} onClick={activate}
                         disabled={count === 0 || isAnimating} aria-pressed={activeGadget === id} aria-keyshortcuts={key}
-                        aria-label={`${name} · ${count}`}>
+                        aria-label={`${name} · ${count}`} title={name}>
                         <control.Icon size={17} aria-hidden="true" />
-                        <span>{name}</span>
+                        <span className="qdrop-gadget-name">{name}</span>
                         <span className="qdrop-gadget-count qdrop-number">{count}</span>
                         <kbd className="qdrop-shortcut" aria-hidden="true">{key}</kbd>
                     </button>
