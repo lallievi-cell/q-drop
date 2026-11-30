@@ -127,7 +127,7 @@ const QDropGame = () => {
 
     return (
         <MotionConfig reducedMotion={showEffects ? 'user' : 'always'}>
-        <div className="qdrop-app" data-vfx={showEffects ? 'on' : 'off'}>
+        <div className="qdrop-app" data-scene={gameState} data-vfx={showEffects ? 'on' : 'off'}>
             <div className="qdrop-room" aria-hidden="true" />
             <div className={`anomaly-overlay ${activeAnomaly ? `active anomaly-${activeAnomaly.id}-room` : ''}`} />
             {showEffects && activeAnomaly && (

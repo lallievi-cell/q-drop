@@ -1,8 +1,24 @@
+@font-face {
+    font-family: 'Outfit';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('./assets/fonts/outfit-latin-variable.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Barlow Condensed';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('./assets/fonts/barlow-condensed-bold-latin.woff2') format('woff2');
+}
+
 :root {
     color-scheme: dark;
-    --qdrop-background: #0b1215;
-    --qdrop-panel: #151f23;
-    --qdrop-raised: #1d2b30;
+    --qdrop-background: #0c121a;
+    --qdrop-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --qdrop-panel: #18212b;
+    --qdrop-raised: #263440;
     --qdrop-line: #34464b;
     --qdrop-line-subtle: #26373b;
     --qdrop-ink: #f1f7f4;
@@ -11,7 +27,7 @@
     --qdrop-accent-ink: #132a23;
     --qdrop-warning: #ffd095;
     --qdrop-danger: #ffabad;
-    --qdrop-radius: 10px;
+    --qdrop-radius: 5px;
     --qdrop-mono: ui-monospace, "SFMono-Regular", "Consolas", monospace;
     --qdrop-ease: cubic-bezier(.22, .72, .25, 1);
 }
@@ -33,20 +49,21 @@ body {
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-        radial-gradient(ellipse at 50% 48%, #20393b 0, transparent 64%),
-        linear-gradient(154deg, #131e22, var(--qdrop-background) 72%);
+    background: var(--qdrop-background);
 }
 
-.qdrop-room::after {
-    position: absolute;
-    inset: 0;
-    content: "";
+.qdrop-app[data-scene="menu"] .qdrop-room,
+.qdrop-app[data-scene="playing"] .qdrop-room,
+.qdrop-app[data-scene="gameover"] .qdrop-room {
     background:
-        repeating-linear-gradient(90deg, #c5e3e009 0 1px, transparent 1px 48px),
-        repeating-linear-gradient(0deg, #c5e3e009 0 1px, transparent 1px 48px),
-        repeating-radial-gradient(circle at 50% 48%, transparent 0 67px, #b4dcd615 68px 69px, transparent 70px 96px);
-    mask-image: radial-gradient(ellipse at center, #000, transparent 76%);
+        linear-gradient(95deg, #081018da, #09111c61 55%, #11172194),
+        linear-gradient(0deg, #070d14ee, transparent 68%),
+        url('./assets/art/orbital-workshop.webp') center 44% / cover;
+}
+.qdrop-app[data-scene="playing"] .qdrop-room,
+.qdrop-app[data-scene="gameover"] .qdrop-room {
+    background-image: linear-gradient(90deg, #090e17e6, #0a121bbb 50%, #090f18e3),
+        linear-gradient(0deg, #0a111be6, transparent 85%), url('./assets/art/orbital-workshop.webp');
 }
 
 .qdrop-button {
@@ -83,14 +100,14 @@ body {
 
 .qdrop-button-primary,
 .qdrop-button-primary:not(:disabled):hover {
-    background: var(--qdrop-accent);
-    border-color: var(--qdrop-accent);
-    color: var(--qdrop-accent-ink);
-    box-shadow: 0 2px 0 #4f8f79;
+    color: #10232b;
+    border-color: #d6eef0 #85aaae #587e87;
+    border-radius: 2px 9px 2px 2px;
+    background: linear-gradient(109deg, #d4eef2, #a4d7db 73%, #83b4bc);
+    box-shadow: inset 0 1px #f1fcff, inset 0 -2px #739da6, 0 2px 4px #03060b6b;
 }
-
 .qdrop-button-primary:not(:disabled):hover {
-    background: #c4ffeb;
+    background: linear-gradient(109deg, #f0feff, #b4e8eb);
 }
 
 .qdrop-icon-button {

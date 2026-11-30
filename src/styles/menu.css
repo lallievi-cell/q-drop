@@ -119,9 +119,9 @@
     --core-light: #95e6d5;
     position: relative;
     min-width: 0;
-    border: 1px solid #4c6664;
-    border-radius: 15px;
-    background: #101b1e;
+    border: 1px solid #8a7866;
+    border-radius: 3px 14px 3px 3px;
+    background: linear-gradient(115deg, #222d37, #111922 70%);
     box-shadow: 0 18px 46px #0006;
 }
 
@@ -137,19 +137,18 @@
     place-items: center;
     overflow: hidden;
     border-bottom: 1px solid var(--qdrop-line);
-    border-radius: 15px 15px 0 0;
+    border-radius: 3px 13px 0 0;
     background:
-        linear-gradient(90deg, #0b1517 0, transparent 35% 65%, #0b1517),
-        repeating-linear-gradient(to right, #8abcb318 0 1px, transparent 1px 32px),
-        radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--core-light) 19%, #19292e), #101c1f 66%);
+        linear-gradient(104deg, #111c2670, #0e18239e 60%, #191e23b8),
+        url('../assets/art/workshop-machinery.webp') center 60% / cover;
 }
 
 .qdrop-core-chamber::before,
 .qdrop-core-chamber::after {
     position: absolute;
     inset-inline: 0;
-    height: 12%;
-    border-bottom: 1px solid #a6c5be30;
+    height: 4%;
+    border-bottom: 1px solid #b8957059;
     background: repeating-linear-gradient(130deg, #9bbab212 0 2px, #0b161a44 2px 7px),
         linear-gradient(#2a4243, #101b1e);
     content: "";
@@ -213,7 +212,7 @@
 }
 
 .qdrop-core-copy { min-width: 0; text-align: center; }
-.qdrop-core-copy h2 { color: var(--qdrop-ink); font-size: 1.19rem; font-weight: 750; }
+.qdrop-core-copy h2 { color: #fff1dc; font: 700 1.4rem/1.1 var(--qdrop-display); text-transform: uppercase; letter-spacing: .025em; }
 .qdrop-core-copy p { margin: 4px 0 0; color: var(--qdrop-muted); font-size: .875rem; line-height: 1.4; }
 
 .qdrop-core-status,
@@ -239,7 +238,13 @@
     border-top: 1px solid var(--qdrop-line);
 }
 
-.qdrop-menu-nav .qdrop-button { font-size: .8875rem; }
+.qdrop-menu-nav .qdrop-button { color: #cfdae0; font-size: .8875rem; }
+.qdrop-menu-nav svg { color: #dbb78c; }
+.qdrop-menu-header, .qdrop-menu-nav { border-color: #786b5b; }
+.qdrop-fragment-balance { color: #c4e8ee; }
+.qdrop-menu-description { color: #d0dbe1; text-shadow: 0 1px 3px #05090f; }
+.qdrop-play-button.qdrop-button-primary { border-left: 4px solid #edb977; }
+.qdrop-menu-modes .qdrop-quiet-button { color: #d0dbe1; }
 
 .qdrop-splash {
     position: fixed;
