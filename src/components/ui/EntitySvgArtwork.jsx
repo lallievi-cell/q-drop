@@ -15,7 +15,7 @@ export const EntityVisual = ({ id, className = 'w-full h-full' }) => {
                 src={webpSrc}
                 alt=""
                 draggable={false}
-                className={`w-full h-full object-cover rounded-lg mix-blend-lighten ${className}`}
+                className={`qdrop-entity-image ${className}`}
             />
         );
     }

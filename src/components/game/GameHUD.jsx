@@ -5,7 +5,11 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart2, BookOpen, Compass
 import CountUp from 'react-countup';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
-import { COLORS, calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicDescriptions } from '../../utils/constants';
+import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicDescriptions } from '../../utils/constants';
+import { getLaunchPiece } from '../../engine/relics';
+import BlockVisual from './BlockVisual';
+import AnomalyEffect from '../ui/AnomalyEffect';
+import RareRelicUse from '../ui/RareRelicUse';
 import GameBrand from '../ui/GameBrand';
 import RelicIcon from '../ui/RelicIcon';
 import { EntityVisual } from '../ui/EntitySvgArtwork';
@@ -33,16 +37,11 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const [detail, setDetail] = useState(null);
 
     const currentMultipliers = React.useMemo(
-        () => calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length),
-        [activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length]
+        () => calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length, phase),
+        [activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length, phase]
     );
 
-    const twinRelic = activeRelics.find(relic => relic.id === 'twin_drop');
-    const twinThreshold = (twinRelic?.level || 1) >= 2 ? 3 : 5;
-    const twinReady = Boolean(twinRelic && twinDropCounter === twinThreshold - 1);
-    const twinBoosted = twinReady && twinRelic.level === 3 && nextPiece > 0 && activeGadget !== 'dark_matter';
-    const nextValue = twinBoosted ? Math.min(10, nextPiece + 1) : nextPiece;
-    const isJoker = nextPiece === 0 || activeGadget === 'dark_matter';
+    const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
     const isEntropic = activeAnomaly?.id === 'entropic';
 
     const giroLevel = activeRelics.find(relic => relic.id === 'giroscopio')?.level || 0;
@@ -64,7 +63,15 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
             <header className="qdrop-arena-header">
                 <div className="qdrop-arena-title">
                     <GameBrand />
-                    <span className="qdrop-phase phase-indicator">{t('ui.phase')} {phase}</span>
+                    {activeAnomaly ? (
+                        <button type="button" className="qdrop-boss-signal" data-anomaly={activeAnomaly.id}
+                            onClick={() => setDetail({ kind: 'anomaly', item: activeAnomaly })}
+                            aria-label={t('hud.boss_info', { phase, name: t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name) })}>
+                            <EntityVisual id={activeAnomaly.id} />
+                            <span><small className="phase-indicator">{t('hud.boss_phase', { phase })}</small>
+                                <strong>{t(`anomaly.${activeAnomaly.id}.short`, activeAnomaly.name)}</strong></span>
+                        </button>
+                    ) : <span className="qdrop-phase phase-indicator">{t('ui.phase')} {phase}</span>}
                 </div>
                 <div className="qdrop-arena-tools">
                     <button type="button" onClick={onOpenRules} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('main.rules')} title={t('main.rules')}>
@@ -129,13 +136,14 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                 <div className="qdrop-piece-pair">
                     <div className="qdrop-piece-slot next-piece-indicator">
                         <span className="qdrop-label">{t('hud.next')}</span>
-                        <div className={`qdrop-hud-piece ${isEntropic ? 'qdrop-hidden-piece' : `${isJoker ? 'qdrop-joker-piece' : COLORS[nextValue]} glossy-block`}`}>
-                            {isEntropic ? '?' : isJoker ? <EntityVisual id="dark_matter" className="w-7 h-7" /> : nextValue}
+                        <div className={`qdrop-hud-piece ${isEntropic ? 'qdrop-hidden-piece' : ''}`}>
+                            {isEntropic ? '?' : <BlockVisual value={launch.value} />}
+                            {!isEntropic && launch.value === 0 && <span className="sr-only">{t('gadget.dark_matter.name')}</span>}
                         </div>
-                        {!isEntropic && twinRelic && (
-                            <span className="qdrop-piece-tag" title={t('relic.twin_drop.name')}>{twinReady ? '×2' : `${twinDropCounter + 1}/${twinThreshold}`}</span>
+                        {!isEntropic && launch.threshold > 0 && (
+                            <span className="qdrop-piece-tag" title={t('relic.twin_drop.name')}>{launch.ready ? '×2' : `${twinDropCounter + 1}/${launch.threshold}`}</span>
                         )}
-                        {!isEntropic && (twinBoosted || isNextPiecePromoted) && <span className="qdrop-piece-tag qdrop-piece-upgrade">+1</span>}
+                        {!isEntropic && (launch.boosted || isNextPiecePromoted) && <span className="qdrop-piece-tag qdrop-piece-upgrade">+1</span>}
                     </div>
                     <button
                         type="button"
@@ -146,8 +154,9 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                         title={`${t('hud.reserve')} (R)`}
                     >
                         <span className="qdrop-label">{t('hud.reserve')}</span>
-                        <span className={`qdrop-hud-piece ${reservedPiece === null ? 'qdrop-empty-piece' : reservedPiece === 0 ? 'qdrop-joker-piece glossy-block' : `${COLORS[reservedPiece]} glossy-block`}`}>
-                            {reservedPiece === 0 ? <EntityVisual id="dark_matter" className="w-7 h-7" /> : reservedPiece ?? '–'}
+                        <span className={`qdrop-hud-piece ${reservedPiece == null ? 'qdrop-empty-piece' : ''}`}>
+                            {reservedPiece == null ? '–' : <BlockVisual value={reservedPiece} />}
+                            {reservedPiece === 0 && <span className="sr-only">{t('gadget.dark_matter.name')}</span>}
                         </span>
                     </button>
                 </div>
@@ -161,7 +170,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                     </div>
                     <DiscoveryToast />
                 </div>
-                {(activeRelics.length > 0 || activeAnomaly) && (
+                {activeRelics.length > 0 && (
                     <div className="qdrop-relic-racks">
                         {activeArtifacts.length > 0 && (
                             <div className="qdrop-relic-rack">
@@ -172,25 +181,18 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                                         <button key={artifact.id} type="button" className="qdrop-button qdrop-artifact-button" disabled={cooldown > 0 || isAnimating}
                                             aria-pressed={activeGadget === artifact.id} onClick={() => triggerActiveArtifact(artifact.id)} aria-label={title} title={title}>
                                             <RelicIcon id={artifact.id} size={18} className="qdrop-relic-icon" />
-                                            {cooldown > 0 && <span className="qdrop-relic-level">{cooldown > 100 ? t('ui.phase_lock') : cooldown}</span>}
+                                            {cooldown > 0 && <span className="qdrop-relic-level">{cooldown > 10000 ? t('ui.run_lock') : cooldown > 100 ? t('ui.phase_lock') : cooldown}</span>}
                                         </button>
                                     );
                                 })}
                             </div>
                         )}
                         <div className="qdrop-relic-rack">
-                            {activeAnomaly && (
-                                <button type="button" className="qdrop-button qdrop-anomaly-button" onClick={() => setDetail({ kind: 'anomaly', item: activeAnomaly })}
-                                    aria-label={t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)} title={t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}>
-                                    <EntityVisual id={activeAnomaly.id} className="w-6 h-6 shrink-0" />
-                                    <span>{t(`anomaly.${activeAnomaly.id}.name`, activeAnomaly.name)}</span>
-                                </button>
-                            )}
                             {activeRelics.map(relic => (
                                 <button key={relic.id} type="button" className="qdrop-button qdrop-icon-button qdrop-relic-button" onClick={() => setDetail({ kind: 'relic', item: relic })}
                                     aria-label={t(`relic.${relic.id}.name`, relic.name)} title={t(`relic.${relic.id}.name`, relic.name)}>
                                     <RelicIcon id={relic.id} size={18} level={relic.level} className="qdrop-relic-icon" />
-                                    <span className="qdrop-relic-level">{relic.level || 1}</span>
+                                    {!relic.rarity && <span className="qdrop-relic-level">L{relic.level || 1}</span>}
                                 </button>
                             ))}
                         </div>
@@ -200,22 +202,23 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             {detail && createPortal(
                 <div className="qdrop-overlay qdrop-overlay-detail" onClick={() => setDetail(null)}>
-                    <section className="qdrop-dialog qdrop-detail" role="dialog" aria-modal="true" aria-labelledby="qdrop-detail-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setDetail(null); }}>
+                    <section className="qdrop-dialog qdrop-detail" data-anomaly={detail.kind === 'anomaly' ? detail.item.id : undefined} role="dialog" aria-modal="true" aria-labelledby="qdrop-detail-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setDetail(null); }}>
                         <button type="button" autoFocus className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-dialog-close" onClick={() => setDetail(null)} aria-label={t('discovery.close')}><X size={19} /></button>
                         {detail.kind === 'relic'
                             ? <RelicIcon id={detail.item.id} level={detail.item.level} className="qdrop-detail-art" />
                             : <EntityVisual id={detail.item.id} className="qdrop-detail-art" />}
                         <h2 id="qdrop-detail-title">{t(`${detail.kind}.${detail.item.id}.name`, detail.item.name)}</h2>
+                        {detail.item.rarity && <RareRelicUse relic={detail.item} />}
                         {detail.kind === 'relic' ? (
                             <ul>
                                 {getRelicDescriptions(detail.item).map(({ level, text }) => (
                                     <li key={level} data-current={level === (detail.item.level || 1)}>
-                                        <span className="qdrop-number">L{level}</span>
+                                        {!detail.item.rarity && <span className="qdrop-number">L{level}</span>}
                                         {t(`relic.${detail.item.id}.desc${level === 1 ? '' : `L${level}`}`, text)}
                                     </li>
                                 ))}
                             </ul>
-                        ) : <p>{t(`anomaly.${detail.item.id}.desc`, detail.item.desc)}</p>}
+                        ) : <p><AnomalyEffect anomaly={detail.item} phase={phase} relics={activeRelics} /></p>}
                     </section>
                 </div>,
                 document.body

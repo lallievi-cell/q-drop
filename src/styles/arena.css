@@ -321,7 +321,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 }
 
 .qdrop-board {
-    --board-frame: clamp(9px, 1.3vw, 15px);
+    --board-frame: clamp(10px, min(2.85vw, 2.4dvh), 20px);
     --cell-gap: clamp(2px, .39vw, 4px);
     --launch-key-height: 44px;
     --launch-spacing: 4px;
@@ -340,54 +340,54 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     margin-bottom: var(--launch-spacing);
 }
 
+/* The bezel is a nine-slice frame. The board and input keep the same square. */
 .qdrop-launch-key {
     display: grid;
-    min-height: var(--launch-key-height);
     place-items: center;
-    border-radius: 7px 7px 0 0;
-    color: #9ab1ac;
+    min-height: var(--launch-key-height);
+    color: #c3d9df;
     touch-action: manipulation;
 }
-
-.qdrop-launch-key[data-aimed="true"],
-.qdrop-launch-key:not(:disabled):hover,
-.qdrop-launch-key:focus-visible {
-    background: linear-gradient(to top, #a9f4dc24, transparent);
-    color: var(--qdrop-accent);
+.qdrop-launch-mark {
+    display: flex;
+    height: 59%;
+    min-height: 19px;
+    width: calc(100% - var(--cell-gap) * 2);
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 1px solid #50616a;
+    border-top-color: #829298;
+    border-radius: 5px 5px 2px 2px;
+    background: linear-gradient(#36434a, #24323c 47%, #18242d 53%, #1f2b35);
+    box-shadow: inset 0 1px #b8dce322, inset 0 -2px #0b131a, 0 2px 3px #070c11;
+    font: 700 .85rem/1 var(--qdrop-display);
 }
-
-.qdrop-launch-key:disabled { color: #506560; }
-
+.qdrop-launch-key:is([data-aimed="true"], :not(:disabled):hover, :focus-visible) .qdrop-launch-mark {
+    color: #f0ffff; border-color: #9de6e7; background: linear-gradient(#42747a, #1e3a45);
+}
+.qdrop-launch-key:disabled .qdrop-launch-mark { color: #95a0a7; }
+.qdrop-launch-key[data-blocked="true"] .qdrop-launch-mark { color: #e6ad90; border-color: #775849; }
 .qdrop-board-bezel {
-    --bezel-edge: #96836e;
-    --bezel-light: #e7af70;
     position: relative;
     padding: var(--board-frame);
-    border: 1px solid var(--bezel-edge);
-    border-radius: 16px;
-    background:
-        linear-gradient(132deg, #deb17a 0 .8%, #785639 1% 1.7%, transparent 1.8% 97.5%, #ab8457 97.6% 98.5%, #5f4a3b 98.6%),
-        repeating-linear-gradient(137deg, #d8ffe20c 0 1px, transparent 1px 4px),
-        radial-gradient(ellipse at 36% -28%, #b4d9ce4f, transparent 68%),
-        linear-gradient(154deg, #52626b, #222f3b 41%, #35444f 74%, #141b25);
-    box-shadow: inset 0 1px #d4efe14d, inset 0 -4px 8px #090e10a3, 0 3px 0 #05080a, 0 19px 39px #0009;
+    border: 1px solid #5e6268;
+    border-radius: 14px;
+    background: #18212a;
+    box-shadow: 0 2px 0 #05080a, 0 13px 30px #04070cba;
 }
-
-.qdrop-board-bezel::before,
+.qdrop-board-bezel::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    border: var(--board-frame) solid transparent;
+    border-image: url('../assets/art/board/chassis.webp') 8% / var(--board-frame) stretch;
+}
 .qdrop-board-bezel::after {
-    position: absolute;
-    bottom: 4px;
-    width: 12%;
-    height: 2px;
-    background: repeating-linear-gradient(90deg, var(--bezel-light) 0 3px, #172528 3px 7px);
-    content: "";
+    content: ""; position: absolute; pointer-events: none; inset: calc(var(--board-frame) - 1px);
+    border: 1px solid var(--bezel-light, #68889a); border-radius: 9px;
 }
-
-.qdrop-board-bezel::before { left: 12%; }
-.qdrop-board-bezel::after { right: 12%; }
-.qdrop-board-bezel[data-anomaly] { --bezel-edge: #9d789f; --bezel-light: #e6b4ef; }
-.qdrop-board-bezel[data-imminent="true"] { --bezel-edge: #c99660; --bezel-light: var(--qdrop-warning); }
-.qdrop-board-bezel[data-targeting="true"] { --bezel-edge: #d39c9c; --bezel-light: var(--qdrop-danger); }
+.qdrop-board-bezel[data-anomaly] { --bezel-light: var(--encounter-light); }
+.qdrop-board-bezel[data-imminent="true"] { --bezel-light: #ffbd70; }
+.qdrop-board-bezel[data-targeting="true"] { --bezel-light: #f2afff; }
 
 .qdrop-board-window {
     position: relative;
@@ -424,9 +424,8 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 }
 
 .qdrop-well:not(.border-2) {
-    border-color: #8ab8aa26;
-    background: radial-gradient(ellipse at 60% 100%, #1c292b, #121a1d 84%);
-    box-shadow: inset 0 2px 4px #0006;
+    border: 0;
+    background: linear-gradient(#10192355, #0e182366), url('../assets/art/board/socket.webp') center / 100% 100%;
 }
 
 .qdrop-blocks {

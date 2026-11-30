@@ -1,3 +1,5 @@
+import { getPhotonicRules } from '../engine/anomalies.js';
+
 export const GRID_SIZE = 5;
 export const TARGETED_GADGETS = ['disruptor', 'unstable_core', 'wormhole'];
 
@@ -195,7 +197,7 @@ export const RELICS_DB = [
         id: 'time_warp', name: 'Dilatazione',
         desc: 'La rotazione scatta ogni 6 mosse.',
         descL2: 'La rotazione scatta ogni 8 mosse.',
-        descL3: 'Immunità all\'Anomalia Cinetica (resta fissa a 5-6).',
+        descL3: 'La plancia ruota ogni 8 mosse, ogni 5 durante l’Anomalia Cinetica.',
         cost: 110, icon: '⏳', color: 'from-blue-400 to-sky-600', tier: 2, minPhase: 4,
         tags: ['gravity']
     },
@@ -404,13 +406,13 @@ export const CORES_DB = [
 export const ANOMALY_INTERVAL = 3; // Every 3 phases
 
 export const ANOMALIES_DB = [
-    { id: 'kinetic', name: 'Anomalia Cinetica', subtitle: 'Il Caos', icon: '🌪️', color: 'from-orange-500 to-red-600', desc: 'La rotazione avviene ogni 2 mosse!', effect: 'Rotazione accelerata a 2 mosse (ignora Dilatazione)' },
-    { id: 'entropic', name: 'Anomalia Entropica', subtitle: 'Il Buio', icon: '🌑', color: 'from-slate-600 to-slate-900', desc: 'Nessuna anteprima. Hold disabilitato.', effect: 'Nasconde il prossimo pezzo e disabilita la Riserva' },
-    { id: 'petrifying', name: 'Anomalia Pietrificante', subtitle: 'La Pietrificazione', icon: '🪨', color: 'from-stone-500 to-stone-800', desc: 'Niente muri iniziali, ma ne cade 1 ad ogni rotazione.', effect: 'Spawn dinamico di muri ad ogni rotazione' },
-    { id: 'photonic', name: 'Anomalia Fotonica', subtitle: 'Il Lampo', icon: '⚡', color: 'from-yellow-400 to-amber-600', desc: 'Solo 10 mosse, ma punteggi triplicati!', effect: 'Mosse ridotte a 10, moltiplicatore x3' },
-    { id: 'event_horizon', name: 'Orizzonte degli Eventi', subtitle: 'La Singolarità', icon: '⭕', color: 'from-black to-slate-900', desc: 'Un Buco Nero è fisso al centro della griglia per tutta la fase.', effect: 'Buco Nero permanente al centro (2,2)' },
-    { id: 'seismic', name: 'Sismica', subtitle: 'Il Tremore', icon: '🌋', color: 'from-orange-600 to-stone-900', desc: 'Ogni 3 mosse effettuate, la terra trema e un blocco scivola.', effect: 'Sposta un blocco casuale ogni 3 mosse' },
-    { id: 'mutant', name: 'Mutante', subtitle: 'Il Decadimento', icon: '🦠', color: 'from-green-500 to-emerald-900', desc: 'Decadimento cellulare. Ad ogni rotazione, il blocco più alto perde 1 punto valore.', effect: 'Declassa il blocco di valore massimo ad ogni rotazione' },
+    { id: 'kinetic', name: 'Anomalia Cinetica', subtitle: 'Il Caos', icon: '🌪️', color: 'from-orange-500 to-red-600', desc: 'La plancia ruota ogni 2 mosse.', effect: 'Rotazione ogni 2 mosse, ogni 5 con Dilatazione L3' },
+    { id: 'entropic', name: 'Anomalia Entropica', subtitle: 'Il Buio', icon: '🌑', color: 'from-slate-600 to-slate-900', desc: 'Il prossimo cubo è nascosto e la riserva è bloccata.', effect: 'Nasconde il prossimo pezzo e disabilita la Riserva' },
+    { id: 'petrifying', name: 'Anomalia Pietrificante', subtitle: 'La Pietrificazione', icon: '🪨', color: 'from-stone-500 to-stone-800', desc: 'Nessun nuovo muro a inizio fase. A ogni rotazione ne cade uno.', effect: 'Spawn dinamico di muri ad ogni rotazione' },
+    { id: 'photonic', name: 'Anomalia Fotonica', subtitle: 'Il Lampo', icon: '⚡', color: 'from-yellow-400 to-amber-600', desc: 'Fase 3: 10 mosse, punti ×3. Fase 6: 15 mosse, ×5. Dalla fase 9: 20 mosse, ×8.', effect: 'Mosse e punti scalano con la fase' },
+    { id: 'event_horizon', name: 'Orizzonte degli Eventi', subtitle: 'La Singolarità', icon: '⭕', color: 'from-black to-slate-900', desc: 'Un buco nero occupa la casella centrale per tutta la fase.', effect: 'Buco Nero permanente al centro (2,2)' },
+    { id: 'seismic', name: 'Sismica', subtitle: 'Il Tremore', icon: '🌋', color: 'from-orange-600 to-stone-900', desc: 'Ogni 3 mosse un terremoto sposta un cubo in una casella vicina libera.', effect: 'Sposta un blocco casuale ogni 3 mosse' },
+    { id: 'mutant', name: 'Mutante', subtitle: 'Il Decadimento', icon: '🦠', color: 'from-green-500 to-emerald-900', desc: 'A ogni rotazione, il cubo di valore più alto perde un livello.', effect: 'Declassa il blocco di valore massimo ad ogni rotazione' },
 ];
 
 // ── GADGET SYSTEM (BASE TOOLS) ──
@@ -422,15 +424,15 @@ export const GADGETS_DB = [
 
 // ── ARTEFATTI ATTIVI (Ex Rare Relics) ──
 export const RARE_RELICS_DB = [
-    { id: 'unstable_core', name: 'Detonatore', desc: 'Attivo: Esplosione 3x3 centrata su un blocco selezionato. (Distrugge solo blocchi [1-4] e Muri).', icon: '🧨', color: 'from-violet-500 to-fuchsia-700', rarity: 'rare', cost: 200, type: 'active', cooldown: '2 Rotazioni', tags: ['destruction'] },
-    { id: 'temporal_echo', name: 'Eco Temporale', desc: 'Passiva: Ogni 4ª mossa è gratuita (+25% mosse complessive).', icon: '⏰', color: 'from-teal-400 to-cyan-600', rarity: 'rare', cost: 200, type: 'passive', tags: ['gravity'] },
-    { id: 'entropic_shield', name: 'Scudo Cinetico', desc: 'Passiva: Sopravvivi a 1 Game Over ripristinando la barra (1 Uso).', icon: '🛡️', color: 'from-sky-400 to-blue-700', rarity: 'rare', cost: 200, type: 'passive', tags: ['utility'] },
-    { id: 'supernova', name: 'Evolutore', desc: 'Attivo: Promuove TUTTI i pezzi sulla griglia di +1 al loro grado.', icon: '🧬', color: 'from-rose-400 to-red-700', rarity: 'rare', cost: 200, type: 'active', cooldown: '1 / Partita', tags: ['utility'] },
-    { id: 'wormhole', name: 'Wormhole', desc: 'Attivo: Scambia istantaneamente la posizione di due blocchi.', icon: '🕳️', color: 'from-purple-400 to-indigo-800', rarity: 'rare', cost: 200, type: 'active', cooldown: '1 / Fase', tags: ['utility'] },
-    { id: 'big_bang', name: 'Big Bang', desc: 'Attivo: Rimescola l\'intera griglia, innescando nuove potenziali fusioni.', icon: '💥', color: 'from-orange-500 to-yellow-500', rarity: 'rare', cost: 250, type: 'active', cooldown: '1 / Fase', tags: ['gravity'] },
-    { id: 'time_stasis', name: 'Stasi Temporale', desc: 'Attivo: Blocca il contatore rotazione per le prossime 5 mosse.', icon: '⏳', color: 'from-amber-200 to-yellow-400', rarity: 'rare', cost: 250, type: 'active', cooldown: '1 / Fase', tags: ['gravity'] },
-    { id: 'controlled_paradox', name: 'Paradosso Controllato', desc: 'Passiva: Nebulose promuovono i pezzi (+1). Buchi Neri mangiano solo Muri.', icon: '🌌', color: 'from-fuchsia-500 to-indigo-600', rarity: 'rare', cost: 250, type: 'passive', tags: ['utility', 'logic'] },
-    { id: 'ritual_sacrifice', name: 'Sacrificio Rituale', desc: 'Passiva: Ad ogni rotazione, distrugge il blocco più basso per potenziare quelli adiacenti (+1).', icon: '🩸', color: 'from-red-600 to-rose-900', rarity: 'rare', cost: 250, type: 'passive', tags: ['destruction', 'utility'] },
+    { id: 'unstable_core', name: 'Detonatore', desc: 'In un’area di 3×3 caselle distrugge i cubi da 1 a 4 e toglie uno strato ai muri.', icon: '🧨', color: 'from-violet-500 to-fuchsia-700', rarity: 'rare', cost: 200, type: 'active', cooldown: 'two_rotations', tags: ['destruction'] },
+    { id: 'temporal_echo', name: 'Eco Temporale', desc: 'Ogni quarto lancio lascia intatto il contatore delle mosse.', icon: '⏰', color: 'from-teal-400 to-cyan-600', rarity: 'rare', cost: 200, type: 'passive', tags: ['gravity'] },
+    { id: 'entropic_shield', name: 'Scudo Cinetico', desc: 'Una volta per partita recuperi metà delle mosse iniziali della fase, almeno 5, quando le esaurisci o resti bloccato. Se la plancia è bloccata, elimina anche i cubi da 1 a 3.', icon: '🛡️', color: 'from-sky-400 to-blue-700', rarity: 'rare', cost: 200, type: 'passive', tags: ['utility'] },
+    { id: 'supernova', name: 'Evolutore', desc: 'Aumenta di uno il valore di tutti i cubi numerati, fino a 10.', icon: '🧬', color: 'from-rose-400 to-red-700', rarity: 'rare', cost: 200, type: 'active', cooldown: 'run', tags: ['utility'] },
+    { id: 'wormhole', name: 'Wormhole', desc: 'Scegli due blocchi sulla plancia per scambiarli di posto.', icon: '🕳️', color: 'from-purple-400 to-indigo-800', rarity: 'rare', cost: 200, type: 'active', cooldown: 'phase', tags: ['utility'] },
+    { id: 'big_bang', name: 'Big Bang', desc: 'Rimescola i blocchi fra le caselle occupate. Le nuove adiacenze possono generare fusioni.', icon: '💥', color: 'from-orange-500 to-yellow-500', rarity: 'rare', cost: 250, type: 'active', cooldown: 'phase', tags: ['gravity'] },
+    { id: 'time_stasis', name: 'Stasi Temporale', desc: 'Ferma il conto alla rovescia della rotazione per i prossimi 5 lanci.', icon: '⏳', color: 'from-amber-200 to-yellow-400', rarity: 'rare', cost: 250, type: 'active', cooldown: 'phase', tags: ['gravity'] },
+    { id: 'controlled_paradox', name: 'Paradosso Controllato', desc: 'Le nebulose aumentano di uno il valore dei cubi, fino a 10. I buchi neri inghiottono solo i muri.', icon: '🌌', color: 'from-fuchsia-500 to-indigo-600', rarity: 'rare', cost: 250, type: 'passive', tags: ['utility', 'logic'] },
+    { id: 'ritual_sacrifice', name: 'Sacrificio Rituale', desc: 'A ogni rotazione sacrifica il cubo di valore più basso. I cubi da 1 a 6 che ne toccano un lato salgono di un livello.', icon: '🩸', color: 'from-red-600 to-rose-900', rarity: 'rare', cost: 250, type: 'passive', tags: ['destruction', 'utility'] },
 ];
 
 export const HAZARDS_DB = {
@@ -510,7 +512,7 @@ export const calculateStreakMultiplier = (launchStreak, activeRelics) => {
 
     return Math.min(maxCap, streakMult);
 };
-export const calculateCurrentMultipliers = (activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold = 0, totalWallsDestroyed = 0, occupiedCells = 0) => {
+export const calculateCurrentMultipliers = (activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold = 0, totalWallsDestroyed = 0, occupiedCells = 0, phase = 3) => {
     const multipliers = [];
 
     // --- 1. BASE MULTIPLIER (Additive) ---
@@ -583,8 +585,7 @@ export const calculateCurrentMultipliers = (activeRelics, activeAnomaly, launchS
 
     // Anomalia Fotonica
     if (activeAnomaly?.id === 'photonic') {
-        // Note: Actual value varies by phase in engine, we'll use a conservative estimate or pass phase later
-        multipliers.push({ id: 'photonic', name: 'Fotonica', val: 3.0, icon: '⚡', type: 'multiplicative' });
+        multipliers.push({ id: 'photonic', name: 'Fotonica', val: getPhotonicRules(phase).multiplier, icon: '⚡', type: 'multiplicative' });
     }
 
     // Ultimo Respiro

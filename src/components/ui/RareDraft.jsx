@@ -1,40 +1,43 @@
 import { motion } from 'framer-motion';
-import { Gem } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import { getRelicDescriptions } from '../../utils/constants';
+import { ANOMALIES_DB } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import RelicIcon from './RelicIcon';
+import RareRelicUse from './RareRelicUse';
+import { EntityVisual } from './EntitySvgArtwork';
 
-const RareDraft = ({ onClaim }) => {
-    const { pendingRareDraft } = useGame();
+export default function RareDraft({ onClaim }) {
+    const { pendingRareDraft, phase } = useGame();
     const { t } = useTranslation();
-
     if (!pendingRareDraft?.choices?.length) return null;
+    const boss = ANOMALIES_DB.find(anomaly => anomaly.id === pendingRareDraft.anomalyId);
 
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="qdrop-overlay">
-            <motion.section initial={{ y: 8 }} animate={{ y: 0 }} className="qdrop-dialog qdrop-draft" role="dialog" aria-modal="true" aria-labelledby="qdrop-draft-title">
-                <header>
-                    <Gem size={23} aria-hidden="true" />
-                    <h2 id="qdrop-draft-title">{t('draft.title')}</h2>
-                    <p className="qdrop-label">{t('draft.desc')}</p>
+            <section className="qdrop-dialog qdrop-draft" role="dialog" aria-modal="true" aria-labelledby="qdrop-draft-title">
+                <header className="qdrop-draft-heading" data-anomaly={boss?.id}>
+                    {boss && <EntityVisual id={boss.id} className="qdrop-draft-boss" />}
+                    <div>
+                        <p className="qdrop-shop-phase">{t('draft.boss_cleared', { phase })}</p>
+                        <h2 id="qdrop-draft-title">{t('draft.title')}</h2>
+                        <p>{boss ? t(`anomaly.${boss.id}.name`, boss.name) + ' · ' : ''}{t('draft.desc')}</p>
+                    </div>
                 </header>
                 <div className="qdrop-draft-options">
                     {pendingRareDraft.choices.map((relic, index) => (
-                        <button key={relic.id} type="button" autoFocus={index === 0} className="qdrop-button qdrop-draft-option" onClick={() => onClaim(relic)}>
-                            <RelicIcon id={relic.id} rarity="rare" level={relic.level || 1} />
-                            <strong>{t(`relic.${relic.id}.name`, relic.name)}</strong>
-                            {getRelicDescriptions(relic).map(({ level, text }) => (
-                                <span key={level} className="qdrop-label">
-                                    {t(`relic.${relic.id}.desc${level === 1 ? '' : `L${level}`}`, text)}
-                                </span>
-                            ))}
+                        <button key={relic.id} data-relic={relic.id} type="button" autoFocus={index === 0} className="qdrop-button qdrop-draft-option" onClick={() => onClaim(relic)}>
+                            <RelicIcon id={relic.id} unframed className="qdrop-draft-art" />
+                            <span className="qdrop-draft-copy">
+                                <RareRelicUse relic={relic} />
+                                <strong>{t(`relic.${relic.id}.name`, relic.name)}</strong>
+                                <span>{t(`relic.${relic.id}.desc`, relic.desc)}</span>
+                            </span>
+                            <ArrowRight size={15} aria-hidden="true" />
                         </button>
                     ))}
                 </div>
-            </motion.section>
+            </section>
         </motion.div>
     );
-};
-
-export default RareDraft;
+}

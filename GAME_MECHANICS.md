@@ -170,7 +170,7 @@ Per ridurre il sovraccarico cognitivo dei nuovi giocatori e offrire una progress
 | Reliquia | Tag | Livello 1 (Base) | Livello 2 | Livello 3 (Max) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Terremoto** | `destruction`, `scoring` | Distrugge un [1] a rotazione. | Distrugge [1] riga bassa. | Muta Muri in pezzi [1]. |
-| **Dilatazione** | `gravity` | Rotazione ogni 6 mosse. | Rotazione ogni 8 mosse. | Immunità Anomalia Cinetica. |
+| **Dilatazione** | `gravity` | Rotazione ogni 6 mosse. | Rotazione ogni 8 mosse. | Rotazione ogni 8 mosse, ogni 5 durante l’Anomalia Cinetica. |
 | **Capitalismo** | `economy`, `scoring` | +0.1x / 40 monete (Max +10.0x). | +0.2x / 40 monete (Max +20.0x). | +0.3x / 40 monete (Max +35.0x). |
 | **Fionda** | `gravity`, `scoring` | Fusioni da rotazione x3. | Fusioni da rotazione x5. | Mega-Merge rotazione = +1 mossa. |
 | **Cecchino** | `utility` | Se cade 4+ celle, promuove (+1) i blocchi [1-4] adiacenti. | Onda d'urto 3x3 di promozione [1-4]. | Punti x3 per blocchi promossi. Sigilla Anomalie. |
@@ -224,15 +224,15 @@ Ottenibili tramite il Draft dopo le fasi Boss. Compaiono **sopra la griglia** co
 | Artefatto | Tag | Meccanica | Effetto |
 | :--- | :--- | :---: | :--- |
 | :--- | :---: | :---: | :--- |
-| **Wormhole** | `utility` | Attivo | Permette di posizionare un pezzo in QUALSIASI cella vuota della griglia (1/Fase). |
-| **Detonatore** | `destruction` | Attivo | Provoca un'esplosione 3x3 manuale su un bersaglio selezionato. Distrugge solo blocchi [1-4] e Muri. (CD: 2 Rotazioni). |
+| **Wormhole** | `utility` | Attivo | Scambia di posto due blocchi scelti sulla plancia (1/Fase). |
+| **Detonatore** | `destruction` | Attivo | Provoca un'esplosione 3x3 manuale su un bersaglio selezionato. Distrugge i cubi [1-4] e toglie uno strato ai muri. (CD: 2 Rotazioni). |
 | **Evolutore (Supernova)** | `utility` | Attivo | Promuove TUTTI i pezzi presenti sulla griglia (fino al grado 10) di +1 al loro grado attuale. Utilizzabile una sola volta per intera partita (Once per Run). |
 | **Big Bang** | `gravity` | Attivo | Mescola completamente la posizione di tutti i blocchi sulla griglia (1/Fase). |
 | **Stasi Temporale** | `gravity` | Attivo | Blocca il contatore rotazione per le prossime 5 mosse (1/Fase). |
 | **Paradosso Controllato** | `utility` | Passivo | Inverte gli effetti delle Hazards (Nebulose: +1 valore, Buchi Neri: solo Muri). |
-| **Sacrificio Rituale** | `destruction` | Passivo | Al cambio di gravità, sacrifica il pezzo più basso per potenziare quelli adiacenti (+1). |
+| **Sacrificio Rituale** | `destruction` | Passivo | A ogni rotazione sacrifica il cubo di valore più basso. I cubi da 1 a 6 che ne toccano un lato salgono di un livello. |
 | **Eco Temporale** | `gravity` | Passivo | Ogni 4ª mossa effettuata è gratuita (non scala il contatore mosse). |
-| **Scudo Cinetico** | `utility` | Passivo | Sopravvivi a 1 Game Over ripristinando completamente la barra degli errori (Una volta per Run). |
+| **Scudo Cinetico** | `utility` | Passivo | Una volta per partita recuperi metà delle mosse iniziali della fase, almeno 5, quando le esaurisci o resti bloccato. Se la plancia è bloccata, elimina anche i cubi da 1 a 3. |
  
 ---
  
@@ -254,7 +254,7 @@ Ogni **3 Fasi** (Fase 3, 6, 9...), il giocatore affronta una **Fase Boss**. Ques
 ### 6.3 Catalogo delle Anomalie
 | Anomalia | Icona | Effetto di Gioco | Descrizione Tattica |
 | :--- | :---: | :--- | :--- |
-| **Cinetica** | 🌪️ | Rotazione ogni 2 mosse. | Velocità folle. Ignora qualsiasi bonus di Dilatazione. |
+| **Cinetica** | 🌪️ | Rotazione ogni 2 mosse. | Dilatazione al livello 3 estende l’intervallo a 5 mosse. |
 | **Entropica** | 🌑 | No Anteprima / No Hold. | Il "buio" totale. Non puoi vedere il prossimo pezzo né usare la Riserva. |
 | **Pietrificante** | 🪨 | Pioggia di Muri. | Non ci sono muri all'inizio, ma ne cade 1 ad ogni rotazione della griglia. |
 | **Fotonica** | ⚡ | Mosse ridotte / Punti Scalati. | Fase brevissima ed esplosiva. **Mosse e Moltiplicatore aumentano con le fasi**: P3 (10m, x3), P6 (15m, x5), P9+ (20m, x8). |

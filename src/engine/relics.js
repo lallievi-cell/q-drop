@@ -13,6 +13,15 @@ const KNOWN_SYNERGY_PAIRS = {
     controlled_paradox: ['entanglement', 'giroscopio'],
 };
 
+export function getLaunchPiece(relics, twinDropCounter, nextPiece, activeGadget) {
+    const twin = relics.find(relic => relic.id === 'twin_drop');
+    const threshold = twin ? (twin.level >= 2 ? 3 : 5) : 0;
+    const ready = threshold > 0 && twinDropCounter + 1 >= threshold && activeGadget !== 'wormhole';
+    const value = activeGadget === 'dark_matter' ? 0 : nextPiece;
+    const boosted = ready && twin.level === 3 && value > 0 && value < 10;
+    return { value: boosted ? value + 1 : value, threshold, ready, boosted };
+}
+
 /**
  * Curates the per-run relic pool from unlocked relics (8 T1, 6 T2, 4 T3).
  */
