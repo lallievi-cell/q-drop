@@ -477,10 +477,12 @@ export const formatCompactNumber = (number) => {
 };
 export const getRelicDescriptions = (relic) => {
     if (!relic) return [];
+    const template = RELICS_DB.find(item => item.id === relic.id) || RARE_RELICS_DB.find(item => item.id === relic.id);
+    const { desc, descL2, descL3 } = { ...template, ...relic };
     const levels = [];
-    if (relic.desc) levels.push({ level: 1, text: relic.desc });
-    if (relic.descL2) levels.push({ level: 2, text: relic.descL2 });
-    if (relic.descL3) levels.push({ level: 3, text: relic.descL3 });
+    if (desc) levels.push({ level: 1, text: desc });
+    if (descL2) levels.push({ level: 2, text: descL2 });
+    if (descL3) levels.push({ level: 3, text: descL3 });
 
     // Filter based on current level (optional: could show all but dimmed?)
     // User requested showing "anche dei lv precedenti", so we show everything up to current level.

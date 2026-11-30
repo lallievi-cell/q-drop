@@ -5,6 +5,7 @@ import './App.css'
 import './styles/arena.css'
 import './styles/menu.css'
 import './styles/panels.css'
+import './styles/shop.css'
 import App from './App.jsx'
 import { registerSW } from 'virtual:pwa-register'
 

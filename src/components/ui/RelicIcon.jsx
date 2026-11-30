@@ -3,7 +3,7 @@ import { HelpCircle } from 'lucide-react';
 import { RELICS_DB, RARE_RELICS_DB, GADGETS_DB } from '../../utils/constants';
 import { CustomRelicSvg } from './RelicSvgArtwork';
 import { SpecialEntitySvg } from './EntitySvgArtwork';
-import { WEBP_ARTWORK } from '../../utils/artworkRegistry';
+import { WEBP_ARTWORK, RELIC_ARTWORK } from '../../utils/artworkRegistry';
 
 const ALL_RELIC_META = new Map([
     ...RELICS_DB.map((r) => [r.id, { tier: r.tier || 1, rarity: 'standard' }]),
@@ -19,13 +19,22 @@ const TIER_RING_CLASSES = {
     1: 'ring-1 ring-emerald-400/25',
 };
 
-const RelicIcon = ({ id, tier, rarity, level, size, className = '' }) => {
+const RelicIcon = ({ id, tier, rarity, level, size, unframed = false, className = '' }) => {
     const meta = ALL_RELIC_META.get(id);
     const resolvedRarity = rarity || meta?.rarity || 'standard';
     const resolvedTier = tier || meta?.tier || 1;
     const ringStyle = TIER_RING_CLASSES[resolvedRarity === 'standard' ? resolvedTier : resolvedRarity] || '';
     const webpSrc = WEBP_ARTWORK[id];
     const compact = typeof size === 'number' && size <= 18;
+
+    if (RELIC_ARTWORK[id] || (unframed && webpSrc)) {
+        return (
+            <div className={`qdrop-relic-image ${className}`}>
+                <img src={webpSrc} alt="" draggable={false} />
+                {!unframed && !compact && level > 1 && <span className="qdrop-art-level">L{level}</span>}
+            </div>
+        );
+    }
 
     let artwork;
     if (webpSrc) {

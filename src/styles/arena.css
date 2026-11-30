@@ -97,6 +97,10 @@
     font-size: .875rem;
 }
 
+.qdrop-arena-header { border-color: #706659; }
+.qdrop-arena .qdrop-phase::before { border-radius: 0; background: #e5b478; transform: skew(-16deg); }
+.qdrop-score, .qdrop-moves strong { font-family: var(--qdrop-display); letter-spacing: .015em; }
+.qdrop-score { color: #e6f8fa; }
 .qdrop-score-progress {
     display: block;
     appearance: none;
@@ -355,16 +359,17 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 .qdrop-launch-key:disabled { color: #506560; }
 
 .qdrop-board-bezel {
-    --bezel-edge: #708b84;
-    --bezel-light: #9bcfbe;
+    --bezel-edge: #96836e;
+    --bezel-light: #e7af70;
     position: relative;
     padding: var(--board-frame);
     border: 1px solid var(--bezel-edge);
-    border-radius: 19px;
+    border-radius: 16px;
     background:
+        linear-gradient(132deg, #deb17a 0 .8%, #785639 1% 1.7%, transparent 1.8% 97.5%, #ab8457 97.6% 98.5%, #5f4a3b 98.6%),
         repeating-linear-gradient(137deg, #d8ffe20c 0 1px, transparent 1px 4px),
         radial-gradient(ellipse at 36% -28%, #b4d9ce4f, transparent 68%),
-        linear-gradient(154deg, #3c5354, #1a292c 41%, #283e40 74%, #111b1d);
+        linear-gradient(154deg, #52626b, #222f3b 41%, #35444f 74%, #141b25);
     box-shadow: inset 0 1px #d4efe14d, inset 0 -4px 8px #090e10a3, 0 3px 0 #05080a, 0 19px 39px #0009;
 }
 
