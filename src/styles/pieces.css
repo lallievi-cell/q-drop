@@ -1,0 +1,89 @@
+.qdrop-piece-face {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    container-type: inline-size;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 14%;
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    isolation: isolate;
+}
+.qdrop-piece-face.glossy-block {
+    --material: url('../assets/art/board/glass.webp');
+    border: 0;
+    border-radius: 14%;
+    background-color: var(--tw-gradient-from);
+    background-image: var(--material), linear-gradient(145deg, var(--tw-gradient-from), var(--tw-gradient-via) 52%, var(--tw-gradient-to));
+    background-blend-mode: hard-light, normal;
+    box-shadow: 0 2px 3px #040712bd, inset 0 -1px 2px #08051a8f;
+}
+.qdrop-piece-face.glossy-block::before, .qdrop-piece-face.glossy-block::after { content: none; }
+.qdrop-piece-face:is([data-value="4"], [data-value="5"], [data-value="6"]) { --material: url('../assets/art/board/bevel.webp'); }
+.qdrop-piece-face:is([data-value="7"], [data-value="8"], [data-value="9"]) { --material: url('../assets/art/board/prism.webp'); }
+.qdrop-piece-face.glossy-block[data-value="10"] {
+    background-image: url('../assets/art/board/gold.webp');
+    background-blend-mode: normal;
+    color: #302013;
+}
+.qdrop-piece-face[data-value="1"] { color: #092837; }
+.qdrop-piece-face[data-value="0"] { background-image: url('../assets/art/board/joker.webp'); }
+.qdrop-piece-face[data-value="-1"] { background-image: url('../assets/art/board/stone.webp'); }
+.qdrop-piece-face[data-value="-2"] { background-image: url('../assets/art/board/armour.webp'); }
+.qdrop-piece-face[data-value="-3"] { background-image: url('../assets/art/board/obsidian.webp'); }
+.qdrop-piece-inscription {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+    font: 700 clamp(13px, 52cqi, 55px)/.86 var(--qdrop-display);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px #0b1325, 0 1px 5px #0b132591;
+}
+.qdrop-piece-inscription:has(svg) { gap: 2px; font-size: clamp(12px, 44cqi, 46px); }
+.qdrop-piece-inscription svg { width: .52em; height: .41em; }
+.qdrop-piece-face:is([data-value="1"], [data-value="10"]) .qdrop-piece-inscription { text-shadow: 0 1px 1px #ffffff80; }
+.qdrop-piece-face[data-merging="true"] { outline: 2px solid #f7f8ff; outline-offset: -2px; }
+.qdrop-piece-ice {
+    position: absolute; z-index: 2; inset: var(--cell-gap, 0); border-radius: 14%; pointer-events: none;
+    border: 2px solid #c4f4ffdf;
+    background: linear-gradient(128deg, #f3ffffa6 0 6%, transparent 7% 33%, #d1f5ffa6 34%, transparent 36% 71%, #bcefffa1 72%, transparent 74%),
+        linear-gradient(46deg, #a4e6ff60, transparent 44%, #d8fbff95 88%, #edffffe0);
+    box-shadow: inset 0 0 6px 2px #b8f1ffaf;
+}
+.qdrop-hud-piece { position: relative; }
+.qdrop-hud-piece .qdrop-piece-inscription { gap: 1px; }
+.qdrop-piece-slot:has(.qdrop-piece-face) { border-color: #475962; background: linear-gradient(125deg, #27343d, #111a22); }
+.qdrop-piece-slot.next-piece-indicator { border-bottom-color: #88cfd2; }
+button.qdrop-piece-slot:not(:disabled):hover { border-color: #a5d6df; }
+.qdrop-dock .qdrop-button {
+    min-width: 0;
+    overflow: hidden;
+    padding-block: 3px;
+    border-color: #58636c;
+    border-left: 2px solid var(--tool-light);
+    border-radius: 2px 7px 2px 2px;
+    background: linear-gradient(112deg, #2c3943 0%, #1c2732 51%, #161e27);
+    box-shadow: inset 0 1px #b8c7d01c, inset 0 -2px #0b1219;
+}
+.qdrop-dock .gadget-disruptor { --tool-light: #f1b573; }
+.qdrop-dock .gadget-dark_matter { --tool-light: #c298fb; }
+.qdrop-dock .qdrop-button:not(:disabled):hover, .qdrop-dock .qdrop-button[aria-pressed="true"] {
+    color: #fff3df; border-color: var(--tool-light);
+    background: linear-gradient(110deg, color-mix(in srgb, var(--tool-light) 23%, #1c2630), #19242e);
+}
+.qdrop-dock .qdrop-gadget-art {
+    flex: 0 0 auto; width: clamp(23px, 3.2vw, 34px); height: clamp(23px, 3.2vw, 34px);
+}
+.qdrop-gadget-count { color: var(--tool-light); }
+.qdrop-gadget-hint { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.qdrop-gadget-cancel {
+    min-height: 32px; padding: 3px 9px; color: var(--qdrop-ink); border: 1px solid #61747b;
+    border-radius: 4px; background: #1d2c37; font-weight: 650;
+}
+.qdrop-artifact-button[aria-pressed="true"] { border-color: #ddadf0; box-shadow: inset 0 -2px #c38edf; }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { RELICS_DB, ANOMALIES_DB, RARE_RELICS_DB, GADGETS_DB, CORES_DB, CONSTELLATIONS_DB } from '../../utils/constants';
+import { WEBP_ARTWORK } from '../../utils/artworkRegistry';
 import { createSeededRng } from '../prng';
 import {
     buildCuratedRelicPool,
@@ -88,18 +89,17 @@ describe('relics domain logic', () => {
         expect(hit.map((b) => b.id)).toEqual(['1']);
     });
 
-    it('provides dedicated custom SVG/WebP artwork for every relic, rare, gadget, core, anomaly, and constellation', () => {
-        const relicSvgSrc = fs.readFileSync('src/components/ui/RelicSvgArtwork.jsx', 'utf8');
-        const entitySvgSrc = fs.readFileSync('src/components/ui/EntitySvgArtwork.jsx', 'utf8');
-        const webpSrc = fs.readFileSync('src/utils/artworkRegistry.js', 'utf8');
+    it('resolves distinct illustrated assets for every relic, gadget, core and boss', () => {
+        const entries = [...RELICS_DB, ...RARE_RELICS_DB, ...GADGETS_DB, ...CORES_DB, ...ANOMALIES_DB];
+        const artwork = entries.map(entry => WEBP_ARTWORK[entry.id]);
+        for (const url of artwork) expect(url).toMatch(/\.webp(?:\?|$)/);
+        expect(new Set(artwork).size).toBe(entries.length);
+    });
 
-        for (const r of RELICS_DB) {
-            expect(relicSvgSrc).toContain(`case '${r.id}':`);
-        }
-        for (const entry of [...RARE_RELICS_DB, ...GADGETS_DB, ...CORES_DB, ...ANOMALIES_DB, ...CONSTELLATIONS_DB]) {
-            const hasSpecial = entitySvgSrc.includes(`case '${entry.id}':`);
-            const hasWebp = webpSrc.includes(`${entry.id}:`);
-            expect(hasSpecial || hasWebp).toBe(true);
+    it('provides artwork for all constellation nodes', () => {
+        const vectors = fs.readFileSync('src/components/ui/EntitySvgArtwork.jsx', 'utf8');
+        for (const node of CONSTELLATIONS_DB) {
+            expect(Boolean(WEBP_ARTWORK[node.id]) || vectors.includes(`case '${node.id}':`)).toBe(true);
         }
     });
 });

@@ -1,3 +1,4 @@
+import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
 import { useCallback, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, HAZARDS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
@@ -6,7 +7,7 @@ import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets 
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
 import { applyGravityStep } from '../engine/gravity';
 import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
-import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets } from '../engine/relics';
+import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets, getLaunchPiece } from '../engine/relics';
 
 const ALL_GADGETS = [...GADGETS_DB, ...RARE_RELICS_DB.filter(r => r.type === 'active')];
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -116,20 +117,8 @@ export const useGameEngine = () => {
 
     const getGravityDir = useCallback((angle) => computeGravityDir(angle), []);
 
-    const getBaseMovesToShift = useCallback(() => {
-        if (activeRelics.some(r => r.id === 'time_warp')) {
-            const tw = activeRelics.find(r => r.id === 'time_warp');
-            const lvl = tw?.level || 1;
-            if (activeAnomaly?.id === 'kinetic') {
-                return lvl === 3 ? 5 : 2; // L3 grants immunity to Kinetic Anomaly
-            }
-            if (lvl === 1) return 6;
-            if (lvl >= 2) return 8;
-        }
-        if (activeAnomaly?.id === 'kinetic') return 2;
-        if (selectedCore === 'core_chaotic') return 3;
-        return 5;
-    }, [activeRelics, activeAnomaly, selectedCore]);
+    const getBaseMovesToShift = useCallback((anomaly = activeAnomaly) =>
+        getRotationInterval(activeRelics, anomaly, selectedCore), [activeRelics, activeAnomaly, selectedCore]);
 
     // --- ☀️ HAZARD SYNC: Ensures permanent hazards are always present ---
     useEffect(() => {
@@ -416,7 +405,7 @@ export const useGameEngine = () => {
             
             // --- 📊 Unified Multiplier Logic (HUD Consistent) ---
             const { total: hudMult, baseMult } = calculateCurrentMultipliers(
-                activeRelics, activeAnomaly, localStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, occupiedCells
+                activeRelics, activeAnomaly, localStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, occupiedCells, phase
             );
             
             // 🪃 Relic: Effetto Fionda (Slingshot)
@@ -726,13 +715,6 @@ export const useGameEngine = () => {
                     // mult = baseMult (additive sum from relics) * situational multipliers
                     let points = Math.floor(baseChips * mult * combo);
 
-                    // ⚡ Photonic Anomaly: Scaled multiplier (P3: x3, P6: x5, P9+: x8)
-                    // (Overriding the conservative estimate in calculateCurrentMultipliers if active)
-                    if (activeAnomaly?.id === 'photonic') {
-                        const photonicMult = phase >= 9 ? 8 : (phase >= 6 ? 5 : 3);
-                        points *= photonicMult;
-                    }
-
                     // 🔥 HOTZONE CHECK (Stackable Multi-Hz)
                     let hotzoneCount = 0;
                     let hzGoldTotal = 0;
@@ -763,10 +745,7 @@ export const useGameEngine = () => {
                     // 🪃 Slingshot Multiplier (Handled in 'mult' above already)
 
                     // 📊 HUD MULTIPLICATIVE LAYERS (Streak, Singularity, Last Breath, etc.)
-                    // We remove Photonic from the factor calculation here to use the engine's more accurate one above
-                    let multiplicativeFactor = hudMult / baseMult;
-                    if (activeAnomaly?.id === 'photonic') multiplicativeFactor /= 3.0; // Remove the 3x placeholder
-                    
+                    const multiplicativeFactor = hudMult / baseMult;
                     points = Math.floor(points * multiplicativeFactor);
 
                     // ⚡ Relic: Overdrive (Handled separately as it's a temporary buff)
@@ -1406,7 +1385,7 @@ export const useGameEngine = () => {
                     if (activeAnomaly) {
                         const draft = buildRareDraftChoices(RARE_RELICS_DB, activeRelics, nextRand);
                         if (draft) {
-                            setPendingRareDraft(draft);
+                            setPendingRareDraft({ ...draft, anomalyId: activeAnomaly.id });
                         }
                         setActiveAnomaly(null);
                     }
@@ -1551,7 +1530,7 @@ export const useGameEngine = () => {
         }
 
         const isDarkMatterActive = activeGadget === 'dark_matter';
-        const piezaActual = isDarkMatterActive ? 0 : nextPiece;
+        const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
 
         const currentMax = Math.max(1, ...blocks.map(b => b.val === -1 ? 1 : b.val));
         setNextPiece(getNextPieceLocal(currentMax));
@@ -1568,21 +1547,8 @@ export const useGameEngine = () => {
         }
 
         // 👯 Relic: Twin Drop
-        let isTwinDrop = false;
-        const twinRelic = activeRelics.find(rel => rel.id === 'twin_drop');
-        if (twinRelic) {
-            const nextCount = twinDropCounter + 1;
-            const threshold = (twinRelic.level || 1) >= 2 ? 3 : 5;
-            if (nextCount >= threshold) {
-                setTwinDropCounter(0);
-                isTwinDrop = true;
-            } else {
-                setTwinDropCounter(nextCount);
-            }
-        }
-
-        const twinLvl = twinRelic?.level || 1;
-                            const valToSpawn = (isTwinDrop && twinLvl === 3 && piezaActual > 0) ? Math.min(10, piezaActual + 1) : piezaActual;
+        const { ready: isTwinDrop, value: valToSpawn } = launch;
+        if (launch.threshold) setTwinDropCounter(isTwinDrop ? 0 : twinDropCounter + 1);
         const newBlock = { id: nextRand().toString(), val: valToSpawn, r: startR, c: startC, isNew: true, isSniperShot, isFromPocket: isNextPiecePromoted };
         let newBlocksArray = [newBlock];
 
@@ -2456,13 +2422,13 @@ export const useGameEngine = () => {
 
         // Moves: Photonic scaling (P3: 10, P6: 15, P9+: 20)
         const phaseMoves = anomaly?.id === 'photonic'
-            ? (nextPhaseNum >= 9 ? 20 : (nextPhaseNum >= 6 ? 15 : 10))
+            ? getPhotonicRules(nextPhaseNum).moves
             : 20 + (nextPhaseNum * 2);
         setMovesLeft(phaseMoves);
         setBaseMoves(phaseMoves);
 
         // Rotation: Kinetic forces 2
-        const shiftMoves = anomaly?.id === 'kinetic' ? 2 : getBaseMovesToShift();
+        const shiftMoves = getBaseMovesToShift(anomaly);
         setMovesToGravityShift(shiftMoves);
 
         // Wormhole recharges every phase
@@ -2518,68 +2484,53 @@ export const useGameEngine = () => {
 
 
     const triggerActiveArtifact = useCallback(async (id) => {
-        if (gadgetCooldowns[id] > 0) return;
+        if (processingRef.current || gadgetCooldowns[id] > 0) return;
         const artifact = ALL_GADGETS.find(a => a.id === id);
         if (!artifact) return;
 
-        if (id === 'supernova') {
-            const currentBlocks = blocks.map(b => {
-                if (b.val > 0 && b.val < 10 && !b.isDestroyed) {
-                    addFloatingText(b.c, b.r, `+1`, false, '#fb7185');
-                    return { ...b, val: b.val + 1 };
+        if (id === 'supernova' || id === 'big_bang') {
+            processingRef.current = true;
+            setIsAnimating(true);
+            const shuffle = id === 'big_bang';
+            try {
+                let updated;
+                if (shuffle) {
+                    setIsBigBangAnimating(true);
+                    sfx.playRotate();
+                    triggerShake();
+                    const alive = blocks.filter(block => !block.isDestroyed);
+                    const positions = shuffleArray(alive, nextRand);
+                    updated = alive.map((block, index) => ({
+                        ...block, r: positions[index].r, c: positions[index].c, isFalling: true,
+                    }));
+                } else {
+                    updated = blocks.map(block => {
+                        if (block.isDestroyed || block.val < 1 || block.val >= 10) return block;
+                        addFloatingText(block.c, block.r, '+1', false, '#fb7185');
+                        return { ...block, val: block.val + 1 };
+                    });
+                    sfx.playMerge(1);
                 }
-                return b;
-            });
-            setBlocks(currentBlocks);
-            sfx.playMerge(1);
-            setGadgetCooldowns(prev => ({ ...prev, [id]: 999999 })); // Permanent cooldown (Once per run)
-            
-            await paceDelay(500);
-            const currentGrav = getGravityDir(boardAngle);
-            const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
-            const movesGained = res.movesGained || 0;
-            checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
-        }
-
-        if (id === 'big_bang') {
-            setIsBigBangAnimating(true);
-            sfx.playRotate();
-            triggerShake();
-
-            // 1. Shuffle robusto (Fisher-Yates)
-            const currentAlive = blocks.filter(b => !b.isDestroyed);
-            const positions = currentAlive.map(b => ({ r: b.r, c: b.c }));
-
-            for (let i = positions.length - 1; i > 0; i--) {
-                const j = Math.floor(nextRand() * (i + 1));
-                [positions[i], positions[j]] = [positions[j], positions[i]];
+                setBlocks(updated);
+                setGadgetCooldowns(previous => ({ ...previous, [id]: shuffle ? 999 : 999999 }));
+                if (shuffle) {
+                    await delay(1000);
+                    setIsBigBangAnimating(false);
+                } else {
+                    await paceDelay(500);
+                }
+                const result = await processFusionsAndGravity(updated, 0, getGravityDir(boardAngle));
+                checkGameState(result.blocks, movesLeft + (result.movesGained || 0), boardAngle, targetScore);
+            } finally {
+                processingRef.current = false;
+                setIsAnimating(false);
             }
-
-            const shuffled = currentAlive.map((b, i) => ({
-                ...b,
-                r: positions[i].r,
-                c: positions[i].c,
-                isFalling: true
-            }));
-
-            setBlocks(shuffled);
-
-            // 2. Attendi animazione
-            await delay(1000);
-            setIsBigBangAnimating(false);
-
-            // 3. Processa fuzioni e gravità sul nuovo stato
-            const currentGrav = getGravityDir(boardAngle);
-            const bbFRes = await processFusionsAndGravity(shuffled, 0, currentGrav);
-            const movesGained = bbFRes.movesGained || 0;
-            checkGameState(bbFRes.blocks, movesLeft + movesGained, boardAngle, targetScore);
-
-            setGadgetCooldowns(prev => ({ ...prev, [id]: 999 })); // Phase-locked
+            return;
         }
 
         if (id === 'unstable_core' || id === 'wormhole' || id === 'disruptor') {
-            setActiveGadget(id); // Set to targeting mode
-            addFloatingText(2, 2, 'SELEZIONA BERSAGLIO', false, '#ffffff');
+            if (id === 'wormhole') wormholeSelectionRef.current = null;
+            setActiveGadget(previous => previous === id ? null : id);
         }
 
         if (id === 'time_stasis') {
@@ -2590,15 +2541,16 @@ export const useGameEngine = () => {
         }
 
 
-    }, [gadgetCooldowns, setBlocks, sfx, addFloatingText, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay, nextRand]);
+    }, [gadgetCooldowns, setBlocks, sfx, addFloatingText, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay, nextRand, setIsAnimating]);
 
     // Claim a rare relic from boss draft
     const claimRareRelic = useCallback((relic) => {
         sfx.playClick();
-        setActiveRelics(prev => [...prev, relic]);
+        setActiveRelics(prev => prev.some(item => item.id === relic.id) ? prev : [...prev, relic]);
+        setDiscoveredRelics(prev => prev.includes(relic.id) ? prev : [...prev, relic.id]);
         setPendingRareDraft(null);
         if (relic.id === 'wormhole') setWormholeAvailable(true);
-    }, [sfx, setActiveRelics, setPendingRareDraft, setWormholeAvailable]);
+    }, [sfx, setActiveRelics, setDiscoveredRelics, setPendingRareDraft, setWormholeAvailable]);
 
     // Wormhole: place block in any empty cell
     const triggerWormholeDrop = useCallback(async (r, c) => {
@@ -2839,33 +2791,22 @@ export const useGameEngine = () => {
     }, [activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerUnstableCoreOnTarget = useCallback(async (r, c) => {
-        if (activeGadget !== 'unstable_core') return;
+        if (activeGadget !== 'unstable_core' || processingRef.current) return;
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playCrash();
         triggerShake();
-        setBlocks(prev => {
-            const newBlocks = [...prev];
-            for (let dr = -1; dr <= 1; dr++) {
-                for (let dc = -1; dc <= 1; dc++) {
-                    const nr = r + dr, nc = c + dc;
-                    const target = newBlocks.find(b => b.r === nr && b.c === nc && !b.isDestroyed);
-                    if (target) {
-                        if (target.val < 0) {
-                            target.val += 1;
-                            if (target.val === 0) target.isDestroyed = true;
-                        } else if (target.val >= 1 && target.val <= 4) {
-                            target.isDestroyed = true;
-                        }
-                    }
-                }
-            }
-            return newBlocks;
+        const hit = blocks.map(block => {
+            if (block.isDestroyed || Math.abs(block.r - r) > 1 || Math.abs(block.c - c) > 1) return block;
+            if (block.val < 0) return { ...block, val: block.val + 1, isDestroyed: block.val === -1 };
+            if (block.val >= 1 && block.val <= 4) return { ...block, isDestroyed: true };
+            return block;
         });
+        setBlocks(hit);
         setGadgetCooldowns(prev => ({ ...prev, unstable_core: 2 }));
         setActiveGadget(null);
         await paceDelay(400);
-        let currentBlocks = blocks.filter(b => !b.isDestroyed);
+        const currentBlocks = hit.filter(block => !block.isDestroyed);
         const currentGrav = getGravityDir(boardAngle);
         await applyGravity(currentBlocks, currentGrav);
         setBlocks([...currentBlocks]);
@@ -2877,7 +2818,7 @@ export const useGameEngine = () => {
     }, [activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerWormholeOnTarget = useCallback(async (r, c) => {
-        if (activeGadget !== 'wormhole') return;
+        if (activeGadget !== 'wormhole' || processingRef.current) return;
         const target = blocks.find(b => b.r === r && b.c === c && !b.isDestroyed);
         if (!target) return;
         if (!wormholeSelectionRef.current) {
@@ -2895,20 +2836,19 @@ export const useGameEngine = () => {
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playPortal();
-        const tempR = source.r; const tempC = source.c;
-        source.r = target.r; source.c = target.c;
-        target.r = tempR; target.c = tempC;
-        source.isTeleporting = true; target.isTeleporting = true;
-        setBlocks([...blocks]);
-        setTimeout(() => {
-            source.isTeleporting = false; target.isTeleporting = false;
-            setBlocks([...blocks]);
-        }, 600);
+        const swapped = blocks.map(block => {
+            if (block.id === source.id) return { ...block, r: target.r, c: target.c, isTeleporting: true };
+            if (block.id === target.id) return { ...block, r: source.r, c: source.c, isTeleporting: true };
+            return block;
+        });
+        setBlocks(swapped);
         setGadgetCooldowns(prev => ({ ...prev, wormhole: 999 }));
         setActiveGadget(null);
         wormholeSelectionRef.current = null;
         await paceDelay(600);
-        let currentBlocks = blocks.filter(b => !b.isDestroyed);
+        const currentBlocks = swapped.filter(block => !block.isDestroyed)
+            .map(block => block.isTeleporting ? { ...block, isTeleporting: false } : block);
+        setBlocks(currentBlocks);
         const currentGrav = getGravityDir(boardAngle);
         const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
         processingRef.current = false;

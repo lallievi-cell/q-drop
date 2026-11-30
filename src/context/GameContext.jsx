@@ -265,7 +265,12 @@ export const GameProvider = ({ children, sfx }) => {
         setNextPiece(snapshot.nextPiece ?? 1);
         setReservedPiece(snapshot.reservedPiece ?? null);
         setReservedPieceGlow(Boolean(snapshot.reservedPieceGlow));
-        setActiveRelics(snapshot.activeRelics || []);
+        const ownedRelics = snapshot.activeRelics || [];
+        setActiveRelics(ownedRelics);
+        setDiscoveredRelics(previous => {
+            const recovered = ownedRelics.map(relic => relic.id).filter(id => id && !previous.includes(id));
+            return recovered.length ? [...new Set([...previous, ...recovered])] : previous;
+        });
         setShopOffer(snapshot.shopOffer || []);
         setRunRelicPool(snapshot.runRelicPool || []);
         setGadgets(snapshot.gadgets || ['disruptor', 'dark_matter']);

@@ -1,23 +1,26 @@
-import { Atom, Zap } from 'lucide-react';
+import RelicIcon from '../ui/RelicIcon';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 
+const targetHints = {
+    disruptor: 'hud.laser_target',
+    dark_matter: 'hud.joker_target',
+    unstable_core: 'hud.detonator_target',
+    wormhole: 'hud.wormhole_target',
+};
+
 const GadgetDock = ({ actions }) => {
-    const { gadgets, activeGadget, gameState, isAnimating } = useGame();
+    const { gadgets, activeGadget, setActiveGadget, gameState, isAnimating } = useGame();
     const { armDarkMatter, activateDisruptor } = actions;
     const { t } = useTranslation();
 
     if (gameState !== 'playing') return null;
 
     const controls = [
-        { id: 'disruptor', Icon: Zap, key: 'Q', activate: activateDisruptor },
-        { id: 'dark_matter', Icon: Atom, key: 'E', activate: armDarkMatter },
+        { id: 'disruptor', key: 'Q', activate: activateDisruptor },
+        { id: 'dark_matter', key: 'E', activate: armDarkMatter },
     ];
-    const hint = activeGadget === 'disruptor'
-        ? t('hud.laser_target')
-        : activeGadget === 'dark_matter'
-            ? t('hud.joker_target')
-            : '';
+    const hint = targetHints[activeGadget];
 
     return (
         <div className="qdrop-dock" role="group" aria-label={t('hud.gadgets')}>
@@ -29,14 +32,17 @@ const GadgetDock = ({ actions }) => {
                     <button key={id} type="button" className={`qdrop-button gadget-${id}`} onClick={activate}
                         disabled={count === 0 || isAnimating} aria-pressed={activeGadget === id} aria-keyshortcuts={key}
                         aria-label={`${name} · ${count}`} title={name}>
-                        <control.Icon size={17} aria-hidden="true" />
+                        <RelicIcon id={id} unframed className="qdrop-gadget-art" />
                         <span className="qdrop-gadget-name">{name}</span>
                         <span className="qdrop-gadget-count qdrop-number">{count}</span>
                         <kbd className="qdrop-shortcut" aria-hidden="true">{key}</kbd>
                     </button>
                 );
             })}
-            {hint && <p className="qdrop-gadget-hint" role="status">{hint}</p>}
+            {hint && <div className="qdrop-gadget-hint">
+                <span role="status">{t(hint)}</span>
+                <button type="button" className="qdrop-gadget-cancel" onClick={() => setActiveGadget(null)}>{t('hud.cancel_target')}</button>
+            </div>}
         </div>
     );
 };

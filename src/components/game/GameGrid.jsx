@@ -1,10 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, LockKeyhole } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { GRID_SIZE, BLOCK_GLOW, HAZARDS_DB, TARGETED_GADGETS } from '../../utils/constants';
 import { mapVisualToBoardCoords, mapBoardToVisualCoords, predictLandingCell } from '../../engine/grid';
 import { HazardVisual } from './HazardVisual';
+import { getLaunchPiece } from '../../engine/relics';
 import BlockVisual from './BlockVisual';
 import SingularityOverlay from '../effects/SingularityOverlay';
 
@@ -25,7 +26,7 @@ function getTurnFrames(from, to) {
 const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     const {
         blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating,
-        isBigBangAnimating, isChoosingRotation, movesToGravityShift, stasisMovesLeft, movesLeft, nextPiece,
+        isBigBangAnimating, isChoosingRotation, movesToGravityShift, stasisMovesLeft, movesLeft, nextPiece, activeRelics, twinDropCounter,
     } = useGame();
     const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = actions;
     const { t } = useTranslation();
@@ -35,6 +36,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     const trayRef = useRef(null);
     const previousAngle = useRef(boardAngle);
 
+    const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
     const activePreviewCol = hoveredCell.c ?? focusedColumn ?? keyboardCol;
     const targeting = TARGETED_GADGETS.includes(activeGadget);
     const canLaunch = !isAnimating && !isChoosingRotation && movesLeft > 0 && !targeting;
@@ -84,13 +86,15 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     return (
         <div className={`qdrop-board game-interaction-zone ${showEffects && isBigBangAnimating ? 'animate-big-bang' : ''}`}>
             <div className="qdrop-launch-rail drop-buttons" role="group" aria-label={t('hud.launch_columns')}>
-                {Array.from({ length: GRID_SIZE }, (_, col) => (
-                    <button
+                {Array.from({ length: GRID_SIZE }, (_, col) => {
+                    const blocked = isButtonBlocked(col);
+                    return <button
                         key={col}
                         type="button"
                         className={`qdrop-launch-key drop-col-${col}`}
-                        disabled={!canLaunch || isButtonBlocked(col)}
+                        disabled={!canLaunch || blocked}
                         data-aimed={landingPreview?.c === col}
+                        data-blocked={blocked}
                         aria-label={t('hud.launch_column', { column: col + 1 })}
                         aria-keyshortcuts={String(col + 1)}
                         onClick={() => handleDrop(col)}
@@ -99,9 +103,11 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                         onPointerEnter={event => { if (event.pointerType !== 'touch') setHoveredCell({ c: col, r: null }); }}
                         onPointerLeave={() => setHoveredCell(EMPTY_CELL)}
                     >
-                        <ChevronDown size={22} strokeWidth={2.4} aria-hidden="true" />
-                    </button>
-                ))}
+                        <span className="qdrop-launch-mark" aria-hidden="true">
+                            <span>{col + 1}</span>{blocked ? <LockKeyhole size={12} /> : <ChevronDown size={15} />}
+                        </span>
+                    </button>;
+                })}
             </div>
 
             <div className={`qdrop-board-bezel ${shake ? 'qdrop-board-impact' : ''}`}
@@ -254,7 +260,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                     '--aim-col': landingPreview.c,
                                     '--aim-row': landingPreview.r,
                                 }}>
-                                    <span>{activeAnomaly?.id === 'entropic' ? '?' : activeGadget === 'dark_matter' ? '0' : nextPiece}</span>
+                                    <span>{activeAnomaly?.id === 'entropic' ? '?' : launch.value}</span>
                                 </div>
                             </>
                         )}

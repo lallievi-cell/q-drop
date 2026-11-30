@@ -469,45 +469,6 @@
     }
 }
 
-/* ─── ANOMALY BOSS ROOMS OVERLAYS ─── */
-.anomaly-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
-    transition: all 1.5s ease-in-out;
-    opacity: 0;
-    mix-blend-mode: overlay;
-}
-
-.anomaly-overlay.active {
-    opacity: 1;
-}
-
-.anomaly-kinetic-room {
-    background: radial-gradient(circle at 50% 50%, rgba(220, 38, 38, 0.3), rgba(153, 27, 27, 0.8));
-    box-shadow: inset 0 0 150px rgba(153, 27, 27, 0.9);
-    mix-blend-mode: multiply;
-}
-
-.anomaly-entropic-room {
-    background: radial-gradient(circle at 50% 50%, rgba(2, 6, 23, 0.9), rgba(0, 0, 0, 1));
-    box-shadow: inset 0 0 150px rgba(0, 0, 0, 1);
-    mix-blend-mode: multiply;
-}
-
-.anomaly-petrifying-room {
-    background: radial-gradient(circle at 50% 50%, rgba(87, 83, 78, 0.4), rgba(28, 25, 23, 0.8));
-    box-shadow: inset 0 0 150px rgba(28, 25, 23, 0.9);
-    mix-blend-mode: multiply;
-}
-
-.anomaly-photonic-room {
-    background: radial-gradient(circle at 50% 50%, rgba(202, 138, 4, 0.3), rgba(113, 63, 18, 0.7));
-    box-shadow: inset 0 0 150px rgba(113, 63, 18, 1);
-    mix-blend-mode: color-burn;
-}
-
 /* Flash entry animation */
 @keyframes anomalyEntryFlash {
     0% {

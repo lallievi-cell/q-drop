@@ -48,7 +48,7 @@ export default function ShopInventory({ relics, slots, used, onClose, onSell, on
                         <ul className="qdrop-level-descriptions">
                             {getRelicDescriptions(selling).map(({ level, text }) => (
                                 <li key={level} data-current={level === (selling.level || 1)}>
-                                    <span>L{level}</span>{t(`relic.${selling.id}.desc${level > 1 ? 'L' + level : ''}`, text)}
+                                    {!selling.rarity && <span>L{level}</span>}{t(`relic.${selling.id}.desc${level > 1 ? 'L' + level : ''}`, text)}
                                 </li>
                             ))}
                         </ul>
@@ -68,7 +68,7 @@ export default function ShopInventory({ relics, slots, used, onClose, onSell, on
                                     ref={node => { if (node && relic.id === selectedId.current) lastEntry.current = node; }}
                                     onClick={() => { selectedId.current = relic.id; setSelling(relic); }}>
                                     <RelicIcon id={relic.id} unframed className="qdrop-inventory-art" />
-                                    <span><strong>{name(relic)}</strong><small>{relic.rarity ? t('shop.boss_relics') : `T${relic.tier || 1}`} · L{relic.level || 1}</small></span>
+                                    <span><strong>{name(relic)}</strong><small>{relic.rarity ? t('shop.boss_relics') : `T${relic.tier || 1} · L${relic.level || 1}`}</small></span>
                                     <ChevronRight size={16} aria-hidden="true" />
                                 </button>
                             ))}

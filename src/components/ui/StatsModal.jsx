@@ -7,10 +7,10 @@ import { X, Trophy, BarChart2, Zap, TrendingUp, Coins, Target, Info } from 'luci
 import { useTranslation } from '../../hooks/useTranslation';
 
 const StatsModal = ({ isOpen, onClose }) => {
-    const { sessionStats, activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks } = useGame();
+    const { phase, sessionStats, activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks } = useGame();
     const { t } = useTranslation();
 
-    const { multipliers, total } = calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length);
+    const { multipliers, total } = calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length, phase);
 
     const statItems = [
         { label: t('stats.max_pts_move', 'Punti Max per Mossa'), value: formatCompactNumber(sessionStats.maxSingleMoveScore), icon: <Zap size={14} className="text-yellow-400" /> },
@@ -81,7 +81,7 @@ const StatsModal = ({ isOpen, onClose }) => {
                                             <div key={m.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 border border-white/5">
                                                 <span className="text-lg">{m.icon}</span>
                                                 <div className="flex flex-col">
-                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter leading-none">{t(`relic.${m.id}.name`, m.name)}</span>
+                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter leading-none">{m.id === 'photonic' ? t('anomaly.photonic.short') : t(`relic.${m.id}.name`, m.name)}</span>
                                                     <span className="text-xs font-black text-white">x{m.val.toFixed(2)}</span>
                                                 </div>
                                             </div>

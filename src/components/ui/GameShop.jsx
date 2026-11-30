@@ -1,3 +1,4 @@
+import AnomalyEffect from './AnomalyEffect';
 import { useRef, useState } from 'react';
 import { ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Sparkles } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
@@ -81,7 +82,7 @@ export default function GameShop({ actions }) {
                 </header>
 
                 <div className="qdrop-shop-body">
-                    <article className="qdrop-showcase" data-tier={selected?.tier || 1} aria-labelledby="qdrop-exhibit-name">
+                    <article className="qdrop-showcase" data-rank={level} data-tier={selected?.tier || 1} aria-labelledby="qdrop-exhibit-name">
                         <div className="qdrop-showcase-stage" aria-hidden="true">
                             {selected && <div key={selected.id} className="qdrop-exhibit-model"><RelicIcon id={selected.id} unframed /></div>}
                         </div>
@@ -89,7 +90,7 @@ export default function GameShop({ actions }) {
                             <div className="qdrop-exhibit-panel">
                                 <div className="qdrop-exhibit-caption">
                                     <span className="qdrop-exhibit-tier">{t('shop.relic_tier', { tier: selected.tier || 1 })}</span>
-                                    {upgrading && <span>L{level - 1} → L{level}</span>}
+                                    <span className="qdrop-rank"><i aria-hidden="true"><i /><i /><i /></i>{upgrading ? `L${level - 1} → L${level}` : `L${level}`}</span>
                                     {hasRelicSynergy(selected, activeRelics) && <span className="qdrop-exhibit-synergy">{t('shop.synergy')}</span>}
                                 </div>
                                 <h2 id="qdrop-exhibit-name">{name(selected)}</h2>
@@ -131,10 +132,10 @@ export default function GameShop({ actions }) {
                         {notices.length > 0 && <div className="qdrop-shop-notice"><Sparkles size={15} aria-hidden="true" />
                             <div>{notices.map(key => <p key={key}>{t(key)}</p>)}</div>
                         </div>}
-                        {pendingAnomaly && <div className="qdrop-shop-anomaly">
+                        {pendingAnomaly && <div className="qdrop-shop-anomaly" data-anomaly={pendingAnomaly.id}>
                             <EntityVisual id={pendingAnomaly.id} className="w-8 h-8 shrink-0" />
                             <div><strong>{t('shop.next_anomaly')} · {anomalyName}</strong>
-                                <p>{t(`anomaly.${pendingAnomaly.id}.desc`, pendingAnomaly.desc)}</p></div>
+                                <p><AnomalyEffect anomaly={pendingAnomaly} phase={phase + 1} relics={activeRelics} /></p></div>
                         </div>}
                     </section>
                 </div>
