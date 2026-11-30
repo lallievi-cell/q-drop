@@ -633,6 +633,10 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     .qdrop-rotation:has(.qdrop-rotation-mode) .qdrop-rotation-dial { display: none; }
 }
 
+@media (orientation: portrait) and (max-height: 640px) {
+    .qdrop-arena-layout:has(.qdrop-gadget-hint) { row-gap: 4px; }
+}
+
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
     .qdrop-arena {
         --arena-pad-top: max(7px, env(safe-area-inset-top));
