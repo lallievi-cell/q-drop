@@ -31,11 +31,6 @@
 }
 .qdrop-shop-anomaly[data-anomaly] { align-items: center; color: var(--encounter-light); }
 .qdrop-shop-anomaly > img { width: 39px; height: 39px; }
-.qdrop-rank, .qdrop-rank > i { display: inline-flex; align-items: center; gap: 6px; }
-.qdrop-rank > i { gap: 2px; }
-.qdrop-rank > i > i { width: 3px; height: 8px; background: #4d5960; transform: skew(-16deg); }
-.qdrop-rank > i > i:first-child, [data-rank="2"] .qdrop-rank > i > i:nth-child(2),
-[data-rank="3"] .qdrop-rank > i > i { background: var(--tier-ink); }
 .qdrop-catalog-nav { display: flex; flex: 0 0 auto; gap: 2px; padding-inline: clamp(10px, 3vw, 24px); border-bottom: 1px solid var(--qdrop-line); }
 .qdrop-catalog-nav button {
     min-height: 44px; padding: 4px clamp(10px, 3vw, 20px); color: #bfcdd4; border-bottom: 2px solid transparent; font-weight: 650;

@@ -4,8 +4,9 @@ import { motion } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart2, BookOpen, Compass, Flame, Hourglass, Library, RotateCw, Settings, Sparkles, X, Zap } from 'lucide-react';
 import CountUp from 'react-countup';
 import { useGame } from '../../context/GameContext';
+import { TierMark, LevelMark } from '../ui/RelicGrade';
 import { useTranslation } from '../../hooks/useTranslation';
-import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicDescriptions } from '../../utils/constants';
+import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicTier, getRelicDescriptions } from '../../utils/constants';
 import { getLaunchPiece } from '../../engine/relics';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
@@ -202,12 +203,15 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             {detail && createPortal(
                 <div className="qdrop-overlay qdrop-overlay-detail" onClick={() => setDetail(null)}>
-                    <section className="qdrop-dialog qdrop-detail" data-anomaly={detail.kind === 'anomaly' ? detail.item.id : undefined} role="dialog" aria-modal="true" aria-labelledby="qdrop-detail-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setDetail(null); }}>
+                    <section className="qdrop-dialog qdrop-detail" data-kind={detail.kind} data-tier={detail.kind === 'relic' && !detail.item.rarity ? getRelicTier(detail.item) : undefined} data-anomaly={detail.kind === 'anomaly' ? detail.item.id : undefined} role="dialog" aria-modal="true" aria-labelledby="qdrop-detail-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setDetail(null); }}>
                         <button type="button" autoFocus className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-dialog-close" onClick={() => setDetail(null)} aria-label={t('discovery.close')}><X size={19} /></button>
                         {detail.kind === 'relic'
-                            ? <RelicIcon id={detail.item.id} level={detail.item.level} className="qdrop-detail-art" />
+                            ? <RelicIcon id={detail.item.id} unframed className="qdrop-detail-art" />
                             : <EntityVisual id={detail.item.id} className="qdrop-detail-art" />}
                         <h2 id="qdrop-detail-title">{t(`${detail.kind}.${detail.item.id}.name`, detail.item.name)}</h2>
+                        {detail.kind === 'relic' && !detail.item.rarity && <div className="qdrop-detail-grade">
+                            <TierMark tier={getRelicTier(detail.item)} /><LevelMark level={detail.item.level || 1} />
+                        </div>}
                         {detail.item.rarity && <RareRelicUse relic={detail.item} />}
                         {detail.kind === 'relic' ? (
                             <ul>
@@ -226,7 +230,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             {isChoosingRotation && createPortal(
                 <div className="qdrop-overlay qdrop-overlay-choice">
-                    <motion.section initial={{ opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1 }}
+                    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                         className="qdrop-dialog qdrop-gravity-choice" role="dialog" aria-modal="true" aria-labelledby="qdrop-gravity-title">
                         <Compass size={25} aria-hidden="true" />
                         <h2 id="qdrop-gravity-title">{t('hud.choose_gravity')}</h2>

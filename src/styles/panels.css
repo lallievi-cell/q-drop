@@ -20,11 +20,11 @@
     max-height: calc(100svh - var(--overlay-pad-top, 16px) - var(--overlay-pad-bottom, 16px));
     padding: clamp(18px, 4vw, 28px);
     overflow: auto;
-    border: 1px solid var(--qdrop-line);
-    border-radius: 14px;
-    background: var(--qdrop-panel);
+    border: 1px solid; border-color: #9c9b8e #536270 #3d4d59 #657580;
+    border-radius: 4px 14px 5px 5px;
+    background: linear-gradient(124deg,#26313c,#19232e 48%,#171f28);
     color: var(--qdrop-ink);
-    box-shadow: 0 20px 60px #0009;
+    box-shadow: inset 0 1px #dce5e443, inset 0 0 0 3px #101a2390, 0 20px 60px #02060bc9;
 }
 
 .qdrop-dialog h2,

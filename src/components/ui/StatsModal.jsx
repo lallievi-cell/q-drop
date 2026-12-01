@@ -2,9 +2,14 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
-import { formatCompactNumber, COLORS, BLOCK_GLOW, calculateCurrentMultipliers } from '../../utils/constants';
+import { formatCompactNumber, calculateCurrentMultipliers } from '../../utils/constants';
 import { X, Trophy, BarChart2, Zap, TrendingUp, Coins, Target, Info } from 'lucide-react';
+import BlockVisual from '../game/BlockVisual';
+import RelicIcon from './RelicIcon';
+import { EntityVisual } from './EntitySvgArtwork';
 import { useTranslation } from '../../hooks/useTranslation';
+
+const sourceLabels = { photonic: 'anomaly.photonic.short', singularity: 'hud.singularity', streak: 'stats.streak' };
 
 const StatsModal = ({ isOpen, onClose }) => {
     const { phase, sessionStats, activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks } = useGame();
@@ -16,7 +21,7 @@ const StatsModal = ({ isOpen, onClose }) => {
         { label: t('stats.max_pts_move', 'Punti Max per Mossa'), value: formatCompactNumber(sessionStats.maxSingleMoveScore), icon: <Zap size={14} className="text-yellow-400" /> },
         { label: t('stats.total_gold', 'Oro Totale Guadagnato'), value: formatCompactNumber(sessionStats.totalGoldEarned), icon: <Coins size={14} className="text-amber-500" /> },
         { label: t('stats.max_combo', 'Combo Max Raggiunta'), value: `x${sessionStats.maxComboReached}`, icon: <TrendingUp size={14} className="text-pink-400" /> },
-        { label: t('stats.max_streak', 'Serie Drop Max'), value: `v${sessionStats.maxStreakReached}`, icon: <Zap size={14} className="text-orange-500" /> },
+        { label: t('stats.max_streak', 'Serie Drop Max'), value: sessionStats.maxStreakReached, icon: <Zap size={14} className="text-orange-500" /> },
         { label: t('stats.total_moves', 'Mosse Totali Effettuate'), value: sessionStats.totalMovesMade, icon: <Target size={14} className="text-cyan-400" /> },
         { label: t('stats.total_fusions', 'Fusioni Totali'), value: sessionStats.totalFusions, icon: <Trophy size={14} className="text-emerald-400" /> },
     ];
@@ -34,15 +39,15 @@ const StatsModal = ({ isOpen, onClose }) => {
                     />
                     
                     <motion.div
-                        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                        animate={{ scale: 1, opacity: 1, y: 0 }}
-                        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                        className="qdrop-dialog qdrop-settings-panel"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="qdrop-dialog qdrop-settings-panel qdrop-stats-panel"
                         role="dialog" aria-modal="true" aria-labelledby="qdrop-stats-title"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header */}
-                        <div className="qdrop-settings-header flex justify-between items-center">
+                        <div className="qdrop-settings-header qdrop-panel-heading flex justify-between items-center">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-400">
                                     <BarChart2 size={24} />
@@ -79,9 +84,11 @@ const StatsModal = ({ isOpen, onClose }) => {
                                     <div className="flex flex-wrap gap-2">
                                         {multipliers.length > 0 ? multipliers.map(m => (
                                             <div key={m.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 border border-white/5">
-                                                <span className="text-lg">{m.icon}</span>
+                                                <span className="qdrop-stat-source" aria-hidden="true">{m.id === 'photonic' ? <EntityVisual id={m.id} />
+                                                    : m.id === 'streak' ? <Zap size={18} /> : m.id === 'singularity' ? <span className="qdrop-stat-lens" />
+                                                        : <RelicIcon id={m.id} unframed />}</span>
                                                 <div className="flex flex-col">
-                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter leading-none">{m.id === 'photonic' ? t('anomaly.photonic.short') : t(`relic.${m.id}.name`, m.name)}</span>
+                                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter leading-none">{t(sourceLabels[m.id] || `relic.${m.id}.name`, m.name)}</span>
                                                     <span className="text-xs font-black text-white">x{m.val.toFixed(2)}</span>
                                                 </div>
                                             </div>
@@ -122,12 +129,7 @@ const StatsModal = ({ isOpen, onClose }) => {
                                     <div className="flex flex-wrap justify-center gap-3">
                                         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(val => (
                                             <div key={val} className="flex flex-col items-center gap-1.5 grayscale-[0.5] hover:grayscale-0 transition-all">
-                                                <div 
-                                                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-black ${COLORS[val]} glossy-block shadow-lg`}
-                                                    style={{ boxShadow: sessionStats.fusionsByLevel[val] ? `0 4px 10px ${BLOCK_GLOW[val]}` : 'none', opacity: sessionStats.fusionsByLevel[val] ? 1 : 0.2 }}
-                                                >
-                                                    {val}
-                                                </div>
+                                                <div className="qdrop-stat-cube"><BlockVisual value={val} /></div>
                                                 <span className="text-[10px] font-black text-slate-500">{sessionStats.fusionsByLevel[val] || 0}</span>
                                             </div>
                                         ))}
