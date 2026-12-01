@@ -2,11 +2,12 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, LockKeyhole } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
-import { GRID_SIZE, BLOCK_GLOW, HAZARDS_DB, TARGETED_GADGETS } from '../../utils/constants';
+import { GRID_SIZE, TARGETED_GADGETS } from '../../utils/constants';
 import { mapVisualToBoardCoords, mapBoardToVisualCoords, predictLandingCell } from '../../engine/grid';
 import { HazardVisual } from './HazardVisual';
 import { getLaunchPiece } from '../../engine/relics';
 import BlockVisual from './BlockVisual';
+import { BoardImpacts, BoardReadout } from '../effects/BoardFeedback';
 import SingularityOverlay from '../effects/SingularityOverlay';
 
 const EMPTY_CELL = { c: null, r: null };
@@ -25,7 +26,7 @@ function getTurnFrames(from, to) {
 
 const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     const {
-        blocks, boardAngle, floatingTexts, activeGadget, gridHazards, activeAnomaly, isAnimating,
+        blocks, boardAngle, boardEvents, singularityActive, activeGadget, gridHazards, activeAnomaly, isAnimating,
         isBigBangAnimating, isChoosingRotation, movesToGravityShift, stasisMovesLeft, movesLeft, nextPiece, activeRelics, twinDropCounter,
     } = useGame();
     const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = actions;
@@ -84,7 +85,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     };
 
     return (
-        <div className={`qdrop-board game-interaction-zone ${showEffects && isBigBangAnimating ? 'animate-big-bang' : ''}`}>
+        <div className="qdrop-board game-interaction-zone">
             <div className="qdrop-launch-rail drop-buttons" role="group" aria-label={t('hud.launch_columns')}>
                 {Array.from({ length: GRID_SIZE }, (_, col) => {
                     const blocked = isButtonBlocked(col);
@@ -137,13 +138,8 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                 const c = i % GRID_SIZE;
                                 const hazard = gridHazards?.find(h => h.r === r && h.c === c);
 
-                                let hazardClass = "";
-                                if (hazard && HAZARDS_DB[hazard.type]) {
-                                    hazardClass = `border-2 ${HAZARDS_DB[hazard.type].color}`;
-                                }
-
                                 return (
-                                    <div key={i} className={`grid-cell qdrop-well ${hazardClass}`}>
+                                    <div key={i} className="grid-cell qdrop-well" data-field={hazard?.type}>
                                         <div className="absolute inset-0 qdrop-upright">
                                             {hazard && <HazardVisual type={hazard.type} />}
                                         </div>
@@ -159,7 +155,6 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                 const top = `${(block.r / GRID_SIZE) * 100}%`;
                                 const width = `${100 / GRID_SIZE}%`;
                                 const height = `${100 / GRID_SIZE}%`;
-                                const glowColor = BLOCK_GLOW[block.val] || 'rgba(255,255,255,0.2)';
                                 const hazardUnder = gridHazards?.find(h => h.r === block.r && h.c === block.c);
 
                                 const mergeTarget = block.isDestroyed ? block.mergeTarget : null;
@@ -171,66 +166,23 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                         data-block-id={block.id}
                                         className="qdrop-block"
                                         data-motion={blockState}
+                                        data-falling={block.isFalling || undefined}
+                                        data-teleporting={block.isTeleporting || undefined}
                                         style={{
                                             left, top, width, height,
                                             '--merge-x': mergeTarget ? `${(mergeTarget.c - block.c) * 100}%` : undefined,
                                             '--merge-y': mergeTarget ? `${(mergeTarget.r - block.r) * 100}%` : undefined,
                                         }}
                                     >
-                                        {/* Hazard Bleed-through Auras (Only show when NOT falling) */}
-                                        {hazardUnder && !block.isDestroyed && !block.isFalling && (
-                                            <div className="absolute inset-[-2px] md:inset-[-4px] rounded-xl md:rounded-2xl pointer-events-none z-0">
-                                                {hazardUnder.type === 'hotzone' && (
-                                                    <div className="absolute inset-0 border-2 border-red-500/80 shadow-[0_0_15px_rgba(239,68,68,0.8)] rounded-xl md:rounded-2xl animate-pulse mix-blend-screen"></div>
-                                                )}
-                                                {hazardUnder.type === 'nebula' && (
-                                                    <div className="absolute inset-[-4px] md:inset-[-6px] border-2 border-fuchsia-400/80 border-dashed rounded-full animate-[spin_4s_linear_infinite] opacity-80"></div>
-                                                )}
-                                                {hazardUnder.type === 'blackhole' && (
-                                                    <div className="absolute inset-[-4px] shadow-[0_0_20px_rgba(0,0,0,0.9),inset_0_0_10px_rgba(0,0,0,1)] rounded-xl md:rounded-2xl border border-indigo-900/40 mix-blend-multiply bg-black/10"></div>
-                                                )}
-                                                {hazardUnder.type === 'whitehole' && (
-                                                    <div className="absolute inset-0 shadow-[0_0_15px_white] rounded-xl animate-pulse ring-2 ring-white/50 blur-[2px]"></div>
-                                                )}
-                                                {hazardUnder.type === 'corrosive' && (
-                                                    <div className="absolute inset-0 bg-green-500/20 rounded-xl border-x-4 border-green-500/40 animate-pulse"></div>
-                                                )}
-                                                {hazardUnder.type === 'stasis' && (
-                                                    <div className="absolute inset-[-4px] border-2 border-amber-500/60 rounded-xl md:rounded-2xl shadow-[0_0_10px_rgba(245,158,11,0.5)] flex items-center justify-center overflow-hidden">
-                                                        <div className="w-full h-[1px] bg-amber-500/30 rotate-45 animate-pulse"></div>
-                                                        <div className="w-full h-[1px] bg-amber-500/30 -rotate-45 absolute animate-pulse"></div>
-                                                    </div>
-                                                )}
-                                                {hazardUnder.type === 'prism' && (
-                                                    <div className="absolute inset-[-2px] border border-white/40 rounded-xl bg-gradient-to-tr from-fuchsia-500/10 via-cyan-500/10 to-yellow-500/10 animate-pulse"></div>
-                                                )}
-                                                {hazardUnder.type === 'repulsor' && (
-                                                    <div className="absolute inset-0 border-t-4 border-red-500/60 rounded-xl animate-bounce"></div>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {/* Shockwave on merge */}
-                                        {showEffects && block.isMerging && (
-                                            <div
-                                                className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
-                                            >
-                                                <div
-                                                    className="shockwave"
-                                                    style={{
-                                                        borderColor: glowColor,
-                                                        boxShadow: `0 0 20px ${glowColor}`
-                                                    }}
-                                                />
-                                            </div>
-                                        )}
-
                                         <BlockVisual value={block.val} frozen={block.isFrozen} merging={block.isMerging} />
+                                        {hazardUnder && !block.isDestroyed && !block.isFalling && <HazardVisual type={hazardUnder.type} compact />}
                                     </div>
                                 );
                             })}
                         </div>
+                        {showEffects && <BoardImpacts bursts={boardEvents} />}
                     </div>
+                    {showEffects && isBigBangAnimating && <div className="qdrop-fold" aria-hidden="true" />}
 
                     <div
                         ref={inputRef}
@@ -266,21 +218,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                         )}
                     </div>
 
-                    <div className="qdrop-score-effects" aria-hidden="true">
-                        {floatingTexts.map(effect => {
-                            const position = mapBoardToVisualCoords(effect.r, effect.c, boardAngle);
-                            return (
-                                <div key={effect.id} className="qdrop-floating-score" data-combo={effect.isCombo} style={{
-                                    left: `${Math.max(12, Math.min(88, (position.c + .5) * 100 / GRID_SIZE))}%`,
-                                    top: `${Math.max(10, Math.min(92, (position.r + .5) * 100 / GRID_SIZE))}%`,
-                                    '--point-color': effect.color || (effect.isCombo ? '#ffd095' : '#e1fff6'),
-                                }}>
-                                    <span>{effect.text}</span>
-                                    {effect.isCombo && <small>{t('ui.combo')}</small>}
-                                </div>
-                            );
-                        })}
-                    </div>
+                    {!singularityActive && <BoardReadout bursts={boardEvents} boardAngle={boardAngle} />}
                     <SingularityOverlay showEffects={showEffects} />
                 </div>
             </div>

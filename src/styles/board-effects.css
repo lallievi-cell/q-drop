@@ -1,0 +1,297 @@
+/* Each insert sits inside the same metal socket, in the arena and the manual. */
+[data-field="hotzone"] { --field-light: #ff9550; }
+[data-field="nebula"] { --field-light: #d791ff; }
+[data-field="blackhole"] { --field-light: #aaa5ff; }
+[data-field="whitehole"] { --field-light: #fff3d4; }
+[data-field="corrosive"] { --field-light: #b5ea48; }
+[data-field="stasis"] { --field-light: #ffc573; }
+[data-field="prism"] { --field-light: #80e6ff; }
+[data-field="repulsor"] { --field-light: #ff786b; }
+[data-field="portal"] { --field-light: #7ee2ff; }
+
+.qdrop-well[data-field] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--field-light, #add8ef) 39%, #111c25);
+}
+.qdrop-field {
+    position: absolute; inset: 3%; display: grid; place-items: center;
+    container-type: inline-size; pointer-events: none; isolation: isolate;
+    background: radial-gradient(ellipse at 50% 52%, color-mix(in srgb, var(--field-light) 19%, transparent), transparent 70%);
+}
+.qdrop-field > img { display: block; width: 96%; height: 96%; object-fit: contain; }
+.qdrop-field-contact {
+    position: absolute; z-index: 3; left: 3%; bottom: 3%;
+    display: grid; place-items: center; width: 30%; height: 30%; pointer-events: none;
+    border-radius: 32%; border: 1px solid var(--field-light);
+    background: #111922; box-shadow: 0 1px 3px #010309e6;
+}
+.qdrop-field-contact img { width: 94%; height: 94%; object-fit: contain; }
+.qdrop-field-factor {
+    position: absolute; bottom: 0; right: 0; padding: 0 .24em .04em;
+    border: 1px solid #ca885a; border-radius: 3px 1px; color: #ffe3a2; background: #2b1c15;
+    font: 700 clamp(9px, 22cqi, 15px)/1 var(--qdrop-display); font-variant-numeric: tabular-nums;
+}
+.qdrop-field-current { position: absolute; inset: 23%; opacity: 0; pointer-events: none; }
+.qdrop-field[data-field="hotzone"] .qdrop-field-current {
+    --motion: qdrop-furnace 3s ease-in-out infinite;
+    inset: 28% 27% 26%; clip-path: polygon(50% 2%, 100% 100%, 0 100%);
+    background: radial-gradient(ellipse at 50% 90%, #ffef9a, #ff6a1e99 42%, transparent 72%);
+}
+.qdrop-field[data-field="nebula"] .qdrop-field-current {
+    --motion: qdrop-nebula 6s ease-in-out infinite alternate;
+    inset: 24%; border-radius: 50%;
+    background: radial-gradient(ellipse at 34% 41%, #ffbaff87, transparent 38%), radial-gradient(ellipse at 70% 66%, #ca8bfa9c, transparent 40%);
+}
+.qdrop-field[data-field="blackhole"] .qdrop-field-current,
+.qdrop-field[data-field="whitehole"] .qdrop-field-current {
+    --motion: qdrop-accrete 3.3s ease-in infinite;
+    inset: 28% 17%; border: 1px solid #d5bdff; border-radius: 50%; rotate: -20deg;
+    box-shadow: 0 0 3px var(--field-light);
+}
+.qdrop-field[data-field="whitehole"] .qdrop-field-current {
+    --motion: qdrop-emit 3.6s ease-out infinite;
+    inset: 25%; border-color: #fff4cf;
+}
+.qdrop-field[data-field="corrosive"] .qdrop-field-current {
+    --motion: qdrop-bubble 2.8s ease-out infinite;
+    inset: auto auto 33% 35%; width: 9%; height: 9%;
+    border: 1px solid #dafc81; border-radius: 50%; box-shadow: .45em -.18em 0 -.12em #a3ed4b;
+    background: radial-gradient(circle at 34% 29%, #ffffcf, #8cb93b44 45%);
+}
+.qdrop-field[data-field="stasis"] .qdrop-field-current {
+    --motion: qdrop-sand 3.4s ease-in-out infinite;
+    inset: 43% 48% 32%; background: linear-gradient(transparent, #fff4b0, #ffc053);
+}
+.qdrop-field[data-field="prism"] .qdrop-field-current {
+    --motion: qdrop-reflect 4.5s ease-in-out infinite;
+    inset: 18% 19%; clip-path: polygon(50% 0, 100% 94%, 0 94%);
+    background: linear-gradient(117deg, transparent 32%, #e1ffff 45%, #e69bffbd 53%, transparent 66%) -70% center / 260% 100% no-repeat;
+}
+.qdrop-field[data-field="repulsor"] .qdrop-field-current {
+    --motion: qdrop-lift 2.1s ease-out infinite;
+    inset: 32% 30% 43%; clip-path: polygon(50% 0, 100% 73%, 100% 100%, 50% 40%, 0 100%, 0 73%);
+    background: linear-gradient(#fff0b6, #ff6757);
+}
+.qdrop-field[data-field="portal"] .qdrop-field-current {
+    --motion: qdrop-emit 3s ease-out infinite;
+    inset: 24%; border-radius: 50%; border: 1px solid #9edfff; border-right-color: #ffbc82;
+}
+@keyframes qdrop-furnace { 0%, 100% { opacity: .14; scale: .85; } 57% { opacity: .83; scale: 1.06; } }
+@keyframes qdrop-nebula { from { opacity: .22; transform: scale(.85) rotate(-17deg); } to { opacity: .8; transform: scale(1.09) rotate(34deg); } }
+@keyframes qdrop-accrete { 0% { opacity: 0; scale: 1.4; } 25% { opacity: .65; } 85%,100% { opacity: 0; scale: .55; } }
+@keyframes qdrop-emit { 0% { opacity: 0; scale: .55; } 24% { opacity: .8; } 84%,100% { opacity: 0; scale: 1.46; } }
+@keyframes qdrop-bubble { 0%, 12% { opacity: 0; transform: scale(.55); } 42% { opacity: .92; } 79%,100% { opacity: 0; transform: translate(16%, -165%) scale(1.09); } }
+@keyframes qdrop-sand { 0%,100% { opacity: .15; scale: 1 .55; } 46% { opacity: .95; scale: 1 1.16; } }
+@keyframes qdrop-reflect { 0%,40% { background-position: 105% 50%; opacity: 0; } 61% { opacity: .78; } 83%,100% { background-position: -5% 50%; opacity: 0; } }
+@keyframes qdrop-lift { 0%,18% { opacity: 0; transform: translateY(28%); } 42% { opacity: .92; } 82%,100% { opacity: 0; transform: translateY(-68%); } }
+
+.qdrop-piece-ice {
+    position: absolute; z-index: 2; inset: var(--cell-gap, 0); pointer-events: none; border-radius: 14%;
+    background: url('../assets/art/optics/frost.webp') center / 100% 100% no-repeat;
+    box-shadow: inset 0 0 0 1px #bcf7ff99;
+}
+.qdrop-piece-face[data-value="0"]::after, .qdrop-piece-face.glossy-block[data-value="10"]::after {
+    content: ""; --motion: qdrop-caustic 5.3s ease-in-out infinite;
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: linear-gradient(112deg, transparent 37%, #85faff61 44%, #fff5fbbc 48%, #ea9aff6b 53%, transparent 60%);
+}
+.qdrop-piece-face.glossy-block[data-value="10"]::after {
+    --motion: qdrop-caustic 7s ease-in-out infinite; background: linear-gradient(115deg, transparent 36%, #fff6ca8c 49%, transparent 58%);
+}
+.qdrop-piece-face[data-value="0"]::before {
+    content: ""; --motion: qdrop-furnace 4s ease-in-out infinite;
+    position: absolute; inset: 22%; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, #f8d7ff70, #b37aff31 34%, transparent 66%);
+}
+@keyframes qdrop-caustic { 0%,59% { opacity: 0; transform: translateX(-82%); } 72% { opacity: .73; } 86%,100% { opacity: 0; transform: translateX(83%); } }
+
+.qdrop-block[data-falling="true"]::after {
+    content: ""; --motion: qdrop-touchdown 300ms 110ms ease-out both;
+    position: absolute; inset: auto 13% 4%; height: 4%; opacity: 0; border-radius: 50%;
+    background: linear-gradient(90deg, transparent, #daf6ff, transparent); pointer-events: none;
+}
+.qdrop-block[data-teleporting="true"] .qdrop-piece-face { --motion: qdrop-phase 470ms ease-out both; }
+@keyframes qdrop-touchdown { 0% { opacity: 0; scale: .4 .7; } 38% { opacity: .85; } 100% { opacity: 0; scale: 1.14 .55; } }
+@keyframes qdrop-phase { 0% { opacity: .25; } 32% { opacity: .64; scale: .9; } 72% { opacity: 1; scale: 1.04; } 100% { scale: 1; } }
+
+/* These optics are in board coordinates. The caption lives outside the rotating tray. */
+.qdrop-impact-layer, .qdrop-transit, .qdrop-fold { position: absolute; inset: 0; pointer-events: none; }
+.qdrop-impact-layer { z-index: 3; }
+.qdrop-impact {
+    --impact-light: #b6ecff;
+    position: absolute; width: 20%; height: 20%; translate: -50% -50%; pointer-events: none;
+}
+.qdrop-impact::before, .qdrop-impact::after, .qdrop-fusion-wave {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+}
+.qdrop-impact[data-effect="fusion"] { --impact-light: var(--fusion-color, #bff9ff); }
+.qdrop-impact[data-effect="fusion"]::before, .qdrop-impact[data-effect="emission"]::before,
+.qdrop-impact[data-effect="laser"]::after, .qdrop-impact[data-effect="blast"]::before {
+    inset: -18%; background: url('../assets/art/optics/corona.webp') center / contain no-repeat;
+    animation: qdrop-contact-flare 510ms ease-out both;
+}
+.qdrop-impact[data-effect="fusion"]::after {
+    inset: 0; background: url('../assets/art/optics/shards.webp') center / contain no-repeat;
+    animation: qdrop-flecks 440ms 48ms ease-out both;
+}
+.qdrop-fusion-wave, .qdrop-impact[data-effect="blast"]::after, .qdrop-impact[data-effect="emission"]::after {
+    inset: 8%; border: 1px solid #eeffff; border-radius: 50%;
+    box-shadow: 0 0 4px 1px var(--impact-light), inset 0 0 6px var(--impact-light);
+    animation: qdrop-wave 540ms 38ms cubic-bezier(.15,.55,.3,1) both;
+}
+.qdrop-impact[data-chain="true"] { --impact-light: #ffce75; }
+.qdrop-impact[data-chain="true"] .qdrop-fusion-wave { border-width: 2px; --wave-end: 1.65; }
+.qdrop-impact[data-effect="blast"] { --impact-light: #ffac68; --wave-end: 3; }
+.qdrop-impact[data-effect="blast"]::after { border-radius: 24%; background: radial-gradient(transparent 55%, #ffc98144 90%); }
+.qdrop-impact[data-effect="laser"]::before {
+    top: -500%; right: auto; bottom: 50%; left: 50%; width: max(2px, 5%); translate: -50% 0;
+    background: linear-gradient(90deg, #ffae63, #fff4bf 38% 59%, #ffad68);
+    box-shadow: 0 0 5px #ff8e47; transform-origin: bottom; animation: qdrop-beam 315ms ease-out both;
+}
+.qdrop-impact[data-effect="fracture"]::before, .qdrop-impact[data-effect="shatter"]::before {
+    background: url('../assets/art/optics/shards.webp') center / contain no-repeat;
+    animation: qdrop-debris 620ms ease-out both;
+}
+.qdrop-impact[data-effect="shatter"]::before { inset: -22%; }
+.qdrop-impact[data-effect="fracture"]::after, .qdrop-impact[data-effect="shatter"]::after {
+    inset: 10%; background: url('../assets/art/optics/corona.webp') center / contain no-repeat;
+    animation: qdrop-contact-flare 270ms ease-out both;
+}
+.qdrop-impact[data-effect="pull"]::before {
+    inset: -34%; background: url('../assets/art/optics/singularity.webp') center / contain no-repeat;
+    animation: qdrop-infall 660ms cubic-bezier(.36,.02,.72,.44) both;
+}
+.qdrop-impact[data-effect="portal"]::before {
+    inset: -2%; background: url('../assets/art/fields/portal.webp') center / contain no-repeat;
+    animation: qdrop-gate 670ms ease-out both;
+}
+.qdrop-transit-path {
+    position: absolute; height: 3px; margin-top: -1.5px; transform-origin: left center;
+    background: linear-gradient(90deg, #7dceff, #d6f6ff 31%, #fff5da 67%, #eab173);
+    box-shadow: 0 0 4px #97dbff; animation: qdrop-transfer 540ms ease-out both;
+}
+.qdrop-impact[data-effect="lock"]::before { inset: 4%; border: 2px dashed #e2c6fc; border-radius: 20%; animation: qdrop-iris 600ms ease-out both; }
+.qdrop-impact[data-effect="frost"]::before {
+    inset: 0; background: url('../assets/art/optics/frost.webp') center / contain no-repeat;
+    animation: qdrop-iris 710ms ease-out both;
+}
+.qdrop-impact[data-effect="prism"]::before {
+    inset: 11% -32%; background: linear-gradient(165deg, transparent 38%, #aafffff2 45%, #e4a5ff 49%, #f8b774 53%, transparent 59%);
+    clip-path: polygon(0 42%, 100% 0, 100% 56%, 0 65%); animation: qdrop-ray 590ms ease-out both;
+}
+.qdrop-impact[data-effect="repulse"]::before {
+    inset: 5% 16%; rotate: var(--kick-turn, 0deg); background: linear-gradient(#ffe49f, #f97154);
+    clip-path: polygon(50% 0, 100% 45%, 100% 64%, 50% 29%, 0 64%, 0 45%);
+    animation: qdrop-kick 480ms ease-out both;
+}
+.qdrop-impact[data-effect="nebula"]::before {
+    inset: -18%; border-radius: 50%;
+    background: radial-gradient(ellipse at 38% 38%, #e49bff9e, transparent 48%), radial-gradient(ellipse at 64% 57%, #9176ffab, transparent 46%);
+    animation: qdrop-veil 650ms ease-out both;
+}
+.qdrop-impact[data-effect="acid"]::before {
+    inset: 4%; border-radius: 41% 55% 48% 52%; border: 2px solid #c9ef7b;
+    box-shadow: inset 0 0 8px #aed141, 0 0 3px #c0dc6c; animation: qdrop-wave 580ms ease-out both;
+}
+@keyframes qdrop-contact-flare { 0% { opacity: 0; scale: .3; } 13% { opacity: .98; scale: .92; } 42% { opacity: .63; } 100% { opacity: 0; scale: 1.18; } }
+@keyframes qdrop-flecks { 0% { opacity: 0; scale: .55; } 24% { opacity: .65; } 100% { opacity: 0; scale: 1.45; rotate: 8deg; } }
+@keyframes qdrop-wave { 0% { opacity: .85; scale: .45; } 48% { opacity: .62; } 100% { opacity: 0; scale: var(--wave-end,1.42); } }
+@keyframes qdrop-beam { 0% { opacity: 0; scale: .3 1; } 16%,39% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: .15 1; } }
+@keyframes qdrop-debris { 0% { opacity: 0; transform: scale(.33) rotate(-8deg); } 16% { opacity: .98; } 68% { opacity: .83; } 100% { opacity: 0; transform: scale(1.35) rotate(15deg); } }
+@keyframes qdrop-infall { 0% { opacity: 0; transform: scale(1.01) rotate(-20deg); } 27% { opacity: 1; } 100% { opacity: 0; transform: scale(.12) rotate(80deg); } }
+@keyframes qdrop-transfer { 0% { opacity: 0; scale: .02 .6; } 35% { opacity: .96; scale: 1 1; } 100% { opacity: 0; scale: 1 .3; } }
+@keyframes qdrop-gate { 0% { opacity: 0; transform: scale(.35) rotate(-22deg); } 29%,56% { opacity: .96; transform: scale(1.08); } 100% { opacity: 0; transform: scale(.66) rotate(30deg); } }
+@keyframes qdrop-iris { 0% { opacity: 0; scale: 1.25; } 32%,60% { opacity: .96; scale: .97; } 100% { opacity: 0; scale: 1; } }
+@keyframes qdrop-ray { 0% { opacity: 0; scale: .2 .6; } 30% { opacity: .9; } 100% { opacity: 0; scale: 1.15 .6; } }
+@keyframes qdrop-kick { 0% { opacity: 0; transform: translateY(28%) scale(.8); } 28% { opacity: .94; } 100% { opacity: 0; transform: translateY(-45%) scale(1.12); } }
+@keyframes qdrop-veil { 0% { opacity: 0; transform: scale(.6); } 31% { opacity: .86; } 100% { opacity: 0; transform: scale(1.18) rotate(24deg); } }
+
+.qdrop-board-window { container-type: inline-size; }
+.qdrop-board-readout {
+    --readout-accent: #9de8e9; --readout-edge: #719293;
+    position: absolute; z-index: 4; left: 1.7%; width: max-content; max-width: 96.6%; pointer-events: none;
+    filter: drop-shadow(0 2px 3px #02070ce6);
+}
+.qdrop-board-readout[data-side="top"] { top: 1.7%; }
+.qdrop-board-readout[data-side="bottom"] { bottom: 1.7%; }
+.qdrop-board-readout[data-chain="true"], .qdrop-board-readout:is([data-effect="laser"], [data-effect="blast"]) {
+    --readout-accent: #ffcf82; --readout-edge: #a48d6a;
+}
+.qdrop-board-readout:is([data-effect="portal"],[data-effect="nebula"],[data-effect="pull"]) {
+    --readout-accent: #dbc0ff; --readout-edge: #8d7caa;
+}
+.qdrop-readout-face {
+    display: grid; grid-template-columns: auto auto; align-items: center;
+    gap: 2px clamp(6px, 2cqi, 12px); padding: clamp(4px, 1.2cqi, 7px) clamp(9px, 2.8cqi, 15px) clamp(4px, 1.2cqi, 7px) clamp(6px, 1.8cqi, 10px);
+    border: 1px solid var(--readout-edge); border-left: 3px solid var(--readout-accent);
+    background: linear-gradient(112deg, #263d49f7, #101c29fa 54%, #182331f7);
+    clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+    color: #edf9fa; box-shadow: inset 0 1px #e3f2f81f, inset 0 -2px #03091091;
+}
+.qdrop-readout-title { display: flex; align-items: center; gap: .35em; min-width: 0; color: var(--readout-accent); font: 650 clamp(13px, 4.5cqi, 19px)/1.07 var(--qdrop-display); }
+.qdrop-readout-title > span { letter-spacing: .025em; }
+.qdrop-readout-title svg { width: .94em; height: .94em; flex: none; stroke-width: 2; }
+.qdrop-readout-score { display: flex; align-items: baseline; gap: .4em; white-space: nowrap; }
+.qdrop-readout-score strong {
+    color: #f9fbf3; font: 700 clamp(21px, 7.3cqi, 35px)/.93 var(--qdrop-display);
+    font-variant-numeric: tabular-nums; letter-spacing: -.025em;
+}
+.qdrop-readout-score > span, .qdrop-readout-notes {
+    font: 540 clamp(10.5px, 3.55cqi, 14px)/1.14 "Outfit", sans-serif; color: #d3e2e8;
+}
+.qdrop-board-readout[data-chain="true"] .qdrop-readout-score > span { color: #ffda92; }
+.qdrop-readout-notes { display: flex; flex-wrap: wrap; column-gap: .55em; grid-column: 1 / -1; padding-top: 2px; border-top: 1px solid #8eacb33b; }
+.qdrop-readout-notes span + span::before { content: "·"; padding-right: .55em; color: var(--readout-accent); }
+.qdrop-board-readout[data-score="false"] .qdrop-readout-face { grid-template-columns: auto; }
+@keyframes qdrop-caption { from { opacity: .45; } to { opacity: 1; } }
+
+.qdrop-fold {
+    z-index: 3; overflow: hidden;
+    background: radial-gradient(ellipse at center, #babaff35, #5c66ba2a 30%, transparent 65%);
+    animation: qdrop-fold-shade 720ms ease-out both;
+}
+.qdrop-fold::before, .qdrop-fold::after {
+    content: ""; position: absolute; inset: 10%; border: 1px solid #d5deffe6; border-radius: 48%;
+    box-shadow: 0 0 9px #abb1fa, inset 0 0 12px #a5a9ed7d; animation: qdrop-fold-ring 660ms ease-in-out both;
+}
+.qdrop-fold::after { inset: 22%; animation-delay: 80ms; }
+@keyframes qdrop-fold-ring { 0% { scale: 1.2; opacity: 0; } 20% { opacity: .62; } 57% { scale: .16; opacity: .9; } 100% { scale: 1.6; opacity: 0; } }
+@keyframes qdrop-fold-shade { 0%,100% { opacity: 0; } 24%,78% { opacity: 1; } }
+
+.qdrop-singularity {
+    position: absolute; z-index: 5; inset: 0; display: grid; justify-items: center; align-items: start;
+    padding: 2%; pointer-events: none;
+}
+.qdrop-singularity[data-side="bottom"] { align-items: end; }
+.qdrop-singularity[data-effects="true"] { background: radial-gradient(ellipse at var(--origin-x) var(--origin-y), #6f4a8f25, #080a14a1 83%); }
+.qdrop-singularity-lens {
+    position: absolute; left: var(--origin-x); top: var(--origin-y); width: 57%; aspect-ratio: 1;
+    background: url('../assets/art/optics/singularity.webp') center / contain no-repeat;
+    animation: qdrop-lensing 1.8s ease-in-out both;
+}
+.qdrop-singularity[data-effects="true"]::before {
+    content: ""; position: absolute; left: var(--origin-x); top: var(--origin-y); width: 48%; aspect-ratio: 1;
+    translate: -50% -50%; border: 1px solid #f6d9fcad; border-radius: 50%;
+    box-shadow: inset 0 0 8px #cfa8ec7a; animation: qdrop-accrete 1.6s ease-in both;
+}
+.qdrop-singularity-caption {
+    position: relative; display: grid; justify-items: center; gap: 2px; padding: .2em .62em .29em;
+    border: 1px solid #b39ab4; border-left: 3px solid #f6d6aa; background: linear-gradient(115deg,#423048,#1b2030);
+    color: #f8ebf8; font: 650 clamp(15px,5.1cqi,25px)/1 var(--qdrop-display); box-shadow: 0 2px 8px #030610b3;
+}
+.qdrop-singularity-label { display: flex; align-items: baseline; gap: .32em; }
+.qdrop-singularity-caption > span { color: #e4dbe8; font: 550 clamp(11px,3.4cqi,15px)/1.15 "Outfit", sans-serif; }
+.qdrop-singularity-label strong { font-size: 1.17em; color: #ffdcaf; }
+@keyframes qdrop-lensing {
+    0% { opacity: 0; transform: translate(-50%,-50%) scale(.25) rotate(-18deg); }
+    23% { opacity: 1; transform: translate(-50%,-50%) scale(1.04) rotate(-3deg); }
+    70% { opacity: 1; transform: translate(-50%,-50%) scale(.92) rotate(15deg); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(45deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qdrop-app[data-vfx="on"] .qdrop-field-current,
+    .qdrop-app[data-vfx="on"] .qdrop-piece-face[data-value="0"]::before,
+    .qdrop-app[data-vfx="on"] .qdrop-piece-face:is([data-value="0"],[data-value="10"])::after,
+    .qdrop-app[data-vfx="on"] .qdrop-block[data-falling="true"]::after,
+    .qdrop-app[data-vfx="on"] .qdrop-block[data-teleporting="true"] .qdrop-piece-face { animation: var(--motion); }
+    .qdrop-app[data-vfx="on"] .qdrop-board-readout { animation: qdrop-caption 100ms ease-out both; }
+}

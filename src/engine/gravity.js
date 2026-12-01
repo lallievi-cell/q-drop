@@ -16,13 +16,13 @@ function getIterationOrder(dir) {
 }
 
 /**
- * Applies one gravity settling pass on currentBlocks in place and returns { moved, floatingTexts }.
+ * Applies one gravity settling pass on currentBlocks in place and returns { moved, events }.
  */
 export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random } = {}) {
     const grid = buildGrid(currentBlocks);
     let moved = false;
     const newFragments = [];
-    const floatingTexts = [];
+    const events = [];
 
     const hasParadox = activeRelics.some((r) => r.id === 'controlled_paradox');
     const ballastRelic = activeRelics.find((rel) => rel.id === 'ballast');
@@ -50,7 +50,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     if (bLvl === 3 && target.val === 1) {
                         target.isDestroyed = true;
                         movingBlock.val = Math.min(10, movingBlock.val + 1);
-                        floatingTexts.push({ c: target.c, r: target.r, text: '⚓ SCHIACCIATO!', isCombo: false, color: '#3b82f6' });
+                        events.push({ c: target.c, r: target.r, key: 'crush' });
                         grid[nextR][nextC] = null;
                         currR = nextR;
                         currC = nextC;
@@ -60,7 +60,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     target.r = currR;
                     target.c = currC;
                     grid[currR][currC] = target;
-                    floatingTexts.push({ c: target.c, r: target.r, text: '⚓ ZAVORRA!', isCombo: false, color: '#64748b' });
+                    events.push({ c: target.c, r: target.r, key: 'ballast' });
                     currR = nextR;
                     currC = nextC;
                     grid[currR][currC] = null;
@@ -88,6 +88,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     if (lr >= 0 && lr < GRID_SIZE && lc >= 0 && lc < GRID_SIZE && !grid[lr][lc]) {
                         currR = lr;
                         currC = lc;
+                        events.push({ c: nextC, r: nextR, key: 'repulse', values: { dx: ldc, dy: ldr } });
                         deflected = true;
                         break;
                     }
@@ -106,6 +107,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         if (fellIntoBlackhole) {
             movingBlock.isDestroyed = true;
             movingBlock.isBlackholed = true;
+            events.push({ c: currC, r: currR, key: 'absorb' });
             if (grid[r][c] === movingBlock) grid[r][c] = null;
             moved = true;
         } else if (currR !== r || currC !== c) {
@@ -124,11 +126,11 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
             if (hasParadox) {
                 if (landed.val < 10) {
                     landed.val += 1;
-                    floatingTexts.push({ c: currC, r: currR, text: '+1 🌌', isCombo: false, color: '#a855f7' });
+                    events.push({ c: currC, r: currR, key: 'paradox_boost' });
                 }
             } else {
                 landed.val = rng() < 0.5 ? 1 : 2;
-                floatingTexts.push({ c: currC, r: currR, text: '🌌 MUTATO!', isCombo: false, color: '#d946ef' });
+                events.push({ c: currC, r: currR, key: 'mutation' });
             }
             landed.isMutated = true;
             moved = true;
@@ -137,11 +139,11 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         if (!landed.isCorroded && gridHazards.some((h) => h.type === 'corrosive' && h.r === currR && h.c === currC)) {
             if (landed.val > 0) {
                 landed.val -= 1;
-                floatingTexts.push({ c: currC, r: currR, text: '🧪 CORROSO!', isCombo: false, color: '#4ade80' });
+                events.push({ c: currC, r: currR, key: 'corrode' });
                 if (landed.val <= 0) landed.isDestroyed = true;
             } else if (landed.val < 0) {
                 landed.val += 1;
-                floatingTexts.push({ c: currC, r: currR, text: '🧪 DISCIOLTO!', isCombo: false, color: '#4ade80' });
+                events.push({ c: currC, r: currR, key: 'erode' });
             }
             landed.isCorroded = true;
             moved = true;
@@ -170,7 +172,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 };
                 grid[fragmentCell.r][fragmentCell.c] = fragment;
                 newFragments.push(fragment);
-                floatingTexts.push({ c: currC, r: currR, text: '💎 RIFRAZIONE!', isCombo: false, color: '#f472b6' });
+                events.push({ c: currC, r: currR, key: 'refract' });
                 landed.isPrismed = true;
                 moved = true;
             }
@@ -182,5 +184,5 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         moved = true;
     }
 
-    return { moved, floatingTexts };
+    return { moved, events };
 }

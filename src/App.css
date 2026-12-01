@@ -158,6 +158,6 @@ body {
     box-shadow: none;
 }
 
-.qdrop-app[data-vfx="off"] :is(.block-tier-max, .animate-pulse, .animate-bounce, .animate-spin-slow, .breathing-glow, .shiny-promotion, .animate-big-bang) {
+.qdrop-app[data-vfx="off"] :is(.block-tier-max, .animate-pulse, .animate-bounce, .animate-spin-slow, .breathing-glow, .shiny-promotion) {
     animation: none;
 }
