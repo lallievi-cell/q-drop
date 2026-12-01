@@ -9,6 +9,7 @@ import './styles/panels.css'
 import './styles/shop.css'
 import './styles/encounters.css'
 import './styles/board-effects.css'
+import './styles/controls.css'
 import App from './App.jsx'
 import { registerSW } from 'virtual:pwa-register'
 

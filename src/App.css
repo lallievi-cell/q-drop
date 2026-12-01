@@ -67,31 +67,20 @@ body {
 }
 
 .qdrop-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .55rem;
-    min-height: 44px;
-    padding: .6rem .9rem;
-    border: 1px solid var(--qdrop-line);
-    border-radius: var(--qdrop-radius);
-    background: var(--qdrop-panel);
-    color: var(--qdrop-ink);
-    font-size: .875rem;
-    font-weight: 700;
-    line-height: 1.2;
-    transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms;
+    display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+    min-height: 44px; padding: .6rem .9rem;
+    border: 1px solid; border-color: #687984 #485862 #25353e #52636c;
+    border-radius: 3px 7px 3px 3px;
+    background: linear-gradient(160deg, #32414b, #202e39 53%, #19232d);
+    box-shadow: inset 0 1px #cfdee22b, inset 0 -2px #0e1720b0, 0 1px 2px #02070c66;
+    color: #e7f0f0; font-size: .875rem; font-weight: 650; line-height: 1.2;
+    transition: background-color 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
 }
-
-.qdrop-button:not(:disabled):hover,
-.qdrop-button[aria-pressed="true"] {
-    background: var(--qdrop-raised);
-    border-color: #809a96;
+.qdrop-button:not(:disabled):hover, .qdrop-button[aria-pressed="true"] {
+    background: linear-gradient(155deg,#415663,#263a46);
+    border-color: #a4c0c5 #6c9299 #517581 #85a1aa;
 }
-
-.qdrop-button:not(:disabled):active {
-    transform: translateY(1px);
-}
+.qdrop-button:not(:disabled):active { box-shadow: inset 0 2px 4px #07111c80; }
 
 .qdrop-button:disabled {
     opacity: .54;
@@ -117,6 +106,7 @@ body {
 }
 
 .qdrop-quiet-button {
+    box-shadow: none;
     background: transparent;
     border-color: transparent;
     color: var(--qdrop-muted);

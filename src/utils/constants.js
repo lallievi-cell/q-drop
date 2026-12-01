@@ -211,9 +211,9 @@ export const RELICS_DB = [
     },
     {
         id: 'giroscopio', name: 'Giroscopio',
-        desc: 'Previsione: Mostra la direzione della prossima rotazione.',
-        descL2: 'Controllo: Toggle per forzare rotazione CW o CCW.',
-        descL3: 'Controllo Totale: Scegli tu l\'asse di gravità al timer.',
+        desc: 'Mostra il verso della prossima rotazione.',
+        descL2: 'Scegli una rotazione di 90° in senso orario o antiorario.',
+        descL3: 'Quando scatta la rotazione, scegli la direzione della gravità.',
         cost: 110, icon: '🎡', color: 'from-indigo-400 to-purple-600', tier: 2, minPhase: 4, isUnlockable: true, unlockCost: 180,
         tags: ['gravity', 'utility']
     },
@@ -421,6 +421,10 @@ export const GADGETS_DB = [
     { id: 'dark_matter', name: 'Joker', icon: '🌌', color: 'from-purple-500 to-indigo-700', desc: 'Sostituisce il prossimo pezzo con Materia Oscura [0] (1 uso/fase).' }
 ];
 
+
+export function getRelicTier(relic) {
+    return relic.tier || RELICS_DB.find(item => item.id === relic.id)?.tier || 1;
+}
 
 // ── ARTEFATTI ATTIVI (Ex Rare Relics) ──
 export const RARE_RELICS_DB = [

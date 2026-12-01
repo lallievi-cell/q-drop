@@ -1,13 +1,14 @@
 import AnomalyEffect from './AnomalyEffect';
 import { useRef, useState } from 'react';
-import { ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Sparkles } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { hasRelicSynergy } from '../../engine/relics';
-import { calculateMaxRelicSlots, getRelicDescriptions } from '../../utils/constants';
+import { calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
 import ShopInventory from './ShopInventory';
+import { TierMark, LevelMark } from './RelicGrade';
 import { EntityVisual } from './EntitySvgArtwork';
 
 const phaseNotices = {
@@ -36,9 +37,13 @@ export default function GameShop({ actions }) {
     const equipped = activeRelics.filter(relic => !relic.rarity);
     const slots = calculateMaxRelicSlots(metaUpgrades, activeRelics);
     const selected = purchase || shopOffer.find(item => item.id === selectedId) || shopOffer[0];
-    const owned = selected && equipped.find(item => item.id === selected.id);
-    const upgrading = purchase ? purchase.isUpgrade : Boolean(owned);
-    const level = purchase?.nextLevel || (upgrading ? (owned.level || 1) + 1 : 1);
+    function ownedLevel(relic) {
+        const owned = equipped.find(item => item.id === relic.id);
+        return owned ? owned.level || 1 : 0;
+    }
+    const from = purchase ? (purchase.isUpgrade ? purchase.nextLevel - 1 : 0) : selected ? ownedLevel(selected) : 0;
+    const upgrading = from > 0;
+    const level = from + 1;
     const descriptions = selected ? getRelicDescriptions({ ...selected, level }) : [];
     const previous = upgrading && descriptions.find(item => item.level === level - 1);
     const current = descriptions.find(item => item.level === level);
@@ -68,11 +73,13 @@ export default function GameShop({ actions }) {
     const anomalyName = pendingAnomaly && t(`anomaly.${pendingAnomaly.id}.name`, pendingAnomaly.name);
     return (
         <main className="qdrop-shop">
-            <div className="qdrop-shop-shell" inert={inventoryOpen || hasDraft || isAlmanacOpen}>
+            <div className="qdrop-shop-shell" inert={hasDraft || isAlmanacOpen} onKeyDown={event => {
+                if (inventoryOpen && event.key === 'Escape') { event.stopPropagation(); closeInventory(); }
+            }}>
                 <header className="qdrop-shop-header">
                     <div>
                         <p className="qdrop-shop-phase">{t('shop.phase_title', { phase })}</p>
-                        <h1>{t('shop.title')}</h1>
+                        <h1>{t(inventoryOpen ? 'shop.inventory' : 'shop.title')}</h1>
                     </div>
                     <div className="qdrop-shop-balance">
                         <span>{t('ui.gold')}</span>
@@ -81,16 +88,48 @@ export default function GameShop({ actions }) {
                     </div>
                 </header>
 
-                <div className="qdrop-shop-body">
-                    <article className="qdrop-showcase" data-rank={level} data-tier={selected?.tier || 1} aria-labelledby="qdrop-exhibit-name">
+                {inventoryOpen ? <ShopInventory relics={activeRelics} slots={slots} used={equipped.length}
+                    onAlmanac={() => setIsAlmanacOpen(true)} almanacOpen={isAlmanacOpen}
+                    onSell={relic => { actions.sellRelic(relic); if (purchase?.id === relic.id) setPurchase(null); }} />
+                : <div className="qdrop-shop-body">
+                    <section className="qdrop-stock" aria-labelledby="qdrop-stock-title">
+                        <header className="qdrop-stock-header">
+                            <h2 id="qdrop-stock-title">{t('shop.stock')}</h2>
+                            <button type="button" onClick={reroll} disabled={gold < rerollCost} className="qdrop-button reroll-button">
+                                <RefreshCw size={14} aria-hidden="true" />{t('shop.reroll')}<Price amount={rerollCost} />
+                            </button>
+                        </header>
+                        <div className="qdrop-shop-offers shop-items" role="group" aria-label={t('shop.stock')}
+                            style={{ '--offer-count': Math.max(metaUpgrades?.shopSlots || 3, shopOffer.length) }}>
+                            {shopOffer.map(relic => {
+                                const tier = getRelicTier(relic);
+                                const before = ownedLevel(relic);
+                                const rank = before + 1;
+                                const grade = t(before ? 'grade.step' : 'grade.level', { from: before, level: rank });
+                                return <button key={relic.id} type="button" className="qdrop-offer" data-tier={tier} data-level={rank}
+                                    aria-pressed={!purchase && relic.id === selected?.id}
+                                    aria-label={[t('shop.inspect', { name: name(relic), gold: relic.cost }), t('grade.tier', { tier }), grade].join(', ')}
+                                    onClick={() => { setPurchase(null); setSelectedId(relic.id); }}>
+                                    <TierMark tier={tier} />
+                                    <RelicIcon id={relic.id} className="qdrop-stock-art" unframed />
+                                    <strong className="qdrop-stock-name">{name(relic)}</strong>
+                                    <LevelMark level={rank} from={before} />
+                                    <Price amount={relic.cost} />
+                                </button>;
+                            })}
+                            {purchase && !shopOffer.length && <p className="qdrop-empty-stock">{t('shop.empty')}</p>}
+                        </div>
+                    </section>
+
+                    <article className="qdrop-showcase" data-rank={level} data-tier={selected && getRelicTier(selected)} aria-labelledby="qdrop-exhibit-name">
                         <div className="qdrop-showcase-stage" aria-hidden="true">
                             {selected && <div key={selected.id} className="qdrop-exhibit-model"><RelicIcon id={selected.id} unframed /></div>}
                         </div>
                         {selected ? (
                             <div className="qdrop-exhibit-panel">
                                 <div className="qdrop-exhibit-caption">
-                                    <span className="qdrop-exhibit-tier">{t('shop.relic_tier', { tier: selected.tier || 1 })}</span>
-                                    <span className="qdrop-rank"><i aria-hidden="true"><i /><i /><i /></i>{upgrading ? `L${level - 1} → L${level}` : `L${level}`}</span>
+                                    <TierMark tier={getRelicTier(selected)} />
+                                    <LevelMark level={level} from={purchase ? 0 : from} />
                                     {hasRelicSynergy(selected, activeRelics) && <span className="qdrop-exhibit-synergy">{t('shop.synergy')}</span>}
                                 </div>
                                 <h2 id="qdrop-exhibit-name">{name(selected)}</h2>
@@ -109,26 +148,7 @@ export default function GameShop({ actions }) {
                         ) : <div className="qdrop-exhibit-panel"><h2 id="qdrop-exhibit-name">{t('shop.stock')}</h2><p>{t('shop.empty')}</p></div>}
                     </article>
 
-                    <section className="qdrop-stock" aria-labelledby="qdrop-stock-title">
-                        <header className="qdrop-stock-header">
-                            <h2 id="qdrop-stock-title">{t('shop.stock')}</h2>
-                            <button type="button" onClick={reroll} disabled={gold < rerollCost} className="qdrop-button reroll-button">
-                                <RefreshCw size={14} aria-hidden="true" />{t('shop.reroll')}<Price amount={rerollCost} />
-                            </button>
-                        </header>
-                        <div className="qdrop-shop-offers shop-items" role="group" aria-label={t('shop.stock')}
-                            style={{ '--offer-count': Math.max(1, shopOffer.length) }}>
-                            {shopOffer.map(relic => (
-                                <button key={relic.id} type="button" className="qdrop-offer" data-tier={relic.tier || 1}
-                                    aria-pressed={!purchase && relic.id === selected?.id}
-                                    aria-label={t('shop.inspect', { name: name(relic), gold: relic.cost })}
-                                    onClick={() => { setPurchase(null); setSelectedId(relic.id); }}>
-                                    <RelicIcon id={relic.id} className="qdrop-stock-art" unframed />
-                                    <span className="qdrop-stock-copy"><strong>{name(relic)}</strong><Price amount={relic.cost} /></span>
-                                </button>
-                            ))}
-                            {purchase && !shopOffer.length && <p className="qdrop-empty-stock">{t('shop.empty')}</p>}
-                        </div>
+                    {(notices.length > 0 || pendingAnomaly) && <aside className="qdrop-shop-conditions">
                         {notices.length > 0 && <div className="qdrop-shop-notice"><Sparkles size={15} aria-hidden="true" />
                             <div>{notices.map(key => <p key={key}>{t(key)}</p>)}</div>
                         </div>}
@@ -137,13 +157,15 @@ export default function GameShop({ actions }) {
                             <div><strong>{t('shop.next_anomaly')} · {anomalyName}</strong>
                                 <p><AnomalyEffect anomaly={pendingAnomaly} phase={phase + 1} relics={activeRelics} /></p></div>
                         </div>}
-                    </section>
-                </div>
+                    </aside>}
+                </div>}
 
                 <footer className="qdrop-shop-footer">
                     <button type="button" ref={inventoryButton} className="qdrop-button qdrop-inventory-trigger shop-inventory"
-                        aria-haspopup="dialog" onClick={() => setInventoryOpen(true)}>
-                        <BriefcaseBusiness size={18} aria-hidden="true" /><span>{t('shop.inventory')}</span><small>{equipped.length}/{slots}</small>
+                        aria-expanded={inventoryOpen} onClick={() => inventoryOpen ? closeInventory() : setInventoryOpen(true)}>
+                        {inventoryOpen ? <ArrowLeft size={18} aria-hidden="true" /> : <BriefcaseBusiness size={18} aria-hidden="true" />}
+                        <span>{t(inventoryOpen ? 'shop.back_offers' : 'shop.inventory')}</span>
+                        {!inventoryOpen && <small>{equipped.length}/{slots}</small>}
                     </button>
                     <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={actions.nextPhase}>
                         {pendingAnomaly ? `${t('shop.face_anomaly')} ${anomalyName}` : `${t('shop.start_phase')} ${phase + 1}`}
@@ -152,9 +174,6 @@ export default function GameShop({ actions }) {
                 </footer>
             </div>
 
-            {inventoryOpen && <ShopInventory relics={activeRelics} slots={slots} used={equipped.length}
-                onClose={closeInventory} onAlmanac={() => setIsAlmanacOpen(true)} almanacOpen={isAlmanacOpen}
-                onSell={relic => { actions.sellRelic(relic); if (purchase?.id === relic.id) setPurchase(null); }} />}
             {hasDraft && <RareDraft onClaim={actions.claimRareRelic} />}
         </main>
     );

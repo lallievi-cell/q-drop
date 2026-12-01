@@ -26,7 +26,7 @@
     min-height: 0;
     margin-inline: auto;
 }
-.qdrop-shop-header, .qdrop-shop-footer, .qdrop-stock-header, .qdrop-inventory-header, .qdrop-inventory-dialog footer {
+.qdrop-shop-header, .qdrop-shop-footer, .qdrop-stock-header, .qdrop-inventory-header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .qdrop-shop-header {
@@ -58,18 +58,20 @@
 .qdrop-shop-balance small { color: #a7dccb; font: 650 .72rem/1.1 var(--qdrop-mono); }
 .qdrop-shop-body {
     display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(248px, 1fr);
-    grid-auto-rows: max-content; align-items: start; align-content: start; gap: clamp(16px, 3.6vw, 50px);
+    grid-template-areas: "exhibit stock" "exhibit notes"; grid-template-rows: max-content minmax(0,1fr);
+    align-items: start; gap: 12px clamp(16px, 3.6vw, 50px);
     min-height: 0; padding: clamp(10px, 2.5svh, 25px) 2px;
     overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #536169 transparent;
 }
 .qdrop-showcase {
-    position: relative; min-width: 0; overflow: hidden;
+    grid-area: exhibit; align-self: stretch; position: relative; display: grid;
+    grid-template: minmax(0,min(52%,320px)) minmax(0,1fr) / minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden;
     border: 1px solid #716657; border-radius: 3px 14px 3px 3px;
     background: #151b22; box-shadow: 0 13px 28px #03060b66;
 }
 .qdrop-showcase-stage {
     position: relative; isolation: isolate; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: end center;
-    height: clamp(120px, min(34svh, 24vw, calc(62svh - 190px)), 319px); padding-bottom: min(2.1svh, 19px);
+    min-height: 0; height: 100%; padding-bottom: min(2.1svh, 19px);
     overflow: hidden; border-bottom: 1px solid #8a6950;
     background: linear-gradient(0deg, #271c1c2b, transparent 35%), url('../assets/art/orbital-workshop.webp') center 61% / cover;
 }
@@ -88,18 +90,17 @@
 }
 @keyframes qdrop-place-relic { from { opacity: .35; transform: translateY(-5px); } }
 .qdrop-exhibit-panel {
+    min-height: 0; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; align-content: stretch;
     padding: clamp(13px, 2.1vw, 25px) clamp(14px, 2.7vw, 32px);
     background: linear-gradient(115deg, #202832, #151c24 66%, #161b20);
 }
 .qdrop-exhibit-caption { color: #b8c4cd; font-size: .67rem; }
-.qdrop-exhibit-tier { display: inline-flex; align-items: center; gap: 6px; color: var(--tier-ink); }
-.qdrop-exhibit-tier::before { content: ""; width: 5px; height: 7px; background: currentColor; transform: skew(-15deg); }
 .qdrop-exhibit-synergy { color: #98e8d6; }
 .qdrop-exhibit-panel h2 {
     margin: 3px 0 clamp(7px, 1.2svh, 12px); color: #fff1dc;
     font-size: clamp(2rem, min(4.7vw, 7.5svh), 3.65rem); line-height: 1; overflow-wrap: anywhere;
 }
-.qdrop-exhibit-effects { display: grid; gap: 4px; }
+.qdrop-exhibit-effects { display: grid; gap: 4px; align-content: start; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .qdrop-exhibit-effects p, .qdrop-exhibit-panel > p { color: #f0f1ee; font-size: clamp(.9rem, 1.28vw, 1.03rem); line-height: 1.37; }
 .qdrop-exhibit-effects p:has(b) { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
 .qdrop-exhibit-effects b { color: var(--tier-ink); font: 700 .72rem/1 var(--qdrop-mono); }
@@ -118,33 +119,17 @@
     opacity: 1; color: #bbc2c3; border-color: #545b5c; background: #343b3f; box-shadow: none;
 }
 .qdrop-button.qdrop-buy-button[data-purchased="true"] { justify-content: center; color: #afe4cb; background: #1a312e; border-color: #526e63; }
-.qdrop-stock { min-width: 0; }
+.qdrop-stock { grid-area: stock; min-width: 0; }
+.qdrop-shop-conditions { grid-area: notes; display: grid; gap: 5px; }
 .qdrop-stock-header { min-height: 44px; padding-bottom: 7px; border-bottom: 1px solid #697178; }
 .qdrop-stock-header h2 { color: #dfe7e9; font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1; }
 .qdrop-stock-header .reroll-button {
     gap: 6px; min-height: 44px; padding: 3px 8px; color: #cedae2; border-color: transparent;
     background: transparent; font-size: .83rem;
 }
-.reroll-button .qdrop-price, .qdrop-stock-copy .qdrop-price { color: #f3c387; font-size: .79rem; }
-.qdrop-shop-offers { display: grid; }
-.qdrop-offer {
-    display: grid; grid-template-columns: clamp(55px, 7.6vw, 88px) minmax(0, 1fr); gap: 10px;
-    align-items: center; position: relative; min-width: 0; text-align: start; min-height: 56px;
-    padding: 6px 10px; border-bottom: 1px solid #36434e;
-    background: linear-gradient(100deg, #29354155, #151d241a); color: #d2dce0;
-}
-.qdrop-offer:hover { background-color: #26333e; }
-.qdrop-offer[aria-pressed="true"] { background: linear-gradient(105deg, #534131, #232d35 86%); color: #fff3df; }
-.qdrop-offer[aria-pressed="true"]::after {
-    content: ""; position: absolute; inset: 4px auto 4px 0; width: 3px; background: var(--tier-ink);
-}
-.qdrop-offer.qdrop-offer:focus-visible { outline-offset: -3px; }
-.qdrop-offer .qdrop-stock-art { width: 100%; height: clamp(46px, min(6.3vw, 9.5svh), 78px); }
-.qdrop-stock-art img { filter: drop-shadow(0 2px 2px #080b10); }
-.qdrop-stock-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.qdrop-stock-copy strong { font-size: clamp(.85rem, 1.45vw, 1.02rem); font-weight: 650; line-height: 1.12; overflow-wrap: anywhere; }
+.reroll-button .qdrop-price { color: #f3c387; font-size: .79rem; }
 .qdrop-shop-notice, .qdrop-shop-anomaly {
-    display: flex; align-items: start; gap: 8px; margin-top: 12px;
+    display: flex; align-items: start; gap: 8px;
     color: #e9bd8b; font-size: .82rem; line-height: 1.35;
 }
 .qdrop-shop-notice > svg { flex: 0 0 auto; margin-top: 1px; }
@@ -155,40 +140,16 @@
 .qdrop-shop-footer .qdrop-inventory-trigger { border-color: transparent; background: transparent; color: #cfdae0; padding: 7px; }
 .qdrop-inventory-trigger small { color: #b1c3cb; font: 600 .70rem/1 var(--qdrop-mono); }
 .qdrop-next-phase { min-width: min(240px, 58%); justify-content: space-between; }
-.qdrop-inventory-dialog { width: min(100%, 495px); padding: 0; }
-.qdrop-inventory-header, .qdrop-inventory-dialog footer { padding: 11px 17px; border-bottom: 1px solid var(--qdrop-line); }
-.qdrop-inventory-header h2 { font-size: 1.85rem; line-height: 1.12; }
-.qdrop-inventory-list, .qdrop-inventory-sale { padding: 8px 17px; }
-.qdrop-inventory-list > p { padding: 15px 0; color: var(--qdrop-muted); }
-.qdrop-inventory-entry {
-    display: grid; grid-template-columns: 54px 1fr auto; gap: 12px;
-    width: 100%; min-height: 62px; align-items: center; border-bottom: 1px solid var(--qdrop-line-subtle); text-align: left;
-}
-.qdrop-inventory-entry:hover { background: var(--qdrop-raised); }
-.qdrop-inventory-entry small { display: block; margin-top: 2px; color: var(--qdrop-muted); font: .72rem/1.2 var(--qdrop-mono); }
-.qdrop-inventory-entry .qdrop-inventory-art { height: 50px; }
-.qdrop-inventory-dialog footer { border: 0; color: var(--qdrop-muted); font-size: .82rem; }
-.qdrop-inventory-sale { display: grid; gap: 12px; padding-block: 15px; }
-.qdrop-inventory-sale .qdrop-inventory-sale-art { width: 76px; height: 76px; }
-
 @media (max-width: 730px) and (min-height: 481px), (max-width: 559px) {
-    .qdrop-shop-body { grid-template-columns: minmax(0, 1fr); gap: clamp(5px, 1.2svh, 13px); padding-block: clamp(4px, .85svh, 10px); }
-    .qdrop-showcase-stage { height: clamp(106px, min(25.5svh, 51vw, calc(65svh - 312px)), 285px); }
+    .qdrop-shop-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stock" "exhibit" "notes"; grid-template-rows: max-content minmax(0,1fr) max-content; gap: clamp(5px, 1.2svh, 13px); padding-block: clamp(4px, .85svh, 10px); }
+    .qdrop-showcase { grid-template-rows: minmax(0,35%) minmax(0,1fr); }
+    .qdrop-showcase-stage { padding-bottom: 4px; }
     .qdrop-exhibit-model { height: 86%; }
     .qdrop-exhibit-panel { padding: clamp(10px, 1.9svh, 17px) 14px; }
     .qdrop-exhibit-panel h2 { font-size: clamp(1.88rem, min(9.4vw, 5.2svh), 3rem); }
     .qdrop-button.qdrop-buy-button { width: 100%; }
     .qdrop-stock-header { min-height: 44px; padding: 0; }
-    .qdrop-shop-offers { grid-template-columns: repeat(var(--offer-count), minmax(0, 1fr)); align-items: stretch; }
-    .qdrop-offer { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: 4px; padding: 6px 4px; text-align: center; }
-    .qdrop-offer + .qdrop-offer { border-left: 1px solid #37414a; }
-    .qdrop-offer .qdrop-stock-art { height: clamp(34px, 7.5svh, 67px); }
-    .qdrop-stock-copy { align-items: center; gap: 3px; }
-    .qdrop-stock-copy strong { font-size: clamp(.74rem, 3.16vw, .94rem); }
-    .qdrop-stock-copy .qdrop-price { font-size: .73rem; }
-    .qdrop-stock-copy .qdrop-price svg { width: 12px; height: 12px; }
-    .qdrop-offer[aria-pressed="true"]::after { inset: auto 3px 0; width: auto; height: 3px; }
-    .qdrop-shop-notice, .qdrop-shop-anomaly { margin-top: 7px; font-size: .76rem; }
+    .qdrop-shop-notice, .qdrop-shop-anomaly { font-size: .76rem; }
     .qdrop-next-phase { flex: 1; max-width: 60%; min-width: 0; }
     .qdrop-shop-footer { gap: 6px; }
 }
@@ -197,18 +158,14 @@
     .qdrop-shop-header { padding: 2px 1px 5px; }
     .qdrop-shop-header h1 { font-size: 2.1rem; }
     .qdrop-shop-body { padding-block: 5px; gap: 4px; }
-    .qdrop-showcase-stage { height: clamp(82px, calc(33svh - 94px), 127px); padding-bottom: 4px; }
+    .qdrop-showcase { grid-template: minmax(0,1fr) / minmax(62px,25%) minmax(0,1fr); }
+    .qdrop-showcase-stage { align-items: center; padding: 3px; border: 0; border-right: 1px solid #716657; }
+    .qdrop-exhibit-model { width: 100%; height: auto; max-height: 95%; }
     .qdrop-exhibit-panel { padding: 7px 10px 9px; }
     .qdrop-exhibit-panel h2 { margin: 2px 0 4px; }
     .qdrop-exhibit-effects p { font-size: .84rem; line-height: 1.28; }
     .qdrop-button.qdrop-buy-button { margin-top: 6px; }
-    .qdrop-offer { padding-block: 3px; gap: 2px; }
-    .qdrop-offer .qdrop-stock-art { height: 34px; }
-    .qdrop-shop-notice { margin-top: 4px; }
     .qdrop-shop-footer { padding-top: 4px; }
-}
-@media (max-width: 730px) and (orientation: portrait) {
-    .qdrop-shop-body { grid-template-rows: minmax(max-content, 1fr) max-content; }
 }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
     .qdrop-shop { padding: max(3px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
@@ -217,10 +174,10 @@
     .qdrop-shop-header h1 { font-size: 1.75rem; }
     .qdrop-shop-balance { display: flex; align-items: center; }
     .qdrop-shop-balance strong { font-size: 1.45rem; }
-    .qdrop-shop-body { grid-template-columns: minmax(0, 1.72fr) minmax(165px, 1fr); gap: 10px; padding-block: 4px; }
-    .qdrop-showcase { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(0, 1.2fr); }
-    .qdrop-showcase-stage { height: auto; min-height: 137px; align-items: center; padding: 3px; border: 0; }
-    .qdrop-exhibit-model { width: 100%; height: auto; }
+    .qdrop-shop-body { grid-template-columns: minmax(0, 1.72fr) minmax(165px, 1fr); grid-template-areas: "exhibit stock" "notes stock"; grid-template-rows: minmax(0,1fr) max-content; gap: 3px 10px; padding-block: 4px; }
+    .qdrop-showcase { grid-template: minmax(0,1fr) / minmax(62px,.55fr) minmax(0,1.45fr); }
+    .qdrop-showcase-stage { align-items: center; padding: 3px; border: 0; border-right: 1px solid #716657; }
+    .qdrop-exhibit-model { width: 100%; height: auto; max-height: 95%; }
     .qdrop-exhibit-panel { padding: 8px; }
     .qdrop-exhibit-panel h2 { font-size: 1.57rem; margin: 3px 0 5px; }
     .qdrop-exhibit-effects p { font-size: .81rem; line-height: 1.24; }
@@ -228,12 +185,134 @@
     .qdrop-button.qdrop-buy-button { margin-top: 7px; padding: 4px 7px; }
     .qdrop-stock-header { padding: 0; gap: 3px; }
     .qdrop-stock-header .reroll-button { padding-inline: 3px; gap: 4px; }
-    .qdrop-offer { grid-template-columns: 35px minmax(0, 1fr); gap: 6px; min-height: 44px; padding: 2px 5px; }
-    .qdrop-offer .qdrop-stock-art { height: 35px; }
-    .qdrop-stock-copy { flex-direction: row; align-items: center; justify-content: space-between; gap: 3px; }
-    .qdrop-stock-copy strong { font-size: .76rem; }
-    .qdrop-stock-copy .qdrop-price { font-size: .69rem; }
-    .qdrop-stock-copy .qdrop-price svg { width: 11px; }
-    .qdrop-shop-notice, .qdrop-shop-anomaly { margin-top: 3px; font-size: .72rem; }
+    .qdrop-shop-notice, .qdrop-shop-anomaly { font-size: .72rem; }
     .qdrop-shop-footer { padding-block: 2px 0; }
+}
+
+/* Class is cut into the metal with chevrons. Level is a separate three-lamp gauge. */
+.qdrop-tier-mark, .qdrop-level-mark { display: inline-flex; align-items: center; width: max-content; white-space: nowrap; }
+.qdrop-tier-mark {
+    gap: .34em; color: var(--tier-ink); font: 700 14px/1 var(--qdrop-display);
+    text-transform: uppercase; letter-spacing: .06em; font-variant-numeric: tabular-nums;
+}
+.qdrop-tier-stripes { width: .87em; height: 1.15em; display: flex; flex-direction: column; justify-content: center; }
+.qdrop-tier-stripes i {
+    width: 100%; height: .44em; flex: none; background: currentColor;
+    clip-path: polygon(50% 0,100% 52%,100% 100%,50% 51%,0 100%,0 52%);
+}
+.qdrop-tier-stripes i + i { margin-top: -.12em; }
+.qdrop-level-mark {
+    gap: 5px; color: #e5edf0; font: 650 12px/1.1 "Outfit", sans-serif;
+    font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none;
+}
+.qdrop-level-lights { display: inline-flex; gap: 2px; align-items: center; }
+.qdrop-level-lights i {
+    display: block; width: 6px; height: 8px; border-radius: 2px; border: 1px solid #6f7a83;
+    box-shadow: inset 0 1px 2px #070d18; background: #131d28;
+}
+.qdrop-level-lights i[data-lit="true"] { border-color: #9ac7cb; background: #99c6cd; box-shadow: inset 0 1px #e6fffa; }
+.qdrop-level-lights i[data-gain="true"] { border-color: #fff0ba; background: #f7bc64; box-shadow: inset 0 1px #fff5d5, 0 0 3px #fbbd635c; }
+.qdrop-level-mark[data-upgrade="true"] { color: #ffdc9b; }
+.qdrop-exhibit-caption .qdrop-tier-mark { padding-right: 9px; border-right: 1px solid #707b82; font-size: 15px; }
+.qdrop-shop-offers { display: grid; gap: 5px; padding-top: 5px; }
+.qdrop-offer {
+    position: relative; display: grid; align-items: center; min-width: 0;
+    grid-template-columns: clamp(54px, 7vw, 82px) minmax(0, 1fr) auto;
+    grid-template-areas: "art tier price" "art name name" "art level level";
+    column-gap: 9px; row-gap: 3px; padding: 7px 10px 8px 6px; text-align: left;
+    border: 1px solid #52616b; border-left: 3px solid var(--tier-ink); border-radius: 3px 9px 3px 3px;
+    background: linear-gradient(110deg, color-mix(in srgb,var(--tier-ink) 18%,#13202a), #141e29 59%, #1a2530);
+    color: #e4edf0; box-shadow: inset 0 1px #c4d2d01b, inset 0 -2px #0308116b; cursor: pointer;
+}
+.qdrop-offer:hover { border-color: #a4b7c1; border-left-color: var(--tier-ink); }
+.qdrop-offer[aria-pressed="true"] {
+    border-color: #e9f2ee; border-left-color: var(--tier-ink); color: #fff;
+    box-shadow: inset 0 0 0 1px #dceae64f, inset 0 -2px #c2d7d1aa;
+}
+.qdrop-offer:focus-visible { outline: 2px solid #b5fff6; outline-offset: -3px; }
+.qdrop-offer .qdrop-tier-mark { grid-area: tier; }
+.qdrop-offer .qdrop-stock-art { grid-area: art; width: 100%; height: clamp(42px,8svh,78px); align-self: center; }
+.qdrop-stock-art img { filter: drop-shadow(0 2px 2px #060910); }
+.qdrop-stock-name { grid-area: name; font: 700 clamp(16px,1.65vw,22px)/1.01 var(--qdrop-display); overflow-wrap: anywhere; }
+.qdrop-offer .qdrop-level-mark { grid-area: level; }
+.qdrop-offer > .qdrop-price { grid-area: price; justify-self: end; gap: 3px; font-size: .8rem; color: #ffda99; }
+.qdrop-offer > .qdrop-price svg { width: 13px; }
+.qdrop-inventory-view {
+    align-self: start; width: min(100%, 790px); max-height: 100%; margin-inline: auto; min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden; border: 1px solid #746953; border-radius: 3px 12px 3px 3px;
+    background: linear-gradient(120deg,#202a32,#121b25); color: #e1eaeb;
+}
+.qdrop-inventory-header {
+    flex-shrink: 0; min-height: 68px; padding: 9px clamp(11px,3vw,24px); border-bottom: 1px solid #7e705b;
+    background: linear-gradient(90deg,#131d25df 8%,#17202988 63%,#15202a33), url('../assets/art/panels/parts.webp') center 50% / cover;
+}
+.qdrop-inventory-header h2 { font-size: 1.65rem; line-height: 1.1; color: #fff0cd; }
+.qdrop-inventory-header span { font-size: .82rem; color: #e4d7c4; }
+.qdrop-inventory-header button { color: #f7e5cd; background: #18212bf5; }
+.qdrop-inventory-list { overflow: auto; overscroll-behavior: contain; padding: 6px clamp(8px,2.4vw,16px); }
+.qdrop-inventory-list > p { padding: 16px 3px; }
+.qdrop-inventory-list > article { border-bottom: 1px solid #46525b; }
+.qdrop-inventory-list > article:last-child { border-bottom: 0; }
+.qdrop-inventory-entry {
+    display: grid; grid-template-columns: clamp(43px,8vw,60px) minmax(0,1fr) 24px; align-items: center;
+    gap: 9px; width: 100%; min-height: 56px; padding: 5px 6px; text-align: start;
+}
+.qdrop-inventory-entry:hover, .qdrop-inventory-list article[data-open="true"] { background: #25313b; }
+.qdrop-inventory-entry[aria-expanded="true"] > svg { rotate: 180deg; }
+.qdrop-inventory-art { height: 46px; }
+.qdrop-inventory-copy { display: grid; gap: 5px; }
+.qdrop-inventory-copy strong { font: 700 1.13rem/1.05 var(--qdrop-display); }
+.qdrop-inventory-grade { display: flex; gap: 12px; align-items: center; color: #dac2f4; font-size: .82rem; }
+.qdrop-inventory-sale { display: grid; gap: 10px; padding: 4px 10px 13px; }
+.qdrop-inventory-sale p { border-top: 1px solid #48545e; padding-top: 8px; }
+.qdrop-inventory-sale li[data-current="true"] { color: #eef4ed; }
+
+@media (max-width: 730px) and (min-height: 481px), (max-width: 559px) {
+    .qdrop-shop-offers { grid-template-columns: repeat(var(--offer-count), minmax(0,1fr)); gap: 4px; padding-top: 4px; }
+    .qdrop-offer {
+        grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(2.05em,1fr) auto auto;
+        grid-template-areas: "tier" "art" "name" "level" "price";
+        align-content: start; justify-items: center; align-items: center; gap: 2px;
+        padding: 4px 2px 5px; border-width: 2px 1px 1px; border-top-color: var(--tier-ink);
+        border-left-color: #52616b; text-align: center; container-type: inline-size;
+        background: linear-gradient(155deg,color-mix(in srgb,var(--tier-ink) 17%,#17212b),#141d28 68%);
+        font-size: clamp(13px,3.55vw,16px);
+    }
+    .qdrop-offer[aria-pressed="true"] { border-top-color: var(--tier-ink); border-left-color: #e9f2ee; }
+    .qdrop-offer .qdrop-tier-mark { font-size: 13px; }
+    .qdrop-offer .qdrop-stock-art { height: clamp(33px,6.4svh,56px); }
+    .qdrop-stock-name { font: 700 clamp(13px,3.75vw,18px)/1.02 var(--qdrop-display); }
+    .qdrop-offer > .qdrop-price { justify-self: center; font-size: .75rem; }
+    .qdrop-offer .qdrop-level-mark { font-size: clamp(11px,3vw,13px); gap: 4px; }
+}
+@container (max-width: 86px) {
+    .qdrop-offer .qdrop-level-mark { flex-direction: column; gap: 3px; }
+}
+@media (orientation: portrait) and (max-width:730px) and (max-height:670px) {
+    .qdrop-offer .qdrop-stock-art { height: 29px; }
+    .qdrop-offer { padding-block: 3px; }
+}
+@media (orientation: landscape) and (min-width:560px) and (max-height:480px) {
+    .qdrop-shop-offers { padding-top: 2px; gap: 2px; }
+    .qdrop-offer {
+        grid-template-columns: 31px minmax(0,1fr) auto; grid-template-areas: "art tier price" "art name name" "art level level";
+        padding: 2px 4px; column-gap: 4px; row-gap: 1px; min-height: 44px;
+    }
+    .qdrop-offer .qdrop-stock-art { height: 34px; }
+    .qdrop-offer .qdrop-tier-mark, .qdrop-offer .qdrop-level-mark { font-size: 11px; }
+    .qdrop-stock-name { font-size: 14px; }
+    .qdrop-offer > .qdrop-price { font-size: 11px; }
+    .qdrop-offer .qdrop-level-lights i { width: 5px; height: 6px; }
+    .qdrop-inventory-header { min-height: 48px; padding-block: 2px; }
+}
+
+@media (orientation: landscape) and (min-width:560px) and (max-height:350px) {
+    .qdrop-shop-body { grid-template-columns: minmax(0,1.3fr) minmax(210px,1fr); }
+    .qdrop-shop-offers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; }
+    .qdrop-offer {
+        grid-template-columns: 23px minmax(0,1fr) auto; grid-template-areas: "tier tier price" "art name name" "level level level";
+        padding: 3px 4px; gap: 2px 3px;
+    }
+    .qdrop-offer .qdrop-stock-art { height: 25px; }
+    .qdrop-stock-name { font-size: 13px; }
 }

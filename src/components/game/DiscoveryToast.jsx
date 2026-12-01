@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BrickWall, Circle, CircleDot, Diamond, FlaskConical, Hourglass, Orbit, Snowflake, Wind, X, Zap } from 'lucide-react';
+import { HazardVisual } from './HazardVisual';
+import BlockVisual from './BlockVisual';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGame } from '../../context/GameContext';
 
@@ -96,6 +98,9 @@ const DiscoveryToast = () => {
                         }}>
                         <button type="button" autoFocus className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-dialog-close"
                             onClick={dismissReading} aria-label={t('discovery.close')}><X size={19} aria-hidden="true" /></button>
+                        <div className="qdrop-discovery-art" aria-hidden="true">
+                            {reading === 'wall' ? <BlockVisual value={-1} /> : reading === 'ice' ? <BlockVisual value={2} frozen /> : <HazardVisual type={reading} />}
+                        </div>
                         <h2 id="qdrop-discovery-title">{t('discovery.badge')}</h2>
                         <p>{t(`discovery.${reading}`)}</p>
                     </section>

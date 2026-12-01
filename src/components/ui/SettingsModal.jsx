@@ -5,6 +5,7 @@ import { Settings, Volume2, Monitor, Database, X, CheckCircle2, AlertTriangle, D
 import { useGame } from '../../context/GameContext';
 import { CORES_DB, RELICS_DB } from '../../utils/constants';
 import { exportProfileBackup, parseProfileBackup, DEFAULT_META, DEFAULT_STATS } from '../../utils/storage';
+import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const SettingsModal = ({ onClose }) => {
@@ -29,6 +30,8 @@ const SettingsModal = ({ onClose }) => {
     const [confirmReset, setConfirmReset] = useState(false);
     const [backupStatus, setBackupStatus] = useState(null);
     const fileInputRef = useRef(null);
+
+    useDialogEscape(onClose);
 
     const updateSetting = (key, value) => {
         setGameSettings(prev => ({ ...prev, [key]: value }));
@@ -78,15 +81,14 @@ const SettingsModal = ({ onClose }) => {
             className="qdrop-overlay qdrop-settings-overlay"
         >
             <motion.div
-                initial={{ scale: 0.9, y: 20 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.9, y: 20 }}
-                className="qdrop-dialog qdrop-settings-panel"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="qdrop-dialog qdrop-settings-panel qdrop-mixer"
                 role="dialog" aria-modal="true" aria-labelledby="qdrop-settings-title"
-                onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
             >
                 {/* Header */}
-                <div className="qdrop-settings-header flex items-center justify-between">
+                <div className="qdrop-settings-header qdrop-panel-heading flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Settings className="text-slate-400" size={20} />
                         <h2 id="qdrop-settings-title">{t('settings.title')}</h2>
@@ -121,112 +123,36 @@ const SettingsModal = ({ onClose }) => {
                 {/* Content */}
                 <div className="qdrop-settings-body p-4 sm:p-5 flex-1 overflow-y-auto min-h-0">
                     {activeTab === 'audio' && (
-                        <div className="qdrop-audio-settings space-y-6">
-                            <div className="space-y-2">
-                                <div className="flex justify-between items-center text-sm font-bold">
-                                    <span className="text-slate-300">{t('settings.master_volume')}</span>
-                                    <span className="text-cyan-400">{Math.round(gameSettings.masterVolume * 100)}%</span>
-                                </div>
-                                <input 
-                                    type="range" min="0" max="1" step="0.05" 
-                                    value={gameSettings.masterVolume} 
-                                    onChange={(e) => updateSetting('masterVolume', parseFloat(e.target.value))}
-                                    className="w-full accent-cyan-500 h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                                />
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <div className="flex justify-between items-center text-sm font-bold">
-                                    <span className="text-slate-300">{t('settings.music')}</span>
-                                    <span className="text-cyan-400">{Math.round(gameSettings.musicVolume * 100)}%</span>
-                                </div>
-                                <input 
-                                    type="range" min="0" max="1" step="0.05" 
-                                    value={gameSettings.musicVolume} 
-                                    onChange={(e) => updateSetting('musicVolume', parseFloat(e.target.value))}
-                                    className="w-full accent-cyan-500 h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <div className="flex justify-between items-center text-sm font-bold">
-                                    <span className="text-slate-300">{t('settings.sfx')}</span>
-                                    <span className="text-cyan-400">{Math.round(gameSettings.sfxVolume * 100)}%</span>
-                                </div>
-                                <input 
-                                    type="range" min="0" max="1" step="0.05" 
-                                    value={gameSettings.sfxVolume} 
-                                    onChange={(e) => updateSetting('sfxVolume', parseFloat(e.target.value))}
-                                    className="w-full accent-cyan-500 h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                                />
-                            </div>
+                        <div className="qdrop-audio-settings">
+                            {[['masterVolume', 'settings.master_volume'], ['musicVolume', 'settings.music'], ['sfxVolume', 'settings.sfx']].map(([key, title]) => {
+                                const percent = Math.round(gameSettings[key] * 100) + '%';
+                                return <label key={key} className="qdrop-audio-channel">
+                                    <span><strong>{t(title)}</strong><output>{percent}</output></span>
+                                    <input type="range" min="0" max="1" step="0.05" value={gameSettings[key]}
+                                        aria-label={t(title)} aria-valuetext={percent} style={{ '--volume': percent }}
+                                        onChange={event => updateSetting(key, Number(event.target.value))} />
+                                </label>;
+                            })}
                         </div>
                     )}
 
                     {activeTab === 'graphics' && (
-                        <div className="qdrop-graphics-settings space-y-4">
-                            <div className="qdrop-language-setting flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
-                                <div className="pr-4">
-                                    <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.language')}</h4>
-                                    <p className="qdrop-setting-description">{t('settings.language.desc')}</p>
+                        <div className="qdrop-graphics-settings">
+                            <div className="qdrop-language-setting qdrop-setting-row">
+                                <div><h4>{t('settings.language')}</h4><p className="qdrop-setting-description">{t('settings.language.desc')}</p></div>
+                                <div className="qdrop-language-keys">
+                                    {['it','en'].map(code => <button key={code} type="button" className="qdrop-button qdrop-icon-button"
+                                        onClick={() => updateSetting('language', code)} aria-pressed={gameSettings.language === code}>{code.toUpperCase()}</button>)}
                                 </div>
-                                <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700">
-                                    <button 
-                                        onClick={() => updateSetting('language', 'it')}
-                                        className="qdrop-button qdrop-icon-button" aria-pressed={gameSettings.language === 'it'}
-                                    >
-                                        IT
+                            </div>
+                            {[['vfxEnabled','vfx'],['screenShakeEnabled','shake'],['turboMode','turbo']].map(([key, label]) =>
+                                <div key={key} className="qdrop-setting-row">
+                                    <div><h4>{t('settings.' + label)}</h4><p className="qdrop-setting-description">{t('settings.' + label + '.desc')}</p></div>
+                                    <button type="button" role="switch" aria-checked={Boolean(gameSettings[key])} aria-label={t('settings.' + label)}
+                                        className="qdrop-setting-switch" onClick={() => updateSetting(key, !gameSettings[key])}>
+                                        <span aria-hidden="true" />
                                     </button>
-                                    <button 
-                                        onClick={() => updateSetting('language', 'en')}
-                                        className="qdrop-button qdrop-icon-button" aria-pressed={gameSettings.language === 'en'}
-                                    >
-                                        EN
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
-                                <div className="pr-2">
-                                    <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.vfx')}</h4>
-                                    <p className="qdrop-setting-description">{t('settings.vfx.desc')}</p>
-                                </div>
-                                <button 
-                                    type="button" role="switch" aria-checked={Boolean(gameSettings.vfxEnabled)} aria-label={t('settings.vfx')}
-                                    onClick={() => updateSetting('vfxEnabled', !gameSettings.vfxEnabled)}
-                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.vfxEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
-                                >
-                                    <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                                </button>
-                            </div>
-
-                            <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
-                                <div className="pr-2">
-                                    <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.shake')}</h4>
-                                    <p className="qdrop-setting-description">{t('settings.shake.desc')}</p>
-                                </div>
-                                <button 
-                                    type="button" role="switch" aria-checked={Boolean(gameSettings.screenShakeEnabled)} aria-label={t('settings.shake')}
-                                    onClick={() => updateSetting('screenShakeEnabled', !gameSettings.screenShakeEnabled)}
-                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.screenShakeEnabled ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
-                                >
-                                    <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                                </button>
-                            </div>
-
-                            <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
-                                <div className="pr-2">
-                                    <h4 className="text-sm font-bold text-white mb-0.5">{t('settings.turbo', 'Modalità Turbo')}</h4>
-                                    <p className="qdrop-setting-description">{t('settings.turbo.desc', 'Velocizza animazioni di caduta e cascate.')}</p>
-                                </div>
-                                <button 
-                                    type="button" role="switch" aria-checked={Boolean(gameSettings.turboMode)} aria-label={t('settings.turbo')}
-                                    onClick={() => updateSetting('turboMode', !gameSettings.turboMode)}
-                                    className={`qdrop-setting-switch w-12 rounded-lg transition-colors flex items-center px-1 ${gameSettings.turboMode ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'}`}
-                                >
-                                    <motion.div layout className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                                </button>
-                            </div>
+                                </div>)}
                         </div>
                     )}
 
@@ -235,13 +161,13 @@ const SettingsModal = ({ onClose }) => {
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     onClick={handleExportBackup}
-                                    className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs transition-all flex items-center justify-center gap-1.5 border border-cyan-500/30"
+                                    className="qdrop-button qdrop-data-action"
                                 >
                                     <Download size={14} /> {t('settings.export_backup', 'Esporta')}
                                 </button>
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-fuchsia-300 font-bold text-xs transition-all flex items-center justify-center gap-1.5 border border-fuchsia-500/30"
+                                    className="qdrop-button qdrop-data-action"
                                 >
                                     <Upload size={14} /> {t('settings.import_backup', 'Importa')}
                                 </button>
@@ -276,7 +202,7 @@ const SettingsModal = ({ onClose }) => {
                                     setUnlockedCores(CORES_DB.map(c => c.id));
                                     setUnlockedRelics(RELICS_DB.filter(r => r.isUnlockable).map(r => r.id));
                                 }}
-                                className="w-full py-3 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-400 font-bold text-xs transition-all flex items-center justify-center gap-2 border border-emerald-500/30"
+                                className="qdrop-button qdrop-data-action w-full"
                             >
                                 <CheckCircle2 size={16} /> {t('settings.unlock_all')}
                             </button>
@@ -284,7 +210,7 @@ const SettingsModal = ({ onClose }) => {
                             {!confirmReset ? (
                                 <button
                                     onClick={() => setConfirmReset(true)}
-                                    className="w-full py-3 rounded-xl bg-red-900/20 hover:bg-red-900/40 text-red-400 font-bold text-xs transition-all flex items-center justify-center gap-2 border border-red-500/30"
+                                    className="qdrop-button qdrop-danger-button w-full"
                                 >
                                     <X size={16} /> {t('settings.reset_data')}
                                 </button>
@@ -296,7 +222,7 @@ const SettingsModal = ({ onClose }) => {
                                     <div className="flex gap-2">
                                         <button
                                             onClick={() => setConfirmReset(false)}
-                                            className="flex-1 py-2 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs"
+                                            className="qdrop-button flex-1"
                                         >
                                             {t('shop.cancel', 'Annulla')}
                                         </button>
@@ -314,7 +240,7 @@ const SettingsModal = ({ onClose }) => {
                                                 clearSavedRunState();
                                                 setConfirmReset(false);
                                             }}
-                                            className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs"
+                                            className="qdrop-button qdrop-danger-button flex-1"
                                         >
                                             {t('settings.reset_confirm_btn', 'Conferma')}
                                         </button>

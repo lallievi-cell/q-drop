@@ -6,6 +6,7 @@ import { ANOMALIES_DB, RELICS_DB, RARE_RELICS_DB, getRelicDescriptions } from '.
 import { useTranslation } from '../../hooks/useTranslation';
 import RelicIcon from './RelicIcon';
 import RareRelicUse from './RareRelicUse';
+import { TierMark } from './RelicGrade';
 import AnomalyEffect from './AnomalyEffect';
 import { EntityVisual } from './EntitySvgArtwork';
 
@@ -48,7 +49,7 @@ export default function RelicAlmanac({ isOpen, onClose }) {
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <motion.section className="qdrop-dialog qdrop-almanac" role="dialog" aria-modal="true" aria-labelledby="qdrop-almanac-title"
                     initial={{ y: 8 }} animate={{ y: 0 }} exit={{ y: 8 }} onClick={event => event.stopPropagation()}>
-                    <header className="qdrop-almanac-header">
+                    <header className="qdrop-almanac-header qdrop-panel-heading">
                         <div>
                             <h2 id="qdrop-almanac-title">{t('almanac.title')}</h2>
                             <p className="qdrop-label">{section === 'boss' ? t('almanac.boss_schedule') : <>{t('almanac.progress')} <strong className="qdrop-number">{discoveries}/{collection.length}</strong></>}</p>
@@ -63,7 +64,7 @@ export default function RelicAlmanac({ isOpen, onClose }) {
                     <div className="qdrop-almanac-body" key={section}>
                         {section === 'standard' && [1, 2, 3].map(tier => (
                             <section key={tier} className="qdrop-almanac-tier" data-tier={tier}>
-                                <h3>{t(`almanac.tier${tier}`)}</h3>
+                                <h3><TierMark tier={tier} /><span>{t('grade.class' + tier)}</span></h3>
                                 <div className="qdrop-almanac-entries">{RELICS_DB.filter(relic => relic.tier === tier).map(relicEntry)}</div>
                             </section>
                         ))}
