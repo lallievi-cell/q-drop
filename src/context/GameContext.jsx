@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useBoardEvents } from '../hooks/useBoardEvents';
 import {
     loadMetaSave,
     saveMetaSave,
@@ -52,7 +53,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [gameOverReason, setGameOverReason] = useState('moves'); // 'moves' | 'grid'
     const [isAnimating, setIsAnimating] = useState(false);
     const [isBigBangAnimating, setIsBigBangAnimating] = useState(false);
-    const [floatingTexts, setFloatingTexts] = useState([]);
+    const { boardEvents, emitBoardEvent, clearBoardEvents } = useBoardEvents();
     const [screenShake, setScreenShake] = useState(false);
     const [lastEarnedGold, setLastEarnedGold] = useState(0);
     const [reservedPiece, setReservedPiece] = useState(null);
@@ -303,10 +304,10 @@ export const GameProvider = ({ children, sfx }) => {
         setIsAnimating(false);
         setIsBigBangAnimating(false);
         setSingularityActive(false);
-        setFloatingTexts([]);
+        clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng]);
+    }, [sfx, initRunRng, clearBoardEvents]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -351,7 +352,7 @@ export const GameProvider = ({ children, sfx }) => {
         gameOverReason, setGameOverReason,
         isAnimating, setIsAnimating,
         isBigBangAnimating, setIsBigBangAnimating,
-        floatingTexts, setFloatingTexts,
+        boardEvents, emitBoardEvent, clearBoardEvents,
         screenShake, setScreenShake,
         lastEarnedGold, setLastEarnedGold,
         gadgets, setGadgets,

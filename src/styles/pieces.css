@@ -49,13 +49,6 @@
 .qdrop-piece-inscription svg { width: .52em; height: .41em; }
 .qdrop-piece-face:is([data-value="1"], [data-value="10"]) .qdrop-piece-inscription { text-shadow: 0 1px 1px #ffffff80; }
 .qdrop-piece-face[data-merging="true"] { outline: 2px solid #f7f8ff; outline-offset: -2px; }
-.qdrop-piece-ice {
-    position: absolute; z-index: 2; inset: var(--cell-gap, 0); border-radius: 14%; pointer-events: none;
-    border: 2px solid #c4f4ffdf;
-    background: linear-gradient(128deg, #f3ffffa6 0 6%, transparent 7% 33%, #d1f5ffa6 34%, transparent 36% 71%, #bcefffa1 72%, transparent 74%),
-        linear-gradient(46deg, #a4e6ff60, transparent 44%, #d8fbff95 88%, #edffffe0);
-    box-shadow: inset 0 0 6px 2px #b8f1ffaf;
-}
 .qdrop-hud-piece { position: relative; }
 .qdrop-hud-piece .qdrop-piece-inscription { gap: 1px; }
 .qdrop-piece-slot:has(.qdrop-piece-face) { border-color: #475962; background: linear-gradient(125deg, #27343d, #111a22); }

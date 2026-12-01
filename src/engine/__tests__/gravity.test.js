@@ -4,15 +4,15 @@ import { createSeededRng } from '../prng';
 
 function settleAll(blocks, dir, opts = {}) {
     let moved = true;
-    const allTexts = [];
+    const allEvents = [];
     let guard = 0;
     while (moved && guard < 20) {
         const res = applyGravityStep(blocks, dir, opts);
         moved = res.moved;
-        allTexts.push(...res.floatingTexts);
+        allEvents.push(...res.events);
         guard += 1;
     }
-    return { guard, floatingTexts: allTexts };
+    return { guard, events: allEvents };
 }
 
 describe('applyGravityStep', () => {
@@ -82,7 +82,7 @@ describe('applyGravityStep', () => {
         expect(blocks.length).toBe(2);
         expect(blocks[0].val).toBe(3);
         expect(blocks[1].val).toBe(3);
-        expect(res.floatingTexts.some(t => t.text.includes('RIFRAZIONE'))).toBe(true);
+        expect(res.events.some(t => t.key === 'refract')).toBe(true);
     });
 
     it('mutates block landing on nebula deterministically or upgrades with controlled_paradox', () => {
@@ -114,13 +114,14 @@ describe('applyGravityStep', () => {
             rng: createSeededRng('nebula-seed'),
         });
         expect(blocksP[1].val).toBe(6);
-        expect(resP.floatingTexts.some(t => t.text.includes('+1'))).toBe(true);
+        expect(resP.events.some(t => t.key === 'paradox_boost')).toBe(true);
     });
 
     it('deflects falling blocks laterally when hitting a repulsor', () => {
         const blocks = [{ id: 'r1', val: 2, r: 0, c: 2 }];
         const hazards = [{ id: 'rep', type: 'repulsor', r: 2, c: 2 }];
-        settleAll(blocks, 'down', { gridHazards: hazards, activeRelics: [], rng: createSeededRng('g6') });
+        const result = settleAll(blocks, 'down', { gridHazards: hazards, activeRelics: [], rng: createSeededRng('g6') });
+        expect(result.events).toContainEqual({ c: 2, r: 2, key: 'repulse', values: { dx: -1, dy: 0 } });
 
         expect(blocks[0].c).not.toBe(2);
         expect(blocks[0].r).toBe(4);
@@ -138,7 +139,7 @@ describe('applyGravityStep', () => {
         });
         expect(blocksL1[0].r).toBe(4);
         expect(blocksL1[1].r).toBe(3);
-        expect(resL1.floatingTexts.some(t => t.text.includes('ZAVORRA'))).toBe(true);
+        expect(resL1.events.some(t => t.key === 'ballast')).toBe(true);
 
         const blocksL3 = [
             { id: 'heavy', val: 5, r: 3, c: 0 },
@@ -152,6 +153,6 @@ describe('applyGravityStep', () => {
         expect(blocksL3[1].isDestroyed).toBe(true);
         expect(blocksL3[0].val).toBe(6);
         expect(blocksL3[0].r).toBe(4);
-        expect(resL3.floatingTexts.some(t => t.text.includes('SCHIACCIATO'))).toBe(true);
+        expect(resL3.events.some(t => t.key === 'crush')).toBe(true);
     });
 });

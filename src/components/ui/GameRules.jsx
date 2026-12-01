@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, Target, ArrowDown, Zap, Play, Box, Coins, Skull } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { COLORS, HAZARDS_DB } from '../../utils/constants';
+import { COLORS } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import BlockVisual from '../game/BlockVisual';
 import { HazardVisual } from '../game/HazardVisual';
@@ -9,7 +9,7 @@ import { HazardVisual } from '../game/HazardVisual';
 const BLOCK_LEVELS = Object.keys(COLORS).map(Number).filter(level => level > 0);
 
 const HazardSample = ({ type }) => (
-    <div className={`qdrop-rule-hazard qdrop-well border-2 ${HAZARDS_DB[type].color}`} aria-hidden="true">
+    <div className="qdrop-rule-hazard qdrop-well" data-field={type} aria-hidden="true">
         <HazardVisual type={type} />
     </div>
 );
@@ -164,7 +164,7 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
 
                             {/* Portals */}
                             <div className="flex gap-3 items-center">
-                                <div className="qdrop-rule-event" aria-hidden="true">🌀</div>
+                                <HazardSample type="portal" />
                                 <div>
                                     <h4 className="text-xs font-bold text-blue-400">{t('rules.h4.title', 'Portali Quantici')}</h4>
                                     <p className="qdrop-rule-copy">{t('rules.h4.desc')}</p>

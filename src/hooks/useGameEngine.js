@@ -1,7 +1,7 @@
 import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
 import { useCallback, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
-import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, HAZARDS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
+import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked } from '../engine/grid';
 import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
@@ -34,7 +34,7 @@ export const useGameEngine = () => {
         setGameOverReason,
         isAnimating, setIsAnimating,
         setIsBigBangAnimating,
-        setFloatingTexts,
+        emitBoardEvent, clearBoardEvents,
         setScreenShake,
         setLastEarnedGold,
         reservedPiece, setReservedPiece,
@@ -100,15 +100,6 @@ export const useGameEngine = () => {
 
     // Guard to prevent multiple simultaneous drop sequences
     const processingRef = useRef(false);
-    const floatingIdRef = useRef(0);
-
-    const addFloatingText = useCallback((c, r, text, isCombo = false, customColor = null) => {
-        floatingIdRef.current += 1;
-        const id = `ft_${Date.now()}_${floatingIdRef.current}`;
-        setFloatingTexts(prev => [...prev, { id, c, r, text, isCombo, color: customColor }]);
-        setTimeout(() => setFloatingTexts(prev => prev.filter(t => t.id !== id)), 1000);
-    }, [setFloatingTexts]);
-
     const triggerShake = useCallback(() => {
         setScreenShake(true);
         setTimeout(() => setScreenShake(false), 300);
@@ -340,16 +331,16 @@ export const useGameEngine = () => {
 
 
     const applyGravity = useCallback((currentBlocks, dir) => {
-        const { moved, floatingTexts: texts } = applyGravityStep(currentBlocks, dir, {
+        const { moved, events } = applyGravityStep(currentBlocks, dir, {
             gridHazards,
             activeRelics,
             rng: nextRand,
         });
-        texts.forEach(({ c, r, text, isCombo, color }) => {
-            addFloatingText(c, r, text, isCombo, color);
+        events.forEach(({ c, r, key, values }) => {
+            emitBoardEvent(c, r, key, values);
         });
         return moved;
-    }, [gridHazards, activeRelics, addFloatingText, nextRand]);
+    }, [gridHazards, activeRelics, emitBoardEvent, nextRand]);
 
     const findFusions = useCallback((currentBlocks, dir) => (
         findPureFusions(currentBlocks, dir, activeRelics, gridHazards)
@@ -469,11 +460,12 @@ export const useGameEngine = () => {
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true });
-                        addFloatingText(cell.c, cell.r, '⚪ BUCO BIANCO!', true, '#ffffff');
+                        emitBoardEvent(cell.c, cell.r, 'emission');
                         sfx.playBling();
                     }
                 }
                 let stepScore = 0;
+                let singularityOrigin = null;
 
                 sfx.playMerge(combo);
                 vibrate(30);
@@ -497,23 +489,23 @@ export const useGameEngine = () => {
 
                 finalFusions.forEach(f => {
                     if (f.isParadox) {
-                        addFloatingText(f.center.c, f.center.r - 0.5, '🌌 PARADOSSO', true, '#e879f9');
+                        emitBoardEvent(f.center.c, f.center.r, 'paradox');
                     }
                     // 🎒 Relic: Dimensional Pocket L3 - Immediate Fusion Gold Bonus
                     if (fusionSteps === 1 && pocketRelic?.level === 3) {
                         if (f.group.some(b => b.isFromPocket)) {
                             goldEarnedInTurn += 15;
-                            addFloatingText(f.center.c, f.center.r, '+15 💰 TASCA!', true, '#fbbf24');
+                            emitBoardEvent(f.center.c, f.center.r, 'pocket_gold');
                         }
                     }
 
                     // 🪃 Relic: Slingshot - Visual & Bonus
                     if (slingshotMult > 1) {
-                        addFloatingText(f.center.c, f.center.r - 0.4, `FIONDA! x${slingshotMult.toFixed(1)}`, true, '#a3e635');
+                        emitBoardEvent(f.center.c, f.center.r, 'slingshot', { factor: slingshotMult });
                         if (slingshotRelic?.level === 3 && f.group.length >= 4) {
                             setMovesLeft(m => Math.min(baseMoves, m + 1));
                             totalMovesGained += 1;
-                            addFloatingText(f.center.c, f.center.r + 0.3, '+1 MOSSA 🪃', true, '#fbbf24');
+                            emitBoardEvent(f.center.c, f.center.r, 'move');
                             sfx.playPowerup();
                         }
                     }
@@ -530,7 +522,7 @@ export const useGameEngine = () => {
                             const movesToAdd = cLvl === 3 ? 2 : 1;
                             setMovesLeft(m => Math.min(baseMoves, m + movesToAdd));
                             totalMovesGained += movesToAdd;
-                            addFloatingText(f.center.c, f.center.r + 0.2, `+${movesToAdd} MOSSE ⚙️`, true, '#f97316');
+                            emitBoardEvent(f.center.c, f.center.r, 'moves', { count: movesToAdd });
                             sfx.playPowerup();
 
                             if (cLvl === 3) {
@@ -540,7 +532,7 @@ export const useGameEngine = () => {
                                     const targetWall = allWalls[Math.floor(nextRand() * allWalls.length)];
                                     targetWall.isDestroyed = true;
                                     setTotalWallsDestroyed(prev => prev + 1);
-                                    addFloatingText(targetWall.c, targetWall.r, '⚙️ COMBUSTIONE!', false, '#ef4444');
+                                    emitBoardEvent(targetWall.c, targetWall.r, 'combustion');
                                     sfx.playCrash();
                                     triggerShake();
                                 }
@@ -566,24 +558,24 @@ export const useGameEngine = () => {
                         mergeMult = 1.5;
                         if (f.length === 4) mergeMult *= 3;
                         if (f.length === 5) mergeMult *= 10;
-                        addFloatingText(f.center.c, f.center.r, `🔢 SCALA! x${f.length}`, true, '#818cf8');
+                        emitBoardEvent(f.center.c, f.center.r, 'straight', { count: f.length });
                     } else if (f.isAssimilation) {
                         mergeMult = 0.5; // 50% penalty for impure merges
-                        addFloatingText(f.center.c, f.center.r, '🦠 PREDATORE', true, '#059669');
+                        emitBoardEvent(f.center.c, f.center.r, 'assimilation');
                     } else {
                         if (f.group.length === 4) mergeMult = 1.5;
                         else if (f.group.length === 5) mergeMult = 2;
                         else if (f.group.length >= 6) {
                             mergeMult = 3;
                             earnFragments(1);
-                            addFloatingText(f.center.c, f.center.r, '+1 💠 GOD-MERGE!', true, '#0ea5e9');
+                            emitBoardEvent(f.center.c, f.center.r, 'large_merge');
 
                             // 💥 Relic: Apocalypse God-Merge bonus (moved out of per-block loop)
                             const apoRelic = activeRelics.find(r => r.id === 'apocalypse');
                             if (apoRelic && (apoRelic.level || 1) >= 2) {
                                 stepScore += 2500;
                                 goldEarnedInTurn += 50;
-                                addFloatingText(f.center.c, f.center.r - 1, '+2500 💥 +50 💰', true, '#fb7185');
+                                emitBoardEvent(f.center.c, f.center.r, 'apocalypse_bonus');
                             }
 
                             // 💥 Relic: Apocalypse Global Destruction (Executing ONCE per God-Merge)
@@ -593,7 +585,7 @@ export const useGameEngine = () => {
                                     if (!b.isDestroyed && (b.val === 1 || b.val === 2)) {
                                         b.isDestroyed = true;
                                         stepScore += 50;
-                                        addFloatingText(b.c, b.r, '+50 💥', false, '#f43e5e');
+                                        emitBoardEvent(b.c, b.r, 'points', { count: 50 });
                                     }
                                     if (apoLvl === 3 && b.isFrozen) {
                                         b.isFrozen = false; // Defrost everything
@@ -601,7 +593,7 @@ export const useGameEngine = () => {
                                 });
                                 if (apoLvl === 3) setGridHazards([]); // Clear anomalies
 
-                                addFloatingText(f.center.c, f.center.r, 'APOCALISSE GLOBALE!', true, '#e11d48');
+                                emitBoardEvent(f.center.c, f.center.r, 'apocalypse');
                                 sfx.playCrash();
                                 triggerShake();
                             }
@@ -613,7 +605,7 @@ export const useGameEngine = () => {
                         const mobRelic = activeRelics.find(r => r.id === 'mobius_strip');
                         if (mobRelic && (mobRelic.level || 1) === 3) {
                             mergeMult *= 3;
-                            addFloatingText(f.center.c, f.center.r, 'PARADOSSO x3!', true, '#e879f9');
+                            emitBoardEvent(f.center.c, f.center.r, 'paradox_triple');
                             currentBlocks.forEach(b => {
                                 if (b.val < 0 && !b.isDestroyed) {
                                     b.val += 1;
@@ -621,7 +613,7 @@ export const useGameEngine = () => {
                                         b.isDestroyed = true;
                                         setTotalWallsDestroyed(prev => prev + 1);
                             earnFragments(1);
-                                        addFloatingText(b.c, b.r, 'CRACK!', false, '#94a3b8');
+                                        emitBoardEvent(b.c, b.r, 'shatter');
                                     }
                                 }
                             });
@@ -654,12 +646,12 @@ export const useGameEngine = () => {
                         const eclipseLvl = eclipseRelic.level || 1;
                         if (!activeAnomaly) {
                             mult *= 1.5;
-                            addFloatingText(f.center.c, f.center.r, '+50% ECLISSI!', true, '#334155');
+                            emitBoardEvent(f.center.c, f.center.r, 'eclipse_bonus');
                         } else {
                             if (eclipseLvl === 3) {
                                 mult *= 2;
                                 goldEarnedInTurn += 5;
-                                addFloatingText(f.center.c, f.center.r, '🌘 LUNARE!', true, '#334155');
+                                emitBoardEvent(f.center.c, f.center.r, 'lunar');
                             }
                         }
                     }
@@ -671,7 +663,7 @@ export const useGameEngine = () => {
                         if (frozenCount > 0) {
                             if (permLvl >= 2) {
                                 mult *= 2;
-                                addFloatingText(f.center.c, f.center.r, 'GELO DOPPIO!', true, '#67e8f9');
+                                emitBoardEvent(f.center.c, f.center.r, 'double_frost');
                             }
                             [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dr, dc]) => {
                                 const nr = f.center.r + dr, nc = f.center.c + dc;
@@ -686,7 +678,7 @@ export const useGameEngine = () => {
                                 if (candidates.length > 0) {
                                     const target = candidates[Math.floor(nextRand() * candidates.length)];
                                     target.isFrozen = true;
-                                    addFloatingText(target.c, target.r, '🧊 LOOP!', false, '#67e8f9');
+                                    emitBoardEvent(target.c, target.r, 'freeze');
                                 }
                             }
                         }
@@ -702,12 +694,12 @@ export const useGameEngine = () => {
 
                         if (isCorner) {
                             mult *= 3;
-                            addFloatingText(f.center.c, f.center.r, '🏗️ ANGOLO x3!', true, '#60a5fa');
+                            emitBoardEvent(f.center.c, f.center.r, 'corner');
                             if (archLvl === 3) archPromoted = true;
                         } else if (isEdge && archLvl >= 2) {
                             const edgeMult = archLvl === 3 ? 2 : 1.5;
                             mult *= edgeMult;
-                            addFloatingText(f.center.c, f.center.r, `🏗️ BORDO x${edgeMult}!`, true, '#93c5fd');
+                            emitBoardEvent(f.center.c, f.center.r, 'edge', { factor: edgeMult });
                         }
                     }
 
@@ -729,7 +721,7 @@ export const useGameEngine = () => {
                             // Thermal Core L2+ bonus on specific cell (2,2)
                             if (thermalLvl >= 2 && b.r === 2 && b.c === 2) {
                                 hzGold = 20;
-                                addFloatingText(b.c, b.r - 0.5, '☀️ CUORE TERMICO!', true, '#fb923c');
+                                emitBoardEvent(b.c, b.r, 'thermal_core');
                             }
                             hzGoldTotal += hzGold;
                         }
@@ -739,7 +731,7 @@ export const useGameEngine = () => {
                         const totalHzMult = 1 + (4 * hotzoneCount); // 1hz=x5, 2hz=x9, 3hz=x13...
                         points *= totalHzMult;
                         goldEarnedInTurn += hzGoldTotal;
-                        addFloatingText(f.center.c, f.center.r, `🔥 HOTZONE x${totalHzMult} +${hzGoldTotal}💰!`, true, '#ef4444');
+                        emitBoardEvent(f.center.c, f.center.r, 'hotzone', { factor: totalHzMult, gold: hzGoldTotal });
                     }
 
                     // 🪃 Slingshot Multiplier (Handled in 'mult' above already)
@@ -752,7 +744,7 @@ export const useGameEngine = () => {
                     const overdriveRelic = activeRelics.find(r => r.id === 'overdrive');
                     if (overdriveMovesLeftRef.current > 0 && overdriveRelic) {
                         points *= ((overdriveRelic.level || 1) === 3) ? 4 : 2;
-                        addFloatingText(f.center.c, f.center.r, 'OVERDRIVE x2!', true, '#eab308');
+                        emitBoardEvent(f.center.c, f.center.r, 'overdrive');
                     }
 
                     // 🎯 Relic: Sniper L3 Triple Points for promoted blocks
@@ -760,7 +752,7 @@ export const useGameEngine = () => {
                     if (sniperRelic && sniperRelic.level === 3) {
                         if (f.group.some(b => b.isSniperPromoted)) {
                             points *= 3;
-                            addFloatingText(f.center.c, f.center.r, '🎯 TRIPLE!', true, '#ef4444');
+                            emitBoardEvent(f.center.c, f.center.r, 'triple');
                         }
                     }
 
@@ -771,12 +763,11 @@ export const useGameEngine = () => {
                         const goldDelta = goldEarnedInTurn - goldBeforeFusion;
                         if (goldDelta > 0) {
                             goldEarnedInTurn += goldDelta;
-                            addFloatingText(f.center.c, f.center.r + 0.5, `✨ ORO x2 (+${goldDelta})`, true, '#f59e0b');
+                            emitBoardEvent(f.center.c, f.center.r, 'gold_double', { count: goldDelta });
                         }
                     }
 
                     stepScore += points;
-                    addFloatingText(f.center.c, f.center.r, `+${points}`, combo > 1);
 
                     // 📳 Relic: Resonance
                     const resRelic = activeRelics.find(r => r.id === 'resonance');
@@ -784,11 +775,11 @@ export const useGameEngine = () => {
                         const resLvl = resRelic.level || 1;
                         const defaultGold = resLvl >= 2 ? 25 : 10;
                         goldEarnedInTurn += defaultGold;
-                        addFloatingText(f.center.c, f.center.r - 0.5, `+${defaultGold} 💰 RISONANZA!`, true, '#0ea5e9');
+                        emitBoardEvent(f.center.c, f.center.r, 'resonance_gold', { count: defaultGold });
 
                         if (resLvl === 3 && hotzoneCount > 0) {
                             earnFragments(2);
-                            addFloatingText(f.center.c, f.center.r + 1, '+2 💠', true, '#22d3ee');
+                            emitBoardEvent(f.center.c, f.center.r, 'fragments', { count: 2 });
                         }
                     }
 
@@ -810,7 +801,7 @@ export const useGameEngine = () => {
                                 const moveBonus = 1; // Hard cap a 1 mossa per fusione
                                 setMovesLeft(m => Math.min(baseMoves, m + moveBonus));
                                 totalMovesGained += moveBonus;
-                                addFloatingText(bc.c, bc.r - 0.5, `+${moveBonus} MOSSA ♻️`, true, '#2dd4bf');
+                                emitBoardEvent(bc.c, bc.r, 'moves', { count: moveBonus });
                                 sfx.playPowerup();
                             }
 
@@ -843,7 +834,7 @@ export const useGameEngine = () => {
                                 if (prev.includes('dark_matter')) return prev;
                                 return [...prev, 'dark_matter'];
                             });
-                            addFloatingText(f.center.c, f.center.r, '🔋 JOKER CARICO!', true, '#06b6d4');
+                            emitBoardEvent(f.center.c, f.center.r, 'joker_ready');
                             sfx.playPowerup();
                         }
                     }
@@ -861,8 +852,8 @@ export const useGameEngine = () => {
                             if (cmLvl === 3) promo = 2;
                             if (archPromoted) promo = 3; // Architect L3: +2 extra promotion (1+2=3 total)
                             b.val = Math.min(10, f.val + promo);
-
                             if (f.val >= 10) singularityTriggered = true;
+
                             b.isMerging = true;
                             if (b.isSniperShot) sniperTriggered = true;
                         }
@@ -883,7 +874,7 @@ export const useGameEngine = () => {
                                     }
                                     b.isNew = true;
                                     b.isRelicSpawned = true; // Anti-infinite-loop flag
-                                    addFloatingText(b.c, b.r, '🔥', false, '#f97316');
+                                    emitBoardEvent(b.c, b.r, 'rebirth');
                                 }
                             }
                             if (b.isDestroyed) {
@@ -893,11 +884,11 @@ export const useGameEngine = () => {
 
                         // ── SINGULARITY CHECK ──
                         if (b.id === f.center.id && singularityTriggered) {
-                            singularityTriggered = true;
+                            singularityOrigin = { r: f.center.r, c: f.center.c };
 
                             // +5000 bonus
                             stepScore += 5000;
-                            addFloatingText(f.center.c, f.center.r, '+5000 ⚫', true, '#ffffff');
+                            emitBoardEvent(f.center.c, f.center.r, 'points', { count: 5000 });
 
                             // Destroy 3x3 around singularity
                             for (let sdr = -1; sdr <= 1; sdr++) {
@@ -920,9 +911,6 @@ export const useGameEngine = () => {
 
                             // Increment permanent phase multiplier
                             setPhaseScoreMultiplier(prev => prev + 1);
-
-                            // Trigger overlay
-                            setSingularityActive({ r: f.center.r, c: f.center.c });
                         }
 
                         [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dr, dc]) => {
@@ -961,7 +949,7 @@ export const useGameEngine = () => {
                                     const hazard = gridHazards.find(h => h.r === nr && h.c === nc);
                                     if (hazard) {
                                         setGridHazards(prev => prev.filter(h => h !== hazard));
-                                        addFloatingText(nc, nr, '🎯 SIGILLATO', false, '#ef4444');
+                                        emitBoardEvent(nc, nr, 'sealed');
                                     }
                                 }
 
@@ -969,18 +957,19 @@ export const useGameEngine = () => {
                                     if (neighbor.val >= 1 && neighbor.val <= 4) {
                                         neighbor.val += 1;
                                         if (level === 3) neighbor.isSniperPromoted = true;
-                                        addFloatingText(nc, nr, '+1 🎯', false, '#fb923c');
+                                        emitBoardEvent(nc, nr, 'upgrade');
                                     } else if (neighbor.val === -1) {
                                         // Still destroy walls
                                         neighbor.isDestroyed = true;
-                                        stepScore += (level >= 2 ? 150 : 80);
-                                        addFloatingText(nc, nr, '+80 🎯', false, '#ef4444');
+                                        const wallPoints = level >= 2 ? 150 : 80;
+                                        stepScore += wallPoints;
+                                        emitBoardEvent(nc, nr, 'points', { count: wallPoints });
                                     }
                                 }
                             }
                         });
                         sfx.playPowerup();
-                        addFloatingText(f.center.c, f.center.r, 'PROMOZIONE!', true, '#fb923c');
+                        emitBoardEvent(f.center.c, f.center.r, 'promotion');
                     }
 
                     // 🟢 Relic: Scavenger
@@ -991,7 +980,7 @@ export const useGameEngine = () => {
                         if (nextRand() < chance) {
                             const goldGain = level === 3 ? 15 : 5;
                             goldEarnedInTurn += goldGain;
-                            addFloatingText(f.center.c, f.center.r, `+${goldGain} 💰`, false, '#fbbf24');
+                            emitBoardEvent(f.center.c, f.center.r, 'gold', { count: goldGain });
                             if (level === 3 && nextRand() < 0.10) earnFragments(1);
                         }
                     }
@@ -1012,7 +1001,7 @@ export const useGameEngine = () => {
                             emptyCells.splice(index, 1);
                             currentBlocks.push({ id: nextRand().toString(), val: cloneVal, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
                             grid[cell.r][cell.c] = { isDestroyed: false };
-                            addFloatingText(cell.c, cell.r, '🪞', false, '#cbd5e1');
+                            emitBoardEvent(cell.c, cell.r, 'duplicate');
                         }
                     }
 
@@ -1031,14 +1020,14 @@ export const useGameEngine = () => {
                             const swRelic = activeRelics.find(r => r.id === 'sbriciolatore');
                             if (swRelic?.level === 3) stepScore += 500;
 
-                            addFloatingText(rock.c, rock.r, "CRASH!", false, '#94a3b8');
+                            emitBoardEvent(rock.c, rock.r, 'shatter');
                             setTotalWallsDestroyed(prev => prev + 1);
                             earnFragments(1);
-                            addFloatingText(rock.c, rock.r - 0.5, "+1 💠", false, '#22d3ee');
+                            emitBoardEvent(rock.c, rock.r, 'fragment');
 
                             if (bulldozerLvl > 0) {
                                 goldEarnedInTurn += 15;
-                                addFloatingText(rock.c, rock.r - 1, '+15 💰', false, '#fbbf24');
+                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 15 });
                                 if (bulldozerLvl === 3) {
                                     currentBlocks.push({ id: nextRand().toString(), val: nextRand() > 0.5 ? 2 : 1, r: rock.r, c: rock.c, isNew: true });
                                 }
@@ -1046,9 +1035,9 @@ export const useGameEngine = () => {
                         } else {
                             if (bulldozerLvl >= 2) {
                                 goldEarnedInTurn += 5;
-                                addFloatingText(rock.c, rock.r, '+5 💰', false, '#fbbf24');
+                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 5 });
                             }
-                            addFloatingText(rock.c, rock.r + 0.5, "CRACK!", false, '#cbd5e1');
+                            emitBoardEvent(rock.c, rock.r, 'fracture');
                             sfx.playWallCrack();
                         }
                     });
@@ -1075,7 +1064,7 @@ export const useGameEngine = () => {
                                         b.r += dr;
                                         b.c += dc;
                                         grid[b.r][b.c] = b;
-                                        addFloatingText(b.c, b.r, '🧲', false, '#3b82f6');
+                                        emitBoardEvent(b.c, b.r, 'attract');
 
                                         // Level 3 safe detonation around pulled block
                                         if (magnetLvl === 3) {
@@ -1083,7 +1072,7 @@ export const useGameEngine = () => {
                                                 const nr = b.r + ddr, nc = b.c + ddc;
                                                 if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && grid[nr][nc]?.val < 0) {
                                                     rocksToDestroy.add(grid[nr][nc]);
-                                                    addFloatingText(nc, nr, '💥', false, '#f43e5e');
+                                                    emitBoardEvent(nc, nr, 'impact');
                                                 }
                                             });
                                         }
@@ -1100,7 +1089,7 @@ export const useGameEngine = () => {
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
-                        addFloatingText(cell.c, cell.r, '⚪', false, '#ffffff');
+                        emitBoardEvent(cell.c, cell.r, 'emission');
                     }
                 }
 
@@ -1109,16 +1098,23 @@ export const useGameEngine = () => {
                     onesOnGrid.forEach(b => {
                         b.isDestroyed = true;
                         stepScore += 30;
-                        addFloatingText(b.c, b.r, '+30 💥', false, '#fb7185');
+                        emitBoardEvent(b.c, b.r, 'points', { count: 30 });
                     });
                     sfx.playCrash();
-                    addFloatingText(2, 2, 'SUPERNOVA!', true, '#f43e5e');
+                    emitBoardEvent(2, 2, 'supernova');
                 }
 
+                // Each contact shares the settled score, including wall, relic and area bonuses.
+                for (const f of finalFusions) {
+                    emitBoardEvent(f.center.c, f.center.r, 'fusion', {
+                        stepPoints: stepScore, combo, count: f.group.length, value: f.val,
+                    });
+                }
                 if (stepScore > 100) triggerShake();
 
                 // Singularity: pause for dramatic overlay
                 if (singularityTriggered) {
+                    if (singularityOrigin) setSingularityActive({ ...singularityOrigin, points: stepScore });
                     sfx.playSingularity();
                     vibrate([100, 50, 100, 50, 200]);
                     triggerShake();
@@ -1155,7 +1151,7 @@ export const useGameEngine = () => {
                         phaseTunerCounterRef.current += bigFusions;
                         if (phaseTunerCounterRef.current >= 3) {
                             setGadgets(prev => [...prev, 'disruptor']);
-                            addFloatingText(2, 1, '+1 LASER 🛰️', true, '#3b82f6');
+                            emitBoardEvent(2, 1, 'laser_ready');
                             sfx.playPowerup();
                             phaseTunerCounterRef.current -= 3;
                         }
@@ -1203,10 +1199,10 @@ export const useGameEngine = () => {
                         if (hasNebula && !b.mutatedByNebula) {
                             if (hasParadox) {
                                 b.val += 1;
-                                addFloatingText(b.c, b.r, '🌌 PARADOSSO +1!', false, '#a855f7');
+                                emitBoardEvent(b.c, b.r, 'paradox_boost');
                             } else {
                                 b.val = nextRand() < 0.5 ? 1 : 2;
-                                addFloatingText(b.c, b.r, '🌌 MUTAZIONE!', false, '#a855f7');
+                                emitBoardEvent(b.c, b.r, 'mutation');
                             }
                             b.mutatedByNebula = true;
                             nebulaTriggered = true;
@@ -1243,9 +1239,8 @@ export const useGameEngine = () => {
         // Visual cleanup for Blackholed blocks
         currentBlocks = currentBlocks.filter(b => {
             if (b.isBlackholed && !b.isBlackholeTriggered) {
-                b.isBlackholeTriggered = true; // Mark to ensure text triggers only ONCE just in case
+                b.isBlackholeTriggered = true;
                 sfx.playBlackhole();
-                addFloatingText(b.c, b.r, '🕳️ RISUCCHIATO!', false, '#a855f7');
             }
             return !b.isDestroyed;
         });
@@ -1254,7 +1249,7 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained };
-    }, [findFusions, findSequentialFusions, gold, activeRelics, sfx, addFloatingText, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand]);
+    }, [findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
@@ -1276,7 +1271,7 @@ export const useGameEngine = () => {
             
             sfx.playCrash();
             triggerShake();
-            addFloatingText(target.c, target.r, '🌋 TERREMOTO!', false, '#ea580c');
+            emitBoardEvent(target.c, target.r, 'quake');
             
             target.r = nextCell.r;
             target.c = nextCell.c;
@@ -1292,7 +1287,7 @@ export const useGameEngine = () => {
             return res.blocks;
         }
         return currentBlocks;
-    }, [buildGrid, sfx, triggerShake, addFloatingText, applyGravity, processFusionsAndGravity, setBlocks, nextRand]);
+    }, [buildGrid, sfx, triggerShake, emitBoardEvent, applyGravity, processFusionsAndGravity, setBlocks, nextRand]);
 
     const handleMutantDecay = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0);
@@ -1303,7 +1298,7 @@ export const useGameEngine = () => {
         const target = candidates[Math.floor(nextRand() * candidates.length)];
 
         sfx.playNebula();
-        addFloatingText(target.c, target.r, '🦠 DECADIMENTO!', true, '#10b981');
+        emitBoardEvent(target.c, target.r, 'decay');
         
         target.val -= 1;
         if (target.val === 0) {
@@ -1315,7 +1310,7 @@ export const useGameEngine = () => {
 
         const res = await processFusionsAndGravity(currentBlocks, 0, gravDir);
         return res.blocks;
-    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity, nextRand]);
+    }, [sfx, emitBoardEvent, setBlocks, processFusionsAndGravity, nextRand]);
 
     const handleRitualSacrifice = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0);
@@ -1326,7 +1321,7 @@ export const useGameEngine = () => {
         const target = candidates[Math.floor(nextRand() * candidates.length)];
 
         sfx.playMerge(3);
-        addFloatingText(target.c, target.r, '🩸 SACRIFICIO!', true, '#e11d48');
+        emitBoardEvent(target.c, target.r, 'sacrifice');
         
         target.isDestroyed = true;
         
@@ -1336,7 +1331,7 @@ export const useGameEngine = () => {
             const neighbor = currentBlocks.find(nb => !nb.isDestroyed && nb.r === nr && nb.c === nc);
             if (neighbor && neighbor.val >= 1 && neighbor.val <= 6) {
                 neighbor.val += 1;
-                addFloatingText(nc, nr, '+1 🩸', false, '#f43e5e');
+                emitBoardEvent(nc, nr, 'upgrade');
             }
         });
 
@@ -1345,7 +1340,7 @@ export const useGameEngine = () => {
 
         const res = await processFusionsAndGravity(currentBlocks, 0, gravDir);
         return res.blocks;
-    }, [sfx, addFloatingText, setBlocks, processFusionsAndGravity, nextRand]);
+    }, [sfx, emitBoardEvent, setBlocks, processFusionsAndGravity, nextRand]);
 
     const checkGameState = useCallback((finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
         setTimeout(() => {
@@ -1408,7 +1403,7 @@ export const useGameEngine = () => {
                         setEntropicShieldUsed(true);
                         const halfMoves = Math.max(5, Math.floor(baseMoves / 2));
                         setMovesLeft(halfMoves);
-                        addFloatingText(2, 2, '🛡️ SCUDO!', true, '#38bdf8');
+                        emitBoardEvent(2, 2, 'shield');
                         triggerShake();
                     } else {
                         setGameOverReason('moves');
@@ -1448,7 +1443,7 @@ export const useGameEngine = () => {
                             // Clear lower level blocks to provide space
                             const cleared = finalBlocks.map(b => (b.val > 0 && b.val <= 3) ? { ...b, isDestroyed: true } : b);
                             setBlocks(cleared);
-                            addFloatingText(2, 2, '🛡️ SCUDO: GRIGLIA LIBERATA!', true, '#38bdf8');
+                            emitBoardEvent(2, 2, 'shield_clear');
                             triggerShake();
                             // Trigger gravity and fusions on the remaining blocks
                             processFusionsAndGravity(cleared, 0, dir, launchStreak, true);
@@ -1475,7 +1470,7 @@ export const useGameEngine = () => {
                 return currentScore;
             });
         }, 100);
-    }, [sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, setScore, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, addFloatingText, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate]);
+    }, [sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, setScore, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate]);
 
     const handleDrop = useCallback(async (btnIndex) => {
         if (processingRef.current || gameState !== 'playing' || movesLeft <= 0) return;
@@ -1565,7 +1560,7 @@ export const useGameEngine = () => {
             }
             if (twinC !== startC || twinR !== startR) {
                 newBlocksArray.push({ id: nextRand().toString(), val: valToSpawn, r: twinR, c: twinC, isNew: true, isSniperShot: false, isFromPocket: isNextPiecePromoted });
-                addFloatingText(startC, startR, '👯 DOPPIO!', false, '#fb7185');
+                emitBoardEvent(startC, startR, 'twin');
             }
         }
 
@@ -1606,11 +1601,12 @@ export const useGameEngine = () => {
                 if (sniperRelic && sniperRelic.level === 3 && b.isSniperShot) {
                     // Sniper L3: Neutralize hazard
                     setGridHazards(prev => prev.filter(h => !(h.r === b.r && h.c === b.c)));
-                    addFloatingText(b.c, b.r, '🎯 NEUTRALIZZATO!', true, '#ef4444');
+                    emitBoardEvent(b.c, b.r, 'neutralize');
                     setMovesLeft(m => Math.min(baseMoves, m + 1));
                     b.isDestroyed = true;
                 } else {
                     b.isDestroyed = true;
+                    emitBoardEvent(b.c, b.r, 'absorb');
                     b.isBlackholed = true;
                 }
             } else if (b.r >= 0 && b.r < GRID_SIZE && b.c >= 0 && b.c < GRID_SIZE) {
@@ -1620,11 +1616,11 @@ export const useGameEngine = () => {
                     if (hasParadox) {
                         if (b.val < 10) {
                             b.val += 1;
-                            addFloatingText(b.c, b.r, '🌌 +1', false, '#a855f7');
+                            emitBoardEvent(b.c, b.r, 'paradox_boost');
                         }
                     } else {
                         b.val = nextRand() < 0.5 ? 1 : 2;
-                        addFloatingText(b.c, b.r, '🌌 MUTATO!', false, '#d946ef');
+                        emitBoardEvent(b.c, b.r, 'mutation');
                     }
                 }
                 grid[b.r][b.c] = b; // update temp grid
@@ -1654,11 +1650,11 @@ export const useGameEngine = () => {
 
                     if (eclLvl === 3) {
                         target.val = 3;
-                        addFloatingText(target.c, target.r, '🌘 MUTAZIONE!', true, '#334155');
+                        emitBoardEvent(target.c, target.r, 'mutation');
                     } else {
                         target.isDestroyed = true;
                         setScore(s => s + 500);
-                        addFloatingText(target.c, target.r, '🌘 ECLISSI!', true, '#334155');
+                        emitBoardEvent(target.c, target.r, 'eclipse');
                     }
                     sfx.playWhoosh();
                 }
@@ -1685,7 +1681,7 @@ export const useGameEngine = () => {
                         if (prey && !prey.isDestroyed && (prey.val === 1 || prey.val === 2)) {
                             prey.isDestroyed = true;
                             digestedBlocks = true;
-                            addFloatingText(prey.c, prey.r, '🦠 DIGERITO!', false, '#10b981');
+                            emitBoardEvent(prey.c, prey.r, 'assimilation');
                         }
                     }
                 }
@@ -1736,7 +1732,7 @@ export const useGameEngine = () => {
         let newMoves = stasisMovesLeft > 0 ? movesToGravityShift : movesToGravityShift - 1;
         if (stasisMovesLeft > 0) {
             setStasisMovesLeft(prev => prev - 1);
-            addFloatingText(2, 0, `⏳ STASI (${stasisMovesLeft - 1})`, false, '#fbbf24');
+            emitBoardEvent(2, 0, 'stasis', { count: stasisMovesLeft - 1 });
         }
         let newAngle = boardAngle;
         let finalGravityDir = gravityDir;
@@ -1830,7 +1826,7 @@ export const useGameEngine = () => {
                     const cell = empties[Math.floor(nextRand() * empties.length)];
                     const wallVal = generateWallValue(phase);
                     currentBlocks.push({ id: 'rock_rot_' + Date.now(), val: wallVal, r: cell.r, c: cell.c });
-                    addFloatingText(cell.c, cell.r, wallVal === -3 ? '💎' : wallVal === -2 ? '⚙️' : '🪨', false, '#78716c');
+                    emitBoardEvent(cell.c, cell.r, 'wall_form');
                 }
             }
 
@@ -1852,7 +1848,7 @@ export const useGameEngine = () => {
                     if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
                         const newVal = nextRand() < 0.6 ? 1 : 2;
                         currentBlocks.push({ id: 'wh_spawn_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
-                        addFloatingText(nc, nr, '⚪ SPUTATO!', false, '#ffffff');
+                        emitBoardEvent(nc, nr, 'emission');
                         break; 
                     }
                 }
@@ -1885,7 +1881,7 @@ export const useGameEngine = () => {
                     
                     targets.forEach(target => {
                         target.isFrozen = true;
-                        addFloatingText(target.c, target.r, '🧊 GELO!', false, '#38bdf8');
+                        emitBoardEvent(target.c, target.r, 'freeze');
                     });
                 }
             } else if (instantHazardType === 'portal') {
@@ -1914,8 +1910,7 @@ export const useGameEngine = () => {
                         if (entLvl >= 2 && oldV1 === oldV2) {
                             const fusionScore = oldV1 * 20; // x2 point formula roughly
                             setScore(s => s + fusionScore);
-                            addFloatingText(b1.c, b1.r, `🌀 RISONANZA +${fusionScore}`, true, '#e879f9');
-                            addFloatingText(b2.c, b2.r, `🌀 RISONANZA +${fusionScore}`, true, '#e879f9');
+                            emitBoardEvent(b1.c, b1.r, 'resonance', { count: fusionScore });
                             sfx.playPowerup();
                         }
 
@@ -1928,8 +1923,7 @@ export const useGameEngine = () => {
                         setTimeout(() => { b1.isTeleporting = false; b2.isTeleporting = false; }, 600);
 
                         sfx.playPortal();
-                        addFloatingText(b1.c, b1.r, '🌀 SWAP!', false, '#a855f7');
-                        addFloatingText(b2.c, b2.r, '🌀 SWAP!', false, '#3b82f6');
+                        emitBoardEvent(b1.c, b1.r, 'exchange', { toC: b2.c, toR: b2.r });
                     }
                 }
             }
@@ -1950,19 +1944,19 @@ export const useGameEngine = () => {
         // ── FINAL STREAK LOGIC ──
         if (turnFusionOccurred) {
             setLaunchStreak(localStreak);
-            addFloatingText(2, 0, `🔥 STREAK ${localStreak}!`, false, '#f97316');
+            emitBoardEvent(2, 0, 'streak', { count: localStreak });
             metronomoShieldActiveRef.current = true;
         } else {
             const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
             if (metronomoRelic?.level === 3 && metronomoShieldActiveRef.current && localStreak >= 1) {
                 // Metronomo L3: Total protection (Mantiene lo streak intatto)
-                addFloatingText(2, 0, `🛡️ SCUDO! STREAK ${localStreak}`, false, '#f59e0b');
+                emitBoardEvent(2, 0, 'streak_shield', { count: localStreak });
                 metronomoShieldActiveRef.current = false;
             } else if (localStreak > 1) {
                 // Base: Decay (Dimezza lo streak)
                 localStreak = Math.floor(localStreak / 2);
                 setLaunchStreak(localStreak);
-                addFloatingText(2, 0, `📉 DECAY! STREAK ${localStreak}`, false, '#94a3b8');
+                emitBoardEvent(2, 0, 'streak_decay', { count: localStreak });
                 superconduttoreCapTurnsRef.current = 0;
             } else {
                 // Reset totale se lo streak è 1 o 0
@@ -1994,7 +1988,7 @@ export const useGameEngine = () => {
                         const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
                         currentBlocks.push(bonusBlock);
                         
-                        addFloatingText(target.c, target.r, '🔌 SOVRACCARICO [10]!', false, '#eab308');
+                        emitBoardEvent(target.c, target.r, 'overcharge');
                         sfx.playPowerup();
                         superconduttoreCapTurnsRef.current = 0;
                         const scRes = await processFusionsAndGravity([...currentBlocks], 0, finalGravityDir, localStreak);
@@ -2002,7 +1996,7 @@ export const useGameEngine = () => {
                         movesGainedInTurn += (scRes.movesGained || 0);
                     }
                 } else {
-                    addFloatingText(2, 1, `🔌 CAP ${superconduttoreCapTurnsRef.current}/3`, false, '#eab308');
+                    emitBoardEvent(2, 1, 'capacitor', { count: superconduttoreCapTurnsRef.current });
                 }
             } else {
                 superconduttoreCapTurnsRef.current = 0;
@@ -2034,11 +2028,11 @@ export const useGameEngine = () => {
                 targetCells.forEach(b => {
                     if (quakeLvl === 3 && b.val < 0) {
                         b.val = 1;
-                        addFloatingText(b.c, b.r, '🌋 TRASFORMATO!', false, '#ef4444');
+                        emitBoardEvent(b.c, b.r, 'transform');
                     } else {
                         b.isDestroyed = true;
                         setScore(s => s + 50); // Standard 50pt for destruction
-                        addFloatingText(b.c, b.r, '🌋 SISMA!', false, '#ef4444');
+                        emitBoardEvent(b.c, b.r, 'quake');
                     }
                 });
                 sfx.playCrash();
@@ -2068,12 +2062,12 @@ export const useGameEngine = () => {
 
         const isFreeMoveEcho = activeRelics.some(r => r.id === 'temporal_echo') && newMoveCount % 4 === 0;
         if (isFreeMoveEcho || isBounceTriggered) {
-            addFloatingText(2, 0, isBounceTriggered ? '⚡ RIMBALZO!' : '⏰ GRATIS!', false, isBounceTriggered ? '#fbbf24' : '#2dd4bf');
+            emitBoardEvent(2, 0, isBounceTriggered ? 'rebound' : 'free_move');
             if (isBounceTriggered) {
                 sfx.playBling();
                 const bRelic = activeRelics.find(r => r.id === 'gravity_bounce');
                 if (bRelic?.level === 3) {
-                    addFloatingText(finalC, finalR, '+10 💰', true, '#fbbf24');
+                    emitBoardEvent(finalC, finalR, 'gold', { count: 10 });
                 }
             }
         } else {
@@ -2093,7 +2087,7 @@ export const useGameEngine = () => {
             if (reservedPiece < pCap && nextRand() < pChance) {
                 setReservedPiece(prev => prev + 1);
                 setReservedPieceGlow(true);
-                addFloatingText(2, 2, '🎒 TASCA +1', false, '#818cf8');
+                emitBoardEvent(2, 2, 'pocket_charge');
                 sfx.playBling();
             }
         }
@@ -2103,7 +2097,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, addFloatingText, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand]);
+    }, [gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
@@ -2153,7 +2147,7 @@ export const useGameEngine = () => {
                 const target = numBlocks[Math.floor(nextRand() * numBlocks.length)];
                 target.isFrozen = true;
                 sfx.playIce();
-                addFloatingText(target.c, target.r, '🧊 CONGELATO!', false, '#38bdf8');
+                emitBoardEvent(target.c, target.r, 'freeze');
             }
         } else if (instantHazardType === 'portal') {
             const numBlocks = finalBlocks.filter(b => !b.isDestroyed && b.val > 0);
@@ -2167,8 +2161,7 @@ export const useGameEngine = () => {
                 b1.isTeleporting = true; b2.isTeleporting = true;
                 setTimeout(() => { b1.isTeleporting = false; b2.isTeleporting = false; }, 600);
                 sfx.playPortal();
-                addFloatingText(b1.c, b1.r, '🌀 SWAP!', false, '#a855f7');
-                addFloatingText(b2.c, b2.r, '🌀 SWAP!', false, '#3b82f6');
+                emitBoardEvent(b1.c, b1.r, 'exchange', { toC: b2.c, toR: b2.r });
             }
         }
         
@@ -2209,7 +2202,7 @@ export const useGameEngine = () => {
                 const cell = empties[Math.floor(nextRand() * empties.length)];
                 const wallVal = generateWallValue(phase);
                 finalBlocks.push({ id: 'rock_man_rot_' + Date.now(), val: wallVal, r: cell.r, c: cell.c });
-                addFloatingText(cell.c, cell.r, wallVal === -3 ? '💎' : wallVal === -2 ? '⚙️' : '🪨', false, '#78716c');
+                emitBoardEvent(cell.c, cell.r, 'wall_form');
             }
         }
 
@@ -2226,7 +2219,7 @@ export const useGameEngine = () => {
                 if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
                     const newVal = nextRand() < 0.6 ? 1 : 2;
                     finalBlocks.push({ id: 'wh_spawn_man_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
-                    addFloatingText(nc, nr, '⚪ SPUTATO!', false, '#ffffff');
+                    emitBoardEvent(nc, nr, 'emission');
                     break;
                 }
             }
@@ -2255,7 +2248,7 @@ export const useGameEngine = () => {
         
         let nextMovesLeft = movesLeft;
         if (isFreeMoveEcho) {
-            addFloatingText(2, 0, '⏰ GRATIS!', false, '#2dd4bf');
+            emitBoardEvent(2, 0, 'free_move');
         } else {
             setMovesLeft(m => m - 1);
             nextMovesLeft = movesLeft - 1;
@@ -2274,7 +2267,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, addFloatingText, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand]);
+    }, [isChoosingRotation, boardAngle, blocks, moveCounter, movesLeft, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, setMovesLeft, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand]);
 
 
     const startRun = useCallback((options = {}) => {
@@ -2357,7 +2350,7 @@ export const useGameEngine = () => {
         setNextRotationDelta(null);
         setIsChoosingRotation(false);
         setIsBigBangAnimating(false);
-        setFloatingTexts([]);
+        clearBoardEvents();
         setScreenShake(false);
         setShopOffer([]);
 
@@ -2372,7 +2365,7 @@ export const useGameEngine = () => {
         phaseTunerCounterRef.current = 0;
 
         setIsAnimating(false);
-    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, setFloatingTexts, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
+    }, [sfx, setBlocks, setScore, setPhase, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const nextPhase = useCallback(async () => {
         sfx.playClick();
@@ -2506,7 +2499,7 @@ export const useGameEngine = () => {
                 } else {
                     updated = blocks.map(block => {
                         if (block.isDestroyed || block.val < 1 || block.val >= 10) return block;
-                        addFloatingText(block.c, block.r, '+1', false, '#fb7185');
+                        emitBoardEvent(block.c, block.r, 'upgrade');
                         return { ...block, val: block.val + 1 };
                     });
                     sfx.playMerge(1);
@@ -2536,12 +2529,12 @@ export const useGameEngine = () => {
         if (id === 'time_stasis') {
             setStasisMovesLeft(5);
             sfx.playBling();
-            addFloatingText(2, 2, '⌛ STASI TEMPORALE!', true, '#fbbf24');
+            emitBoardEvent(2, 2, 'stasis_start');
             setGadgetCooldowns(prev => ({ ...prev, [id]: 999 })); // Phase-locked
         }
 
 
-    }, [gadgetCooldowns, setBlocks, sfx, addFloatingText, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay, nextRand, setIsAnimating]);
+    }, [gadgetCooldowns, setBlocks, sfx, emitBoardEvent, triggerShake, getGravityDir, boardAngle, processFusionsAndGravity, blocks, setActiveGadget, setGadgetCooldowns, setIsBigBangAnimating, checkGameState, movesLeft, targetScore, setStasisMovesLeft, paceDelay, nextRand, setIsAnimating]);
 
     // Claim a rare relic from boss draft
     const claimRareRelic = useCallback((relic) => {
@@ -2579,7 +2572,7 @@ export const useGameEngine = () => {
         let currentBlocks = [...blocks, newBlock];
         setBlocks(currentBlocks);
         setWormholeAvailable(false);
-        addFloatingText(c, r, '🕳️ WORMHOLE!', false, '#a78bfa');
+        emitBoardEvent(c, r, 'wormhole');
 
         await paceDelay(200);
         newBlock.isNew = false;
@@ -2607,7 +2600,7 @@ export const useGameEngine = () => {
                         if (prey && !prey.isDestroyed && (prey.val === 1 || prey.val === 2)) {
                             prey.isDestroyed = true;
                             digestedBlocks = true;
-                            addFloatingText(prey.c, prey.r, '🦠 DIGERITO!', false, '#10b981');
+                            emitBoardEvent(prey.c, prey.r, 'assimilation');
                         }
                     }
                 }
@@ -2652,19 +2645,19 @@ export const useGameEngine = () => {
         let localStreak = fRes.streak;
         if (fRes.fusionOccurred) {
             setLaunchStreak(localStreak);
-            addFloatingText(c, r - 1, `🔥 STREAK ${localStreak}!`, false, '#f97316');
+            emitBoardEvent(c, r, 'streak', { count: localStreak });
             metronomoShieldActiveRef.current = true;
         } else {
             const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
             if (metronomoRelic?.level === 3 && metronomoShieldActiveRef.current && localStreak >= 1) {
                 // Metronomo L3: Total protection
-                addFloatingText(c, r - 1, `🛡️ SCUDO! STREAK ${localStreak}`, false, '#f59e0b');
+                emitBoardEvent(c, r, 'streak_shield', { count: localStreak });
                 metronomoShieldActiveRef.current = false;
             } else if (localStreak > 1) {
                 // Base: Decay (Dimezza lo streak)
                 localStreak = Math.floor(localStreak / 2);
                 setLaunchStreak(localStreak);
-                addFloatingText(c, r - 1, `📉 DECAY! STREAK ${localStreak}`, false, '#94a3b8');
+                emitBoardEvent(c, r, 'streak_decay', { count: localStreak });
                 superconduttoreCapTurnsRef.current = 0;
             } else {
                 localStreak = 0;
@@ -2695,7 +2688,7 @@ export const useGameEngine = () => {
                         const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
                         currentBlocks.push(bonusBlock);
                         
-                        addFloatingText(target.c, target.r, '🔌 SOVRACCARICO [10]!', false, '#eab308');
+                        emitBoardEvent(target.c, target.r, 'overcharge');
                         sfx.playPowerup();
                         superconduttoreCapTurnsRef.current = 0;
                         const scRes = await processFusionsAndGravity([...currentBlocks], 0, gravityDir, localStreak);
@@ -2703,7 +2696,7 @@ export const useGameEngine = () => {
                         movesGainedInTurn += (scRes.movesGained || 0);
                     }
                 } else {
-                    addFloatingText(2, 1, `🔌 CAP ${superconduttoreCapTurnsRef.current}/3`, false, '#eab308');
+                    emitBoardEvent(2, 1, 'capacitor', { count: superconduttoreCapTurnsRef.current });
                 }
             } else {
                 superconduttoreCapTurnsRef.current = 0;
@@ -2714,7 +2707,7 @@ export const useGameEngine = () => {
         setMoveCounter(newMoveCount);
         const isFreeMoveEcho = activeRelics.some(rel => rel.id === 'temporal_echo') && newMoveCount % 4 === 0;
         if (isFreeMoveEcho) {
-            addFloatingText(2, 0, '⏰ GRATIS!', false, '#2dd4bf');
+            emitBoardEvent(2, 0, 'free_move');
         } else {
             setMovesLeft(m => m - 1);
         }
@@ -2732,7 +2725,7 @@ export const useGameEngine = () => {
             if (reservedPiece < pCap && nextRand() < pChance) {
                 setReservedPiece(prev => prev + 1);
                 setReservedPieceGlow(true);
-                addFloatingText(2, 2, '🎒 TASCA +1', false, '#818cf8');
+                emitBoardEvent(2, 2, 'pocket_charge');
                 sfx.playBling();
             }
         }
@@ -2741,7 +2734,7 @@ export const useGameEngine = () => {
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
         processingRef.current = false;
-    }, [wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, addFloatingText, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
+    }, [wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, emitBoardEvent, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
 
     const armDarkMatter = useCallback(() => {
         if (!gadgets.includes('dark_matter')) return;
@@ -2756,7 +2749,8 @@ export const useGameEngine = () => {
     }, [gadgets, sfx, activeGadget, setActiveGadget]);
 
     const triggerDisruptorOnTarget = useCallback(async (r, c) => {
-        if (activeGadget !== 'disruptor') return;
+        if (activeGadget !== 'disruptor' || processingRef.current) return;
+        emitBoardEvent(c, r, 'laser');
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playCrash();
@@ -2788,10 +2782,11 @@ export const useGameEngine = () => {
         processingRef.current = false;
         setIsAnimating(false);
         checkGameState(currentBlocks, movesLeft + movesGained, boardAngle, targetScore);
-    }, [activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
+    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerUnstableCoreOnTarget = useCallback(async (r, c) => {
         if (activeGadget !== 'unstable_core' || processingRef.current) return;
+        emitBoardEvent(c, r, 'blast');
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playCrash();
@@ -2815,7 +2810,7 @@ export const useGameEngine = () => {
         setIsAnimating(false);
         const movesGained = res.movesGained || 0;
         checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
-    }, [activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
+    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerWormholeOnTarget = useCallback(async (r, c) => {
         if (activeGadget !== 'wormhole' || processingRef.current) return;
@@ -2823,19 +2818,20 @@ export const useGameEngine = () => {
         if (!target) return;
         if (!wormholeSelectionRef.current) {
             wormholeSelectionRef.current = target;
-            addFloatingText(c, r, 'SELEZIONATO', false, '#a855f7');
+            emitBoardEvent(c, r, 'select_second');
             sfx.playClick();
             return;
         }
         const source = wormholeSelectionRef.current;
         if (source.id === target.id) {
             wormholeSelectionRef.current = null;
-            addFloatingText(c, r, 'ANNULLATO', false, '#94a3b8');
+            emitBoardEvent(c, r, 'cancel');
             return;
         }
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playPortal();
+        emitBoardEvent(source.c, source.r, 'exchange', { toC: target.c, toR: target.r });
         const swapped = blocks.map(block => {
             if (block.id === source.id) return { ...block, r: target.r, c: target.c, isTeleporting: true };
             if (block.id === target.id) return { ...block, r: source.r, c: source.c, isTeleporting: true };
@@ -2855,7 +2851,7 @@ export const useGameEngine = () => {
         setIsAnimating(false);
         const movesGained = res.movesGained || 0;
         checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
-    }, [activeGadget, blocks, addFloatingText, sfx, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
+    }, [activeGadget, blocks, emitBoardEvent, sfx, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const buyRelic = useCallback((relic) => {
         if (gold >= relic.cost) {

@@ -403,8 +403,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 .qdrop-game-tray,
 .qdrop-wells,
 .qdrop-blocks,
-.qdrop-board-input,
-.qdrop-score-effects {
+.qdrop-board-input {
     position: absolute;
     inset: 0;
 }
@@ -422,9 +421,6 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     overflow: hidden;
     margin: var(--cell-gap);
     border-radius: 9px;
-}
-
-.qdrop-well:not(.border-2) {
     border: 0;
     background: linear-gradient(#10192355, #0e182366), url('../assets/art/board/socket.webp') center / 100% 100%;
 }
@@ -515,27 +511,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     background: #ffabad37;
 }
 
-.qdrop-score-effects { z-index: 3; pointer-events: none; }
-.qdrop-floating-score {
-    position: absolute;
-    translate: -50% -50%;
-    color: var(--point-color);
-    font: 800 clamp(1rem, 2vw, 1.55rem)/1 "Outfit", system-ui, sans-serif;
-    text-align: center;
-    text-shadow: 0 2px 5px #000, 0 1px 12px #000;
-    white-space: nowrap;
-    animation: qdrop-rise 900ms var(--qdrop-ease) both;
-}
-
-.qdrop-floating-score small {
-    display: block;
-    color: var(--qdrop-warning);
-    font-size: .75rem;
-    letter-spacing: .12em;
-    margin-top: 4px;
-}
-
-.qdrop-board-impact { animation: qdrop-board-nudge 270ms var(--qdrop-ease); }
+.qdrop-board-impact .qdrop-blocks { animation: qdrop-board-nudge 270ms var(--qdrop-ease); }
 @keyframes qdrop-board-nudge {
     25% { transform: translate3d(-3px, 0, 0); }
     55% { transform: translate3d(2px, 1px, 0); }
@@ -545,13 +521,6 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 @keyframes qdrop-merge-impact {
     0% { transform: scale(.94); }
     47% { transform: scale(1.08); filter: brightness(1.2); }
-}
-
-@keyframes qdrop-rise {
-    0% { transform: translateY(-9px); opacity: 0; }
-    20% { opacity: 1; }
-    72% { opacity: 1; }
-    100% { transform: translateY(-42px); opacity: 0; }
 }
 
 .qdrop-dock {
@@ -615,7 +584,6 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     .qdrop-rotation-label { font-size: .9375rem; }
     .qdrop-rotation-mode { min-width: 44px; padding-inline: 6px; }
     .qdrop-board-bezel { border-radius: 15px; }
-    .qdrop-floating-score { font-size: .93rem; }
     .qdrop-loadout { display: flex; align-items: center; gap: 5px; padding-top: 3px; }
     .qdrop-loadout-head { flex: 0 0 auto; }
     .qdrop-loadout-title { display: grid; gap: 0; }
@@ -699,64 +667,8 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 }
 
 .qdrop-app[data-vfx="off"] :is(.qdrop-block, .qdrop-upright) { transition: none; }
-.qdrop-app[data-vfx="off"] .qdrop-block[data-motion="merge"] > .glossy-block,
-.qdrop-app[data-vfx="off"] .qdrop-floating-score { animation: none; }
-.qdrop-app[data-vfx="off"] .qdrop-floating-score { transform: translateY(-20px); }
+.qdrop-app[data-vfx="off"] .qdrop-block[data-motion="merge"] > .glossy-block { animation: none; }
 .qdrop-app[data-vfx="off"] .qdrop-score-progress::-webkit-progress-value { transition: none; }
-
-.qdrop-singularity {
-    position: absolute;
-    z-index: 4;
-    inset: 0;
-    display: grid;
-    justify-items: center;
-    align-items: start;
-    padding: 12px;
-    pointer-events: none;
-}
-
-.qdrop-singularity[data-effects="true"] {
-    background: radial-gradient(circle at var(--origin-x) var(--origin-y), #311b4955, #080911a8 72%);
-    animation: qdrop-singularity-shade 1.8s ease both;
-}
-
-.qdrop-singularity-lens {
-    position: absolute;
-    left: var(--origin-x);
-    top: var(--origin-y);
-    width: 43%;
-    aspect-ratio: 1;
-    border: 1px solid #e7c5ff;
-    border-radius: 50%;
-    background:
-        radial-gradient(circle, #03040b 0 32%, #180b2d 41%, #c58af9aa 48%, transparent 50%),
-        conic-gradient(from 20deg, transparent, #df9decc2, transparent 40%, #9c9cf1a8, transparent 92%);
-    box-shadow: 0 0 34px #cfa6f18c, inset 0 0 18px #a187ce;
-    animation: qdrop-singularity-lens 1.8s var(--qdrop-ease) both;
-}
-
-.qdrop-singularity-label {
-    z-index: 1;
-    padding: 7px 12px;
-    border: 1px solid #a882b9;
-    border-radius: 7px;
-    background: #251a32;
-    color: #f1dbff;
-    font-weight: 750;
-}
-
-.qdrop-singularity-label strong { margin-left: 4px; }
-@keyframes qdrop-singularity-shade {
-    0%, 100% { background-color: transparent; }
-    30%, 70% { background-color: #0c061899; }
-}
-
-@keyframes qdrop-singularity-lens {
-    0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; }
-    26% { transform: translate(-50%, -50%) scale(1.03) rotate(30deg); opacity: 1; }
-    72% { opacity: 1; }
-    100% { transform: translate(-50%, -50%) scale(1.22) rotate(180deg); opacity: 0; }
-}
 
 .qdrop-discovery {
     position: fixed;

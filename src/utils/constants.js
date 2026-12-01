@@ -435,42 +435,6 @@ export const RARE_RELICS_DB = [
     { id: 'ritual_sacrifice', name: 'Sacrificio Rituale', desc: 'A ogni rotazione sacrifica il cubo di valore più basso. I cubi da 1 a 6 che ne toccano un lato salgono di un livello.', icon: '🩸', color: 'from-red-600 to-rose-900', rarity: 'rare', cost: 250, type: 'passive', tags: ['destruction', 'utility'] },
 ];
 
-export const HAZARDS_DB = {
-    hotzone: {
-        color: 'shadow-[0_0_20px_rgba(239,68,68,0.6),inset_0_0_15px_rgba(239,68,68,0.4)] border-red-500/50 bg-red-900/20'
-    },
-    ice: { // Ice is now applied directly to blocks, so it's not rendered on the grid, but kept here for fallback/reference
-        color: 'shadow-[inset_0_0_15px_rgba(56,189,248,0.5)] border-sky-400/50 bg-sky-900/30 backdrop-blur-md'
-    },
-    nebula: {
-        color: 'shadow-[0_0_25px_rgba(168,85,247,0.4),inset_0_0_20px_rgba(192,38,211,0.3)] border-fuchsia-500/40 bg-fuchsia-950/40'
-    },
-    blackhole: {
-        color: 'shadow-[inset_0_0_30px_rgba(0,0,0,1)] border-zinc-900/80 bg-black'
-    },
-    portal_a: { // Portals are now instant events, but we keep definitions if ever needed
-        color: 'shadow-[0_0_15px_rgba(59,130,246,0.6)] border-blue-500/50 bg-blue-500/10 animate-[spin_4s_linear_infinite]'
-    },
-    portal_b: {
-        color: 'shadow-[0_0_15px_rgba(249,115,22,0.6)] border-orange-500/50 bg-orange-500/10 animate-[spin_4s_linear_infinite_reverse]'
-    },
-    whitehole: {
-        color: 'shadow-[0_0_20px_rgba(255,255,255,0.6),inset_0_0_15px_rgba(255,255,255,0.4)] border-white/50 bg-white/10'
-    },
-    corrosive: {
-        color: 'shadow-[0_0_20px_rgba(74,222,128,0.5),inset_0_0_15px_rgba(74,222,128,0.3)] border-green-500/50 bg-green-900/20'
-    },
-    stasis: {
-        color: 'shadow-[0_0_20px_rgba(251,191,36,0.5),inset_0_0_15px_rgba(251,191,36,0.3)] border-amber-500/50 bg-amber-900/20'
-    },
-    prism: {
-        color: 'shadow-[0_0_25px_rgba(236,72,153,0.4),inset_0_0_15px_rgba(6,182,212,0.3)] border-fuchsia-400/50 bg-slate-900/40'
-    },
-    repulsor: {
-        color: 'shadow-[0_0_20px_rgba(239,68,68,0.6),inset_0_0_15px_rgba(239,68,68,0.4)] border-red-500/50 bg-red-950/40'
-    },
-};
-
 export const formatCompactNumber = (number) => {
     if (!number) return '0';
     if (number < 10000) return number.toLocaleString();
