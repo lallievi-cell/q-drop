@@ -6,6 +6,8 @@
     inset: 0;
     display: grid;
     place-items: center;
+    align-content: start;
+    grid-template-rows: calc(100svh - var(--overlay-pad-top) - var(--overlay-pad-bottom));
     overflow: auto;
     padding: var(--overlay-pad-top) max(16px, env(safe-area-inset-right))
         var(--overlay-pad-bottom) max(16px, env(safe-area-inset-left));
