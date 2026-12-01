@@ -6,6 +6,8 @@
     inset: 0;
     display: grid;
     place-items: center;
+    align-content: start;
+    grid-template-rows: calc(100svh - var(--overlay-pad-top) - var(--overlay-pad-bottom));
     overflow: auto;
     padding: var(--overlay-pad-top) max(16px, env(safe-area-inset-right))
         var(--overlay-pad-bottom) max(16px, env(safe-area-inset-left));
@@ -15,7 +17,7 @@
 .qdrop-dialog {
     position: relative;
     width: min(100%, 460px);
-    max-height: calc(100dvh - var(--overlay-pad-top, 16px) - var(--overlay-pad-bottom, 16px));
+    max-height: calc(100svh - var(--overlay-pad-top, 16px) - var(--overlay-pad-bottom, 16px));
     padding: clamp(18px, 4vw, 28px);
     overflow: auto;
     border: 1px solid var(--qdrop-line);
@@ -199,7 +201,7 @@
 .qdrop-settings-panel .qdrop-setting-switch { flex: 0 0 auto; margin-left: 7px; min-height: 44px; }
 .qdrop-settings-panel .qdrop-setting-description { color: var(--qdrop-muted); font-size: .875rem; line-height: 1.35; }
 .qdrop-rules-screen {
-    height: 100dvh;
+    height: 100svh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--qdrop-background);
 }

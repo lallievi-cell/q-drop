@@ -153,8 +153,13 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 <ChevronLeft size={22} aria-hidden="true" />
                             </button>
                             <div className="qdrop-core-copy" aria-live="polite">
-                                <h2 id="qdrop-core-title">{t(`core.${currentCore.id}.name`, currentCore.name)}</h2>
-                                <p>{t(`core.${currentCore.id}.desc`, currentCore.desc)}</p>
+                                {CORES_DB.map(core => (
+                                    <div key={core.id} aria-hidden={core.id !== currentCore.id}
+                                        style={{ gridArea: '1 / 1', visibility: core.id === currentCore.id ? 'visible' : 'hidden' }}>
+                                        <h2 id={core.id === currentCore.id ? 'qdrop-core-title' : undefined}>{t(`core.${core.id}.name`, core.name)}</h2>
+                                        <p>{t(`core.${core.id}.desc`, core.desc)}</p>
+                                    </div>
+                                ))}
                             </div>
                             <button type="button" onClick={handleNextCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
                                 aria-label={t('main.core_next')}>

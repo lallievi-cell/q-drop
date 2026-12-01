@@ -39,10 +39,16 @@ const GadgetDock = ({ actions }) => {
                     </button>
                 );
             })}
-            {hint && <div className="qdrop-gadget-hint">
-                <span role="status">{t(hint)}</span>
-                <button type="button" className="qdrop-gadget-cancel" onClick={() => setActiveGadget(null)}>{t('hud.cancel_target')}</button>
-            </div>}
+            <div className={`qdrop-target-slot${hint ? ' qdrop-gadget-hint' : ''}`} aria-hidden={hint ? undefined : true}>
+                <span className="qdrop-target-copy">
+                    {Object.values(targetHints).map(key => (
+                        <span key={key} aria-hidden={key !== hint} style={{ visibility: key === hint ? 'visible' : 'hidden' }}>{t(key)}</span>
+                    ))}
+                </span>
+                <span className="sr-only" role="status">{hint ? t(hint) : ''}</span>
+                <button type="button" className="qdrop-gadget-cancel" disabled={!hint} style={{ visibility: hint ? 'visible' : 'hidden' }}
+                    onClick={() => setActiveGadget(null)}>{t('hud.cancel_target')}</button>
+            </div>
         </div>
     );
 };
