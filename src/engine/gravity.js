@@ -4,15 +4,27 @@ import { buildGrid } from './grid';
 function getIterationOrder(dir) {
     const cells = [];
     if (dir === 'down') {
-        for (let r = GRID_SIZE - 2; r >= 0; r--) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: 1, dc: 0 });
+        for (let r = GRID_SIZE - 1; r >= 0; r--) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: 1, dc: 0 });
     } else if (dir === 'up') {
-        for (let r = 1; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: -1, dc: 0 });
+        for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) cells.push({ r, c, dr: -1, dc: 0 });
     } else if (dir === 'right') {
-        for (let c = GRID_SIZE - 2; c >= 0; c--) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: 1 });
+        for (let c = GRID_SIZE - 1; c >= 0; c--) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: 1 });
     } else if (dir === 'left') {
-        for (let c = 1; c < GRID_SIZE; c++) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: -1 });
+        for (let c = 0; c < GRID_SIZE; c++) for (let r = 0; r < GRID_SIZE; r++) cells.push({ r, c, dr: 0, dc: -1 });
     }
     return cells;
+}
+
+// A direct drop and the following settling pass are the same contact. Older
+// saved cubes can carry either flag from the two previous mutation paths.
+export function mutateInNebula(block, protectedByParadox, rng) {
+    if (block.val <= 0 || block.isMutated || block.mutatedByNebula) return null;
+    block.isMutated = true;
+    const before = block.val;
+    if (protectedByParadox && before >= 10) return null;
+    block.val = protectedByParadox ? before + 1 : (rng() < .5 ? 1 : 2);
+    return { c: block.c, r: block.r, key: protectedByParadox ? 'paradox_boost' : 'mutation',
+        values: { before, after: block.val } };
 }
 
 /**
@@ -107,7 +119,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         if (fellIntoBlackhole) {
             movingBlock.isDestroyed = true;
             movingBlock.isBlackholed = true;
-            events.push({ c: currC, r: currR, key: 'absorb' });
+            events.push({ c: currC, r: currR, key: 'absorb', values: { value: movingBlock.val } });
             if (grid[r][c] === movingBlock) grid[r][c] = null;
             moved = true;
         } else if (currR !== r || currC !== c) {
@@ -122,28 +134,23 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         const landed = grid[currR]?.[currC];
         if (!landed || landed.isDestroyed) return;
 
-        if (landed.val > 0 && !landed.isMutated && gridHazards.some((h) => h.type === 'nebula' && h.r === currR && h.c === currC)) {
-            if (hasParadox) {
-                if (landed.val < 10) {
-                    landed.val += 1;
-                    events.push({ c: currC, r: currR, key: 'paradox_boost' });
-                }
-            } else {
-                landed.val = rng() < 0.5 ? 1 : 2;
-                events.push({ c: currC, r: currR, key: 'mutation' });
+        if (gridHazards.some(h => h.type === 'nebula' && h.r === currR && h.c === currC)) {
+            const mutation = mutateInNebula(landed, hasParadox, rng);
+            if (mutation) {
+                events.push(mutation);
+                moved = true;
             }
-            landed.isMutated = true;
-            moved = true;
         }
 
         if (!landed.isCorroded && gridHazards.some((h) => h.type === 'corrosive' && h.r === currR && h.c === currC)) {
             if (landed.val > 0) {
                 landed.val -= 1;
-                events.push({ c: currC, r: currR, key: 'corrode' });
+                events.push({ c: currC, r: currR, key: 'corrode', values: { before: landed.val + 1, after: landed.val } });
                 if (landed.val <= 0) landed.isDestroyed = true;
             } else if (landed.val < 0) {
                 landed.val += 1;
-                events.push({ c: currC, r: currR, key: 'erode' });
+                events.push({ c: currC, r: currR, key: 'erode', values: { before: 1 - landed.val, after: Math.abs(landed.val) } });
+                if (landed.val === 0) landed.isDestroyed = true;
             }
             landed.isCorroded = true;
             moved = true;
@@ -172,7 +179,9 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 };
                 grid[fragmentCell.r][fragmentCell.c] = fragment;
                 newFragments.push(fragment);
-                events.push({ c: currC, r: currR, key: 'refract' });
+                events.push({ c: currC, r: currR, key: 'refract', values: {
+                    to: fragmentCell, before: splitVal + 1, after: splitVal, fragment: fragment.val,
+                } });
                 landed.isPrismed = true;
                 moved = true;
             }

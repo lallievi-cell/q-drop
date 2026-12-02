@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendBoardBurst, getBoardImpacts, getBoardReadout } from '../boardFeedback';
+import { appendBoardBurst, getBoardImpacts, getBoardReadout, getBoardTransfers, getRelicActivations } from '../boardFeedback';
 
 const event = (key, c, r, values = {}) => ({ key, c, r, values });
 const burst = (id, started, events) => ({ id, started, expires: started + 1500, events });
@@ -8,6 +8,34 @@ const hot = event('hotzone', 2, 4, { factor: 5, gold: 10 });
 const wall = event('fracture', 4, 4);
 
 describe('board feedback', () => {
+    it('keeps both thermal sources and each actual travel path even when a fusion wins the impact', () => {
+        const center = { c: 2, r: 4 };
+        const edge = { c: 1, r: 4 };
+        const clone = { c: 1, r: 1 };
+        const step = burst(1, 0, [first, event('hotzone', 2, 4, { cells: [center, edge] }),
+            event('duplicate', 1, 1, { from: center }), event('refract', 1, 1, { to: edge }),
+            event('repulse', 1, 1, { dx: -1, dy: 0 }), event('attract', 1, 4, { from: center })]);
+        const paths = getBoardTransfers([step]).map(({ type, from, to }) => [type, from, to]);
+        expect(paths).toEqual([
+            ['thermal', center, center], ['thermal', edge, center], ['mirror', center, clone],
+            ['prism', clone, edge], ['repulsor', clone, { c: 0, r: 1 }], ['magnet', center, edge],
+        ]);
+        expect(getBoardImpacts([step]).find(hit => hit.event.c === 2).type).toBe('fusion');
+    });
+
+    it('credits the actual owners of a shared reward or swap and refreshes the same relic once per step', () => {
+        const natural = burst(1, 0, [event('exchange', 0, 0), event('gold', 1, 4, { count: 15 })]);
+        expect(getBoardReadout([natural]).relics).toEqual([]);
+        const step = burst(2, 400, [first, event('gold', 4, 4, { count: 5, relic: 'bulldozer' }),
+            event('shatter', 4, 4, { relics: ['multiplier', 'sbriciolatore'] }), event('rebirth', 1, 4), event('rebirth', 3, 4)]);
+        const next = burst(3, 700, [event('exchange', 2, 4, { relic: 'wormhole' }), event('rebirth', 2, 2)]);
+        expect([...getRelicActivations([natural, step, next])]).toEqual([
+            ['bulldozer', 2], ['multiplier', 2], ['sbriciolatore', 2], ['phoenix', 3], ['wormhole', 3],
+        ]);
+        expect(getBoardReadout([step]).relics.filter(id => id === 'phoenix')).toHaveLength(1);
+        expect(getBoardReadout([step, next]).relics).toEqual(['wormhole', 'phoenix']);
+    });
+
     it('anchors one itemized score to a thermal fusion with wall damage', () => {
         const step = burst(1, 0, [hot, wall, first]);
         expect(getBoardReadout([step])).toMatchObject({
