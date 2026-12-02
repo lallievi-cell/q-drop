@@ -8,6 +8,7 @@ import { TierMark, LevelMark } from '../ui/RelicGrade';
 import { useTranslation } from '../../hooks/useTranslation';
 import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicTier, getRelicDescriptions } from '../../utils/constants';
 import { getLaunchPiece } from '../../engine/relics';
+import { getRelicActivations } from '../../engine/boardFeedback';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
 import RareRelicUse from '../ui/RareRelicUse';
@@ -16,6 +17,7 @@ import RelicIcon from '../ui/RelicIcon';
 import { EntityVisual } from '../ui/EntitySvgArtwork';
 import StatsModal from '../ui/StatsModal';
 import DiscoveryToast from './DiscoveryToast';
+import ScoreFeedback from './ScoreFeedback';
 
 const directionControls = [
     { direction: 'up', Icon: ArrowUp },
@@ -31,11 +33,12 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
         isStatsModalOpen, setIsStatsModalOpen, totalWallsDestroyed, blocks, gold, stasisMovesLeft,
-        overdriveMovesLeft, isAnimating,
+        overdriveMovesLeft, isAnimating, boardEvents, singularityActive,
     } = useGame();
     const { exchangeReservedPiece, triggerActiveArtifact, setManualGravity, getBaseMovesToShift } = actions;
     const { t } = useTranslation();
     const [detail, setDetail] = useState(null);
+    const activations = React.useMemo(() => getRelicActivations(boardEvents), [boardEvents]);
 
     const currentMultipliers = React.useMemo(
         () => calculateCurrentMultipliers(activeRelics, activeAnomaly, launchStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, blocks.length, phase),
@@ -107,13 +110,13 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                     <span className="qdrop-label">{t('ui.moves')}</span>
                     <strong className="qdrop-number moves-indicator">{movesLeft}</strong>
                 </div>
-                <div className="qdrop-multipliers multipliers-indicator">
+                <ScoreFeedback bursts={boardEvents} singularity={singularityActive} phaseMultiplier={phaseScoreMultiplier}>
                     {launchStreak > 0 && <span title={t('stats.max_streak')}><Flame size={14} aria-hidden="true" /> ×{calculateStreakMultiplier(launchStreak, activeRelics).toFixed(2)}</span>}
                     {phaseScoreMultiplier > 1 && <span title={t('stats.multipliers')}><Sparkles size={14} aria-hidden="true" /> ×{phaseScoreMultiplier}</span>}
                     {currentMultipliers.total > 1 && <span title={t('stats.total_mult')}><Zap size={14} aria-hidden="true" /> ×{currentMultipliers.total.toFixed(2)}</span>}
                     {stasisMovesLeft > 0 && <span title={t('hud.rotation_stasis')}><Hourglass size={14} aria-hidden="true" /> {stasisMovesLeft}</span>}
                     {overdriveMovesLeft > 0 && <span title={t('relic.overdrive.name')}><Zap size={14} aria-hidden="true" /> {overdriveMovesLeft}</span>}
-                </div>
+                </ScoreFeedback>
             </div>
 
             <div className="qdrop-controls">
@@ -191,8 +194,10 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                         <div className="qdrop-relic-rack">
                             {activeRelics.map(relic => (
                                 <button key={relic.id} type="button" className="qdrop-button qdrop-icon-button qdrop-relic-button" onClick={() => setDetail({ kind: 'relic', item: relic })}
+                                    data-relic={relic.id}
                                     aria-label={t(`relic.${relic.id}.name`, relic.name)} title={t(`relic.${relic.id}.name`, relic.name)}>
                                     <RelicIcon id={relic.id} size={18} level={relic.level} className="qdrop-relic-icon" />
+                                    {activations.has(relic.id) && <i key={activations.get(relic.id)} className="qdrop-relic-activation" aria-hidden="true" />}
                                     {!relic.rarity && <span className="qdrop-relic-level">L{relic.level || 1}</span>}
                                 </button>
                             ))}

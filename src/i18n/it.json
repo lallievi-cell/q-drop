@@ -696,6 +696,12 @@
   "fx.corrode": "Corrosione −1",
   "fx.erode": "Muro eroso",
   "fx.refract": "Rifrazione",
+  "fx.refract_result": "Rifrazione · {before} → {after} + {fragment}",
+  "fx.corrode_result": "Corrosione · {before} → {after}",
+  "fx.mutation_result": "Mutazione · {before} → {after}",
+  "fx.paradox_boost_result": "Paradosso · {before} → {after}",
+  "fx.erode_result": "Strati del muro · {before} → {after}",
+  "fx.big_bang": "Rimescolamento",
   "fx.repulse": "Deviazione",
 
   "hud.detonator_target": "Scegli il centro dell’esplosione",

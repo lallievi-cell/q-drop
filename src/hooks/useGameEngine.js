@@ -5,7 +5,7 @@ import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, G
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked, getDropVector, traceDrop, absorbingHoles } from '../engine/grid';
 import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
-import { applyGravityStep } from '../engine/gravity';
+import { applyGravityStep, mutateInNebula } from '../engine/gravity';
 import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
 import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets, getLaunchPiece } from '../engine/relics';
 
@@ -339,8 +339,9 @@ export const useGameEngine = () => {
         events.forEach(({ c, r, key, values }) => {
             emitBoardEvent(c, r, key, values);
         });
+        if (events.some(event => event.key === 'mutation' || event.key === 'paradox_boost')) sfx.playNebula();
         return moved;
-    }, [gridHazards, activeRelics, emitBoardEvent, nextRand]);
+    }, [gridHazards, activeRelics, emitBoardEvent, nextRand, sfx]);
 
     const findFusions = useCallback((currentBlocks, dir) => (
         findPureFusions(currentBlocks, dir, activeRelics, gridHazards)
@@ -460,7 +461,7 @@ export const useGameEngine = () => {
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true });
-                        emitBoardEvent(cell.c, cell.r, 'emission');
+                        emitBoardEvent(cell.c, cell.r, 'emission', { relic: 'cascade_amp' });
                         sfx.playBling();
                     }
                 }
@@ -505,7 +506,7 @@ export const useGameEngine = () => {
                         if (slingshotRelic?.level === 3 && f.group.length >= 4) {
                             setMovesLeft(m => Math.min(baseMoves, m + 1));
                             totalMovesGained += 1;
-                            emitBoardEvent(f.center.c, f.center.r, 'move');
+                            emitBoardEvent(f.center.c, f.center.r, 'move', { relic: 'slingshot' });
                             sfx.playPowerup();
                         }
                     }
@@ -522,7 +523,7 @@ export const useGameEngine = () => {
                             const movesToAdd = cLvl === 3 ? 2 : 1;
                             setMovesLeft(m => Math.min(baseMoves, m + movesToAdd));
                             totalMovesGained += movesToAdd;
-                            emitBoardEvent(f.center.c, f.center.r, 'moves', { count: movesToAdd });
+                            emitBoardEvent(f.center.c, f.center.r, 'moves', { count: movesToAdd, relic: 'combustion_engine' });
                             sfx.playPowerup();
 
                             if (cLvl === 3) {
@@ -678,7 +679,7 @@ export const useGameEngine = () => {
                                 if (candidates.length > 0) {
                                     const target = candidates[Math.floor(nextRand() * candidates.length)];
                                     target.isFrozen = true;
-                                    emitBoardEvent(target.c, target.r, 'freeze');
+                                    emitBoardEvent(target.c, target.r, 'freeze', { relic: 'permafrost' });
                                 }
                             }
                         }
@@ -708,7 +709,8 @@ export const useGameEngine = () => {
                     let points = Math.floor(baseChips * mult * combo);
 
                     // 🔥 HOTZONE CHECK (Stackable Multi-Hz)
-                    let hotzoneCount = 0;
+                    const heatedCells = [];
+                    let heatedByRelic = false;
                     let hzGoldTotal = 0;
                     const thermalRelic = activeRelics.find(r => r.id === 'thermal_core');
                     const thermalLvl = thermalRelic?.level || 0;
@@ -716,7 +718,8 @@ export const useGameEngine = () => {
                     f.group.forEach(b => {
                         const hz = gridHazards.find(h => h.type === 'hotzone' && h.r === b.r && h.c === b.c);
                         if (hz) {
-                            hotzoneCount++;
+                            heatedCells.push({ r: b.r, c: b.c });
+                            if (hz.isPermanent && thermalRelic) heatedByRelic = true;
                             let hzGold = 10;
                             // Thermal Core L2+ bonus on specific cell (2,2)
                             if (thermalLvl >= 2 && b.r === 2 && b.c === 2) {
@@ -727,11 +730,14 @@ export const useGameEngine = () => {
                         }
                     });
 
+                    const hotzoneCount = heatedCells.length;
                     if (hotzoneCount > 0) {
                         const totalHzMult = 1 + (4 * hotzoneCount); // 1hz=x5, 2hz=x9, 3hz=x13...
                         points *= totalHzMult;
                         goldEarnedInTurn += hzGoldTotal;
-                        emitBoardEvent(f.center.c, f.center.r, 'hotzone', { factor: totalHzMult, gold: hzGoldTotal });
+                        emitBoardEvent(f.center.c, f.center.r, 'hotzone', {
+                            factor: totalHzMult, gold: hzGoldTotal, cells: heatedCells, relic: heatedByRelic ? 'thermal_core' : undefined,
+                        });
                     }
 
                     // 🪃 Slingshot Multiplier (Handled in 'mult' above already)
@@ -801,7 +807,7 @@ export const useGameEngine = () => {
                                 const moveBonus = 1; // Hard cap a 1 mossa per fusione
                                 setMovesLeft(m => Math.min(baseMoves, m + moveBonus));
                                 totalMovesGained += moveBonus;
-                                emitBoardEvent(bc.c, bc.r, 'moves', { count: moveBonus });
+                                emitBoardEvent(bc.c, bc.r, 'moves', { count: moveBonus, relic: 'recycler' });
                                 sfx.playPowerup();
                             }
 
@@ -957,7 +963,7 @@ export const useGameEngine = () => {
                                     if (neighbor.val >= 1 && neighbor.val <= 4) {
                                         neighbor.val += 1;
                                         if (level === 3) neighbor.isSniperPromoted = true;
-                                        emitBoardEvent(nc, nr, 'upgrade');
+                                        emitBoardEvent(nc, nr, 'upgrade', { relic: 'sniper' });
                                     } else if (neighbor.val === -1) {
                                         // Still destroy walls
                                         neighbor.isDestroyed = true;
@@ -980,7 +986,7 @@ export const useGameEngine = () => {
                         if (nextRand() < chance) {
                             const goldGain = level === 3 ? 15 : 5;
                             goldEarnedInTurn += goldGain;
-                            emitBoardEvent(f.center.c, f.center.r, 'gold', { count: goldGain });
+                            emitBoardEvent(f.center.c, f.center.r, 'gold', { count: goldGain, relic: 'scavenger' });
                             if (level === 3 && nextRand() < 0.10) earnFragments(1);
                         }
                     }
@@ -1001,7 +1007,7 @@ export const useGameEngine = () => {
                             emptyCells.splice(index, 1);
                             currentBlocks.push({ id: nextRand().toString(), val: cloneVal, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
                             grid[cell.r][cell.c] = { isDestroyed: false };
-                            emitBoardEvent(cell.c, cell.r, 'duplicate');
+                            emitBoardEvent(cell.c, cell.r, 'duplicate', { from: { r: f.center.r, c: f.center.c } });
                         }
                     }
 
@@ -1020,14 +1026,15 @@ export const useGameEngine = () => {
                             const swRelic = activeRelics.find(r => r.id === 'sbriciolatore');
                             if (swRelic?.level === 3) stepScore += 500;
 
-                            emitBoardEvent(rock.c, rock.r, 'shatter');
+                            const bonuses = [multiplierRelic, swRelic].filter(relic => relic?.level === 3);
+                            emitBoardEvent(rock.c, rock.r, 'shatter', { relics: bonuses.map(relic => relic.id) });
                             setTotalWallsDestroyed(prev => prev + 1);
                             earnFragments(1);
                             emitBoardEvent(rock.c, rock.r, 'fragment');
 
                             if (bulldozerLvl > 0) {
                                 goldEarnedInTurn += 15;
-                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 15 });
+                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 15, relic: 'bulldozer' });
                                 if (bulldozerLvl === 3) {
                                     currentBlocks.push({ id: nextRand().toString(), val: nextRand() > 0.5 ? 2 : 1, r: rock.r, c: rock.c, isNew: true });
                                 }
@@ -1035,7 +1042,7 @@ export const useGameEngine = () => {
                         } else {
                             if (bulldozerLvl >= 2) {
                                 goldEarnedInTurn += 5;
-                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 5 });
+                                emitBoardEvent(rock.c, rock.r, 'gold', { count: 5, relic: 'bulldozer' });
                             }
                             emitBoardEvent(rock.c, rock.r, 'fracture');
                             sfx.playWallCrack();
@@ -1060,11 +1067,12 @@ export const useGameEngine = () => {
                                     const targetCell = grid[b.r + dr][b.c + dc];
 
                                     if (!targetCell || targetCell.isDestroyed) {
+                                        const from = { r: b.r, c: b.c };
                                         grid[b.r][b.c] = null;
                                         b.r += dr;
                                         b.c += dc;
                                         grid[b.r][b.c] = b;
-                                        emitBoardEvent(b.c, b.r, 'attract');
+                                        emitBoardEvent(b.c, b.r, 'attract', { from });
 
                                         // Level 3 safe detonation around pulled block
                                         if (magnetLvl === 3) {
@@ -1089,7 +1097,7 @@ export const useGameEngine = () => {
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
-                        emitBoardEvent(cell.c, cell.r, 'emission');
+                        emitBoardEvent(cell.c, cell.r, 'emission', { relic: 'cascade_amp' });
                     }
                 }
 
@@ -1108,6 +1116,7 @@ export const useGameEngine = () => {
                 for (const f of finalFusions) {
                     emitBoardEvent(f.center.c, f.center.r, 'fusion', {
                         stepPoints: stepScore, combo, count: f.group.length, value: f.val,
+                        relic: cascadeAmpLvl ? 'cascade_amp' : undefined,
                     });
                 }
                 if (stepScore > 100) triggerShake();
@@ -1190,33 +1199,6 @@ export const useGameEngine = () => {
                     resolving = true; // Board changed, check for new fusions!
                 }
 
-                // 🌌 NEBULA CHECK
-                let nebulaTriggered = false;
-                const hasParadox = activeRelics.some(r => r.id === 'controlled_paradox');
-                currentBlocks.forEach(b => {
-                    if (!b.isDestroyed && b.val >= 1 && (hasParadox ? b.val < 10 : b.val <= 6)) {
-                        const hasNebula = gridHazards.some(hz => hz.type === 'nebula' && hz.r === b.r && hz.c === b.c);
-                        if (hasNebula && !b.mutatedByNebula) {
-                            if (hasParadox) {
-                                b.val += 1;
-                                emitBoardEvent(b.c, b.r, 'paradox_boost');
-                            } else {
-                                b.val = nextRand() < 0.5 ? 1 : 2;
-                                emitBoardEvent(b.c, b.r, 'mutation');
-                            }
-                            b.mutatedByNebula = true;
-                            nebulaTriggered = true;
-                            sfx.playNebula();
-                        }
-                    }
-                });
-                if (nebulaTriggered) {
-                    setBlocks([...currentBlocks]);
-                    await delay(200);
-                    // Critical: settle gravity after mutation just in case (though mutation doesn't move, 
-                    // other effects in the loop might have left gaps)
-                    resolving = true; 
-                }
             }
         }
 
@@ -1331,7 +1313,7 @@ export const useGameEngine = () => {
             const neighbor = currentBlocks.find(nb => !nb.isDestroyed && nb.r === nr && nb.c === nc);
             if (neighbor && neighbor.val >= 1 && neighbor.val <= 6) {
                 neighbor.val += 1;
-                emitBoardEvent(nc, nr, 'upgrade');
+                emitBoardEvent(nc, nr, 'upgrade', { relic: 'ritual_sacrifice' });
             }
         });
 
@@ -1539,7 +1521,6 @@ export const useGameEngine = () => {
             }
             if (twinC !== startC || twinR !== startR) {
                 newBlocksArray.push({ id: nextRand().toString(), val: valToSpawn, r: twinR, c: twinC, isNew: true, isSniperShot: false, isFromPocket: isNextPiecePromoted });
-                emitBoardEvent(startC, startR, 'twin');
             }
         }
 
@@ -1548,8 +1529,12 @@ export const useGameEngine = () => {
 
         await delay(50);
         const holes = absorbingHoles(gridHazards, activeRelics, valToSpawn);
+        const twinLanes = [];
         newBlocksArray.forEach(b => {
             const contact = traceDrop(grid, { startR: b.r, startC: b.c, dr, dc }, holes);
+            if (newBlocksArray.length === 2 && contact) {
+                twinLanes.push({ from: { r: b.r + dr, c: b.c + dc }, to: { r: contact.r, c: contact.c } });
+            }
             b.r = contact?.r ?? b.r;
             b.c = contact?.c ?? b.c;
             b.isNew = false;
@@ -1565,26 +1550,26 @@ export const useGameEngine = () => {
                     b.isDestroyed = true;
                 } else {
                     b.isDestroyed = true;
-                    emitBoardEvent(b.c, b.r, 'absorb');
+                    emitBoardEvent(b.c, b.r, 'absorb', { value: b.val });
                     b.isBlackholed = true;
                 }
             } else if (b.r >= 0 && b.r < GRID_SIZE && b.c >= 0 && b.c < GRID_SIZE) {
                 // NEBULA CHECK (End of movement from drop)
                 if (b.val > 0 && gridHazards.some(h => h.type === 'nebula' && h.r === b.r && h.c === b.c)) {
                     const hasParadox = activeRelics.some(r => r.id === 'controlled_paradox');
-                    if (hasParadox) {
-                        if (b.val < 10) {
-                            b.val += 1;
-                            emitBoardEvent(b.c, b.r, 'paradox_boost');
-                        }
-                    } else {
-                        b.val = nextRand() < 0.5 ? 1 : 2;
-                        emitBoardEvent(b.c, b.r, 'mutation');
+                    const mutation = mutateInNebula(b, hasParadox, nextRand);
+                    if (mutation) {
+                        emitBoardEvent(b.c, b.r, mutation.key, mutation.values);
+                        sfx.playNebula();
                     }
                 }
                 grid[b.r][b.c] = b; // update temp grid
             }
         });
+        if (twinLanes.length === 2) {
+            const landing = twinLanes[0].to;
+            emitBoardEvent(landing.c, landing.r, 'twin', { lanes: twinLanes });
+        }
         setBlocks([...currentBlocks]);
 
         await delay(200);
@@ -1609,7 +1594,7 @@ export const useGameEngine = () => {
 
                     if (eclLvl === 3) {
                         target.val = 3;
-                        emitBoardEvent(target.c, target.r, 'mutation');
+                        emitBoardEvent(target.c, target.r, 'mutation', { relic: 'eclipse' });
                     } else {
                         target.isDestroyed = true;
                         setScore(s => s + 500);
@@ -1807,7 +1792,7 @@ export const useGameEngine = () => {
                     if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
                         const newVal = nextRand() < 0.6 ? 1 : 2;
                         currentBlocks.push({ id: 'wh_spawn_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
-                        emitBoardEvent(nc, nr, 'emission');
+                        emitBoardEvent(nc, nr, 'emission', { from: { r: wh.r, c: wh.c } });
                         break; 
                     }
                 }
@@ -1882,7 +1867,7 @@ export const useGameEngine = () => {
                         setTimeout(() => { b1.isTeleporting = false; b2.isTeleporting = false; }, 600);
 
                         sfx.playPortal();
-                        emitBoardEvent(b1.c, b1.r, 'exchange', { toC: b2.c, toR: b2.r });
+                        emitBoardEvent(b1.c, b1.r, 'exchange', { toC: b2.c, toR: b2.r, relic: entLvl ? 'entanglement' : undefined });
                     }
                 }
             }
@@ -1991,7 +1976,7 @@ export const useGameEngine = () => {
                     } else {
                         b.isDestroyed = true;
                         setScore(s => s + 50); // Standard 50pt for destruction
-                        emitBoardEvent(b.c, b.r, 'quake');
+                        emitBoardEvent(b.c, b.r, 'quake', { relic: 'quake' });
                     }
                 });
                 sfx.playCrash();
@@ -2178,7 +2163,7 @@ export const useGameEngine = () => {
                 if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !whGrid[nr][nc]) {
                     const newVal = nextRand() < 0.6 ? 1 : 2;
                     finalBlocks.push({ id: 'wh_spawn_man_' + Date.now() + nextRand(), val: newVal, r: nr, c: nc, isNew: true });
-                    emitBoardEvent(nc, nr, 'emission');
+                    emitBoardEvent(nc, nr, 'emission', { from: { r: wh.r, c: wh.c } });
                     break;
                 }
             }
@@ -2455,10 +2440,11 @@ export const useGameEngine = () => {
                     updated = alive.map((block, index) => ({
                         ...block, r: positions[index].r, c: positions[index].c, isFalling: true,
                     }));
+                    emitBoardEvent(2, 2, 'big_bang');
                 } else {
                     updated = blocks.map(block => {
                         if (block.isDestroyed || block.val < 1 || block.val >= 10) return block;
-                        emitBoardEvent(block.c, block.r, 'upgrade');
+                        emitBoardEvent(block.c, block.r, 'upgrade', { relic: id });
                         return { ...block, val: block.val + 1 };
                     });
                     sfx.playMerge(1);
@@ -2790,7 +2776,7 @@ export const useGameEngine = () => {
         processingRef.current = true;
         setIsAnimating(true);
         sfx.playPortal();
-        emitBoardEvent(source.c, source.r, 'exchange', { toC: target.c, toR: target.r });
+        emitBoardEvent(source.c, source.r, 'exchange', { toC: target.c, toR: target.r, relic: 'wormhole' });
         const swapped = blocks.map(block => {
             if (block.id === source.id) return { ...block, r: target.r, c: target.c, isTeleporting: true };
             if (block.id === target.id) return { ...block, r: source.r, c: source.c, isTeleporting: true };

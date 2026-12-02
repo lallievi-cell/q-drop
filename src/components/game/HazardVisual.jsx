@@ -18,6 +18,7 @@ export function HazardVisual({ type, fields, covered = false, contactId, animate
     const primary = readings[0];
     const source = models['../../assets/art/fields/' + primary + '.webp'];
     const rim = useRef(null);
+    const clamp = useRef(null);
     const previous = useRef(contactId);
     useEffect(() => {
         const arrived = contactId != null && previous.current !== contactId;
@@ -26,7 +27,11 @@ export function HazardVisual({ type, fields, covered = false, contactId, animate
         const light = rim.current?.animate?.([
             { filter: 'brightness(1)' }, { filter: 'brightness(1.85)', offset: 0.28 }, { filter: 'brightness(1)' },
         ], { duration: 280, easing: 'ease-out' });
-        return () => light?.cancel();
+        const brake = clamp.current?.animate?.([
+            { transform: 'scaleX(1.16)', opacity: 0 }, { transform: 'scaleX(.94)', opacity: 1, offset: .24 },
+            { transform: 'scaleX(.94)', opacity: .9, offset: .64 }, { transform: 'scaleX(1)', opacity: 0 },
+        ], { duration: 520, easing: 'ease-out' });
+        return () => { light?.cancel(); brake?.cancel(); };
     }, [contactId, animateContact]);
 
     if (!source && primary !== 'ice') return null;
@@ -36,6 +41,7 @@ export function HazardVisual({ type, fields, covered = false, contactId, animate
             {source ? <img src={source} alt="" draggable={false} /> : <i className="qdrop-piece-ice" />}
             <i className="qdrop-field-current" />
         </span>
+        {readings.includes('stasis') && <i ref={clamp} className="qdrop-stasis-brake" />}
         <span className="qdrop-floor-rim" ref={rim}>{readings.map(kind => <FieldMark key={kind} type={kind} />)}</span>
     </span>;
 }

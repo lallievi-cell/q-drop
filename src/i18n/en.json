@@ -572,6 +572,12 @@
   "fx.corrode": "Corrosion −1",
   "fx.erode": "Wall eroded",
   "fx.refract": "Refraction",
+  "fx.refract_result": "Refraction · {before} → {after} + {fragment}",
+  "fx.corrode_result": "Corrosion · {before} → {after}",
+  "fx.mutation_result": "Mutation · {before} → {after}",
+  "fx.paradox_boost_result": "Paradox · {before} → {after}",
+  "fx.erode_result": "Wall layers · {before} → {after}",
+  "fx.big_bang": "Board shuffle",
   "fx.repulse": "Deflected",
 
   "hud.detonator_target": "Select the centre of the blast",

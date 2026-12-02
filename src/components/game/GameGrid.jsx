@@ -8,7 +8,7 @@ import { groupFloorFields, fieldTitleKeys } from '../../utils/floorFields';
 import { HazardVisual } from './HazardVisual';
 import { getLaunchPiece } from '../../engine/relics';
 import BlockVisual from './BlockVisual';
-import { BoardImpacts, BoardReadout } from '../effects/BoardFeedback';
+import { BoardImpacts } from '../effects/BoardFeedback';
 import SingularityOverlay from '../effects/SingularityOverlay';
 
 const EMPTY_CELL = { c: null, r: null };
@@ -27,7 +27,7 @@ function getTurnFrames(from, to) {
 
 const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
     const {
-        blocks, boardAngle, boardEvents, singularityActive, activeGadget, gridHazards, activeAnomaly, isAnimating,
+        blocks, boardAngle, boardEvents, activeGadget, gridHazards, activeAnomaly, isAnimating,
         isBigBangAnimating, isChoosingRotation, movesToGravityShift, stasisMovesLeft, movesLeft, nextPiece, activeRelics, twinDropCounter,
     } = useGame();
     const { handleDrop, isButtonBlocked, triggerDisruptorOnTarget, triggerUnstableCoreOnTarget, triggerWormholeOnTarget } = actions;
@@ -162,7 +162,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                 return (
                                     <div key={i} className="grid-cell qdrop-well" data-field={fields?.[0]} data-row={r} data-column={c}>
                                         <div className="absolute inset-0 qdrop-upright">
-                                            {fields && <HazardVisual fields={fields} covered={contactId != null} contactId={contactId} animateContact={showEffects && isAnimating} />}
+                                            {fields && <HazardVisual fields={fields} covered={contactId != null} contactId={contactId} animateContact={showEffects} />}
                                         </div>
                                     </div>
                                 );
@@ -200,7 +200,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                 );
                             })}
                         </div>
-                        {showEffects && <BoardImpacts bursts={boardEvents} />}
+                        {showEffects && <BoardImpacts bursts={boardEvents} hazards={gridHazards} relics={activeRelics} />}
                     </div>
                     {showEffects && isBigBangAnimating && <div className="qdrop-fold" aria-hidden="true" />}
 
@@ -239,7 +239,6 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                         )}
                     </div>
 
-                    {!singularityActive && <BoardReadout bursts={boardEvents} boardAngle={boardAngle} />}
                     <SingularityOverlay showEffects={showEffects} />
                 </div>
             </div>
