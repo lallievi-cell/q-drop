@@ -448,7 +448,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
     transform: scale(.48);
 }
 
-.qdrop-block[data-motion="merge"] > .glossy-block {
+.qdrop-block[data-motion="merge"] .glossy-block {
     animation: qdrop-merge-impact 330ms var(--qdrop-ease);
 }
 
@@ -493,17 +493,17 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 
 .qdrop-landing-cell { padding: var(--cell-gap); }
 
-.qdrop-landing-cell span {
-    display: grid;
-    height: 100%;
-    place-items: center;
-    border: 1px dashed var(--aim-color);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--aim-color) 13%, var(--qdrop-background));
-    color: var(--aim-color);
-    font-size: clamp(1.2rem, 2.5vw, 1.7rem);
-    font-weight: 900;
+.qdrop-aim-frame {
+    position: relative; display: grid; height: 100%; place-items: center;
+    border: 1px dashed var(--aim-color); border-radius: 12%;
+    background: color-mix(in srgb,var(--aim-color) 7%,transparent);
+    color: var(--aim-color); font: 700 clamp(14px,5.3cqi,28px)/1 var(--qdrop-display);
 }
+.qdrop-aim-frame b, .qdrop-aim-frame svg { background: #0c2026eb; border-radius: 4px; padding: 1px 3px; }
+.qdrop-landing-cell[data-terrain] .qdrop-aim-frame { height: 79%; margin: 3% 10% 0; }
+.qdrop-landing-cell[data-above-wall] .qdrop-aim-frame { border-bottom: 2px solid #e7c186; }
+.qdrop-landing-cell[data-contact="absorb"] .qdrop-aim-frame { border-style: dotted; color: #e6d5ff; border-color: #dbb8f4; border-radius: 50%; }
+.qdrop-aim-frame svg { width: 52%; height: 52%; padding: 1px; border-radius: 50%; }
 
 .qdrop-target-cell {
     border: 2px solid var(--qdrop-danger);
@@ -667,7 +667,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 }
 
 .qdrop-app[data-vfx="off"] :is(.qdrop-block, .qdrop-upright) { transition: none; }
-.qdrop-app[data-vfx="off"] .qdrop-block[data-motion="merge"] > .glossy-block { animation: none; }
+.qdrop-app[data-vfx="off"] .qdrop-block[data-motion="merge"] .glossy-block { animation: none; }
 .qdrop-app[data-vfx="off"] .qdrop-score-progress::-webkit-progress-value { transition: none; }
 
 .qdrop-discovery {

@@ -2,7 +2,7 @@ import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
 import { useCallback, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
-import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked } from '../engine/grid';
+import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked, getDropVector, traceDrop, absorbingHoles } from '../engine/grid';
 import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
 import { applyGravityStep } from '../engine/gravity';
@@ -1476,38 +1476,17 @@ export const useGameEngine = () => {
         if (processingRef.current || gameState !== 'playing' || movesLeft <= 0) return;
         let movesGainedInTurn = 0; // 🛠️ Bug Fix: Game Over Tracker
 
-        let grid = buildGrid(blocks);
-        const gravityDir = getGravityDir(boardAngle);
-
-        // Check if blocked before starting
-        let isBlocked = false;
-        if (gravityDir === 'down') isBlocked = grid[0][btnIndex] !== null;
-        else if (gravityDir === 'right') isBlocked = grid[GRID_SIZE - 1 - btnIndex][0] !== null;
-        else if (gravityDir === 'up') isBlocked = grid[GRID_SIZE - 1][GRID_SIZE - 1 - btnIndex] !== null;
-        else if (gravityDir === 'left') isBlocked = grid[btnIndex][GRID_SIZE - 1] !== null;
-
-        if (isBlocked) return;
-
+        const grid = buildGrid(blocks);
+        const vector = getDropVector(boardAngle, btnIndex);
+        const path = traceDrop(grid, vector);
+        if (!path) return;
+        const { dir: gravityDir, startR, startC, dr, dc } = vector;
+        const { r: finalR, c: finalC, cellsTraveled } = path;
 
         processingRef.current = true;
         setIsAnimating(true);
         sfx.init();
         sfx.playClick();
-
-        let startR, startC, dr, dc;
-        if (gravityDir === 'down') { startR = -1; startC = btnIndex; dr = 1; dc = 0; }
-        else if (gravityDir === 'right') { startR = GRID_SIZE - 1 - btnIndex; startC = -1; dr = 0; dc = 1; }
-        else if (gravityDir === 'up') { startR = GRID_SIZE; startC = GRID_SIZE - 1 - btnIndex; dr = -1; dc = 0; }
-        else if (gravityDir === 'left') { startR = btnIndex; startC = GRID_SIZE; dr = 0; dc = -1; }
-
-        let r = startR + dr; let c = startC + dc;
-        let finalR = startR, finalC = startC;
-
-        let cellsTraveled = 0;
-        while (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE && !grid[r][c]) {
-            finalR = r; finalC = c; r += dr; c += dc;
-            cellsTraveled++;
-        }
 
         const isSniperShot = cellsTraveled >= 4;
         
@@ -1568,35 +1547,15 @@ export const useGameEngine = () => {
         setBlocks(currentBlocks);
 
         await delay(50);
+        const holes = absorbingHoles(gridHazards, activeRelics, valToSpawn);
         newBlocksArray.forEach(b => {
-            let br = b.r + dr, bc = b.c + dc;
-            let bFinalR = b.r, bFinalC = b.c;
-            let fellIntoBlackhole = false;
-            while (br >= 0 && br < GRID_SIZE && bc >= 0 && bc < GRID_SIZE && !grid[br][bc]) {
-                const isBlackhole = gridHazards.some(h => h.type === 'blackhole' && h.r === br && h.c === bc);
-                if (isBlackhole) {
-                    const hasParadox = activeRelics.some(r => r.id === 'controlled_paradox');
-                    if (hasParadox) {
-                        if (b.val < 0) { // Wall or Hazard-type block
-                            fellIntoBlackhole = true;
-                            bFinalR = br; bFinalC = bc;
-                            break;
-                        } else {
-                            // Piece (val > 0) - Allowed to land/pass through under Controlled Paradox
-                        }
-                    } else {
-                        fellIntoBlackhole = true;
-                        bFinalR = br; bFinalC = bc;
-                        break;
-                    }
-                }
+            const contact = traceDrop(grid, { startR: b.r, startC: b.c, dr, dc }, holes);
+            b.r = contact?.r ?? b.r;
+            b.c = contact?.c ?? b.c;
+            b.isNew = false;
+            b.isFalling = true;
 
-                bFinalR = br; bFinalC = bc;
-                br = bFinalR + dr; bc = bFinalC + dc;
-            }
-            b.r = bFinalR; b.c = bFinalC; b.isNew = false; b.isFalling = true;
-
-            if (fellIntoBlackhole) {
+            if (contact?.absorbed) {
                 const sniperRelic = activeRelics.find(r => r.id === 'sniper');
                 if (sniperRelic && sniperRelic.level === 3 && b.isSniperShot) {
                     // Sniper L3: Neutralize hazard

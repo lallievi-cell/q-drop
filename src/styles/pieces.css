@@ -82,3 +82,47 @@ button.qdrop-piece-slot:not(:disabled):hover { border-color: #a5d6df; }
     border-radius: 4px; background: #1d2c37; font-weight: 650;
 }
 .qdrop-artifact-button[aria-pressed="true"] { border-color: #ddadf0; box-shadow: inset 0 -2px #c38edf; }
+
+.qdrop-piece-unit {
+    position: relative; display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0;
+}
+.qdrop-piece-unit > .qdrop-piece-ice { inset: 0; }
+.qdrop-block { display: grid; place-items: center; }
+.qdrop-piece-unit[data-seated="true"] {
+    width: 79%; height: 79%;
+    /* Keep the seating offset aligned with the rim throughout a board turn. */
+    transform: rotate(var(--counter-turn,0deg)) translateY(-13%) rotate(calc(0deg - var(--counter-turn,0deg)));
+}
+/* Reflected light stays on the lower bevel, leaving the numeral and any frost visible. */
+.qdrop-piece-unit[data-seated="true"]::after {
+    content: ""; position: absolute; z-index: 3; inset: 0; border-radius: 14%; pointer-events: none;
+    box-shadow: inset 0 -1px 0 color-mix(in srgb,var(--field-light) 84%,white),
+        inset 0 -4px 4px -2px color-mix(in srgb,var(--field-light) 76%,transparent);
+    transform: rotate(var(--counter-turn,0deg)); transition: transform var(--turn-duration,0ms) var(--turn-easing,ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qdrop-app[data-vfx="on"] .qdrop-block .qdrop-piece-unit {
+        transition: width 125ms ease-out, height 125ms ease-out, transform var(--turn-duration,0ms) var(--turn-easing,ease);
+    }
+}
+.qdrop-piece-face:has(.qdrop-wall-hardware) {
+    border-radius: 6%; box-shadow: inset 0 0 0 1px #343d46, inset 0 -3px 2px #050910d1, 0 2px 3px #020508;
+}
+.qdrop-wall-hardware { position: absolute; inset: 0; pointer-events: none; }
+.qdrop-wall-brace {
+    position: absolute; left: 3%; right: 3%; top: 54%; height: 24%;
+    display: flex; justify-content: center; align-items: center;
+    background: linear-gradient(#c1bdab 0%,#8c8a83 9%,#4b5155 17%,#41484e 31%,#2b343a 69%,#172029 81%,#787c7a 93%,#3e4242);
+    border: 1px solid #252b2c; border-radius: 3px; box-shadow: 0 2px 2px #050607e8;
+}
+.qdrop-wall-brace::before, .qdrop-wall-brace::after {
+    content: ""; flex: 1; height: 64%; margin-inline: 3%; border-block: 1px solid #171d21;
+    background: repeating-linear-gradient(123deg,#c29456 0 11%,#29353b 12% 25%);
+}
+.qdrop-wall-layers {
+    display: flex; min-width: 24%; height: 88%; justify-content: center; align-items: center; gap: 2px; padding-inline: 4%;
+    border-inline: 1px solid #778085; border-radius: 2px; background: #1b242c; box-shadow: inset 0 1px 2px #03080c;
+}
+.qdrop-wall-layers i {
+    width: clamp(2px,5cqi,5px); height: 62%; background: linear-gradient(#ffe5a7,#eab46b); border-radius: 1px;
+}

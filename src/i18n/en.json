@@ -359,7 +359,7 @@
   "rules.b2.desc2": " per adjacent fusion. Breaking them gives ",
   "rules.b2.span": "500pt bonus",
   "rules.b2.desc3": " with certain relics.",
-  "rules.b2.desc4": "There are 3-layer (dark), 2-layer (grey), and 1-layer (brick) walls. Break them from bottom to top.",
+  "rules.b2.desc4": "The notches on the crossbar show the remaining layers. Stone has one, metal has two and obsidian has three.",
 
   "rules.b3.title": "Joker (Dark Matter)",
   "rules.b3.desc": "A very rare wildcard block. Automatically assumes the value of an adjacent numeric block to trigger a fusion.",
@@ -367,16 +367,24 @@
   "rules.b4.title": "Corrupted Ice",
   "rules.b4.desc": "Frozen numeric blocks. They do not fall and do not fuse directly. Complete a fusion next to them to melt them.",
 
-  "rules.hazards.title": "Spatial Anomalies (Grid)",
+  "terrain.guide": "A striped crossbar identifies a wall. Symbols engraved in the floor show what a cell does. The marking on its rim stays visible beneath a cube.",
+  "terrain.wall": "Wall",
+  "terrain.empty": "Open field",
+  "terrain.covered": "Covered field",
+  "terrain.aim.absorb": "The drop hits the black hole.",
+  "terrain.aim.field": "Landing cell · {field}.",
+  "terrain.aim.wall_entry": "A wall blocks the entrance.",
+  "terrain.aim.wall": "The cube stops before the wall.",
+  "rules.hazards.title": "Special floor cells",
   
-  "rules.h1.title": "Hotzone (x5 Points)",
+  "rules.h1.title": "Hot zone (×5)",
   "rules.h1.desc": "Ultra-energetic cell. Any block fusing on this cell grants quintuple the base points.",
 
   "rules.h2.title": "Mutagenic Nebula",
   "rules.h2.desc": "Radioactive cell. If a block stops here permanently, it randomly mutates into a lower level block (1 or 2).",
 
   "rules.h3.title": "Black Hole",
-  "rules.h3.desc": "Absolute void. Any block dragged by gravity into this cell will be obliterated.",
+  "rules.h3.desc": "A black hole absorbs falling pieces. Controlled Paradox protects cubes.",
 
   "rules.h4.title": "Quantum Portals",
   "rules.h4.desc": "After a rotation, portals can instantly swap the positions of two numbered blocks.",
@@ -458,13 +466,13 @@
   "discovery.wall": "Wall: blocks the path. Smash walls by merging adjacent blocks.",
   "discovery.ice": "Frozen Block: locked in place until the board rotates or merges.",
   "discovery.hotzone": "Hot Zone: boosts points scored by merges on this tile.",
-  "discovery.nebula": "Nebula: mutates blocks that land on or pass through it.",
+  "discovery.nebula": "The nebula changes the value of cubes that come to rest on this cell.",
   "discovery.blackhole": "Black Hole: consumes blocks pushed inside it.",
   "discovery.whitehole": "White Hole: spawns new blocks after each rotation.",
   "discovery.corrosive": "Corrosive Tile: reduces block value by 1 or damages walls.",
-  "discovery.stasis": "Stasis Field: locks pieces onto this tile against gravity.",
+  "discovery.stasis": "A cube on a stasis field is excluded from fusions.",
   "discovery.prism": "Prism: splits a level 3+ block into an adjacent fragment.",
-  "discovery.repulsor": "Repulsor: deflects incoming blocks in the opposite direction.",
+  "discovery.repulsor": "The repulsor deflects pieces sideways as gravity moves them.",
 
   "main.new_run": "New run",
   "main.game_description": "Merge the blocks and prepare for the next gravity shift.",

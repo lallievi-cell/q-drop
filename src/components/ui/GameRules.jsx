@@ -135,6 +135,19 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 <h3 className="text-xs font-bold text-slate-400">{t('rules.hazards.title', 'Anomalie Spaziali (Griglia)')}</h3>
                             </div>
 
+                            <div className="qdrop-rule-terrain-guide">
+                                <p className="qdrop-rule-copy">{t('terrain.guide')}</p>
+                                <div className="qdrop-terrain-examples">
+                                    <figure><div className="qdrop-well qdrop-terrain-sample"><BlockVisual value={-2} /></div>
+                                        <figcaption>{t('terrain.wall')}</figcaption></figure>
+                                    <figure><div className="qdrop-well qdrop-terrain-sample" data-field="hotzone"><HazardVisual type="hotzone" /></div>
+                                        <figcaption>{t('terrain.empty')}</figcaption></figure>
+                                    <figure><div className="qdrop-well qdrop-terrain-sample" data-field="hotzone">
+                                        <HazardVisual type="hotzone" covered /><BlockVisual value={2} field="hotzone" /></div>
+                                        <figcaption>{t('terrain.covered')}</figcaption></figure>
+                                </div>
+                            </div>
+
                             {/* Hotzone */}
                             <div className="flex gap-3 items-center">
                                 <HazardSample type="hotzone" />

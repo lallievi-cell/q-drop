@@ -1,15 +1,42 @@
+import { useEffect, useRef } from 'react';
+import { Droplet, Expand, Link2, MoveHorizontal, Orbit, Pause, Shrink, Snowflake, Split } from 'lucide-react';
+import { fieldType } from '../../utils/floorFields';
+
 const models = import.meta.glob('../../assets/art/fields/*.webp', { eager: true, import: 'default' });
+const marks = { nebula: Orbit, blackhole: Shrink, whitehole: Expand, corrosive: Droplet, stasis: Pause,
+    prism: Split, repulsor: MoveHorizontal, portal: Link2, ice: Snowflake };
 
-export function HazardVisual({ type, compact = false }) {
-    const field = type === 'portal_a' || type === 'portal_b' ? 'portal' : type;
-    const source = models['../../assets/art/fields/' + field + '.webp'];
-    if (type === 'ice') return <span className="qdrop-piece-ice" aria-hidden="true" />;
-    if (!source) return null;
+function FieldMark({ type }) {
+    const Icon = marks[type];
+    return <span className="qdrop-field-mark" data-field={type}>
+        {type === 'hotzone' ? <b className="qdrop-field-factor">×5</b> : Icon && <Icon strokeWidth={2.6} />}
+    </span>;
+}
 
-    return <span className={compact ? 'qdrop-field-contact qdrop-upright' : 'qdrop-field'} data-field={field} aria-hidden="true">
-        <img src={source} alt="" draggable={false} />
-        {!compact && <i className="qdrop-field-current" />}
-        {!compact && field === 'hotzone' && <b className="qdrop-field-factor">×5</b>}
+export function HazardVisual({ type, fields, covered = false, contactId, animateContact = false }) {
+    const readings = fields || [fieldType(type)];
+    const primary = readings[0];
+    const source = models['../../assets/art/fields/' + primary + '.webp'];
+    const rim = useRef(null);
+    const previous = useRef(contactId);
+    useEffect(() => {
+        const arrived = contactId != null && previous.current !== contactId;
+        previous.current = contactId;
+        if (!arrived || !animateContact) return;
+        const light = rim.current?.animate?.([
+            { filter: 'brightness(1)' }, { filter: 'brightness(1.85)', offset: 0.28 }, { filter: 'brightness(1)' },
+        ], { duration: 280, easing: 'ease-out' });
+        return () => light?.cancel();
+    }, [contactId, animateContact]);
+
+    if (!source && primary !== 'ice') return null;
+
+    return <span className="qdrop-field" data-field={primary} data-covered={covered} aria-hidden="true">
+        <span className="qdrop-floor-inlay">
+            {source ? <img src={source} alt="" draggable={false} /> : <i className="qdrop-piece-ice" />}
+            <i className="qdrop-field-current" />
+        </span>
+        <span className="qdrop-floor-rim" ref={rim}>{readings.map(kind => <FieldMark key={kind} type={kind} />)}</span>
     </span>;
 }
 
