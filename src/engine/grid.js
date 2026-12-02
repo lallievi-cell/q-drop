@@ -48,31 +48,30 @@ export function isEntryBlocked(blocks, angle, visualCol) {
     return grid[entryR][entryC] !== null;
 }
 
-/**
- * Predicts the resting grid cell for a standard drop in visualCol, or null if blocked.
- */
-export function predictLandingCell(blocks, angle, visualCol) {
-    if (visualCol === null || visualCol < 0 || visualCol >= GRID_SIZE) return null;
-    const grid = buildGrid(blocks);
-    const { startR, startC, dr, dc } = getDropVector(angle, visualCol);
+export function absorbingHoles(hazards, relics, value) {
+    if (value >= 0 && relics.some(relic => relic.id === 'controlled_paradox')) return [];
+    return hazards.filter(hazard => hazard.type === 'blackhole');
+}
 
-    let r = startR + dr;
-    let c = startC + dc;
-    if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE || grid[r][c]) return null;
-
-    let finalR = r;
-    let finalC = c;
+/** Trace the initial launch, before fusions and the next gravity change. */
+export function traceDrop(grid, { startR, startC, dr, dc }, holes = []) {
+    let r = startR;
+    let c = startC;
     let cellsTraveled = 0;
-
-    while (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE && !grid[r][c]) {
-        finalR = r;
-        finalC = c;
+    while (grid[r + dr]?.[c + dc] === null) {
         r += dr;
         c += dc;
-        cellsTraveled += 1;
+        cellsTraveled++;
+        if (holes.some(hole => hole.r === r && hole.c === c)) {
+            return { r, c, cellsTraveled, absorbed: true };
+        }
     }
+    return cellsTraveled ? { r, c, cellsTraveled } : null;
+}
 
-    return { r: finalR, c: finalC, cellsTraveled };
+export function predictLandingCell(blocks, angle, visualCol, holes = []) {
+    if (!Number.isInteger(visualCol) || visualCol < 0 || visualCol >= GRID_SIZE) return null;
+    return traceDrop(buildGrid(blocks), getDropVector(angle, visualCol), holes);
 }
 
 /**

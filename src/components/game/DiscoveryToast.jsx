@@ -20,6 +20,12 @@ const DISCOVERY_ICONS = {
     repulsor: Wind,
 };
 
+function DiscoveryArt({ type, value }) {
+    return <span className="qdrop-discovery-art" aria-hidden="true">
+        {type === 'wall' || type === 'ice' ? <BlockVisual value={value} frozen={type === 'ice'} /> : <HazardVisual type={type} />}
+    </span>;
+}
+
 const DiscoveryToast = () => {
     const { t } = useTranslation();
     const { blocks, gridHazards, seenDiscoveries, markDiscoverySeen, gameState, isTutorialActive } = useGame();
@@ -53,8 +59,10 @@ const DiscoveryToast = () => {
     }, [activeDiscovery, markDiscoverySeen, reading]);
 
     const Mark = DISCOVERY_ICONS[activeDiscovery];
+    const sample = activeDiscovery === 'wall' ? blocks.find(block => !block.isDestroyed && block.val < 0)
+        : activeDiscovery === 'ice' ? blocks.find(block => !block.isDestroyed && block.val > 0 && block.isFrozen) : undefined;
     const dismissReading = () => {
-        markDiscoverySeen(reading);
+        markDiscoverySeen(reading.type);
         setReading(null);
     };
 
@@ -66,7 +74,7 @@ const DiscoveryToast = () => {
                         <motion.div key={activeDiscovery} className="qdrop-discovery-card"
                             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
                             transition={{ duration: .16 }}>
-                            <Mark size={21} aria-hidden="true" />
+                            <DiscoveryArt type={activeDiscovery} value={sample?.val} />
                             <div role="status">
                                 <strong>{t('discovery.badge')}</strong>
                                 <p>{t(`discovery.${activeDiscovery}`)}</p>
@@ -82,7 +90,7 @@ const DiscoveryToast = () => {
             {Mark && (
                 <div className="qdrop-discovery-compact">
                     <button type="button" className="qdrop-button qdrop-icon-button" aria-haspopup="dialog"
-                        aria-label={t('discovery.badge')} title={t('discovery.badge')} onClick={() => setReading(activeDiscovery)}>
+                        aria-label={t('discovery.badge')} title={t('discovery.badge')} onClick={() => setReading({ type: activeDiscovery, value: sample?.val })}>
                         <Mark size={19} aria-hidden="true" />
                     </button>
                     <span className="sr-only" role="status">{t(`discovery.${activeDiscovery}`)}</span>
@@ -98,11 +106,9 @@ const DiscoveryToast = () => {
                         }}>
                         <button type="button" autoFocus className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-dialog-close"
                             onClick={dismissReading} aria-label={t('discovery.close')}><X size={19} aria-hidden="true" /></button>
-                        <div className="qdrop-discovery-art" aria-hidden="true">
-                            {reading === 'wall' ? <BlockVisual value={-1} /> : reading === 'ice' ? <BlockVisual value={2} frozen /> : <HazardVisual type={reading} />}
-                        </div>
+                        <DiscoveryArt type={reading.type} value={reading.value} />
                         <h2 id="qdrop-discovery-title">{t('discovery.badge')}</h2>
-                        <p>{t(`discovery.${reading}`)}</p>
+                        <p>{t(`discovery.${reading.type}`)}</p>
                     </section>
                 </div>,
                 document.body

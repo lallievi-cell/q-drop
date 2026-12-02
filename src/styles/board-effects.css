@@ -9,32 +9,43 @@
 [data-field="repulsor"] { --field-light: #ff786b; }
 [data-field="portal"] { --field-light: #7ee2ff; }
 
+[data-field="ice"] { --field-light: #b7eeff; }
+
 .qdrop-well[data-field] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--field-light, #add8ef) 39%, #111c25);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--field-light,#a5bfc9) 38%,#1a2834);
 }
-.qdrop-field {
-    position: absolute; inset: 3%; display: grid; place-items: center;
-    container-type: inline-size; pointer-events: none; isolation: isolate;
-    background: radial-gradient(ellipse at 50% 52%, color-mix(in srgb, var(--field-light) 19%, transparent), transparent 70%);
+.qdrop-field { position: absolute; inset: 0; container-type: inline-size; pointer-events: none; isolation: isolate; }
+.qdrop-floor-inlay {
+    position: absolute; inset: 4% 5% 15%; overflow: hidden; border-radius: 11%;
+    background: #172129; box-shadow: inset 0 1px 3px #050910;
 }
-.qdrop-field > img { display: block; width: 96%; height: 96%; object-fit: contain; }
-.qdrop-field-contact {
-    position: absolute; z-index: 3; left: 3%; bottom: 3%;
-    display: grid; place-items: center; width: 30%; height: 30%; pointer-events: none;
-    border-radius: 32%; border: 1px solid var(--field-light);
-    background: #111922; box-shadow: 0 1px 3px #010309e6;
+.qdrop-floor-inlay > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.qdrop-floor-inlay::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 3px #030710dd;
 }
-.qdrop-field-contact img { width: 94%; height: 94%; object-fit: contain; }
-.qdrop-field-factor {
-    position: absolute; bottom: 0; right: 0; padding: 0 .24em .04em;
-    border: 1px solid #ca885a; border-radius: 3px 1px; color: #ffe3a2; background: #2b1c15;
-    font: 700 clamp(9px, 22cqi, 15px)/1 var(--qdrop-display); font-variant-numeric: tabular-nums;
+.qdrop-floor-rim {
+    position: absolute; bottom: .75%; left: 4%; right: 4%; height: 20%;
+    display: flex; align-items: center; justify-content: center; gap: 4%;
+    color: var(--field-light); background: linear-gradient(#41494e 0%,#1b262f 16%,#111b24 71%,#41484b 96%);
+    clip-path: polygon(0 0,100% 0,93% 100%,7% 100%);
 }
+.qdrop-floor-rim::before, .qdrop-floor-rim::after {
+    content: ""; width: 23%; height: 22%; border-radius: 1px;
+    background: linear-gradient(90deg,transparent 0 10%,currentColor 10% 23%,transparent 23% 32%,currentColor 32%); opacity: .63;
+}
+.qdrop-floor-rim::after { transform: scaleX(-1); }
+.qdrop-field-mark { display: grid; place-items: center; height: 100%; color: var(--field-light); }
+.qdrop-field-mark svg { height: 91%; width: auto; }
+.qdrop-field-factor { color: #ffe4a3; font: 700 clamp(8px,23cqi,23px)/.82 var(--qdrop-display); font-variant-numeric: tabular-nums; }
+.qdrop-field[data-covered="true"] .qdrop-floor-rim { background: linear-gradient(#a6adac 0%,#36454b 12%,#17252c 39%,#17232c 81%,#637276); }
+.qdrop-field[data-covered="true"] .qdrop-floor-rim::before, .qdrop-field[data-covered="true"] .qdrop-floor-rim::after { opacity: 1; }
+.qdrop-field[data-covered="true"] .qdrop-field-current { display: none; }
 .qdrop-field-current { position: absolute; inset: 23%; opacity: 0; pointer-events: none; }
 .qdrop-field[data-field="hotzone"] .qdrop-field-current {
     --motion: qdrop-furnace 3s ease-in-out infinite;
-    inset: 28% 27% 26%; clip-path: polygon(50% 2%, 100% 100%, 0 100%);
-    background: radial-gradient(ellipse at 50% 90%, #ffef9a, #ff6a1e99 42%, transparent 72%);
+    inset: 12% 13% 10%;
+    clip-path: polygon(evenodd,50% 6%,97% 88%,3% 88%,50% 6%,50% 17%,13% 82%,87% 82%,50% 17%);
+    background: linear-gradient(118deg,transparent 11%,#ffd677 34%,#ffb46d 59%,transparent 84%);
 }
 .qdrop-field[data-field="nebula"] .qdrop-field-current {
     --motion: qdrop-nebula 6s ease-in-out infinite alternate;
@@ -58,8 +69,8 @@
     background: radial-gradient(circle at 34% 29%, #ffffcf, #8cb93b44 45%);
 }
 .qdrop-field[data-field="stasis"] .qdrop-field-current {
-    --motion: qdrop-sand 3.4s ease-in-out infinite;
-    inset: 43% 48% 32%; background: linear-gradient(transparent, #fff4b0, #ffc053);
+    --motion: qdrop-pause-light 3.4s ease-in-out infinite;
+    inset: 34% 39%; background: linear-gradient(90deg,#ffdf94aa 0 25%,transparent 25% 72%,#ffdf94aa 72%);
 }
 .qdrop-field[data-field="prism"] .qdrop-field-current {
     --motion: qdrop-reflect 4.5s ease-in-out infinite;
@@ -75,12 +86,12 @@
     --motion: qdrop-emit 3s ease-out infinite;
     inset: 24%; border-radius: 50%; border: 1px solid #9edfff; border-right-color: #ffbc82;
 }
-@keyframes qdrop-furnace { 0%, 100% { opacity: .14; scale: .85; } 57% { opacity: .83; scale: 1.06; } }
+@keyframes qdrop-furnace { 0%,100% { opacity: .06; } 57% { opacity: .61; } }
 @keyframes qdrop-nebula { from { opacity: .22; transform: scale(.85) rotate(-17deg); } to { opacity: .8; transform: scale(1.09) rotate(34deg); } }
 @keyframes qdrop-accrete { 0% { opacity: 0; scale: 1.4; } 25% { opacity: .65; } 85%,100% { opacity: 0; scale: .55; } }
 @keyframes qdrop-emit { 0% { opacity: 0; scale: .55; } 24% { opacity: .8; } 84%,100% { opacity: 0; scale: 1.46; } }
 @keyframes qdrop-bubble { 0%, 12% { opacity: 0; transform: scale(.55); } 42% { opacity: .92; } 79%,100% { opacity: 0; transform: translate(16%, -165%) scale(1.09); } }
-@keyframes qdrop-sand { 0%,100% { opacity: .15; scale: 1 .55; } 46% { opacity: .95; scale: 1 1.16; } }
+@keyframes qdrop-pause-light { 0%,100% { opacity: .12; } 46% { opacity: .7; } }
 @keyframes qdrop-reflect { 0%,40% { background-position: 105% 50%; opacity: 0; } 61% { opacity: .78; } 83%,100% { background-position: -5% 50%; opacity: 0; } }
 @keyframes qdrop-lift { 0%,18% { opacity: 0; transform: translateY(28%); } 42% { opacity: .92; } 82%,100% { opacity: 0; transform: translateY(-68%); } }
 

@@ -4,6 +4,7 @@ import {
     buildGrid,
     isEntryBlocked,
     predictLandingCell,
+    absorbingHoles,
     mapVisualToBoardCoords,
     mapBoardToVisualCoords,
 } from '../grid';
@@ -51,6 +52,19 @@ describe('grid helpers', () => {
         const fullCol = [0, 1, 2, 3, 4].map((r) => makeBlock(r + 10, r, 0, 1));
         expect(predictLandingCell(fullCol, 0, 0)).toBeNull();
         expect(isEntryBlocked(fullCol, 0, 0)).toBe(true);
+    });
+
+    it('stops at the first exposed black hole in each direction and respects Controlled Paradox', () => {
+        const hazards = [{ r: 2, c: 2, type: 'blackhole' }, { r: 0, c: 1, type: 'hotzone' }];
+        const paradox = [{ id: 'controlled_paradox' }];
+        const holes = absorbingHoles(hazards, [], 2);
+        for (const angle of [0, 90, 180, 270]) {
+            expect(predictLandingCell([], angle, 2, holes)).toEqual({ r: 2, c: 2, cellsTraveled: 3, absorbed: true });
+        }
+        expect(predictLandingCell([], 0, 2, absorbingHoles(hazards, paradox, 0))).toEqual({ r: 4, c: 2, cellsTraveled: 5 });
+        expect(absorbingHoles(hazards, paradox, -1)).toEqual(holes);
+        expect(predictLandingCell([makeBlock('wall', 2, 2, -3)], 0, 2, holes)).toEqual({ r: 1, c: 2, cellsTraveled: 2 });
+        expect(predictLandingCell([makeBlock('wall', 0, 2, -1)], 0, 2, holes)).toBeNull();
     });
 
     it('ignores destroyed blocks in buildGrid', () => {

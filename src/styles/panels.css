@@ -215,6 +215,12 @@
 .qdrop-rule-blocks .qdrop-rule-block { width: 100%; }
 .qdrop-rule-block .qdrop-piece-face { font-size: 1.25rem; }
 .qdrop-rule-hazard { margin: 0; }
+.qdrop-rule-terrain-guide { padding-block: 4px 8px; }
+.qdrop-terrain-examples { display: flex; gap: clamp(7px,3vw,16px); margin-top: 10px; }
+.qdrop-terrain-examples figure { display: grid; justify-items: center; gap: 5px; flex: 0 1 77px; }
+.qdrop-terrain-examples figcaption { color: #d3dddf; font-size: .78rem; line-height: 1.15; text-align: center; }
+.qdrop-terrain-sample { display: grid; place-items: center; width: min(100%,60px); aspect-ratio: 1; margin: 0; }
+
 .qdrop-rule-event { display: grid; place-items: center; font-size: 1.5rem; }
 .qdrop-rule-event .qdrop-singularity-lens { position: static; width: 88%; translate: none; animation: none; }
 
