@@ -13,6 +13,16 @@ const KNOWN_SYNERGY_PAIRS = {
     controlled_paradox: ['entanglement', 'giroscopio'],
 };
 
+const BOSS_REWARDS = {
+    kinetic: ['time_stasis'],
+    entropic: ['entropic_shield'],
+    petrifying: ['unstable_core'],
+    photonic: ['temporal_echo'],
+    event_horizon: ['controlled_paradox'],
+    seismic: ['wormhole', 'big_bang'],
+    mutant: ['supernova', 'ritual_sacrifice'],
+};
+
 export function getLaunchPiece(relics, twinDropCounter, nextPiece, activeGadget) {
     const twin = relics.find(relic => relic.id === 'twin_drop');
     const threshold = twin ? (twin.level >= 2 ? 3 : 5) : 0;
@@ -111,14 +121,19 @@ export function pickPhaseAnomaly(anomaliesDb, rng = Math.random) {
 }
 
 /**
- * Builds up to 2 unowned rare relic draft choices.
+ * Offer a relic from the defeated anomaly and an unrestricted alternative when available.
  */
-export function buildRareDraftChoices(rareRelicsDb, activeRelics = [], rng = Math.random) {
+export function buildRareDraftChoices(rareRelicsDb, activeRelics = [], rng = Math.random, anomalyId) {
     const ownedIds = new Set(activeRelics.map((r) => r.id));
     const available = rareRelicsDb.filter((r) => !ownedIds.has(r.id));
     if (available.length === 0) return null;
-    if (available.length === 1) return { choices: available };
-    return { choices: shuffleArray(available, rng).slice(0, 2) };
+    const shuffled = shuffleArray(available, rng);
+    const affinity = BOSS_REWARDS[anomalyId] || [];
+    const bossRelic = shuffled.find(relic => affinity.includes(relic.id));
+    if (!bossRelic) return { choices: shuffled.slice(0, 2) };
+
+    const alternative = shuffled.find(relic => relic.id !== bossRelic.id);
+    return { choices: alternative ? [bossRelic, alternative] : [bossRelic], bossRelicId: bossRelic.id };
 }
 
 /**

@@ -188,9 +188,20 @@ describe('fusion detection', () => {
             makeBlock(3, 4, 2, 3),
         ];
         expect(findFusions(blocks, 'down', [], [])).toHaveLength(0);
-        // Frozen blocks are always skipped inside findFusions BFS while Permafrost melts adjacent/direct via engine
-        const stasisBlocks = [makeBlock(1, 4, 0, 3), makeBlock(2, 4, 1, 3), makeBlock(3, 4, 2, 3)];
-        expect(findFusions(stasisBlocks, 'down', [], [{ type: 'stasis', r: 4, c: 1 }])).toHaveLength(0);
+        const permafrost = [{ id: 'permafrost' }];
+        expect(findFusions(blocks, 'down', permafrost)[0].group).toHaveLength(3);
+        const allFrozen = blocks.map(block => ({ ...block, isFrozen: true }));
+        expect(findFusions(allFrozen, 'down', permafrost)).toHaveLength(1);
+        expect(findFusions(blocks, 'down', permafrost, [{ type: 'stasis', r: 4, c: 1 }])).toHaveLength(0);
+    });
+
+    it('uses the same ice and stasis rules for sequences across a Möbius edge', () => {
+        const relics = [{ id: 'sequencer' }, { id: 'mobius_strip' }];
+        const blocks = [makeBlock(1, 4, 4, 1), makeBlock(2, 4, 0, 2, { isFrozen: true }), makeBlock(3, 4, 1, 3)];
+        expect(findSequentialFusions(blocks, relics)).toHaveLength(0);
+        const withPermafrost = [...relics, { id: 'permafrost' }];
+        expect(findSequentialFusions(blocks, withPermafrost)).toHaveLength(1);
+        expect(findSequentialFusions(blocks, withPermafrost, [{ type: 'stasis', r: 4, c: 4 }])).toHaveLength(0);
     });
 
     it('detects sequential scales with Sequencer relic and Joker wildcard', () => {
