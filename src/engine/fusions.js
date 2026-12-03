@@ -3,6 +3,15 @@ import { buildGrid } from './grid';
 
 const wrapIdx = (n) => ((n % GRID_SIZE) + GRID_SIZE) % GRID_SIZE;
 
+function buildFusionGrid(blocks, activeRelics, gridHazards) {
+    const canFuseIce = activeRelics.some(relic => relic.id === 'permafrost');
+    const grid = buildGrid(blocks.filter(block => block.val >= 0 && (canFuseIce || !block.isFrozen)));
+    for (const hazard of gridHazards) {
+        if (hazard.type === 'stasis' && grid[hazard.r]) grid[hazard.r][hazard.c] = null;
+    }
+    return grid;
+}
+
 function pickDeepestCenter(group, dir, gridHazards) {
     let maxDepthVal = -Infinity;
     if (dir === 'down') maxDepthVal = Math.max(...group.map((g) => g.r));
@@ -42,7 +51,7 @@ function pickDeepestCenter(group, dir, gridHazards) {
  * Finds all valid match fusions (and assimilation/paradox/diagonal variants) on the board.
  */
 export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards = []) {
-    const grid = buildGrid(currentBlocks);
+    const grid = buildFusionGrid(currentBlocks, activeRelics, gridHazards);
     const globalVisited = new Set();
     const fusions = [];
     const allowDiag = activeRelics.some((rel) => rel.id === 'diagonal');
@@ -59,8 +68,7 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
     if (allowDiag) dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
 
     currentBlocks.forEach((b) => {
-        if (b.isDestroyed || globalVisited.has(b.id) || b.val < 0 || b.isFrozen) return;
-        if (gridHazards.some((h) => h.type === 'stasis' && h.r === b.r && h.c === b.c)) return;
+        if (grid[b.r]?.[b.c] !== b || globalVisited.has(b.id)) return;
 
         const group = [];
         const queue = [b];
@@ -90,9 +98,7 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
 
                 if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) return;
                 const neighbor = grid[nr][nc];
-                if (!neighbor || localVisited.has(neighbor.id) || globalVisited.has(neighbor.id) || neighbor.isDestroyed || neighbor.val < 0) return;
-                if (neighbor.isFrozen) return;
-                if (gridHazards.some((h) => h.type === 'stasis' && h.r === nr && h.c === nc)) return;
+                if (!neighbor || localVisited.has(neighbor.id) || globalVisited.has(neighbor.id)) return;
 
                 let canFuse = false;
                 if (neighbor.val === 0) {
@@ -166,14 +172,14 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
 /**
  * Finds sequential scale fusions (1-2-3, 1-2-3-4, 1-2-3-4-5) when Sequencer relic is active.
  */
-export function findSequentialFusions(currentBlocks, activeRelics = []) {
+export function findSequentialFusions(currentBlocks, activeRelics = [], gridHazards = []) {
     const sequencerRelic = activeRelics.find((r) => r.id === 'sequencer');
     if (!sequencerRelic) return [];
 
     const cmRelic = activeRelics.find((r) => r.id === 'critical_mass');
     const cmLvl = cmRelic ? (cmRelic.level || 1) : 0;
 
-    const grid = buildGrid(currentBlocks);
+    const grid = buildFusionGrid(currentBlocks, activeRelics, gridHazards);
     const seqLvl = sequencerRelic.level || 1;
     const maxValPool = seqLvl === 1 ? 3 : seqLvl === 2 ? 4 : 5;
     const minSeqLen = cmLvl > 0 ? 4 : 3;
@@ -215,7 +221,7 @@ export function findSequentialFusions(currentBlocks, activeRelics = []) {
                             break;
                         }
                         const b = grid[nr][nc];
-                        if (!b || b.val < 0 || b.val > maxValPool || b.isFrozen || b.isDestroyed || usedBlockIds.has(b.id)) {
+                        if (!b || b.val > maxValPool || usedBlockIds.has(b.id)) {
                             potentialGroup = null;
                             break;
                         }

@@ -29,7 +29,10 @@ export default function RareDraft({ onClaim }) {
                         <button key={relic.id} data-relic={relic.id} type="button" autoFocus={index === 0} className="qdrop-button qdrop-draft-option" onClick={() => onClaim(relic)}>
                             <RelicIcon id={relic.id} unframed className="qdrop-draft-art" />
                             <span className="qdrop-draft-copy">
-                                <RareRelicUse relic={relic} />
+                                <span className="qdrop-draft-meta">
+                                    {relic.id === pendingRareDraft.bossRelicId && <span className="qdrop-draft-affinity">{t('draft.boss_affinity')}</span>}
+                                    <RareRelicUse relic={relic} />
+                                </span>
                                 <strong>{t(`relic.${relic.id}.name`, relic.name)}</strong>
                                 <span>{t(`relic.${relic.id}.desc`, relic.desc)}</span>
                             </span>

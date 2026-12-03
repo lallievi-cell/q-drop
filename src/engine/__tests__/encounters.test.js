@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getPhotonicRules, getRotationInterval } from '../anomalies';
 import { buildRareDraftChoices, getLaunchPiece, getShopEligibleRelics } from '../relics';
+import { createSeededRng } from '../prng';
 import { ANOMALIES_DB, RELICS_DB, RARE_RELICS_DB, calculateCurrentMultipliers, getRelicDescriptions } from '../../utils/constants';
 import itDictionary from '../../i18n/it.json';
 import enDictionary from '../../i18n/en.json';
@@ -28,6 +29,27 @@ describe('boss phases', () => {
             expect(buildRareDraftChoices(RARE_RELICS_DB, RARE_RELICS_DB.filter(other => other.id !== relic.id))).toEqual({ choices: [relic] });
         }
         expect(buildRareDraftChoices(RARE_RELICS_DB, RARE_RELICS_DB)).toBeNull();
+    });
+
+    it.each([
+        ['kinetic', ['time_stasis']], ['entropic', ['entropic_shield']],
+        ['petrifying', ['unstable_core']], ['photonic', ['temporal_echo']],
+        ['event_horizon', ['controlled_paradox']], ['seismic', ['wormhole', 'big_bang']],
+        ['mutant', ['supernova', 'ritual_sacrifice']],
+    ])('offers an unowned affinity first for %s and keeps the second slot open', (boss, affinity) => {
+        const draw = (owned = [], id = boss) => buildRareDraftChoices(RARE_RELICS_DB, owned, createSeededRng('boss-reward'), id);
+        const draft = draw();
+        expect(draft).toEqual(draw());
+        expect(affinity).toContain(draft.bossRelicId);
+        expect(draft.choices[0].id).toBe(draft.bossRelicId);
+        expect(draft.choices[1].id).not.toBe(draft.bossRelicId);
+        const owned = RARE_RELICS_DB.filter(relic => affinity.includes(relic.id));
+        expect(draw(owned)).toEqual(draw(owned, 'unknown'));
+        expect(draw(owned).choices).toHaveLength(2);
+        expect(draw(owned).choices.every(relic => !affinity.includes(relic.id))).toBe(true);
+        const onlyAffinityLeft = RARE_RELICS_DB.filter(relic => relic.id !== draft.bossRelicId);
+        expect(draw(onlyAffinityLeft)).toEqual({ choices: [draft.choices[0]], bossRelicId: draft.bossRelicId });
+        expect(draw(RARE_RELICS_DB)).toBeNull();
     });
 });
 

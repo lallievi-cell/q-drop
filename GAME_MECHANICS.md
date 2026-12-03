@@ -246,7 +246,7 @@ Ogni **3 Fasi** (Fase 3, 6, 9...), il giocatore affronta una **Fase Boss**. Ques
 -   Superare il Target Score "sconfigge" l'anomalia, che sparisce nella fase successiva.
 
 ### 6.2 Ricompense Boss
-1.  **Rare Relic Draft**: Al completamento della fase, il giocatore può scegliere **una tra due Reliquie Rare** (Artefatti Boss) offerte in un Draft speciale. Queste reliquie non occupano i normali slot (max 5) e hanno poteri devastanti.
+1.  **Ricompense rare.** La prima offerta è una reliquia legata al boss sconfitto, se ne resta una da ottenere. La seconda è estratta fra tutte le altre rare disponibili. Se il giocatore possiede già tutte le rare affini, entrambe le offerte sono libere. Può scegliere una sola ricompensa. Le rare hanno slot separati.
 2.  **Frammenti Quantici (💠)**:
     -   **Fase 3**: +10 💠 (Bonus primo boss).
     -   **Fase 6+**: +5 💠 per ogni Boss successivo sconfitto.
