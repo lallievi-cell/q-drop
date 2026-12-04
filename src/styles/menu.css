@@ -317,3 +317,11 @@
 .qdrop-mastery-notice small { font:600 .68rem var(--qdrop-mono); color:#eacb91; text-transform:uppercase; }
 .qdrop-mastery-notice strong { color:#f1f7f4; font-size:.95rem; }
 .qdrop-mastery-notice span { color:#b2d8d1; font-size:.74rem; }
+
+/* Keep rank text and fraction legible even on a 320px viewport. */
+.qdrop-mastery-rank { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: center; gap: 5px; }
+.qdrop-mastery-rank strong { min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+.qdrop-mastery-rank span { margin-left: 0; white-space: nowrap; }
+.qdrop-mastery-badge { filter: drop-shadow(0 2px 3px #0007); }
+.qdrop-mastery-badge[data-unearned=true] { filter: grayscale(.85) brightness(.7) drop-shadow(0 2px 3px #0007); }
+@media (max-width: 359px) { .qdrop-mastery-rank { grid-template-columns: 24px minmax(0,1fr); } .qdrop-mastery-rank .qdrop-mastery-badge { width: 24px; height: 24px; } .qdrop-mastery-rank span { grid-column: 2; } }

@@ -83,6 +83,25 @@ describe('storage persistence and backups', () => {
         expect(loadMetaSave().coreMastery.cores.core_caliber.lifetime.precisionFusions).toBe(3);
     });
 
+    it('recovers active progress from a committed checkpoint without double credit', () => {
+        const run = recordMasteryEvent(createMasteryRun('core_cartographer','active-recovery',true), {type:'beacon'});
+        saveActiveRun({gameState:'playing',phase:1,masteryRun:run,rngState:123});
+        const recovered = loadMetaSave();
+        expect(recovered.coreMastery.cores.core_cartographer.lifetime.beaconCaptures).toBe(1);
+        saveMetaSave(recovered);
+        expect(loadMetaSave().coreMastery.cores.core_cartographer.lifetime.beaconCaptures).toBe(1);
+        expect(loadActiveRun().rngState).toBe(123);
+        expect(parseProfileBackup(exportProfileBackup()).meta.coreMastery).toEqual(recovered.coreMastery);
+    });
+
+    it('migrates a v1 run and preserves its board and legacy profile balance', () => {
+        const board = [{id:'old',r:4,c:3,val:2}];
+        localStorage.setItem('qdrop_active_run', JSON.stringify({version:1,gameState:'playing',blocks:board,rngState:777}));
+        localStorage.setItem('qdrop_meta_save', JSON.stringify({quantumFragments:297,unlockedRelics:['recycler']}));
+        expect(loadActiveRun()).toMatchObject({version:2,blocks:board,rngState:777,masteryRun:null});
+        expect(loadMetaSave()).toMatchObject({quantumFragments:297,unlockedRelics:['recycler']});
+    });
+
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
         saveMetaSave({ ...DEFAULT_META, quantumFragments: 777 });
         const raw = exportProfileBackup();
