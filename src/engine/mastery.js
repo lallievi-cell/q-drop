@@ -1,11 +1,11 @@
 // Core Mastery V1. This module never consumes gameplay RNG or mutates a board.
 export const MASTERY_RULES = Object.freeze({
-    core_standard: { metric: 'fusions', target: 110, proof: 15 },
-    core_caliber: { metric: 'precisionFusions', target: 45, proof: 4 },
-    core_cartographer: { metric: 'beaconCaptures', target: 100, proof: 8 },
+    core_standard: { metric: 'fusions', target: 110, proof: 30 },
+    core_caliber: { metric: 'precisionFusions', target: 45, proof: 12 },
+    core_cartographer: { metric: 'beaconCaptures', target: 100, proof: 30 },
     core_heavy: { metric: 'wallsDestroyed', target: 30, proof: 8 },
-    core_chaotic: { metric: 'productiveRotations', target: 12, proof: 5 },
-    core_greedy: { metric: 'validPurchases', target: 24, proof: 4 },
+    core_chaotic: { metric: 'productiveRotations', target: 12, proof: 3 },
+    core_greedy: { metric: 'validPurchases', target: 24, proof: 4, proofAcquisitions: 5 },
 });
 export const MASTERY_REWARDS = Object.freeze([5, 10, 15]);
 export const MASTERY_METRICS = Object.freeze(['fusions', 'precisionFusions', 'beaconCaptures', 'wallsDestroyed', 'productiveRotations', 'validPurchases']);
@@ -63,7 +63,7 @@ export function masteryLevel(profile, coreId) {
 export function masteryProof(run) {
     const rule = MASTERY_RULES[run.coreId];
     if (!rule || run.highestClearedPhase < 6) return false;
-    if (run.coreId === 'core_greedy') return new Set(run.purchases.map(key => key.split(':')[0])).size >= rule.proof;
+    if (run.coreId === 'core_greedy') return new Set(run.purchases.map(key => key.split(':')[0])).size >= rule.proof && run.totals.validPurchases >= rule.proofAcquisitions;
     return run.totals[rule.metric] >= rule.proof && (run.coreId !== 'core_standard' || gravityCount(run.gravityMask) >= 3);
 }
 // Proof is checked at a phase-clear checkpoint only, including that phase's final action.

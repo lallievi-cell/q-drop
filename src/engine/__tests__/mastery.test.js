@@ -23,11 +23,12 @@ describe('core mastery V1', () => {
     });
     it('preserves an early proof until cumulative mastery is met', () => {
         let run = createMasteryRun('core_caliber', 'a', true);
-        run = phase(event(run, 'fusion', { groups: 4, precision: 4 }), 6);
+        const proof = MASTERY_RULES.core_caliber.proof;
+        run = phase(event(run, 'fusion', { groups: proof, precision: proof }), 6);
         let profile = reconcileMastery(emptyMastery(), run);
         expect(masteryLevel(profile, run.coreId)).toBe(1);
         let later = createMasteryRun(run.coreId, 'b', true);
-        later = event(later, 'fusion', { groups: MASTERY_RULES.core_caliber.target - 4, precision: MASTERY_RULES.core_caliber.target - 4 });
+        later = event(later, 'fusion', { groups: MASTERY_RULES.core_caliber.target - proof, precision: MASTERY_RULES.core_caliber.target - proof });
         profile = reconcileMastery(profile, later);
         expect(masteryLevel(profile, run.coreId)).toBe(3);
     });
@@ -52,6 +53,9 @@ describe('core mastery V1', () => {
         for (const [id,level,cost] of [['a',1,20],['a',1,20],['a',2,40],['b',1,0],['b',1,10],['c',1,10],['d',1,10]]) run = event(run,'purchase',{id,level,cost});
         expect(run.totals.validPurchases).toBe(5);
         expect(phase(run,6).tier3).toBe(true);
+        let withoutUpgrade = createMasteryRun('core_greedy','no-upgrade',true);
+        for (const id of ['a','b','c','d']) withoutUpgrade = event(withoutUpgrade,'purchase',{id,level:1,cost:10});
+        expect(phase(withoutUpgrade,6).tier3).toBe(false);
         const profile = reconcileMastery(emptyMastery(),run);
         const other = event(createMasteryRun('core_greedy','b',true),'purchase',{id:'a',level:1,cost:20});
         expect(reconcileMastery(profile,other).cores.core_greedy.lifetime.validPurchases).toBe(6);

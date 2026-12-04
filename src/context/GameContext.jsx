@@ -249,9 +249,12 @@ export const GameProvider = ({ children, sfx }) => {
         if (gameState === 'gameover') {
             const run = masteryRunRef.current;
             if (run?.eligible) {
+                if (run.completed) return;
                 const finished = recordMasteryEvent(run, { type: 'finish', score });
-                masteryRunRef.current = finished;
-                if (saveActiveRun({ gameState, masteryRun: finished })) commitMastery(finished);
+                if (saveActiveRun({ gameState, masteryRun: finished })) {
+                    masteryRunRef.current = finished;
+                    commitMastery(finished);
+                }
             } else clearActiveRun();
             return;
         }

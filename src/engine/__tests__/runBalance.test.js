@@ -227,10 +227,11 @@ it('simulates continuous seeded expeditions including shops and phase transition
             return run.totals[rule.metric];
         });
         const candidateProofs = Object.fromEntries(candidates.map(v => [v,proofValues.filter(n=>n>=v).length]));
+        const greedyUpgrades = core === 'core_greedy' ? results.filter(r => r.proofAtClear && new Set(r.proofAtClear.purchases.map(p=>p.split(':')[0])).size >= 4 && r.proofAtClear.totals.validPurchases >= 5).length : undefined;
         console.info('QDROP run balance', JSON.stringify({
             core, policy, seeds, meanMastery: events.reduce((a,b)=>a+b,0)/seeds,
             meanSignificant: significant.length ? significant.reduce((sum,r)=>sum+r.mastery.totals[rule.metric],0)/significant.length : null,
-            proofCount: results.filter(r=>r.mastery.tier3).length, candidateProofs, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
+            proofCount: results.filter(r=>r.mastery.tier3).length, candidateProofs, greedyUpgrades, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
             meanShots: results.reduce((sum, r) => sum + r.shots, 0) / seeds,
             meanPurchases: results.reduce((sum, r) => sum + r.purchases, 0) / seeds,
             bossRewards: results.reduce((sum, r) => sum + r.bossRewards, 0),

@@ -302,17 +302,20 @@ export const useGameEngine = () => {
 
 
     const applyGravity = useCallback((currentBlocks, dir, hazards = gridHazards) => {
+        const wallsBefore = currentBlocks.filter(b => b.val < 0 && !b.isDestroyed);
         const { moved, events } = applyGravityStep(currentBlocks, dir, {
             gridHazards: hazards,
             activeRelics,
             rng: nextRand,
         });
+        const removedWalls = wallsBefore.filter(b => b.isDestroyed || b.val >= 0).length;
+        if (removedWalls) recordMastery({ type: 'wall', count: removedWalls });
         events.forEach(({ c, r, key, values }) => {
             emitBoardEvent(c, r, key, values);
         });
         if (events.some(event => event.key === 'mutation' || event.key === 'paradox_boost')) sfx.playNebula();
         return moved;
-    }, [gridHazards, activeRelics, emitBoardEvent, nextRand, sfx]);
+    }, [gridHazards, activeRelics, emitBoardEvent, nextRand, sfx, recordMastery]);
 
     const findFusions = useCallback((currentBlocks, dir, precision) => (
         findPureFusions(currentBlocks, dir, activeRelics, gridHazards, precision)
@@ -1935,6 +1938,7 @@ export const useGameEngine = () => {
 
                 targetCells.forEach(b => {
                     if (quakeLvl === 3 && b.val < 0) {
+                        recordMastery({ type: 'wall', count: 1 });
                         b.val = 1;
                         emitBoardEvent(b.c, b.r, 'transform');
                     } else {

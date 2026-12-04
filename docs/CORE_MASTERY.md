@@ -5,12 +5,12 @@ I: clear phase 3. II: I plus lifetime threshold. III: II plus a same-run proof r
 
 | Core | Lifetime II | Same-run III (plus phase 6 clear) |
 | --- | --- | --- |
-| Standard | 110 resolved fusion groups | 15 groups and 3 gravity directions |
-| Caliber | 45 actual precision groups | 4 precision groups |
-| Cartographer | 100 captured beacons | 8 captures |
+| Standard | 110 resolved fusion groups | 30 groups and 3 gravity directions |
+| Caliber | 45 actual precision groups | 12 precision groups |
+| Cartographer | 100 captured beacons | 30 captures |
 | Heavy | 30 destroyed walls | 8 destroyed walls |
-| Chaotic | 12 productive rotations | 5 productive rotations |
-| Greedy | 24 distinct paid (relic, acquired level) pairs per run, summed | 4 distinct paid relic IDs |
+| Chaotic | 12 productive rotations | 3 productive rotations |
+| Greedy | 24 distinct paid (relic, acquired level) pairs per run, summed | 4 distinct paid relic IDs + 5 valid paid acquisitions |
 
 Normal random runs only; tutorial, daily and manual seeds excluded. Losses and abandoned runs preserve committed checkpoints. No historical credit inferred. A checkpoint is absolute, with a receipt per run; replay is idempotent. Persist receipt and wallet together; do not delete the terminal checkpoint before successful profile write. Future levels IV/V and alternative configurations are intentionally not implemented.
 
@@ -25,3 +25,7 @@ Follow-up validation: add in-run rank toast (queued around blocking overlays, 2.
 ## First balance iteration (1,800 runs)
 
 GitHub Actions study 47417238102: 100 matched seeds per core and policy, three policies. All three study jobs passed. Mean characteristic events among runs clearing phase 3, for intermediate/specialist: Standard 36/36, Caliber 13.53/13.74, Cartographer 30.64/34.21, Heavy 7.68/7.76, Chaotic 0.65/3.22, Greedy 6.18/6.18. Adjust cumulative thresholds to 110/45/100/30/12/24, giving approximately 3–4 meaningful specialist runs and 4–6 meaningful beginner runs on the conditional mean. Chaotic intentionally rewards a rotation-oriented strategy; intermediate immediate-match policy remains slow. These are estimates, not measured sequential unlock times. Keep all fragment rewards unchanged. Add candidate proof counts measured before phase-6 shop purchases to tune tier III on the next study. No change to gameplay balance.
+
+## Tier III tuning
+
+Study 47417695031 measured candidate thresholds at phase-6 clear before shop purchases. Specialist pass rates among phase-6 clears: Standard 30 groups 37/61, Caliber 12 precision 55/76, Cartographer 30 captures 42/53, Heavy 8 walls 44/63, Chaotic 3 productive rotations 54/97. Greedy 4 distinct was nearly automatic (67/68), while 5 distinct was not reached, so retain 4 distinct and require 5 paid acquisitions (at least one upgrade), to be validated. Wall removal now also counts actual destruction through gravity hazards and Quake transformation, without altering original global statistics or score. Finished checkpoint is written once; profile imports/resets restricted to main menu to prevent active-action races. Rank and currency rewards remain unchanged.

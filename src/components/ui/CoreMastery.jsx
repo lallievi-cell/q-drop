@@ -49,7 +49,7 @@ export default function CoreMastery({ initialCore, onClose }) {
                 <div className="qdrop-mastery-records"><span>{t('mastery.best_phase')} <b>{record?.bestPhase || 0}</b></span><span>{t('mastery.runs')} <b>{record?.runsStarted || 0}</b></span></div>
                 {MASTERY_REWARDS.map((reward, i) => {
                     const tier = i+1, earned = level >= tier, claimed = record?.claimedRewards.includes(tier);
-                    const description = i===0 ? t('mastery.first') : i===1 ? t('mastery.lifetime.'+rule.metric,{count:rule.target}) : t('mastery.proof.'+coreId,{count:rule.proof});
+                    const description = i===0 ? t('mastery.first') : i===1 ? t('mastery.lifetime.'+rule.metric,{count:rule.target}) : t('mastery.proof.'+coreId,{count:rule.proof,purchases:rule.proofAcquisitions || 0});
                     return <article className="qdrop-mastery-card" data-earned={earned} data-ready={earned && !claimed} key={tier}>
                         <div className="qdrop-mastery-card-main"><MasteryBadge level={tier}/><div><h4>{roman[tier]} — {t('mastery.rank_'+tier)}</h4><p>{description}</p></div></div>
                         <div className="qdrop-archive-progress"><div className="qdrop-archive-meter" role="progressbar" aria-label={description} aria-valuemin={0} aria-valuemax={targets[i]} aria-valuenow={progress[i]}><span style={{width:100*progress[i]/targets[i]+'%'}}/></div><span>{progress[i]}/{targets[i]}</span></div>
