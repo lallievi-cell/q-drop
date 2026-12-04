@@ -820,5 +820,17 @@
   "archive.research_start.name": "Metodo sperimentale",
   "archive.research_start.desc": "Sblocca 1 progetto di ricerca.",
   "archive.research_deep.name": "Ricerca applicata",
-  "archive.research_deep.desc": "Sblocca 6 progetti di ricerca."
+  "archive.research_deep.desc": "Sblocca 6 progetti di ricerca.",
+  "archive.kicker": "Q-LAB / ARCHIVIO 01",
+  "archive.tagline": "Ogni esperimento lascia una traccia.",
+  "archive.claimed_total": "Riscossi",
+  "archive.exploration_caption": "Mappa le frontiere dimensionali.",
+  "archive.physics_caption": "Domina materia, energia e gravità.",
+  "archive.research_caption": "Ricostruisci la conoscenza perduta.",
+  "archive.status_locked": "Da scoprire",
+  "archive.status_active": "In corso",
+  "archive.status_ready": "Premio pronto",
+  "archive.status_claimed": "Archiviato",
+  "archive.balance": "frammenti",
+  "archive.reward_received": "+{count} frammenti acquisiti"
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash, Gem, ShoppingBag, Flame, Layers, Zap, ClipboardList } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash, Gem, ShoppingBag, Flame, Layers, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB } from '../../utils/constants';
@@ -8,6 +8,7 @@ import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
 import DiscoveryArchive from './DiscoveryArchive';
+import { discoveryArt } from './discoveryArtwork';
 import { DISCOVERIES, getDiscoveryStatus } from '../../engine/discoveries';
 import { EntityVisual } from './EntitySvgArtwork';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
@@ -202,7 +203,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     <button type="button" onClick={onShowRules} className="qdrop-button qdrop-quiet-button"><Info size={17} aria-hidden="true" /><span>{t('main.rules')}</span></button>
                     <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-quiet-button"><Library size={17} aria-hidden="true" /><span>{t('main.almanac')}</span></button>
                     <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-quiet-button"><Trophy size={17} aria-hidden="true" /><span>{t('main.records')}</span></button>
-                    <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-quiet-button qdrop-archive-link" aria-haspopup="dialog"><ClipboardList size={17} aria-hidden="true" /><span>{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
+                    <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-quiet-button qdrop-archive-link" aria-haspopup="dialog"><img className="qdrop-archive-menu-art" src={discoveryArt("archive")} alt="" /><span>{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
                     <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-quiet-button"><ShoppingBag size={17} aria-hidden="true" /><span>{t('main.shop')}</span></button>
                     <button type="button" className="qdrop-button qdrop-quiet-button" onClick={() => {
                         setHasSeenTutorial(false);
