@@ -424,3 +424,5 @@
 .qdrop-config-rank svg{width:24px;height:24px}
 .qdrop-config-equip{grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
 .qdrop-config-equip[aria-pressed=true]{color:#a7f5de}
+
+.qdrop-config-record{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;text-align:center}.qdrop-config-record div{background:#ffffff08;padding:7px 3px;border-radius:6px;min-width:0}.qdrop-config-record dt{font-size:10px;color:#a6c1cb}.qdrop-config-record dd{font-size:13px;font-weight:700;color:#e4fffa;margin:3px 0 0;overflow-wrap:anywhere}

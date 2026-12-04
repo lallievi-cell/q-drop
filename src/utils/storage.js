@@ -2,6 +2,7 @@ import { normalizeClaimedDiscoveries } from '../engine/discoveries';
 import { emptyMastery, normalizeMastery, normalizeMasteryRun, reconcileMastery } from '../engine/mastery';
 
 import { getBaseConfiguration, legacyRunLoadout, normalizeRunLoadout, normalizeEquippedConfigurations } from '../engine/coreConfigurations';
+import { emptyConfigurationProgress,normalizeConfigurationProgress,reconcileConfigurationProgress } from '../engine/configurationProgress';
 import { normalizeCorePhaseState } from '../engine/coreEffects';
 
 const META_KEY = 'qdrop_meta_save';
@@ -31,6 +32,7 @@ export const DEFAULT_META = {
     seenDiscoveries: [],
     claimedDiscoveries: [],
     coreMastery: emptyMastery(),
+    configurationProgress:emptyConfigurationProgress(),
     hasSeenTutorial: false,
 };
 
@@ -86,6 +88,7 @@ function normalizeMeta(saved) {
         unlockedRelics,
         claimedDiscoveries: normalizeClaimedDiscoveries(saved?.claimedDiscoveries),
         coreMastery: normalizeMastery(saved?.coreMastery),
+        configurationProgress:normalizeConfigurationProgress(saved?.configurationProgress),
         discoveredRelics: [...new Set([...discovered, ...unlockedRelics])],
     };
     if (!getBaseConfiguration(meta.selectedCore) || !meta.unlockedCores.includes(meta.selectedCore)) meta.selectedCore = DEFAULT_META.selectedCore;
@@ -97,13 +100,15 @@ export function loadMetaSave() {
     const meta = normalizeMeta(safeReadJson(META_KEY));
     const pending = safeReadJson(ACTIVE_RUN_KEY);
     if ([2, ACTIVE_RUN_VERSION].includes(pending?.version)) meta.coreMastery = reconcileMastery(meta.coreMastery, pending.masteryRun);
+    if(pending?.version===ACTIVE_RUN_VERSION)meta.configurationProgress=reconcileConfigurationProgress(meta.configurationProgress,pending.runLoadout,pending.masteryRun);
     return meta;
 }
 
 export function saveMetaSave(metaState) {
     if (!safeWriteJson(META_KEY, metaState)) return false;
     const pending = safeReadJson(ACTIVE_RUN_KEY);
-    if (pending?.gameState === 'gameover' && metaState.coreMastery?.receipts?.[pending.masteryRun?.runId]?.completed) clearActiveRun();
+    const needsConfigReceipt=pending?.version===ACTIVE_RUN_VERSION&&normalizeRunLoadout(pending.runLoadout)?.mode==='random'&&pending.masteryRun?.eligible;
+    if (pending?.gameState === 'gameover' && metaState.coreMastery?.receipts?.[pending.masteryRun?.runId]?.completed && (!needsConfigReceipt||metaState.configurationProgress?.receipts?.[pending.masteryRun.runId]?.completed)) clearActiveRun();
     return true;
 }
 

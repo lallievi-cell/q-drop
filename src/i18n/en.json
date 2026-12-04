@@ -909,7 +909,7 @@
   "config.equip": "Equip",
   "config.equipped": "Equipped",
   "config.locked": "Locked",
-  "config.note": "Free Mastery unlocks. Daily and tutorial use the original core. An ongoing run retains its configuration.",
+  "config.note": "Free Mastery unlocks. Daily and tutorial use the original core. An ongoing run retains its configuration. Records begin with new random runs.",
   "config.active": "Active configuration",
   "config.remaining": "Refunds {count}/2",
   "config.wall_gold": "Wall gold {count}/54",

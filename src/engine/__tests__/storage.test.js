@@ -118,6 +118,20 @@ describe('storage persistence and backups', () => {
         localStorage.setItem('qdrop_active_run',raw);
         expect(loadActiveRun()).toBeNull();expect(localStorage.getItem('qdrop_active_run')).toBe(raw);
     });
+    it('recovers configuration records without double credit and exports them',()=>{
+        const runLoadout={coreId:'core_standard',configurationId:'core_standard:synthesis',rulesVersion:1,mode:'random'};
+        let run=createMasteryRun('core_standard','config-test',true);
+        run=recordMasteryEvent(run,{type:'phase',phase:4,score:4000});
+        saveActiveRun({gameState:'playing',runLoadout,masteryRun:run});
+        let meta=loadMetaSave();
+        expect(meta.configurationProgress.records[runLoadout.configurationId]).toEqual({runsStarted:1,runsCompleted:0,bestPhase:4,bestScore:4000});
+        saveMetaSave(meta);expect(loadMetaSave().configurationProgress).toEqual(meta.configurationProgress);
+        run=recordMasteryEvent(run,{type:'finish',score:4200});
+        saveActiveRun({gameState:'gameover',runLoadout,masteryRun:run});
+        meta=loadMetaSave();expect(meta.configurationProgress.records[runLoadout.configurationId]).toEqual({runsStarted:1,runsCompleted:1,bestPhase:4,bestScore:4200});
+        saveMetaSave(meta);expect(localStorage.getItem('qdrop_active_run')).toBeNull();
+        expect(parseProfileBackup(exportProfileBackup()).meta.configurationProgress).toEqual(meta.configurationProgress);
+    });
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
         saveMetaSave({ ...DEFAULT_META, quantumFragments: 777 });
         const raw = exportProfileBackup();
