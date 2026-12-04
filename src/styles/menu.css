@@ -312,7 +312,7 @@
 @media (max-width: 359px) { .qdrop-mastery-core { grid-template-columns: 68px minmax(0,1fr); } .qdrop-mastery-core-art { width: 68px; height: 68px; } }
 @media (orientation: landscape) and (max-height: 480px) { .qdrop-mastery-body { padding: 7px; } .qdrop-menu .qdrop-core-mastery-action { margin-bottom: 5px; } }
 
-.qdrop-mastery-notice { position: fixed; z-index: 25; top: max(12px,env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(94vw,390px); display:flex; align-items:center; gap:9px; padding:9px 12px; border:1px solid #c8a772; border-radius:4px 11px 4px 4px; background:#1b303aee; box-shadow:0 6px 24px #0007; pointer-events:none; }
+.qdrop-mastery-notice { position: fixed; z-index: 25; top: max(12px,env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(94vw,390px); display:flex; align-items:center; gap:9px; padding:9px 12px; border:1px solid #c8a772; border-radius:4px 11px 4px 4px; background:#1b303aee; box-shadow:0 6px 24px #0007; pointer-events:none; }
 .qdrop-mastery-notice > div { display:grid; gap:2px; min-width:0; }
 .qdrop-mastery-notice small { font:600 .68rem var(--qdrop-mono); color:#eacb91; text-transform:uppercase; }
 .qdrop-mastery-notice strong { color:#f1f7f4; font-size:.95rem; }

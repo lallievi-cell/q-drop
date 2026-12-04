@@ -23,19 +23,23 @@ export default function MasteryNotice({ blocked }) {
         if (!eligible || previous.current?.runId !== runId) {
             previous.current = { runId, rank };
             queued.current = null;
-            setNotice(null);
-            return;
+            const timer = setTimeout(() => setNotice(null), 0);
+            return () => clearTimeout(timer);
         }
         if (rank > previous.current.rank) queued.current = { coreId, rank };
         previous.current.rank = rank;
         if (gameState === 'gameover' || gameState === 'menu') {
             queued.current = null;
-            setNotice(null);
-            return;
+            const timer = setTimeout(() => setNotice(null), 0);
+            return () => clearTimeout(timer);
         }
         if (visible && queued.current) {
-            setNotice(queued.current);
-            queued.current = null;
+            const timer = setTimeout(() => {
+                if (!queued.current) return;
+                setNotice({ ...queued.current, runId });
+                queued.current = null;
+            }, 0);
+            return () => clearTimeout(timer);
         }
     }, [eligible, runId, coreId, rank, gameState, visible]);
     useEffect(() => {
@@ -44,7 +48,7 @@ export default function MasteryNotice({ blocked }) {
         return () => clearTimeout(id);
     }, [notice]);
     const staticMotion = reduced || gameSettings?.vfxEnabled === false;
-    return <AnimatePresence>{notice && visible && <motion.aside className="qdrop-mastery-notice" role="status" aria-live="polite"
+    return <AnimatePresence>{notice?.runId === runId && notice && visible && <motion.aside className="qdrop-mastery-notice" role="status" aria-live="polite"
         initial={staticMotion ? false : { opacity:0, y:-8 }} animate={{opacity:1,y:0}} exit={{opacity:0}}>
         <MasteryBadge level={notice.rank}/><div><small>{t('mastery.notice')}</small><strong>{t('core.'+notice.coreId+'.name')} — {t('mastery.rank_'+notice.rank)}</strong><span>{t('mastery.reward_waiting')}</span></div>
     </motion.aside>}</AnimatePresence>;
