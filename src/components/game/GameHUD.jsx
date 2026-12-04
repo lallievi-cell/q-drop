@@ -9,6 +9,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicTier, getRelicDescriptions } from '../../utils/constants';
 import { getLaunchPiece } from '../../engine/relics';
 import { getRelicActivations } from '../../engine/boardFeedback';
+import { precisionLimit, INITIAL_NAVIGATION } from '../../engine/navigation';
 import { QUARRY } from '../../engine/phaseBoard';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
@@ -29,7 +30,7 @@ const directionControls = [
 
 const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const {
-        phase, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
+        phase, selectedCore, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
         movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier,
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
@@ -47,6 +48,9 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     );
 
     const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
+    const plan = actions.lanePlan;
+    const limit = precisionLimit(selectedCore, activeRelics);
+    const recharge = Math.max(0, 3 - (moveCounter - navigation.lastPrecision));
     const isEntropic = activeAnomaly?.id === 'entropic';
 
     const giroLevel = activeRelics.find(relic => relic.id === 'giroscopio')?.level || 0;
@@ -112,6 +116,15 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                     <strong className="qdrop-number moves-indicator">{movesLeft}</strong>
                 </div>
                 <ScoreFeedback bursts={boardEvents} singularity={singularityActive} phaseMultiplier={phaseScoreMultiplier}>
+                    {plan?.beacon != null && <span className="qdrop-system-signal" data-signal="beacon"
+                        title={activeAnomaly?.id === 'parallax' && plan.remaining === 1 ? t('nav.last_chance') : t('nav.beacon')}>
+                        {t(plan.claimed ? 'nav.beacon_done' : 'nav.beacon_turn', { lane: plan.beacon + 1, left: plan.remaining })}
+                        {selectedCore === 'core_cartographer' && <small>{navigation.captures % 2}/2</small>}
+                    </span>}
+                    {plan?.gate != null && <span className="qdrop-system-signal" data-signal="gate">
+                        {t('nav.gate_turn', { lane: plan.gate + 1, left: 2 - moveCounter % 2 })}</span>}
+                    {limit > 0 && <span className="qdrop-system-signal" data-signal="precision">
+                        {t(recharge ? 'nav.precision_wait' : 'nav.precision', { limit, wait: recharge })}</span>}
                     {launchStreak > 0 && <span title={t('stats.max_streak')}><Flame size={14} aria-hidden="true" /> ×{calculateStreakMultiplier(launchStreak, activeRelics).toFixed(2)}</span>}
                     {phaseScoreMultiplier > 1 && <span title={t('stats.multipliers')}><Sparkles size={14} aria-hidden="true" /> ×{phaseScoreMultiplier}</span>}
                     {currentMultipliers.total > 1 && <span title={t('stats.total_mult')}><Zap size={14} aria-hidden="true" /> ×{currentMultipliers.total.toFixed(2)}</span>}
@@ -154,7 +167,8 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                         type="button"
                         className={`qdrop-piece-slot reserve-indicator ${reservedPieceGlow ? 'qdrop-reserve-promoted' : ''}`}
                         onClick={exchangeReservedPiece}
-                        disabled={isEntropic || isAnimating}
+                        disabled={isEntropic || isAnimating || isChoosingRotation}
+                        data-recalled={hasExchangedThisTurn && !isEntropic || undefined}
                         aria-keyshortcuts="R"
                         title={`${t('hud.reserve')} (R)`}
                     >

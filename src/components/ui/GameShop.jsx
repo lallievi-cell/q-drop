@@ -4,8 +4,9 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Spar
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { hasRelicSynergy } from '../../engine/relics';
+import { encounterAlternative } from '../../engine/navigation';
 import { QUARRY } from '../../engine/phaseBoard';
-import { calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
+import { ANOMALIES_DB, calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
 import ShopInventory from './ShopInventory';
@@ -28,7 +29,7 @@ function Price({ amount }) {
 export default function GameShop({ actions }) {
     const {
         phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,
-        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute,
+        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,
     } = useGame();
     const { t } = useTranslation();
     const [selectedId, setSelectedId] = useState(null);
@@ -75,6 +76,8 @@ export default function GameShop({ actions }) {
     }
 
     const anomalyName = pendingAnomaly && t(`anomaly.${pendingAnomaly.id}.name`, pendingAnomaly.name);
+    const alternative = pendingAnomaly && (alternateAnomaly || encounterAlternative(ANOMALIES_DB, phase + 1, pendingAnomaly));
+    const opponents = alternative && (pendingAnomaly.challenger ? [alternative, pendingAnomaly] : [pendingAnomaly, alternative]);
     return (
         <main className="qdrop-shop">
             <div className="qdrop-shop-shell" inert={hasDraft || isAlmanacOpen} onKeyDown={event => {
@@ -158,10 +161,22 @@ export default function GameShop({ actions }) {
                         {notices.length > 0 && <div className="qdrop-shop-notice"><Sparkles size={15} aria-hidden="true" />
                             <div>{notices.map(key => <p key={key}>{t(key)}</p>)}</div>
                         </div>}
-                        {pendingAnomaly && <div className="qdrop-shop-anomaly" data-anomaly={pendingAnomaly.id}>
-                            <EntityVisual id={pendingAnomaly.id} className="w-8 h-8 shrink-0" />
-                            <div><strong>{t('shop.next_anomaly')} · {anomalyName}</strong>
-                                <p><AnomalyEffect anomaly={pendingAnomaly} phase={phase + 1} relics={activeRelics} /></p></div>
+                        {opponents && <div className="qdrop-opponents">
+                            <strong className="qdrop-opponent-title" id="qdrop-opponent-title">{t('nav.choose_boss')}</strong>
+                            <div className="qdrop-opponent-list" role="group" aria-labelledby="qdrop-opponent-title">
+                                {opponents.map(boss => <button key={boss.id} type="button" data-anomaly={boss.id}
+                                    aria-pressed={boss.id === pendingAnomaly.id} onClick={() => {
+                                        if (boss.id === pendingAnomaly.id) return;
+                                        setAlternateAnomaly(pendingAnomaly);
+                                        setPendingAnomaly(boss);
+                                    }}>
+                                    <EntityVisual id={boss.id} /><span>{t(`anomaly.${boss.id}.short`, boss.name)}</span>
+                                </button>)}
+                            </div>
+                            <div className="qdrop-opponent-rules" aria-live="polite">{opponents.map(boss =>
+                                <p key={boss.id} aria-hidden={boss.id !== pendingAnomaly.id}>
+                                    {boss.challenger ? t(`anomaly.${boss.id}.preview`) : <AnomalyEffect anomaly={boss} phase={phase + 1} relics={activeRelics} />}
+                                </p>)}</div>
                         </div>}
                     </aside>}
                 </div>}
@@ -187,8 +202,9 @@ export default function GameShop({ actions }) {
                                 : t('route.no_room')}</small></span>
                         </label>
                     </fieldset>}
-                    <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={actions.nextPhase}>
-                        {pendingAnomaly ? `${t('shop.face_anomaly')} ${anomalyName}` : `${t('shop.start_phase')} ${phase + 1}`}
+                    <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={actions.nextPhase}
+                        aria-label={pendingAnomaly ? t('nav.start_boss', { phase: phase + 1, boss: anomalyName }) : undefined}>
+                        {t('shop.start_phase')} {phase + 1}
                         <ArrowRight size={18} aria-hidden="true" />
                     </button>
                 </footer>

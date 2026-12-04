@@ -92,6 +92,39 @@ La progressione è stata resa più ripida per sfidare le Build di reliquie avanz
 
 Nel negozio dopo il boss della fase 3 si sceglie il percorso della fase 4. La **Via ordinaria** è preselezionata. La **Cava instabile** aggiunge due muri di pietra da un colpo e paga 30 monete extra alla vittoria. Entrambe richiedono 4.000 punti in 28 mosse e proseguono alla fase 5. La Cava è disponibile quando la plancia può accogliere i muri lasciando almeno un ingresso libero.
 
+### 2.3 Nuclei Calibro e Cartografo
+
+Entrambi sono disponibili dal primo avvio. Il nucleo scelto include nel catalogo della run le sue due reliquie affini. Le offerte di ciascun negozio vengono poi estratte da quel catalogo.
+
+| Nucleo | Decisione sulla plancia | Equipaggiamento |
+| --- | --- | --- |
+| **Calibro** | Richiama un cubo dalla riserva e lancialo accanto a uno dello stesso valore. Fino al [3] basta una coppia per una fusione ordinaria. Dopo aver usato la precisione puoi riattivarla al terzo lancio successivo. | Inizia la run con un [2] in riserva e rinuncia al Laser di base. |
+| **Cartografo** | Il faro segnala una corsia e il punto di atterraggio. Puoi centrarlo una volta in ogni finestra di tre lanci. Ogni secondo centro ricarica un Laser già consumato. | Inizia con il Laser e rinuncia al Joker di base. |
+
+| Reliquia | Tier | Effetto ai livelli 1, 2 e 3 |
+| --- | --- | --- |
+| **Mandrino** | T1 | Concede la fusione di precisione per cubi fino al [2], [3] o [4]. Con Calibro i limiti salgono al [4], [5] e [6]. |
+| **Contrappeso** | T2 | Una fusione immediata del cubo richiamato porta la riserva al valore prodotto, fino al [3], [4] o [5]. Una riserva già più alta mantiene il suo valore. |
+| **Tracciante** | T1 | Attiva il faro. Ogni centro paga 3, 5 o 7 monete. |
+| **Bobina di rilevamento** | T2 | Attiva il faro. Sul centro promuove di un grado il cubo prima di verificare le fusioni. Il massimo valore in ingresso è [2], [3] o [4]. |
+
+### 2.4 Scelta del boss e ricompense esclusive
+
+Nel negozio prima di ogni fase boss puoi confrontare l'anomalia estratta con uno sfidante. Il punteggio da raggiungere è lo stesso. Se vinci contro lo sfidante, la sua reliquia esclusiva è la prima offerta del draft finché devi ancora ottenerla.
+
+| Sfidante | Regola | Reliquia esclusiva |
+| --- | --- | --- |
+| **Il Doganiere**, fasi 3, 9, 15… | Una serranda chiude una corsia per due lanci. L'ultimo ingresso utilizzabile resta aperto, anche se le altre corsie terminano in buchi neri. | **Punta di varco**. In ogni finestra di tre lanci, il primo cubo numerato che atterra contro un muro gli toglie uno strato. La distruzione attiva anche le reliquie da demolizione. |
+| **Parallasse**, fasi 6, 12, 18… | Centra il faro entro tre lanci. Mancandolo, il terzo lancio congela il cubo numerato appena piazzato. Al terzo congelamento del boss si libera il suo cubo gelato più vecchio. | **Richiamo**. Centrare il faro copia il valore di atterraggio in riserva e scongela i cubi che toccano un lato del pezzo. Con la Bobina viene copiato il valore già promosso. |
+
+### 2.5 Prova di bilanciamento riproducibile
+
+Il test usa gli stessi semi in dieci scenari delle fasi 1, 3 e 6. La strategia conosce la plancia, il prossimo cubo e la riserva. Cerca fusioni immediate e può usare Laser e Joker. I confronti delle fasi avanzate partono da una plancia e da un equipaggiamento prestabiliti per isolare l'effetto del boss o del nucleo.
+
+```sh
+QDROP_BALANCE_SEEDS=128 npm test -- src/engine/__tests__/navigationReplay.test.js --reporter=verbose --silent=false
+```
+
 ---
 
 ## 💰 3. Economia (Monete d'Oro)
@@ -243,12 +276,12 @@ Ottenibili tramite il Draft dopo le fasi Boss. Compaiono **sopra la griglia** co
 Ogni **3 Fasi** (Fase 3, 6, 9...), il giocatore affronta una **Fase Boss**. Queste fasi sono caratterizzate da una difficoltà maggiore ma offrono le ricompense più ambite del gioco.
 
 ### 6.1 Funzionamento delle Anomalie
--   Durante una Fase Boss, un'**Anomalia** casuale viene applicata alla partita (es. nessuna anteprima dei pezzi, rotazione accelerata, buco nero centrale fisso).
+-   La scelta effettuata nel negozio determina l'**Anomalia** della fase. Lasciando la selezione iniziale si affronta l'anomalia estratta dal seme della run.
 -   L'anomalia resta attiva per l'intera durata della fase.
 -   Superare il Target Score "sconfigge" l'anomalia, che sparisce nella fase successiva.
 
 ### 6.2 Ricompense Boss
-1.  **Ricompense rare.** La prima offerta è una reliquia legata al boss sconfitto, se ne resta una da ottenere. La seconda è estratta fra tutte le altre rare disponibili. Se il giocatore possiede già tutte le rare affini, entrambe le offerte sono libere. Può scegliere una sola ricompensa. Le rare hanno slot separati.
+1.  **Ricompense rare.** La prima offerta è una reliquia legata al boss sconfitto, se ne resta una da ottenere. La seconda è estratta fra le rare generiche disponibili. Una volta ottenute tutte le rare affini, entrambe le offerte provengono dal catalogo generico. Si sceglie una sola ricompensa. Le rare hanno slot separati.
 2.  **Frammenti Quantici (💠)**:
     -   **Fase 3**: +10 💠 (Bonus primo boss).
     -   **Fase 6+**: +5 💠 per ogni Boss successivo sconfitto.

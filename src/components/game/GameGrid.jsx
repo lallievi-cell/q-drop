@@ -1,11 +1,12 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, LockKeyhole, Shrink } from 'lucide-react';
+import { ChevronDown, Crosshair, LockKeyhole, Shrink } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { GRID_SIZE, TARGETED_GADGETS } from '../../utils/constants';
 import { mapVisualToBoardCoords, mapBoardToVisualCoords, getDropVector, buildGrid, traceDrop, absorbingHoles } from '../../engine/grid';
 import { groupFloorFields, fieldTitleKeys } from '../../utils/floorFields';
 import { HazardVisual } from './HazardVisual';
+import { surveyValue } from '../../engine/navigation';
 import { getLaunchPiece } from '../../engine/relics';
 import BlockVisual from './BlockVisual';
 import { BoardImpacts } from '../effects/BoardFeedback';
@@ -56,7 +57,20 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
             return { landing, wall };
         });
     }, [grid, boardAngle, gridHazards, activeRelics, launch.value, terrain]);
-    const landingPreview = canLaunch && columns[activePreviewCol]?.landing;
+    const signal = actions.lanePlan;
+    const targetLane = signal && !signal.claimed ? signal.beacon : null;
+    const target = columns[targetLane]?.landing;
+    const shutter = signal?.gate != null && mapVisualToBoardCoords(signal.gate, 0, boardAngle);
+    const pad = target && mapVisualToBoardCoords(target.c, target.r, boardAngle);
+    const landingPreview = canLaunch && activePreviewCol !== signal?.gate && columns[activePreviewCol]?.landing;
+
+    let previewValue = launch.value;
+    if (landingPreview && activePreviewCol === targetLane && launch.value > 0) {
+        if (landingPreview.fields?.includes('nebula')) {
+            previewValue = activeRelics.some(r => r.id === 'controlled_paradox') ? Math.min(10, launch.value + 1) : '?';
+        }
+        if (typeof previewValue === 'number') previewValue = surveyValue(previewValue, activeRelics);
+    }
 
     useLayoutEffect(() => {
         const from = previousAngle.current;
@@ -100,8 +114,12 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
             <div className="qdrop-launch-rail drop-buttons" role="group" aria-label={t('hud.launch_columns')}>
                 {Array.from({ length: GRID_SIZE }, (_, col) => {
                     const { landing, wall } = columns[col];
-                    const blocked = !landing;
+                    const gate = signal?.gate === col;
+                    const marked = targetLane === col;
+                    const blocked = !landing || gate;
                     const detail = [];
+                    if (marked) detail.push(t('nav.beacon_aim', { lane: col + 1 }));
+                    if (gate) detail.push(t('nav.gate_aim'));
                     if (landing?.absorbed) detail.push(t('terrain.aim.absorb'));
                     else if (landing?.fields) detail.push(t('terrain.aim.field', { field: landing.fields.map(field => t(fieldTitleKeys[field])).join(' + ') }));
                     if (wall) detail.push(t(blocked ? 'terrain.aim.wall_entry' : 'terrain.aim.wall'));
@@ -113,17 +131,21 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                         disabled={!canLaunch || blocked}
                         data-aimed={landingPreview?.c === col}
                         data-blocked={blocked}
+                        data-signal={gate ? 'gate' : marked ? 'beacon' : undefined}
                         aria-label={t('hud.launch_column', { column: col + 1 })}
                         aria-keyshortcuts={String(col + 1)}
                         aria-describedby={detail.length ? 'qdrop-column-info-' + col : undefined}
                         onClick={() => handleDrop(col)}
-                        onFocus={() => setFocusedColumn(col)}
+                        onFocus={() => {
+                            setHoveredCell(EMPTY_CELL);
+                            setFocusedColumn(col);
+                        }}
                         onBlur={() => setFocusedColumn(null)}
                         onPointerEnter={event => { if (event.pointerType !== 'touch') setHoveredCell({ c: col, r: null }); }}
                         onPointerLeave={() => setHoveredCell(EMPTY_CELL)}
                     >
                         <span className="qdrop-launch-mark" aria-hidden="true">
-                            <span>{col + 1}</span>{blocked ? <LockKeyhole size={12} /> : <ChevronDown size={15} />}
+                            <span>{col + 1}</span>{blocked ? <LockKeyhole size={12} /> : marked ? <Crosshair size={15} /> : <ChevronDown size={15} />}
                         </span>
                         {detail.length > 0 && <span id={'qdrop-column-info-' + col} className="sr-only">{detail.join(' ')}</span>}
                     </button>;
@@ -162,6 +184,8 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                 return (
                                     <div key={i} className="grid-cell qdrop-well" data-field={fields?.[0]} data-row={r} data-column={c}>
                                         <div className="absolute inset-0 qdrop-upright">
+                                            {shutter && shutter.r === r && shutter.c === c && <span className="qdrop-gate-shutter" />}
+                                            {pad?.r === r && pad.c === c && !isAnimating && <span className="qdrop-beacon-pad" />}
                                             {fields && <HazardVisual fields={fields} covered={contactId != null} contactId={contactId} animateContact={showEffects} />}
                                         </div>
                                     </div>
@@ -233,7 +257,7 @@ const GameGrid = ({ actions, keyboardCol, shake, showEffects }) => {
                                     '--aim-col': landingPreview.c,
                                     '--aim-row': landingPreview.r,
                                 }}>
-                                    <span className="qdrop-aim-frame">{landingPreview.absorbed ? <Shrink aria-hidden="true" /> : <b>{activeAnomaly?.id === 'entropic' ? '?' : launch.value}</b>}</span>
+                                    <span className="qdrop-aim-frame">{landingPreview.absorbed ? <Shrink aria-hidden="true" /> : <b>{activeAnomaly?.id === 'entropic' ? '?' : previewValue}</b>}</span>
                                 </div>
                             </>
                         )}

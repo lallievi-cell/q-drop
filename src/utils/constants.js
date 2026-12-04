@@ -38,6 +38,34 @@ export const BLOCK_GLOW = {
 };
 
 export const RELICS_DB = [
+    {
+        id: 'survey_coil', name: "Bobina di rilevamento",
+        desc: "Attiva il faro. I cubi fino al [2] che lo centrano salgono di un livello prima della fusione.",
+        descL2: "Il faro promuove cubi fino al [3].",
+        descL3: "Il faro promuove cubi fino al [4].",
+        cost: 110, tier: 2, minPhase: 4, tags: ['beacon', 'utility'],
+    },
+    {
+        id: 'survey_tracker', name: "Tracciante",
+        desc: "Attiva il faro. Centrarlo con un cubo numerato dà 3 monete, una volta ogni tre lanci.",
+        descL2: "Ogni centro dà 5 monete.",
+        descL3: "Ogni centro dà 7 monete.",
+        cost: 50, tier: 1, minPhase: 1, tags: ['beacon', 'economy'],
+    },
+    {
+        id: 'counterweight', name: "Contrappeso",
+        desc: "Se il cubo richiamato si fonde subito, la riserva sale al valore prodotto, fino al [3].",
+        descL2: "Il limite della riserva sale al [4].",
+        descL3: "Il limite della riserva sale al [5].",
+        cost: 105, tier: 2, minPhase: 4, tags: ['reserve', 'utility'],
+    },
+    {
+        id: 'precision_chuck', name: "Mandrino",
+        desc: "Una coppia richiamata dalla riserva si fonde fino al [2] o al [4] con Calibro. Ricarica di 3 lanci.",
+        descL2: "Il limite della coppia sale al [3] o al [5] con Calibro.",
+        descL3: "Il limite della coppia sale al [4] o al [6] con Calibro.",
+        cost: 55, tier: 1, minPhase: 1, tags: ['reserve', 'utility'],
+    },
     // 🟢 TIER 1 - COMUNI (Sbloccate da subito, costo base basso)
     {
         id: 'multiplier', name: 'Catalizzatore',
@@ -397,6 +425,8 @@ export const RELICS_DB = [
 // 🧬 CORES STARTING CLASSES
 export const CORES_DB = [
     { id: 'core_standard', name: 'Nucleo Standard', desc: 'Bilanciamento perfetto. Nessun malus, nessun bonus.', icon: '⚛️', color: 'from-slate-400 to-slate-600', unlockCost: 0 },
+    { id: 'core_caliber', name: "Calibro", desc: "Riserva iniziale [2]. Fondi una coppia dalla riserva fino al [3], ogni 3 lanci. Parti senza Laser.", unlockCost: 0 },
+    { id: 'core_cartographer', name: "Cartografo", desc: "Segui il faro. Ogni 2 centri recuperi un Laser esaurito. Parti senza Joker.", unlockCost: 0 },
     { id: 'core_heavy', name: 'Nucleo Pesante', desc: 'Inizi con lo Schiacciasassi. I Muri spawnano fin dalla Fase 1!', icon: '🪨', color: 'from-stone-500 to-stone-800', unlockCost: 100 },
     { id: 'core_chaotic', name: 'Nucleo Caotico', desc: 'Rotazione ogni 3 mosse. Combo Multiplier parte da x2 fisse.', icon: '🌀', color: 'from-fuchsia-500 to-purple-800', unlockCost: 200 },
     { id: 'core_greedy', name: 'Nucleo Avaro', desc: 'Shop scontato del 30%. Zero Oro bonus per le mosse avanzate.', icon: '🪙', color: 'from-amber-400 to-yellow-600', unlockCost: 300 }
@@ -406,6 +436,8 @@ export const CORES_DB = [
 export const ANOMALY_INTERVAL = 3; // Every 3 phases
 
 export const ANOMALIES_DB = [
+    { id: 'parallax', name: "Parallasse", desc: "Centra il faro con un cubo numerato entro tre lanci. Se lo manchi, il terzo cubo numerato gela. Al massimo due cubi restano gelati dal boss.", challenger: true },
+    { id: 'gatekeeper', name: "Il Doganiere", desc: "Una serranda chiude una corsia per due lanci. Cambia corsia seguendo le luci rosse. L’ultimo ingresso utile resta libero.", challenger: true },
     { id: 'kinetic', name: 'Anomalia Cinetica', subtitle: 'Il Caos', icon: '🌪️', color: 'from-orange-500 to-red-600', desc: 'La plancia ruota ogni 2 mosse.', effect: 'Rotazione ogni 2 mosse, ogni 5 con Dilatazione L3' },
     { id: 'entropic', name: 'Anomalia Entropica', subtitle: 'Il Buio', icon: '🌑', color: 'from-slate-600 to-slate-900', desc: 'Il prossimo cubo è nascosto e la riserva è bloccata.', effect: 'Nasconde il prossimo pezzo e disabilita la Riserva' },
     { id: 'petrifying', name: 'Anomalia Pietrificante', subtitle: 'La Pietrificazione', icon: '🪨', color: 'from-stone-500 to-stone-800', desc: 'Nessun nuovo muro a inizio fase. A ogni rotazione ne cade uno.', effect: 'Spawn dinamico di muri ad ogni rotazione' },
@@ -428,6 +460,8 @@ export function getRelicTier(relic) {
 
 // ── ARTEFATTI ATTIVI (Ex Rare Relics) ──
 export const RARE_RELICS_DB = [
+    { id: 'parallax_recall', name: "Richiamo", desc: "Attiva il faro. Un centro copia il valore del cubo in riserva e scongela i cubi che toccano un suo lato.", originBoss: 'parallax', rarity: 'rare', cost: 200, type: 'passive', tags: ['beacon', 'reserve'] },
+    { id: 'breach_bit', name: "Punta di varco", desc: "Il primo cubo numerato che atterra contro un muro ogni tre lanci gli toglie uno strato.", originBoss: 'gatekeeper', rarity: 'rare', cost: 200, type: 'passive', tags: ['destruction'] },
     { id: 'unstable_core', name: 'Detonatore', desc: 'In un’area di 3×3 caselle distrugge i cubi da 1 a 4 e toglie uno strato ai muri.', icon: '🧨', color: 'from-violet-500 to-fuchsia-700', rarity: 'rare', cost: 200, type: 'active', cooldown: 'two_rotations', tags: ['destruction'] },
     { id: 'temporal_echo', name: 'Eco Temporale', desc: 'Ogni quarto lancio lascia intatto il contatore delle mosse.', icon: '⏰', color: 'from-teal-400 to-cyan-600', rarity: 'rare', cost: 200, type: 'passive', tags: ['gravity'] },
     { id: 'entropic_shield', name: 'Scudo Cinetico', desc: 'Una volta per partita recuperi metà delle mosse iniziali della fase, almeno 5, quando le esaurisci o resti bloccato. Se la plancia è bloccata, elimina anche i cubi da 1 a 3.', icon: '🛡️', color: 'from-sky-400 to-blue-700', rarity: 'rare', cost: 200, type: 'passive', tags: ['utility'] },
