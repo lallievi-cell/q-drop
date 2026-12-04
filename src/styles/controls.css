@@ -7,7 +7,7 @@
 }
 .qdrop-mixer, .qdrop-gravity-choice, .qdrop-seed-dialog { --heading-art: url('../assets/art/panels/console.webp'); }
 .qdrop-stats-panel, .qdrop-records-panel, .qdrop-almanac, .qdrop-result, .qdrop-archive-panel { --heading-art: url('../assets/art/panels/archive.webp'); }
-.qdrop-meta-panel { --heading-art: url('../assets/art/panels/parts.webp'); }
+.qdrop-meta-panel, .qdrop-mastery-panel { --heading-art: url('../assets/art/panels/parts.webp'); }
 .qdrop-panel-heading h2, .qdrop-detail h2, .qdrop-gravity-choice h2, .qdrop-seed-dialog h2,
 .qdrop-result-header h2, .qdrop-tutorial-copy h2 {
     color: #f3f1e9; font-family: var(--qdrop-display); font-weight: 700;

@@ -8,6 +8,9 @@ import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
 import DiscoveryArchive from './DiscoveryArchive';
+import CoreMastery from './CoreMastery';
+import MasteryBadge from './MasteryBadge';
+import { masteryLevel } from '../../engine/mastery';
 import { menuArt } from './menuArtwork';
 import { DISCOVERIES, getDiscoveryStatus } from '../../engine/discoveries';
 import { EntityVisual } from './EntitySvgArtwork';
@@ -32,7 +35,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
         setIsTutorialActive,
         setHasSeenTutorial,
         persistentStats,
-        discoveredRelics, unlockedRelics, claimedDiscoveries,
+        discoveredRelics, unlockedRelics, claimedDiscoveries, coreMastery,
         resumeSavedRun,
     } = useGame();
     
@@ -41,6 +44,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
     const [showStats, setShowStats] = useState(false);
     const [showArchive, setShowArchive] = useState(false);
+    const [showMastery, setShowMastery] = useState(false);
+    const masteryButtonRef = React.useRef(null);
     const archiveButtonRef = React.useRef(null);
     const readyDiscoveries = DISCOVERIES.filter(item => getDiscoveryStatus(item, persistentStats, { discoveredRelics, unlockedRelics, claimedDiscoveries }).ready).length;
     const [showSeedInput, setShowSeedInput] = useState(false);
@@ -69,6 +74,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
     const currentCore = CORES_DB[viewingCoreIdx];
     const isUnlocked = unlockedCores.includes(currentCore.id);
     const isSelected = selectedCore === currentCore.id;
+    const rank = masteryLevel(coreMastery, currentCore.id);
+    const pendingMastery = rank - (coreMastery.cores[currentCore.id]?.claimedRewards.length || 0);
 
     const handleNextCore = () => setViewingCoreIdx(v => (v + 1) % CORES_DB.length);
     const handlePrevCore = () => setViewingCoreIdx(v => (v - 1 + CORES_DB.length) % CORES_DB.length);
@@ -97,7 +104,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
     return (
         <main className="qdrop-menu">
-            <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showArchive || showSettings || isAlmanacOpen || showSeedInput}>
+            <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showArchive || showMastery || showSettings || isAlmanacOpen || showSeedInput}>
                 <header className="qdrop-menu-header">
                     <span className="qdrop-fragment-balance" title={t('gameover.fragments')}>
                         <Gem aria-hidden="true" />
@@ -204,6 +211,10 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             </button>
                         )}
                         </div>
+                        <button ref={masteryButtonRef} type="button" className="qdrop-button qdrop-core-mastery-action" aria-haspopup="dialog" onClick={() => setShowMastery(true)}>
+                            <MasteryBadge level={rank}/><span>{t('mastery.title')} <b>{['0','I','II','III'][rank]}</b></span>
+                            {pendingMastery > 0 && <span className="qdrop-mastery-ready">{pendingMastery}</span>}<ChevronRight size={17}/>
+                        </button>
                     </section>
                 </div>
 
@@ -244,6 +255,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     </section>
                 </div>
             )}
+
+            <AnimatePresence>{showMastery && <CoreMastery initialCore={currentCore.id} onClose={() => {
+                setShowMastery(false);
+                requestAnimationFrame(() => masteryButtonRef.current?.focus({ preventScroll: true }));
+            }}/>}</AnimatePresence>
 
             <AnimatePresence>{showArchive && <DiscoveryArchive onClose={() => {
                 setShowArchive(false);

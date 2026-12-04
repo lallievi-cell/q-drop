@@ -129,6 +129,21 @@ try {
         assert.equal(await page.locator('.qdrop-archive-entry').count(), 4);
         await page.keyboard.press('Escape');
         await page.locator('#archive-title').waitFor({ state: 'hidden' });
+        await page.locator('.qdrop-core-mastery-action').click();
+        await page.locator('#mastery-title').waitFor();
+        await page.locator('.qdrop-mastery-panel').evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished.catch(() => {}))));
+        const mastery = await panelMetrics('.qdrop-mastery-panel');
+        for (const [key, value] of Object.entries(terminal)) {
+            if (typeof value === 'number') assert.ok(Math.abs(value - mastery[key]) <= 1, `mastery ${key}: terminal ${value}, mastery ${mastery[key]}`);
+            else assert.equal(mastery[key], value, key);
+        }
+        await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-mastery-panel img')].every(i => i.complete && i.naturalWidth > 0));
+        assert.equal(await page.locator('.qdrop-mastery-card').count(), 3);
+        await page.locator('.qdrop-mastery-panel select').selectOption('core_caliber');
+        assert.equal(await page.locator('.qdrop-mastery-card button:disabled').count(), 3);
+        await page.screenshot({path: `home-screenshots/${width}x${height}-${lang}-mastery.png`, fullPage:true});
+        await page.keyboard.press('Escape');
+        await page.locator('#mastery-title').waitFor({state:'hidden'});
         await page.close();
         console.info('Home layout passed', JSON.stringify(config));
     }
