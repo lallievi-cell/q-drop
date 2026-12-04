@@ -2,7 +2,7 @@
 const count = n => Number.isSafeInteger(n)&&n>=0?n:0;
 export const emptyCorePhaseState = () => ({
     beaconRefunds:0, wallGold:0, destroyedWallIds:[], lastImpactCycle:-1,
-    intervalIndex:0, rotationRefunds:0,interestRewarded:false,interestAmount:0,
+    intervalIndex:0, rotationRefunds:0,interestRewarded:false,interestAmount:0,scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0,
 });
 export function normalizeCorePhaseState(saved) {
     return {
@@ -11,6 +11,7 @@ export function normalizeCorePhaseState(saved) {
         lastImpactCycle:Number.isSafeInteger(saved?.lastImpactCycle)&&saved.lastImpactCycle>=-1?saved.lastImpactCycle:-1,
         intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(2,count(saved?.rotationRefunds)),
         interestRewarded:saved?.interestRewarded===true,interestAmount:Math.min(30,count(saved?.interestAmount)),
+        scoreBonus:count(saved?.scoreBonus),scorePenalty:count(saved?.scorePenalty),boostedGroups:count(saved?.boostedGroups),penalizedGroups:count(saved?.penalizedGroups),configEvents:count(saved?.configEvents),
     };
 }
 export function explorerPromotion(rules, value, moveCounter, alreadyPromoted) {
@@ -42,4 +43,8 @@ export function rotationCompletion(state,rules,{delta,productive,interval,spentM
 }
 export function initialConfigurationWalls(rules) {
     return rules.initialWalls.map(([r,c],i)=>({id:'configuration-wall-'+i,r,c,val:-1,isNew:false}));
+}
+
+export function trackConfigurationEvent(state,delta=0){
+    return {...state,configEvents:count(state.configEvents)+1,scoreBonus:count(state.scoreBonus)+Math.max(0,delta),scorePenalty:count(state.scorePenalty)+Math.max(0,-delta),boostedGroups:count(state.boostedGroups)+Number(delta>0),penalizedGroups:count(state.penalizedGroups)+Number(delta<0)};
 }

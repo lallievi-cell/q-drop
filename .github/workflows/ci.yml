@@ -161,3 +161,24 @@ jobs:
           name: config-${{ inputs.config_study || 'tune' }}-${{ matrix.core }}-${{ matrix.policy }}-${{ matrix.profile }}
           path: study.json
           retention-days: 30
+
+  configuration-report:
+    needs: configuration-study
+    if: needs.configuration-study.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: config-*
+          path: study-artifacts
+      - run: node scripts/analyze-configuration-study.mjs study-artifacts configuration-report.json 100
+      - run: cat configuration-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: configuration-study-report
+          path: configuration-report.*
+          retention-days: 30

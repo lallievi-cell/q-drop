@@ -9,7 +9,7 @@ describe('versioned run share',()=>{
     });
     it('supports simple seeds and rejects malformed/unsupported codes',()=>{
         expect(parseRunShare(' ABC ')).toEqual({ok:true,seed:'ABC',configurationId:null});
-        for(const input of ['','QDR1|bad|abc','QDR1|core_caliber:compression|%ZZ','QDR1|core_caliber:compression|','x'.repeat(33)])expect(parseRunShare(input).ok).toBe(false);
+        for(const input of ['','QDR1|bad|abc','QDR1|core_caliber:compression|%ZZ','QDR1|core_caliber:compression|','x'.repeat(33),'a\n b','\ud800'])expect(parseRunShare(input).ok).toBe(false);
         expect(parseRunShare('QDR2|core_caliber:compression|ABC').error).toBe('version');
     });
     it('uses the exact unlocked shared loadout independently of menu and refuses locked codes',()=>{

@@ -1,6 +1,6 @@
 import { CORE_RULES_VERSION,getConfiguration,canEquipConfiguration,getBaseConfiguration } from './coreConfigurations';
 const PREFIX='QDR';
-const validSeed=seed=>typeof seed==='string'&&seed.trim()===seed&&seed.length>0&&seed.length<=32&&!/[\x00-\x1f\x7f]/.test(seed);
+const validSeed=seed=>typeof seed==='string'&&seed.trim()===seed&&seed.length>0&&seed.length<=32&&Array.from(seed).every(c=>{const n=c.codePointAt(0);return n>=32&&n!==127&&!(n>=0xd800&&n<=0xdfff);});
 // Explicit version and loadout; no user account data in a share code.
 export function encodeRunShare(seed,loadout){
     const c=getConfiguration(loadout?.configurationId);

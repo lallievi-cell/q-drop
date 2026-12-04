@@ -1,7 +1,7 @@
 import { resolveSharedRun } from '../engine/runShare';
 import { createRunLoadout } from '../engine/coreConfigurations';
 import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
-import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion } from '../engine/coreEffects';
+import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion,trackConfigurationEvent } from '../engine/coreEffects';
 import { getPhotonicRules } from '../engine/anomalies';
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
@@ -322,7 +322,7 @@ export const useGameEngine = () => {
         if(!coreRules.wallGold||phasePreparationRef.current||!wall) return;
         const state=readCorePhaseState();
         const result=wallRemovalReward(state,coreRules,{id:String(wall.id),removed:true,fromAction:true});
-        if(result.state!==state) writeCorePhaseState(result.state);
+        if(result.state!==state) writeCorePhaseState(result.gold?trackConfigurationEvent(result.state):result.state);
         if(result.gold){
             setGold(value=>value+result.gold);
             setSessionStats(stats=>({...stats,totalGoldEarned:stats.totalGoldEarned+result.gold}));
@@ -763,7 +763,9 @@ export const useGameEngine = () => {
                         }
                     }
 
-                    stepScore += applyConfigurationScore(points,coreRules,f,fusionSteps,rotationOrigin);
+                    const adjusted=applyConfigurationScore(points,coreRules,f,fusionSteps,rotationOrigin);
+                    if(adjusted!==points)writeCorePhaseState(state=>trackConfigurationEvent(state,adjusted-points));
+                    stepScore += adjusted;
 
                     // 📳 Relic: Resonance
                     const resRelic = activeRelics.find(r => r.id === 'resonance');
@@ -1213,7 +1215,7 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained, slingshotRefund };
-    }, [rewardConfigurationWall,coreRules,precisionRule,readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery]);
+    }, [writeCorePhaseState,rewardConfigurationWall,coreRules,precisionRule,readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
@@ -1327,7 +1329,7 @@ export const useGameEngine = () => {
             let interest=0;
             if(coreRules.interestPercent){
                 const state=readCorePhaseState();
-                if(!state.interestRewarded){interest=phaseInterest(readGold(),coreRules);writeCorePhaseState({...state,interestRewarded:true,interestAmount:interest});}
+                if(!state.interestRewarded){interest=phaseInterest(readGold(),coreRules);writeCorePhaseState(interest?trackConfigurationEvent({...state,interestRewarded:true,interestAmount:interest}):{...state,interestRewarded:true,interestAmount:interest});}
             }
             const totalEarned=ordinaryEarned+interest;
             if (fragmentsEarned > 0) earnFragments(fragmentsEarned);
@@ -1457,7 +1459,7 @@ export const useGameEngine = () => {
         const result=beaconRefund(state,coreRules,{captured:signal.captured,captures:signal.navigation.captures,
             spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
         if(result.refund){
-            writeCorePhaseState(result.state);
+            writeCorePhaseState(trackConfigurationEvent(result.state));
             setMovesLeft(value=>Math.min(baseMoves,value+1));
             emitBoardEvent(2,0,'moves',{count:1});
         }
@@ -1468,7 +1470,7 @@ export const useGameEngine = () => {
         if(!coreRules.alternatingInterval||!rotation) return movesAfter;
         const state=readCorePhaseState();
         const result=rotationCompletion(state,coreRules,{...rotation,spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
-        writeCorePhaseState(result.state);
+        writeCorePhaseState(result.refund?trackConfigurationEvent(result.state):result.state);
         setMovesToGravityShift(rotationInterval(coreRules,activeRelics,activeAnomaly,result.state.intervalIndex).moves);
         if(result.refund){setMovesLeft(value=>Math.min(baseMoves,value+1));emitBoardEvent(2,0,'moves',{count:1});}
         return Math.min(baseMoves,movesAfter+result.refund);
@@ -1585,7 +1587,8 @@ export const useGameEngine = () => {
         const stop = grid[newBlock.r + dr]?.[newBlock.c + dc];
         const signal = resolveSignalLanding({ piece: newBlock, lane: btnIndex, plan: lanePlan, navigation,
             blocks: currentBlocks, stop, activeRelics, selectedCore, activeAnomaly, moveCounter,coreRules,corePhaseState:readCorePhaseState() });
-        if(signal.impactState) writeCorePhaseState(signal.impactState);
+        if(signal.impactState) writeCorePhaseState(trackConfigurationEvent(signal.impactState));
+        if(signal.configurationPromoted)writeCorePhaseState(state=>trackConfigurationEvent(state));
         if (signal.navigation !== navigation) setNavigation(signal.navigation);
         let contactGold = signal.gold;
         if (signal.wallHit) {

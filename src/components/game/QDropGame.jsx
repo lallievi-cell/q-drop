@@ -80,8 +80,8 @@ const QDropGame = () => {
     }, [sfx]);
 
     const handleStartRun = useCallback((options) => {
-        startRun(options);
-        if (!hasSeenTutorial) {
+        const started=startRun(options);
+        if (started!==false&&!hasSeenTutorial) {
             setIsTutorialActive(true);
         }
     }, [startRun, hasSeenTutorial, setIsTutorialActive]);

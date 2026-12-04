@@ -85,6 +85,7 @@ export function resolveSignalLanding({ piece, lane, plan, navigation, blocks, st
         result.navigation = { ...result.navigation, captures, lastBeacon: plan.cycle };
         const charged = surveyValue(piece.val, activeRelics);
         const promoted=coreRules?explorerPromotion(coreRules,charged,moveCounter,charged!==piece.val):charged;
+        result.configurationPromoted=promoted!==charged;
         result.promoted = promoted !== piece.val;
         piece.val = promoted;
         const tracker = levelOf(activeRelics, 'survey_tracker');

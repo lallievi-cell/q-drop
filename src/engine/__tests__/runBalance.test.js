@@ -143,7 +143,10 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const session = createSession(core, seed,configurationId,profileMode);
     const { state, render, settle } = session;
+    const recordConfigEvents=()=>{const s=session.readCorePhaseState();return {scoreBonus:s.scoreBonus||0,scorePenalty:s.scorePenalty||0,boostedGroups:s.boostedGroups||0,penalizedGroups:s.penalizedGroups||0,configEvents:s.configEvents||0};};
+    const accumulateConfigEvents=()=>{const snapshot=recordConfigEvents();for(const key of Object.keys(telemetry))telemetry[key]+=snapshot[key];};
     const result = { cleared: 0, purchases: 0, bossRewards: 0, transitions: 0, shots: 0, phases: [] };
+    const telemetry={scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0};
     try {
         render().startRun({ seed });
         let actions = render();
@@ -163,6 +166,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                 result.purchases += buyAvailable(session, actions,policy);
                 actions = render();
                 if (state.phase >= phaseCap) break;
+                if(configurationId)accumulateConfigEvents();
                 const previous = state.phase;
                 actions = await settle(actions.nextPhase());
                 expect(state.phase).toBe(previous + 1);
@@ -210,9 +214,10 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                 expect(state.movesLeft).toBeLessThanOrEqual(state.baseMoves);
             }
         }
+        if(configurationId)accumulateConfigEvents();
         return { ...result, endState: state.gameState, endPhase: state.phase, finalScore: state.score,
             mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
-            ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned}:{}),
+            ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached}:{}),
             ...(process.env.QDROP_BASELINE_TRACE?{trace:session.trace}:{}) };
     } finally {
         session.dispose();

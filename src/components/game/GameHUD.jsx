@@ -60,6 +60,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     if(config?.name==='geometer'||config?.name==='pendulum')configStatus=t('config.remaining',{count:Math.max(0,2-(config.name==='geometer'?(cs.beaconRefunds||0):(cs.rotationRefunds||0)))});
     if(config?.name==='recycler')configStatus=t('config.wall_gold',{count:cs.wallGold||0});
     if(config?.name==='investor')configStatus=t('config.interest',{count:phaseInterest(gold,configRules)});
+    if(config?.name==='titan')configStatus=t('config.impact',{status:t(cs.lastImpactCycle===Math.floor(moveCounter/3)?'config.recharge':'config.ready')});
     const isEntropic = activeAnomaly?.id === 'entropic';
 
     const giroLevel = activeRelics.find(relic => relic.id === 'giroscopio')?.level || 0;

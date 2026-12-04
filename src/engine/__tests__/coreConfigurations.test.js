@@ -117,6 +117,6 @@ describe('core specializations contract',()=>{
         expect(getPhaseWallCount(4,'core_heavy',{id:'petrifying'},r)).toBe(0);
     });
     it('normalizes corrupt phase counters',()=>{
-        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0,interestRewarded:false,interestAmount:0});
+        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0,interestRewarded:false,interestAmount:0,scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0});
     });
 });
