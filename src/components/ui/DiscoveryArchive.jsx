@@ -34,7 +34,10 @@ export default function DiscoveryArchive({ onClose }) {
                 </div>
                 <div className="qdrop-archive-tabs" role="group" aria-label={t('archive.filter')}>
                     <button type="button" className="qdrop-button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>{t('archive.all')}</button>
-                    {categories.map(({ id, Icon }) => <button key={id} type="button" className="qdrop-button" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={15} aria-hidden="true" />{t('archive.' + id)}</button>)}
+                    {categories.map(entry => {
+                        const { id, Icon } = entry;
+                        return <button key={id} type="button" className="qdrop-button" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={15} aria-hidden="true" />{t('archive.' + id)}</button>;
+                    })}
                 </div>
                 <div className="qdrop-archive-body">
                     <p className="qdrop-archive-note">{t('archive.note')}</p>
