@@ -3,8 +3,12 @@ import { mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
-const url = 'http://127.0.0.1:4173/';
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
+// Use the same explicit base for the preview server, the URL and the built app.
+const rawBase = process.env.VITE_BASE_PATH || '/q-drop/';
+const trimmed = rawBase.replace(/^\/+|\/+$/g, '');
+const base = trimmed ? '/' + trimmed + '/' : '/';
+const url = 'http://127.0.0.1:4173' + base;
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit', env: { ...process.env, VITE_BASE_PATH: base } });
 let browser;
 try {
     for (let attempt = 0; attempt < 80; attempt++) {
@@ -30,8 +34,17 @@ try {
             localStorage.setItem('qdrop_stats_save', JSON.stringify({ bestPhase: 6, maxMerge: 8, maxCombo: 3 }));
             if (saved) localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', phase: 1 }));
         }, { lang, saved });
-        await page.goto(url);
-        await page.locator('.qdrop-menu-nav').waitFor();
+        page.on('pageerror', error => console.error('Browser error:', error.message));
+        page.on('requestfailed', request => console.error('Request failed:', request.url(), request.failure()?.errorText));
+        const response = await page.goto(url);
+        assert.ok(response?.ok(), 'Preview failed to load: ' + response?.status());
+        try {
+            await page.locator('.qdrop-menu-nav').waitFor({ timeout: 15000 });
+        } catch (error) {
+            await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}-failure.png`, fullPage: true });
+            console.error('Failed at', page.url(), await page.locator('body').innerText());
+            throw error;
+        }
         await page.evaluate(() => document.fonts.ready);
         await page.locator('.qdrop-core-art img').waitFor();
         await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-core-art img,.qdrop-home-tile img')].every(i => i.complete && i.naturalWidth > 0));
