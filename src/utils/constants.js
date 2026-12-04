@@ -54,16 +54,16 @@ export const RELICS_DB = [
     },
     {
         id: 'counterweight', name: "Contrappeso",
-        desc: "Se il cubo richiamato si fonde subito, la riserva sale al valore prodotto, fino al [3].",
-        descL2: "Il limite della riserva sale al [4].",
-        descL3: "Il limite della riserva sale al [5].",
+        desc: "Se il cubo che lanci dalla riserva si fonde appena atterra, quello messo al suo posto sale al valore della fusione, fino al [3].",
+        descL2: "La fusione può alzare il cubo in riserva fino al [4].",
+        descL3: "La fusione può alzare il cubo in riserva fino al [5].",
         cost: 105, isUnlockable: true, unlockCost: 180, tier: 2, minPhase: 4, tags: ['reserve', 'utility'],
     },
     {
         id: 'precision_chuck', name: "Mandrino",
-        desc: "Una coppia richiamata dalla riserva si fonde fino al [2] o al [4] con Calibro. Ricarica di 3 lanci.",
-        descL2: "Il limite della coppia sale al [3] o al [5] con Calibro.",
-        descL3: "Il limite della coppia sale al [4] o al [6] con Calibro.",
+        desc: "Lancia il cubo della riserva accanto a uno uguale sulla plancia per fonderli. Cubi fino al [2] ([4] con Calibro). Ricarica di 3 lanci.",
+        descL2: "Puoi fondere così cubi fino al [3] ([5] con Calibro).",
+        descL3: "Puoi fondere così cubi fino al [4] ([6] con Calibro).",
         cost: 55, isUnlockable: true, unlockCost: 80, tier: 1, minPhase: 1, tags: ['reserve', 'utility'],
     },
     // 🟢 TIER 1 - COMUNI (Sbloccate da subito, costo base basso)
@@ -425,7 +425,7 @@ export const RELICS_DB = [
 // 🧬 CORES STARTING CLASSES
 export const CORES_DB = [
     { id: 'core_standard', name: 'Nucleo Standard', desc: 'Bilanciamento perfetto. Nessun malus, nessun bonus.', icon: '⚛️', color: 'from-slate-400 to-slate-600', unlockCost: 0 },
-    { id: 'core_caliber', name: "Calibro", desc: "Riserva iniziale [2]. Fondi una coppia dalla riserva fino al [3], ogni 3 lanci. Parti senza Laser.", unlockCost: 0 },
+    { id: 'core_caliber', name: "Calibro", desc: "Parti con un [2] in riserva, senza Laser. Lancia il cubo della riserva accanto a uno uguale sulla plancia per fonderli. Cubi fino al [3], ogni 3 lanci.", unlockCost: 0 },
     { id: 'core_cartographer', name: "Cartografo", desc: "Segui il faro. Ogni 2 centri recuperi un Laser esaurito. Parti senza Joker.", unlockCost: 0 },
     { id: 'core_heavy', name: 'Nucleo Pesante', desc: 'Inizi con lo Schiacciasassi. I Muri spawnano fin dalla Fase 1!', icon: '🪨', color: 'from-stone-500 to-stone-800', unlockCost: 100 },
     { id: 'core_chaotic', name: 'Nucleo Caotico', desc: 'Rotazione ogni 3 mosse. Combo Multiplier parte da x2 fisse.', icon: '🌀', color: 'from-fuchsia-500 to-purple-800', unlockCost: 200 },

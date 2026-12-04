@@ -98,15 +98,17 @@ Entrambi i nuclei si possono equipaggiare dal primo avvio. Ciascuno include nel 
 
 | Nucleo | Decisione sulla plancia | Equipaggiamento |
 | --- | --- | --- |
-| **Calibro** | Richiama un cubo dalla riserva e lancialo accanto a uno dello stesso valore. Fino al [3] basta una coppia per una fusione ordinaria. Dopo aver usato la precisione puoi riattivarla al terzo lancio successivo. | Inizia la run con un [2] in riserva e rinuncia al Laser di base. |
+| **Calibro** | Lancia il cubo della riserva accanto a uno dello stesso valore già sulla plancia. Con cubi fino al [3], i due possono fondersi. Dopo una fusione di precisione puoi usarla di nuovo al terzo lancio successivo. | Inizia la run con un [2] in riserva e rinuncia al Laser di base. |
 | **Cartografo** | Il faro segnala una corsia e il punto di atterraggio. Puoi centrarlo una volta in ogni finestra di tre lanci. Ogni secondo centro ricarica un Laser già consumato. | Inizia con il Laser e rinuncia al Joker di base. |
 
 | Reliquia | Tier | Effetto ai livelli 1, 2 e 3 |
 | --- | --- | --- |
-| **Mandrino** | T1 | Concede la fusione di precisione per cubi fino al [2], [3] o [4]. Con Calibro i limiti salgono al [4], [5] e [6]. |
-| **Contrappeso** | T2 | Una fusione immediata del cubo richiamato porta la riserva al valore prodotto, fino al [3], [4] o [5]. Una riserva già più alta mantiene il suo valore. |
+| **Mandrino** | T1 | Lancia il cubo della riserva accanto a uno uguale già sulla plancia per fonderli. Ai tre livelli funziona con cubi fino al [2], [3] o [4]. Con Calibro i limiti salgono al [4], [5] e [6]. Ricarica di tre lanci. |
+| **Contrappeso** | T2 | Se il cubo lanciato dalla riserva si fonde appena atterra, quello messo al suo posto sale al valore della fusione, fino al [3], [4] o [5]. Un cubo in riserva già più alto mantiene il suo valore. |
 | **Tracciante** | T1 | Attiva il faro. Ogni centro paga 3, 5 o 7 monete. |
 | **Bobina di rilevamento** | T2 | Attiva il faro. Sul centro promuove di un grado il cubo prima di verificare le fusioni. Il massimo valore in ingresso è [2], [3] o [4]. |
+
+La riserva ha un solo posto. Se hai un [1] pronto al lancio e un [2] in riserva, tocca **Riserva** per scambiarli. Con Calibro o Mandrino pronti, lancia quel [2] accanto a un [2] già sulla plancia. I due [2] si fondono in un [3]. Se hai anche Contrappeso, il cubo [1] che hai messo in riserva sale a [3].
 
 ### 2.4 Scelta del boss e ricompense esclusive
 
