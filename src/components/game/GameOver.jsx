@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Copy, Check, Calendar, Hash, Gem, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
+import { encodeRunShare } from '../../engine/runShare';
 import { getConfiguration } from '../../engine/coreConfigurations';
 import { MASTERY_RULES, masteryLevel } from '../../engine/mastery';
 
@@ -26,7 +27,7 @@ const GameOver = ({ onRestart }) => {
     const handleCopySeed = async () => {
         if (!runSeed || !navigator.clipboard) return;
         try {
-            await navigator.clipboard.writeText(runSeed);
+            await navigator.clipboard.writeText(isDailyRun?runSeed:encodeRunShare(runSeed,runLoadout)||runSeed);
             setCopiedSeed(true);
         } catch {
             setCopiedSeed(false);
@@ -74,7 +75,7 @@ const GameOver = ({ onRestart }) => {
 
                 <div className="qdrop-result-actions">
                     <button type="button" autoFocus className="qdrop-button qdrop-button-primary"
-                        onClick={() => onRestart({ seed: runSeed || undefined, isDaily: isDailyRun })}>
+                        onClick={() => onRestart({ seed: isDailyRun?runSeed:encodeRunShare(runSeed,runLoadout)||runSeed||undefined, isDaily: isDailyRun })}>
                         <RotateCcw size={17} aria-hidden="true" />{t(runSeed ? 'gameover.retry_seed' : 'gameover.retry')}
                     </button>
                     {runSeed && <button type="button" className="qdrop-button" onClick={() => onRestart()}>{t('gameover.retry')}</button>}

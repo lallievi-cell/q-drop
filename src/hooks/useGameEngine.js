@@ -1,3 +1,4 @@
+import { resolveSharedRun } from '../engine/runShare';
 import { createRunLoadout } from '../engine/coreConfigurations';
 import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
 import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion } from '../engine/coreEffects';
@@ -2258,9 +2259,17 @@ export const useGameEngine = () => {
         const dailyMode = Boolean(options?.isDaily);
         const manualMode = typeof options?.seed==='string' && Boolean(options.seed.trim());
         const mode = !hasSeenTutorial||isTutorialActive?'tutorial':dailyMode?'daily':manualMode?'manual':'random';
-        const startingCore = gameState==='gameover'&&options?.seed?selectedCore:(menuCore||selectedCore);
-        const loadout = createRunLoadout({coreId:startingCore,requested:gameState==='gameover'&&options?.seed?runLoadout?.configurationId:equippedConfigurations?.[startingCore],mode,profile:{unlockedCores,coreMastery}});
-        if(!loadout) return;
+        const profile={unlockedCores,coreMastery};
+        const retry=gameState==='gameover'&&options?.seed;
+        const preferredCore=retry?selectedCore:(menuCore||selectedCore);
+        const preferences=retry?{...equippedConfigurations,[preferredCore]:runLoadout?.configurationId}:equippedConfigurations;
+        const shared=manualMode&&!dailyMode?resolveSharedRun(options.seed,profile,preferredCore,preferences):null;
+        if(shared&&!shared.ok)return false;
+        const startingCore=shared?.coreId||preferredCore;
+        // An explicitly shared alternative must never silently become the base configuration.
+        if(shared?.configurationId&&mode==='tutorial'&&shared.configurationId!==createRunLoadout({coreId:startingCore,mode:'tutorial',profile})?.configurationId)return false;
+        const loadout=createRunLoadout({coreId:startingCore,requested:shared?.configurationId||preferences?.[startingCore],mode,profile});
+        if(!loadout) return false;
         const initialRules = resolveCoreRules(startingCore,loadout.configurationId);
         setRunLoadout(loadout);
         writeCorePhaseState(emptyCorePhaseState());
@@ -2268,7 +2277,7 @@ export const useGameEngine = () => {
         consumedOfferRef.current=new Set();
         const seed = dailyMode
             ? getDailySeed()
-            : (typeof options?.seed === 'string' && options.seed.trim() ? options.seed.trim() : generateRandomSeed());
+            : (shared?.seed || generateRandomSeed());
         initRunRng(seed);
         setIsDailyRun(dailyMode);
 
@@ -2360,6 +2369,7 @@ export const useGameEngine = () => {
         wormholeSelectionRef.current = null;
 
         setIsAnimating(false);
+        return true;
     }, [gameState,menuCore,runLoadout,equippedConfigurations,unlockedCores,coreMastery,setRunLoadout,writeCorePhaseState,resetRunCounters, setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, beginMasteryRun, hasSeenTutorial, isTutorialActive, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const canEnterQuarry = useCallback(() => {

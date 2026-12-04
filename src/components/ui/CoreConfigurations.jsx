@@ -21,6 +21,7 @@ export default function CoreConfigurations({coreId}) {
                     <div className="qdrop-config-rank"><MasteryBadge level={config.requiredMastery}/><span>{config.original?t('config.base'):t('config.require',{rank:config.requiredMastery===2?'II':'III'})}</span></div>
                     <h4>{t('config.'+config.name+'.name')}</h4>
                     <p>{t('config.'+config.name+'.desc')}</p>
+                    {!config.original&&<div className="qdrop-config-tactics"><strong>{t('config.strategy')}</strong><span>{t('config.'+config.name+'.strategy')}</span><strong>{t('config.tradeoff')}</strong><span>{t('config.'+config.name+'.tradeoff')}</span></div>}
                 </div>
                 {record&&<dl className="qdrop-config-record"><div><dt>{t('mastery.runs')}</dt><dd>{record.runsStarted}</dd></div><div><dt>{t('mastery.best_phase')}</dt><dd>{record.bestPhase}</dd></div><div><dt>{t('stats.global.best_score')}</dt><dd>{record.bestScore.toLocaleString()}</dd></div></dl>}
                 <button type="button" className="qdrop-button qdrop-config-equip" disabled={!available||active} aria-pressed={active} onClick={()=>{equipConfiguration(config.id);sfx.playPowerup?.();}}>

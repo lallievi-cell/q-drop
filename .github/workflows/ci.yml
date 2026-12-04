@@ -128,7 +128,7 @@ jobs:
           retention-days: 7
 
   configuration-study:
-    if: github.event_name == 'workflow_dispatch' && inputs.config_study != 'none'
+    if: (github.event_name == 'workflow_dispatch' && inputs.config_study != 'none') || (github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations' && contains(github.event.pull_request.title, '[study-tune]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -152,12 +152,12 @@ jobs:
           QDROP_CONFIG_CORE: ${{ matrix.core }}
           QDROP_CONFIG_POLICY: ${{ matrix.policy }}
           QDROP_CONFIG_PROFILE: ${{ matrix.profile }}
-          QDROP_CONFIG_STAGE: ${{ inputs.config_study }}
+          QDROP_CONFIG_STAGE: ${{ inputs.config_study || 'tune' }}
           QDROP_CONFIG_OUTPUT: study.json
         run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: config-${{ inputs.config_study }}-${{ matrix.core }}-${{ matrix.policy }}-${{ matrix.profile }}
+          name: config-${{ inputs.config_study || 'tune' }}-${{ matrix.core }}-${{ matrix.policy }}-${{ matrix.profile }}
           path: study.json
           retention-days: 30
