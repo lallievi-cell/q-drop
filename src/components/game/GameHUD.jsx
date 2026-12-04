@@ -9,7 +9,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicTier, getRelicDescriptions } from '../../utils/constants';
 import { getLaunchPiece } from '../../engine/relics';
 import { getRelicActivations } from '../../engine/boardFeedback';
-import { precisionLimit, INITIAL_NAVIGATION } from '../../engine/navigation';
+import { precisionRules, INITIAL_NAVIGATION } from '../../engine/navigation';
 import { QUARRY } from '../../engine/phaseBoard';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
@@ -30,7 +30,7 @@ const directionControls = [
 
 const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const {
-        phase, selectedCore, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
+        phase, selectedCore, runLoadout, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
         movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier,
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
@@ -49,8 +49,8 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
     const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
     const plan = actions.lanePlan;
-    const limit = precisionLimit(selectedCore, activeRelics);
-    const recharge = Math.max(0, 3 - (moveCounter - navigation.lastPrecision));
+    const {limit,cooldown} = precisionRules(selectedCore,activeRelics,runLoadout?.configurationId);
+    const recharge = Math.max(0, cooldown - (moveCounter - navigation.lastPrecision));
     const isEntropic = activeAnomaly?.id === 'entropic';
 
     const giroLevel = activeRelics.find(relic => relic.id === 'giroscopio')?.level || 0;

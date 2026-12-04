@@ -12,3 +12,5 @@ The final conversational implementation plan approved on 4 December supersedes t
 ## Implementation progress
 1. Pure registry, selection validation, score/precision/rotation/economy rules, and state effect helpers with tests. Not wired to active gameplay yet. 
 2. Next: baseline traces and adapter; immutable loadout/persistence; integration family by family; UI/assets; simulation and release.
+
+3. Storage V3 and profile preference added; old V2 terminal receipts remain recoverable. Runtime core identity separated from menu preference; Standard score and Calibro precision hooks integrated, including HUD and bot preview. Alternatives remain unexposed in UI. Other effect hooks, exact golden traces and full validation pending.

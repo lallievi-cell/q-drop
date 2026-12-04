@@ -13,10 +13,12 @@ import {
     normalizeRunCounters,
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
-import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
+import { INITIAL_NAVIGATION, restoreNavigation, precisionRules } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
 import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward, masteryLevel } from '../engine/mastery';
+import { canEquipConfiguration, normalizeEquippedConfigurations } from '../engine/coreConfigurations';
+import { emptyCorePhaseState, normalizeCorePhaseState } from '../engine/coreEffects';
 import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
@@ -184,6 +186,17 @@ export const GameProvider = ({ children, sfx }) => {
     }, []);
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
+    const [equippedConfigurations, setEquippedConfigurations] = useState(initialMeta.equippedConfigurations);
+    const [runLoadout, setRunLoadout] = useState(null);
+    const corePhaseRef = useRef(emptyCorePhaseState());
+    const readCorePhaseState = useCallback(() => corePhaseRef.current, []);
+    const writeCorePhaseState = useCallback(update => { corePhaseRef.current = applyUpdate(update,corePhaseRef.current); }, []);
+    const equipConfiguration = useCallback(id => {
+        if (gameState !== 'menu' || !canEquipConfiguration({unlockedCores,coreMastery},id)) return false;
+        const coreId = id.split(':')[0];
+        setEquippedConfigurations(previous => ({...previous,[coreId]:id}));
+        return true;
+    },[gameState,unlockedCores,coreMastery]);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
 
     // Global Settings
@@ -216,6 +229,7 @@ export const GameProvider = ({ children, sfx }) => {
             quantumFragments,
             unlockedCores,
             selectedCore,
+            equippedConfigurations:normalizeEquippedConfigurations(equippedConfigurations,{unlockedCores,coreMastery}),
             unlockedRelics,
             metaUpgrades,
             discoveredRelics,
@@ -224,7 +238,7 @@ export const GameProvider = ({ children, sfx }) => {
             coreMastery,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, hasSeenTutorial,equippedConfigurations]);
 
     // Persist Stats
     useEffect(() => {
@@ -251,7 +265,7 @@ export const GameProvider = ({ children, sfx }) => {
             if (run?.eligible) {
                 if (run.completed) return;
                 const finished = recordMasteryEvent(run, { type: 'finish', score });
-                if (saveActiveRun({ gameState, masteryRun: finished })) {
+                if (saveActiveRun({ gameState, masteryRun: finished,runLoadout,corePhaseState:corePhaseRef.current })) {
                     masteryRunRef.current = finished;
                     commitMastery(finished);
                 }
@@ -264,6 +278,7 @@ export const GameProvider = ({ children, sfx }) => {
             masteryRunRef.current = checkpoint;
             const saved = saveActiveRun({
                 masteryRun: checkpoint,
+                runLoadout,corePhaseState:corePhaseRef.current,
                 gameState,
                 blocks,
                 phase,
@@ -304,7 +319,7 @@ export const GameProvider = ({ children, sfx }) => {
                 lastEarnedGold,
                 gridHazards,
                 sessionStats,
-                selectedCore,
+                selectedCore:runLoadout?.coreId || selectedCore,
                 runFragmentsEarned,
                 runSeed,
                 isDailyRun,
@@ -320,12 +335,14 @@ export const GameProvider = ({ children, sfx }) => {
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
-        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,runLoadout,
     ]);
 
     const resumeSavedRun = useCallback(() => {
         const snapshot = loadActiveRun();
         if (!snapshot) return false;
+        setRunLoadout(snapshot.runLoadout);
+        corePhaseRef.current = snapshot.corePhaseState;
         masteryRunRef.current = snapshot.masteryRun;
         setMasteryRun(snapshot.masteryRun);
 
@@ -338,7 +355,7 @@ export const GameProvider = ({ children, sfx }) => {
         setPhase(snapshot.phase || 1);
         setQuarryRoute(snapshot.quarryRoute === true && (snapshot.phase === QUARRY.phase ||
             (snapshot.phase === QUARRY.phase - 1 && snapshot.gameState === 'shop')));
-        setNavigation(restoreNavigation(snapshot.navigation));
+        setNavigation(restoreNavigation(snapshot.navigation,precisionRules(snapshot.runLoadout.coreId,snapshot.activeRelics||[],snapshot.runLoadout.configurationId).cooldown));
         setAlternateAnomaly(snapshot.alternateAnomaly || null);
         setScore(snapshot.score || 0);
         setTargetScore(snapshot.targetScore || 1000);
@@ -385,7 +402,7 @@ export const GameProvider = ({ children, sfx }) => {
         setLastEarnedGold(snapshot.lastEarnedGold || 0);
         setGridHazards(snapshot.gridHazards || []);
         setSessionStats(snapshot.sessionStats || createEmptySessionStats());
-        if (snapshot.selectedCore) setSelectedCore(snapshot.selectedCore);
+        // Restoring a run must not change the menu's equipped core.
         setRunFragmentsEarned(snapshot.runFragmentsEarned || 0);
         setIsAnimating(false);
         setIsBigBangAnimating(false);
@@ -466,7 +483,8 @@ export const GameProvider = ({ children, sfx }) => {
         quantumFragments, setQuantumFragments, earnFragments,
         runFragmentsEarned, setRunFragmentsEarned,
         unlockedCores, setUnlockedCores, unlockCore,
-        selectedCore, setSelectedCore,
+        selectedCore:gameState==='menu'?selectedCore:runLoadout?.coreId||selectedCore, setSelectedCore,
+        menuCore:selectedCore, equippedConfigurations, setEquippedConfigurations, equipConfiguration,runLoadout,setRunLoadout,readCorePhaseState,writeCorePhaseState,
         unlockedRelics, setUnlockedRelics, unlockResearch,
         metaUpgrades, setMetaUpgrades,
         // Hazard & Discovery System

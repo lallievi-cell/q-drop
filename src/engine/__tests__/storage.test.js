@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { legacyRunLoadout } from '../coreConfigurations';
 import { createMasteryRun, recordMasteryEvent } from '../mastery';
 import {
     ACTIVE_RUN_VERSION,
@@ -98,10 +99,25 @@ describe('storage persistence and backups', () => {
         const board = [{id:'old',r:4,c:3,val:2}];
         localStorage.setItem('qdrop_active_run', JSON.stringify({version:1,gameState:'playing',blocks:board,rngState:777}));
         localStorage.setItem('qdrop_meta_save', JSON.stringify({quantumFragments:297,unlockedRelics:['recycler']}));
-        expect(loadActiveRun()).toMatchObject({version:2,blocks:board,rngState:777,masteryRun:null});
+        expect(loadActiveRun()).toMatchObject({version:ACTIVE_RUN_VERSION,blocks:board,rngState:777,masteryRun:null});
         expect(loadMetaSave()).toMatchObject({quantumFragments:297,unlockedRelics:['recycler']});
     });
 
+    it('migrates v2 to original loadout and recovers old terminal receipts',()=>{
+        localStorage.setItem('qdrop_active_run',JSON.stringify({version:2,gameState:'playing',selectedCore:'core_caliber',rngState:77}));
+        expect(loadActiveRun()).toMatchObject({runLoadout:legacyRunLoadout('core_caliber'),rngState:77});
+        const run=recordMasteryEvent(createMasteryRun('core_caliber','old-finish',true),{type:'finish'});
+        localStorage.setItem('qdrop_active_run',JSON.stringify({version:2,gameState:'gameover',masteryRun:run}));
+        expect(loadMetaSave().coreMastery.cores.core_caliber.runsCompleted).toBe(1);
+    });
+    it('preserves alternative loadout and phase counters; rejects unknown rules without erasing raw data',()=>{
+        const runLoadout={coreId:'core_caliber',configurationId:'core_caliber:compression',rulesVersion:1,mode:'random'};
+        expect(saveActiveRun({gameState:'playing',runLoadout,corePhaseState:{beaconRefunds:1,intervalIndex:3},rngState:77})).toBe(true);
+        expect(loadActiveRun()).toMatchObject({runLoadout,corePhaseState:{beaconRefunds:1,intervalIndex:3},rngState:77});
+        const raw=JSON.stringify({version:3,gameState:'playing',runLoadout:{...runLoadout,rulesVersion:99}});
+        localStorage.setItem('qdrop_active_run',raw);
+        expect(loadActiveRun()).toBeNull();expect(localStorage.getItem('qdrop_active_run')).toBe(raw);
+    });
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
         saveMetaSave({ ...DEFAULT_META, quantumFragments: 777 });
         const raw = exportProfileBackup();

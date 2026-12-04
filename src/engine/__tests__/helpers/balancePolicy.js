@@ -2,7 +2,7 @@ import { buildGrid, getDropVector, traceDrop, absorbingHoles, getGravityDir } fr
 import { findFusions } from '../../fusions';
 import { applyGravityStep } from '../../gravity';
 import { selectNonOverlappingFusions } from '../../turnRules';
-import { precisionLimit } from '../../navigation';
+import { precisionRules } from '../../navigation';
 import { GRID_SIZE } from '../../../utils/constants';
 
 // The policy sees the current launch and reserve only. It prefers an immediate match,
@@ -31,6 +31,7 @@ function rotationPotential(board, state, groups) {
 
 export function chooseShot(state, actions, joker = false, policy = 'intermediate', random = () => .5) {
     const { blocks, boardAngle, activeRelics, gridHazards, selectedCore, navigation, moveCounter } = state;
+    const precisionRule=precisionRules(selectedCore,activeRelics,state.runLoadout?.configurationId);
     const grid = buildGrid(blocks);
     const dir = getDropVector(boardAngle, 0).dir;
     let best;
@@ -45,8 +46,8 @@ export function chooseShot(state, actions, joker = false, policy = 'intermediate
             if (!hit) continue;
             const trial = { id: 'probe', r: hit.r, c: hit.c, val };
             const beacon = !actions.lanePlan.claimed && lane === actions.lanePlan.beacon && !hit.absorbed;
-            const precision = swap && moveCounter - navigation.lastPrecision >= 3
-                ? { id: trial.id, limit: precisionLimit(selectedCore, activeRelics) } : null;
+            const precision = swap && moveCounter - navigation.lastPrecision >= precisionRule.cooldown
+                ? { id: trial.id, limit: precisionRule.limit } : null;
             const groups = hit.absorbed ? [] : findFusions([...blocks.map(b => ({ ...b })), trial], dir, activeRelics, gridHazards, precision);
             const match = groups.find(fusion => fusion.group.includes(trial));
             const neighbors = blocks.filter(b => !b.isDestroyed && b.val === val && Math.abs(b.r - hit.r) + Math.abs(b.c - hit.c) === 1);

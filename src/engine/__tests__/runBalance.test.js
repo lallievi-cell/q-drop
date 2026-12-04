@@ -43,9 +43,10 @@ function createSession(core, seed) {
         return null;
     }
     renderToStaticMarkup(createElement(context.GameProvider, { sfx: sound }, createElement(Capture)));
-    const state = { ...defaults, selectedCore: core };
+    const state = { ...defaults, selectedCore: core, menuCore:core,unlockedCores:[...new Set([...defaults.unlockedCores,core])], runLoadout:null };
     const rng = createSeededRng(seed);
     let counters = normalizeRunCounters();
+    let corePhaseState = defaults.readCorePhaseState();
     const setters = {};
     for (const key of Object.keys(defaults)) {
         const name = 'set' + key[0].toUpperCase() + key.slice(1);
@@ -59,6 +60,8 @@ function createSession(core, seed) {
         beginMasteryRun: (id) => { state.masteryRun = createMasteryRun(id, 'sim-' + seed, true); },
         recordMastery: event => { state.masteryRun = recordMasteryEvent(state.masteryRun, event); },
         readScore: () => state.score,
+        readCorePhaseState:()=>corePhaseState,
+        writeCorePhaseState:update=>{corePhaseState=typeof update==='function'?update(corePhaseState):update;},
         nextRand: rng,
         copyRunRng: () => createSeededRng(rng.getState()),
         initRunRng: value => { state.runSeed = value; rng.setState(createSeededRng(value).getState()); },

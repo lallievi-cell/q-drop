@@ -20,6 +20,7 @@ const SettingsModal = ({ onClose }) => {
         setDiscoveredRelics,
         setClaimedDiscoveries,
         setCoreMastery,
+        setEquippedConfigurations,
         setSeenDiscoveries,
         setHasSeenTutorial,
         setPersistentStats,
@@ -65,6 +66,7 @@ const SettingsModal = ({ onClose }) => {
             setDiscoveredRelics(restored.meta.discoveredRelics);
             setClaimedDiscoveries(restored.meta.claimedDiscoveries);
             setCoreMastery(restored.meta.coreMastery);
+            setEquippedConfigurations(restored.meta.equippedConfigurations);
             setSeenDiscoveries(restored.meta.seenDiscoveries || []);
             setHasSeenTutorial(Boolean(restored.meta.hasSeenTutorial));
             setPersistentStats(restored.stats);
@@ -245,6 +247,7 @@ const SettingsModal = ({ onClose }) => {
                                                 setDiscoveredRelics([]);
                                                  setClaimedDiscoveries([]);
                                                 setCoreMastery(DEFAULT_META.coreMastery);
+                                                setEquippedConfigurations(DEFAULT_META.equippedConfigurations);
                                                 setSeenDiscoveries([]);
                                                 setHasSeenTutorial(false);
                                                 setPersistentStats({ ...DEFAULT_STATS });

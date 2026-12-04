@@ -1,11 +1,14 @@
 import { GRID_SIZE } from '../utils/constants';
 import { buildGrid, getDropVector, traceDrop, absorbingHoles } from './grid';
 import { hashSeed } from './prng';
+import { getPrecisionRules, resolveCoreRules } from './coreRules';
 
 export const INITIAL_NAVIGATION = { lastPrecision: -3, lastBeacon: -1, captures: 0, lastBreach: -1 };
 
-export function restoreNavigation(saved) {
-    return Object.fromEntries(Object.entries(INITIAL_NAVIGATION).map(([key, initial]) => [
+export function initialNavigation(cooldown=3) { return {...INITIAL_NAVIGATION,lastPrecision:-cooldown}; }
+
+export function restoreNavigation(saved,cooldown=3) {
+    return Object.fromEntries(Object.entries(initialNavigation(cooldown)).map(([key, initial]) => [
         key, Number.isSafeInteger(saved?.[key]) && saved[key] >= initial ? saved[key] : initial,
     ]));
 }
@@ -15,10 +18,12 @@ function levelOf(relics, id) {
     return relic ? relic.level || 1 : 0;
 }
 
-export function precisionLimit(core, relics) {
-    const chuck = levelOf(relics, 'precision_chuck');
-    return core === 'core_caliber' ? 3 + chuck : chuck ? 1 + chuck : 0;
+export function precisionRules(core,relics,configurationId) {
+    const chuck = levelOf(relics,'precision_chuck');
+    if(!configurationId) return {limit:core==='core_caliber'?3+chuck:chuck?1+chuck:0,cooldown:3};
+    return getPrecisionRules(resolveCoreRules(core,configurationId),chuck);
 }
+export function precisionLimit(core,relics,configurationId) { return precisionRules(core,relics,configurationId).limit; }
 
 // Lane numbers follow the player's launch rail at every board angle.
 export function getLanePlan({ blocks, boardAngle, activeRelics, selectedCore, activeAnomaly, gridHazards = [],
