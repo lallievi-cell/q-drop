@@ -31,9 +31,10 @@
     padding: 9px clamp(15px,3.8vw,25px); min-height: 68px;
 }
 /* The terminal keeps its wallet visible while the constellation tree scrolls. */
-.qdrop-meta-panel { width: min(100%,550px); height: min(100%,48rem); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.qdrop-dialog.qdrop-tall-panel { width: min(100%,550px); height: min(100%,48rem); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .qdrop-terminal-heading, .qdrop-terminal-balance { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; }
 .qdrop-terminal-heading { min-height: 73px; padding: 9px 16px; }
+.qdrop-terminal-heading > div { min-width: 0; }
 .qdrop-terminal-heading p { color: #e2d9c7; font-size: .85rem; }
 .qdrop-terminal-balance { padding: 7px 16px; background: #12222c; border-bottom: 1px solid #576772; }
 .qdrop-terminal-balance select { min-width: 0; max-width: 72%; min-height: 44px; padding: 3px 6px; background: #192b36; border: 1px solid #576d78; border-radius: 3px; color: #e4edef; font: 650 .83rem/1.2 "Outfit",sans-serif; }
