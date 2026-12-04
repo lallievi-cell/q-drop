@@ -107,7 +107,7 @@ function createSession(core, seed, configurationId, profileMode='starter') {
         return actions;
     }
     return {
-        state, render,trace,readCorePhaseState:()=>corePhaseState,
+        state, render,trace,readCorePhaseState:()=>corePhaseState,getRngState:()=>rng.getState(),
         async settle(promise) {
             // nextPhase installs new rules before its deferred opening cascade.
             render();
@@ -205,13 +205,17 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                 actions.exchangeReservedPiece();
                 actions = render();
             }
+            const beforeShot = configurationId ? JSON.stringify({phase:state.phase,angle:state.boardAngle,nextPiece:state.nextPiece,activeRelics:state.activeRelics.map(r=>[r.id,r.level||1]),hazards:state.gridHazards,anomaly:state.activeAnomaly?.id,blocks:state.blocks,rngState:session.getRngState(),choice}) : null;
             actions = await settle(actions.handleDrop(choice.lane));
             result.shots++;
             expect(Number.isFinite(state.score)).toBe(true);
             expect(state.gold).toBeGreaterThanOrEqual(0);
             if(configurationId){
                 const live=state.blocks.filter(b=>!b.isDestroyed);
-                expect(new Set(live.map(b=>b.r+':'+b.c)).size).toBe(live.length);
+                if(new Set(live.map(b=>b.r+':'+b.c)).size!==live.length){
+                    const duplicates=live.filter(b=>live.some(other=>other!==b&&other.r===b.r&&other.c===b.c));
+                    throw new Error('Duplicate occupied cell '+JSON.stringify({seed,configurationId,profileMode,policy,shot:result.shots,duplicates,beforeShot:JSON.parse(beforeShot)}));
+                }
                 expect(live.every(b=>b.r>=0&&b.r<5&&b.c>=0&&b.c<5&&b.val<=10)).toBe(true);
                 expect(state.movesLeft).toBeLessThanOrEqual(state.baseMoves);
             }

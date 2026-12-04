@@ -871,7 +871,7 @@ export const useGameEngine = () => {
                             if (phoenixRelic) {
                                 const level = phoenixRelic.level || 1;
                                 const chance = level === 1 ? 0.3 : level === 2 ? 0.6 : 1.0;
-                                if (nextRand() < chance) {
+                                if (nextRand() < chance && !currentBlocks.some(other => other !== b && !other.isDestroyed && other.r === b.r && other.c === b.c)) {
                                     b.isDestroyed = false;
                                     // Phoenix L3: 8+ blocks return intact
                                     if (level === 3 && b.val >= 8) {
@@ -1002,8 +1002,9 @@ export const useGameEngine = () => {
                         const numClones = level >= 2 ? 2 : 1;
                         const cloneVal = Math.min(10, level === 3 ? f.val + 2 : f.val + 1);
 
+                        const liveGrid = buildGrid(currentBlocks);
                         let emptyCells = [];
-                        for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
+                        for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!liveGrid[r][c]) emptyCells.push({ r, c }); } }
 
                         for (let i = 0; i < numClones && emptyCells.length > 0; i++) {
                             const index = Math.floor(nextRand() * emptyCells.length);
@@ -1037,9 +1038,9 @@ export const useGameEngine = () => {
                                 if ((Math.abs(rDist) <= maxDist && Math.abs(rDist) > 1 && cDist === 0) || (rDist === 0 && Math.abs(cDist) <= maxDist && Math.abs(cDist) > 1)) {
                                     const dr = -Math.sign(rDist);
                                     const dc = -Math.sign(cDist);
-                                    const targetCell = grid[b.r + dr][b.c + dc];
+                                    const occupied = currentBlocks.some(other => !other.isDestroyed && other.r === b.r + dr && other.c === b.c + dc);
 
-                                    if (!targetCell || targetCell.isDestroyed) {
+                                    if (!occupied) {
                                         const from = { r: b.r, c: b.c };
                                         grid[b.r][b.c] = null;
                                         b.r += dr;
@@ -1065,8 +1066,9 @@ export const useGameEngine = () => {
                 });
 
                 if (cascadeAmpLvl === 3 && combo >= 5 && nextRand() < 0.6) {
+                    const liveGrid = buildGrid(currentBlocks);
                     let emptyCells = [];
-                    for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
+                    for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!liveGrid[r][c]) emptyCells.push({ r, c }); } }
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
