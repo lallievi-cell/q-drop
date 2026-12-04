@@ -43,14 +43,13 @@ export default function DiscoveryArchive({ onClose }) {
             <motion.section className="qdrop-dialog qdrop-archive-panel" role="dialog" aria-modal="true" aria-labelledby="archive-title"
                 initial={reduced ? false : { y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
                 transition={{ duration: .22 }} onClick={event => event.stopPropagation()}>
-                <header className="qdrop-archive-hero">
-                    <div className="qdrop-archive-hero-art"><img src={discoveryArt('archive')} alt="" /></div>
-                    <div className="qdrop-archive-heading">
-                        <span className="qdrop-archive-kicker">{t('archive.kicker')}</span>
+                <header className="qdrop-panel-heading qdrop-menu-panel-heading qdrop-archive-heading">
+                    <div>
                         <h2 id="archive-title">{t('archive.title')}</h2>
                         <p>{t('archive.tagline')}</p>
                     </div>
-                    <button type="button" autoFocus onClick={onClose} className="qdrop-button qdrop-icon-button qdrop-quiet-button qdrop-archive-close" aria-label={t('discovery.close')}><X size={21} /></button>
+                    <button type="button" autoFocus onClick={onClose} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('discovery.close')}><X size={20} /></button>
+                </header>
                     <div className="qdrop-archive-summary">
                         <div className="qdrop-archive-overall">
                             <div><span>{t('archive.completed')}</span><strong>{completed}<small> / {entries.length}</small></strong></div>
@@ -59,8 +58,7 @@ export default function DiscoveryArchive({ onClose }) {
                         <div className="qdrop-archive-counter" data-ready={ready > 0}><img className="qdrop-archive-counter-art" src={discoveryArt('ready')} alt="" /><span>{t('archive.ready')}</span><strong>{ready}</strong></div>
                         <div className="qdrop-archive-counter"><img className="qdrop-archive-counter-art" src={discoveryArt('claimed')} alt="" /><span>{t('archive.claimed_total')}</span><strong>{claimed}</strong></div>
                     </div>
-                </header>
-                <nav className="qdrop-archive-tabs" aria-label={t('archive.filter')}>
+                <nav className="qdrop-catalog-nav qdrop-archive-tabs" aria-label={t('archive.filter')}>
                     {['all', ...categories].map(id => {
                         const items = entries.filter(item => id === 'all' || item.category === id);
                         return <button key={id} type="button" className="qdrop-archive-tab" aria-pressed={category === id} onClick={() => setCategory(id)}>

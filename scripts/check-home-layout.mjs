@@ -53,6 +53,10 @@ try {
             const contained = (inner, outer) => inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1;
             const groups = [...document.querySelectorAll('.qdrop-home-nav-grid')];
             const issues = [];
+            const icons = [...document.querySelectorAll('.qdrop-home-tile-icon img')];
+            if (icons.length !== 6 || new Set(icons.map(img => img.src)).size !== 6) issues.push('navigation artwork missing or duplicated');
+            if (icons.some(img => !img.complete || !img.naturalWidth)) issues.push('unloaded navigation artwork');
+            if (Math.max(...icons.map(img => rect(img).width)) - Math.min(...icons.map(img => rect(img).width)) > 1) issues.push('unequal navigation artwork sizes');
             for (const group of groups) {
                 const tiles = [...group.querySelectorAll('button')];
                 if (tiles.length !== 3) issues.push('tile count');
@@ -75,6 +79,20 @@ try {
         await page.waitForFunction(() => document.querySelector('.qdrop-core-bay').dataset.core === 'core_cartographer');
         await page.locator('.qdrop-archive-link').click();
         await page.locator('#archive-title').waitFor();
+        await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-archive-panel img')].every(i => i.complete && i.naturalWidth > 0));
+        const archiveIssues = await page.evaluate(() => {
+            const panel = document.querySelector('.qdrop-archive-panel');
+            const heading = panel.querySelector('.qdrop-panel-heading.qdrop-menu-panel-heading');
+            const body = panel.querySelector('.qdrop-archive-body');
+            const bounds = panel.getBoundingClientRect();
+            const issues = [];
+            if (!heading || getComputedStyle(heading).backgroundImage === 'none') issues.push('shared heading missing');
+            if (bounds.left < -1 || bounds.right > innerWidth + 1 || bounds.bottom > innerHeight + 1) issues.push('archive outside viewport');
+            if (body.clientHeight < 60 || body.scrollWidth > body.clientWidth + 1) issues.push('archive body clipped');
+            return issues;
+        });
+        await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}-archive.png`, fullPage: true });
+        assert.deepEqual(archiveIssues, [], JSON.stringify(config));
         await page.keyboard.press('Escape');
         await page.locator('#archive-title').waitFor({ state: 'hidden' });
         await page.close();
