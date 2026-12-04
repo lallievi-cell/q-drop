@@ -8,7 +8,7 @@ import { createSeededRng,shuffleArray } from '../prng';
 import { drawWallValue } from '../turnRules';
 import { resolveCoreRules } from '../coreRules';
 const input=(p,type,extra={})=>({blocks:[],boardAngle:0,rngState:12345,activeRelics:[],coreId:'core_standard',configurationId:'core_standard:equilibrium',spec:computePhaseSpec({p,type}),...extra});
-const semantic=blocks=>blocks.map(({id,...b})=>b).sort((a,b)=>a.r-b.r||a.c-b.c||a.val-b.val);
+const semantic=blocks=>blocks.map(block=>Object.fromEntries(Object.entries(block).filter(([key])=>key!=='id'))).sort((a,b)=>a.r-b.r||a.c-b.c||a.val-b.val);
 function reference(i){
     const rng=createSeededRng(i.rngState),dir=getGravityDir(i.boardAngle);
     const hazard=i.spec.anomalyId==='event_horizon'?[{id:'anomaly_bh',type:'blackhole',r:2,c:2,isPermanent:true}]:[];
