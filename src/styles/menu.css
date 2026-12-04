@@ -467,3 +467,18 @@
     .qdrop-archive-footer { min-height: 35px; padding-block: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .qdrop-archive-meter > span { transition: none; } }
+
+/* Rendered emblems: transparent WebP with small-screen friendly dimensions. */
+.qdrop-archive-counter { position: relative; overflow: hidden; isolation: isolate; }
+.qdrop-archive-counter-art { position: absolute; width: 52px; height: 52px; right: 3px; bottom: 1px; opacity: .46; z-index: -1; object-fit: contain; }
+.qdrop-archive-counter[data-ready=true] .qdrop-archive-counter-art { opacity: .82; }
+.qdrop-archive-counter strong { text-shadow: 0 1px 5px #071019, 0 0 8px #071019; }
+.qdrop-archive-reward .qdrop-archive-claimed-seal { width: 25px; height: 25px; }
+.qdrop-archive-hero-art img { filter: drop-shadow(0 3px 12px #61d6d844); }
+@media (max-width: 600px) {
+    .qdrop-archive-counter-art { width: 38px; height: 38px; opacity: .35; right: 0; }
+    .qdrop-archive-counter[data-ready=true] .qdrop-archive-counter-art { opacity: .55; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+    .qdrop-archive-counter-art { width: 28px; height: 28px; }
+}

@@ -56,8 +56,8 @@ export default function DiscoveryArchive({ onClose }) {
                             <div><span>{t('archive.completed')}</span><strong>{completed}<small> / {entries.length}</small></strong></div>
                             <Progress value={completed} max={entries.length} label={t('archive.completed')} />
                         </div>
-                        <div className="qdrop-archive-counter" data-ready={ready > 0}><span>{t('archive.ready')}</span><strong>{ready}</strong></div>
-                        <div className="qdrop-archive-counter"><span>{t('archive.claimed_total')}</span><strong>{claimed}</strong></div>
+                        <div className="qdrop-archive-counter" data-ready={ready > 0}><img className="qdrop-archive-counter-art" src={discoveryArt('ready')} alt="" /><span>{t('archive.ready')}</span><strong>{ready}</strong></div>
+                        <div className="qdrop-archive-counter"><img className="qdrop-archive-counter-art" src={discoveryArt('claimed')} alt="" /><span>{t('archive.claimed_total')}</span><strong>{claimed}</strong></div>
                     </div>
                 </header>
                 <nav className="qdrop-archive-tabs" aria-label={t('archive.filter')}>
@@ -87,7 +87,7 @@ export default function DiscoveryArchive({ onClose }) {
                                         <div className="qdrop-archive-progress"><Progress value={item.progress} max={item.target} label={name}/><span>{item.progress}/{item.target}</span></div>
                                         <div className="qdrop-archive-reward">
                                             <span><img src={discoveryArt('fragment')} alt="" /><b>+{item.reward}</b></span>
-                                            {item.claimed ? <small><Check size={15}/>{t('archive.claimed')}</small> : <button type="button" className="qdrop-button qdrop-archive-claim" disabled={!item.ready} onClick={() => collect(item)}>{t('archive.claim')}{item.ready && <ChevronRight size={15}/>}</button>}
+                                            {item.claimed ? <small><img className="qdrop-archive-claimed-seal" src={discoveryArt('claimed')} alt="" />{t('archive.claimed')}</small> : <button type="button" className="qdrop-button qdrop-archive-claim" disabled={!item.ready} onClick={() => collect(item)}>{t('archive.claim')}{item.ready && <ChevronRight size={15}/>}</button>}
                                         </div>
                                     </article>;
                                 })}
