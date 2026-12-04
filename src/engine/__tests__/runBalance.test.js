@@ -8,6 +8,7 @@ import { createSeededRng } from '../prng';
 import { normalizeRunCounters } from '../../utils/storage';
 import { calculateMaxRelicSlots } from '../../utils/constants';
 import { chooseShot } from './helpers/balancePolicy';
+import { createMasteryRun, recordMasteryEvent } from '../mastery';
 
 // A lightweight hook adapter for the real engine, not a second implementation
 // of its rules. Refs survive renders; effects run after each synthetic render.
@@ -55,6 +56,8 @@ function createSession(core, seed) {
     const spy = vi.spyOn(context, 'useGame').mockImplementation(() => ({
         ...state, ...setters, sfx: sound, emitBoardEvent: silent, clearBoardEvents: silent,
         clearSavedRunState: silent,
+        beginMasteryRun: (id) => { state.masteryRun = createMasteryRun(id, 'sim-' + seed, true); },
+        recordMastery: event => { state.masteryRun = recordMasteryEvent(state.masteryRun, event); },
         readScore: () => state.score,
         nextRand: rng,
         copyRunRng: () => createSeededRng(rng.getState()),
@@ -174,7 +177,7 @@ async function simulateRun(seed, core, phaseCap = 6) {
             expect(state.gold).toBeGreaterThanOrEqual(0);
         }
         return { ...result, endState: state.gameState, endPhase: state.phase, finalScore: state.score,
-            fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]) };
+            mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]) };
     } finally {
         session.dispose();
     }
@@ -195,7 +198,7 @@ it('simulates continuous seeded expeditions including shops and phase transition
     expect(Number.isInteger(seeds) && seeds > 0 && seeds <= 1000).toBe(true);
     let transitions = 0;
     let purchases = 0;
-    const cores = ['core_standard', 'core_caliber', 'core_cartographer'];
+    const cores = ['core_standard', 'core_caliber', 'core_cartographer', 'core_heavy', 'core_chaotic', 'core_greedy'];
     for (const core of cores) {
         const results = [];
         for (let i = 1; i <= seeds; i++) {
@@ -205,6 +208,8 @@ it('simulates continuous seeded expeditions including shops and phase transition
             expect(result.cleared).toBeLessThanOrEqual(6);
             transitions += result.transitions;
             purchases += result.purchases;
+            expect(result.mastery.coreId).toBe(core);
+            expect(result.mastery.highestClearedPhase).toBe(result.cleared);
             results.push(result);
         }
         console.info('QDROP run balance', JSON.stringify({
@@ -212,6 +217,7 @@ it('simulates continuous seeded expeditions including shops and phase transition
             meanShots: results.reduce((sum, r) => sum + r.shots, 0) / seeds,
             meanPurchases: results.reduce((sum, r) => sum + r.purchases, 0) / seeds,
             bossRewards: results.reduce((sum, r) => sum + r.bossRewards, 0),
+            mastery: results.map(r => ({ totals: r.mastery.totals, proof: r.mastery.tier3 })),
         }));
     }
     expect(transitions).toBeGreaterThan(0);

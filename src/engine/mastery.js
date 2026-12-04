@@ -111,6 +111,7 @@ export function reconcileMastery(profile, snapshot) {
     const updated = { ...c, lifetime, bestPhase: Math.max(c.bestPhase, run.highestClearedPhase),
         bestScore: Math.max(c.bestScore, run.bestScore), tier3: c.tier3 || run.tier3,
         runsStarted: add(c.runsStarted, previous ? 0 : 1), runsCompleted: add(c.runsCompleted, run.completed ? 1 : 0) };
+    if (previous && !run.completed && JSON.stringify(c) === JSON.stringify(updated) && MASTERY_METRICS.every(key => previous.totals[key] === totals[key])) return profile;
     return { ...profile, cores: { ...profile.cores, [run.coreId]: updated },
         receipts: { ...profile.receipts, [run.runId]: { coreId: run.coreId, totals, completed: run.completed } } };
 }

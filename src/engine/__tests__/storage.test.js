@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createMasteryRun, recordMasteryEvent } from '../mastery';
 import {
     ACTIVE_RUN_VERSION,
     normalizeRunCounters,
@@ -67,6 +68,19 @@ describe('storage persistence and backups', () => {
             .toEqual({ eclipseCounter: 0, phaseTunerCounter: 0, metronomoShieldActive: false, superconduttoreCapTurns: 2 });
         localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', version: ACTIVE_RUN_VERSION + 1 }));
         expect(loadActiveRun()).toBeNull();
+    });
+
+    it('recovers terminal mastery checkpoint before clearing it after wallet write', () => {
+        let run = createMasteryRun('core_caliber', 'crash-test', true);
+        run = recordMasteryEvent(run, { type: 'fusion', groups: 4, precision: 3 });
+        run = recordMasteryEvent(run, { type: 'finish', score: 500 });
+        saveActiveRun({ gameState: 'gameover', masteryRun: run });
+        expect(loadActiveRun()).toBeNull();
+        const meta = loadMetaSave();
+        expect(meta.coreMastery.cores.core_caliber.lifetime.precisionFusions).toBe(3);
+        saveMetaSave(meta);
+        expect(localStorage.getItem('qdrop_active_run')).toBeNull();
+        expect(loadMetaSave().coreMastery.cores.core_caliber.lifetime.precisionFusions).toBe(3);
     });
 
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
