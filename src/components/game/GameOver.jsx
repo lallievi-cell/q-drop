@@ -3,16 +3,18 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Copy, Check, Calendar, Hash, Gem, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
+import { getConfiguration } from '../../engine/coreConfigurations';
 import { MASTERY_RULES, masteryLevel } from '../../engine/mastery';
 
 const GameOver = ({ onRestart }) => {
     const {
         score, phase, quantumFragments, runFragmentsEarned, maxBlockReached, sessionStats,
-        gameOverReason, runSeed, isDailyRun, setGameState, masteryRun, coreMastery,
+        gameOverReason, runSeed, isDailyRun, setGameState, masteryRun, coreMastery,runLoadout,
     } = useGame();
     const { t, lang } = useTranslation();
     const [copiedSeed, setCopiedSeed] = useState(false);
     const numberFormat = new Intl.NumberFormat(lang === 'en' ? 'en' : 'it');
+    const config=getConfiguration(runLoadout?.configurationId);
     const SeedIcon = isDailyRun ? Calendar : Hash;
     const rule = masteryRun?.eligible ? MASTERY_RULES[masteryRun.coreId] : null;
     const rank = rule ? masteryLevel(coreMastery, masteryRun.coreId) : 0;
@@ -37,6 +39,7 @@ const GameOver = ({ onRestart }) => {
                 <header className="qdrop-result-header">
                     <p className="qdrop-phase">{t('ui.phase')} {phase}</p>
                     <h2 id="qdrop-result-title">{t('gameover.title')}</h2>
+                    {config&&<p>{t('config.active')}: {t('config.'+config.name+'.name')}</p>}
                     <p>{t(gameOverReason === 'grid' ? 'gameover.reason_grid' : 'gameover.reason_moves')}</p>
                 </header>
 

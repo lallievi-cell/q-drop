@@ -49,7 +49,7 @@ try {
             if (sessionStorage.getItem('qdrop-layout-fixture')) return;
             sessionStorage.setItem('qdrop-layout-fixture','1');
             localStorage.setItem('qdrop_settings_save', JSON.stringify({ language: lang, masterVolume: 0, vfxEnabled: false }));
-            localStorage.setItem('qdrop_meta_save', JSON.stringify({ selectedCore: 'core_caliber', quantumFragments: 297, hasSeenTutorial: true, coreMastery: { version:1, cores:{ core_cartographer:{bestPhase:3, runsStarted:1, lifetime:{beaconCaptures:8}, claimedRewards:[]} }, receipts:{} } }));
+            localStorage.setItem('qdrop_meta_save', JSON.stringify({ selectedCore: 'core_caliber', quantumFragments: 297, hasSeenTutorial: true, coreMastery: { version:1, cores:{ core_standard:{bestPhase:6,runsStarted:1,lifetime:{fusions:110},tier3:true,claimedRewards:[1,2,3]}, core_cartographer:{bestPhase:3, runsStarted:1, lifetime:{beaconCaptures:8}, claimedRewards:[]} }, receipts:{} } }));
             localStorage.setItem('qdrop_stats_save', JSON.stringify({ bestPhase: 6, maxMerge: 8, maxCombo: 3 }));
             if (saved) localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', phase: 1 }));
         }, { lang, saved });
@@ -199,6 +199,15 @@ try {
         assert.equal(await page.locator('.qdrop-mastery-card button:disabled').count(), 3);
         await waitForPanel('.qdrop-mastery-panel');
         await page.screenshot({path: `home-screenshots/${width}x${height}-${lang}-mastery.png`});
+        await page.locator('.qdrop-config-tabs button').nth(1).click();
+        assert.equal(await page.locator('.qdrop-config-card').count(),3);
+        assert.equal(await page.locator('.qdrop-config-equip:disabled').count(),3);
+        await page.locator('.qdrop-mastery-panel select').selectOption('core_standard');
+        await page.locator('[data-config="core_standard:synthesis"] button').click();
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_meta_save')).equippedConfigurations?.core_standard==='core_standard:synthesis');
+        assert.equal(await page.locator('[data-config="core_standard:synthesis"]').getAttribute('data-equipped'),'true');
+        await page.screenshot({path:`home-screenshots/${width}x${height}-${lang}-configurations.png`});
+        await page.locator('.qdrop-config-tabs button').first().click();
         await page.keyboard.press('Escape');
         await page.locator('#mastery-title').waitFor({state:'hidden'});
         await page.reload();

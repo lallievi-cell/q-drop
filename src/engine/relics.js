@@ -101,7 +101,7 @@ export function getShopEligibleRelics({
             const nextLevel = currentLevel + 1;
 
             const rules=configurationId?resolveCoreRules(selectedCore,configurationId):null;
-            const baseCost=grossConfigurationPrice(r.cost,nextLevel,!rules||rules.original);
+            const baseCost=grossConfigurationPrice(r.cost,nextLevel,!rules?.resaleCap);
             const finalCost = rules ? configurationPrice(baseCost,nextLevel,rules) : selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
             return {
                 ...r,

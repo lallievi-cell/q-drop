@@ -10,6 +10,8 @@ import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMul
 import { getLaunchPiece } from '../../engine/relics';
 import { getRelicActivations } from '../../engine/boardFeedback';
 import { precisionRules, INITIAL_NAVIGATION } from '../../engine/navigation';
+import { getConfiguration } from '../../engine/coreConfigurations';
+import { resolveCoreRules, phaseInterest } from '../../engine/coreRules';
 import { QUARRY } from '../../engine/phaseBoard';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
@@ -30,7 +32,7 @@ const directionControls = [
 
 const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const {
-        phase, selectedCore, runLoadout, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
+        phase, selectedCore, runLoadout, readCorePhaseState, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
         movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier,
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
@@ -51,6 +53,13 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const plan = actions.lanePlan;
     const {limit,cooldown} = precisionRules(selectedCore,activeRelics,runLoadout?.coreId===selectedCore?runLoadout.configurationId:undefined);
     const recharge = Math.max(0, cooldown - (moveCounter - navigation.lastPrecision));
+    const config=getConfiguration(runLoadout?.configurationId);
+    const cs=readCorePhaseState?.() || {};
+    const configRules=config&&!config.original?resolveCoreRules(config.coreId,config.id):null;
+    let configStatus=config?t('config.'+config.name+'.short'):'';
+    if(config?.name==='geometer'||config?.name==='pendulum')configStatus=t('config.remaining',{count:Math.max(0,2-(config.name==='geometer'?(cs.beaconRefunds||0):(cs.rotationRefunds||0)))});
+    if(config?.name==='recycler')configStatus=t('config.wall_gold',{count:cs.wallGold||0});
+    if(config?.name==='investor')configStatus=t('config.interest',{count:phaseInterest(gold,configRules)});
     const isEntropic = activeAnomaly?.id === 'entropic';
 
     const giroLevel = activeRelics.find(relic => relic.id === 'giroscopio')?.level || 0;
@@ -116,6 +125,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                     <strong className="qdrop-number moves-indicator">{movesLeft}</strong>
                 </div>
                 <ScoreFeedback bursts={boardEvents} singularity={singularityActive} phaseMultiplier={phaseScoreMultiplier}>
+                    {configRules&&<span className="qdrop-system-signal" data-signal="configuration" title={t('config.'+config.name+'.desc')}>{t('config.'+config.name+'.name')} <small>{configStatus}</small></span>}
                     {plan?.beacon != null && <span className="qdrop-system-signal" data-signal="beacon"
                         title={activeAnomaly?.id === 'parallax' && plan.remaining === 1 ? t('nav.last_chance') : t('nav.beacon')}>
                         {t(plan.claimed ? 'nav.beacon_done' : 'nav.beacon_turn', { lane: plan.beacon + 1, left: plan.remaining })}

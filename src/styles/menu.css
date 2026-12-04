@@ -406,3 +406,21 @@
     .qdrop-menu-shell { gap: 5px; }
     .qdrop-menu-stage { gap: 6px; }
 }
+
+/* Specializations: same panel frame as the Mastery terminal. */
+.qdrop-config-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 12px;border-bottom:1px solid #ffffff15;flex-shrink:0}
+.qdrop-config-tabs button{min-height:44px;font-size:12px}
+.qdrop-config-tabs button[aria-pressed=true]{border-color:#6adac6;color:#c5fff2;background:#123d3b}
+.qdrop-config-list{display:grid;gap:10px;min-width:0}
+.qdrop-config-card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:12px;border:1px solid #ffffff20;background:#0a1c24;border-radius:12px;min-width:0}
+.qdrop-config-card[data-equipped=true]{border-color:#6adac6;background:#102e32}
+.qdrop-config-card[data-unlocked=false] .qdrop-config-art{opacity:.55}
+.qdrop-config-art{width:64px;height:76px;display:grid;place-items:center}
+.qdrop-config-art img{width:100%;height:100%;object-fit:contain}
+.qdrop-config-copy{min-width:0}
+.qdrop-config-copy h4{font-size:15px;margin:4px 0;color:#e4fffa}
+.qdrop-config-copy p{font-size:12px;line-height:1.45;color:#a6c1cb;margin:0;overflow-wrap:anywhere}
+.qdrop-config-rank{display:flex;align-items:center;gap:6px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#a5cdc8}
+.qdrop-config-rank svg{width:24px;height:24px}
+.qdrop-config-equip{grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
+.qdrop-config-equip[aria-pressed=true]{color:#a7f5de}
