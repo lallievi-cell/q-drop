@@ -18,7 +18,7 @@ import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
 import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward, masteryLevel } from '../engine/mastery';
 import { canEquipConfiguration, normalizeEquippedConfigurations } from '../engine/coreConfigurations';
-import { emptyCorePhaseState, normalizeCorePhaseState } from '../engine/coreEffects';
+import { emptyCorePhaseState } from '../engine/coreEffects';
 import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();

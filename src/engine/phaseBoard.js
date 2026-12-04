@@ -3,9 +3,9 @@ import { buildGrid } from './grid';
 
 export const QUARRY = { phase: 4, extraWalls: 2, bonusGold: 30 };
 
-export function getPhaseWallCount(phase, core, anomaly) {
+export function getPhaseWallCount(phase, core, anomaly, coreRules) {
     if (anomaly?.id === 'petrifying' || (phase < 3 && core !== 'core_heavy')) return 0;
-    return Math.max(1, Math.floor(phase / 2));
+    return Math.max(1, Math.floor(phase / 2))+(coreRules?.extraWalls||0);
 }
 
 // Use the same cleanup and gravity for a seeded preview and for the real transition.

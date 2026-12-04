@@ -2,6 +2,8 @@ import { describe,it,expect } from 'vitest';
 import { CORE_CONFIGURATIONS, getCoreConfigurations, canEquipConfiguration, normalizeEquippedConfigurations, createRunLoadout, normalizeRunLoadout, legacyRunLoadout } from '../coreConfigurations';
 import { resolveCoreRules, getPrecisionRules, applyConfigurationScore, rotationInterval, comboOffset, configurationPrice, phaseInterest,cappedResale } from '../coreRules';
 import { emptyCorePhaseState, normalizeCorePhaseState, explorerPromotion, beaconRefund, wallRemovalReward, impactOpportunity, rotationCompletion, initialConfigurationWalls } from '../coreEffects';
+import { resolveSignalLanding,INITIAL_NAVIGATION } from '../navigation';
+import { getPhaseWallCount } from '../phaseBoard';
 import { MASTERY_RULES,emptyMastery } from '../mastery';
 const cores=Object.keys(MASTERY_RULES);
 const rules=(core,name)=>resolveCoreRules('core_'+core,'core_'+core+':'+name);
@@ -100,6 +102,19 @@ describe('core specializations contract',()=>{
         expect([100,150,221].map((p,i)=>configurationPrice(p,i+1,c))).toEqual([100,90,133]);
         expect([0,50,100,249,250,1000].map(g=>phaseInterest(g,b))).toEqual([0,6,12,29,30,30]);
         expect(cappedResale(100,91,c)).toBe(45);expect(cappedResale(100,0,c)).toBe(0);expect(cappedResale(100,0,a)).toBe(100);
+    });
+    it('connects explorer and geometer to actual signal resolution without extra promotion or laser',()=>{
+        for(const [name,relics,moveCounter,expected] of [['explorer',[],0,3],['explorer',[{id:'survey_coil',level:1}],0,3],['explorer',[],1,2],['geometer',[],0,2]]) {
+            const piece={id:'p',r:4,c:2,val:2};
+            const signal=resolveSignalLanding({piece,lane:2,plan:{beacon:2,claimed:false,cycle:0,remaining:3-moveCounter},
+                navigation:{...INITIAL_NAVIGATION,captures:1},blocks:[piece],activeRelics:relics,selectedCore:'core_cartographer',moveCounter,coreRules:rules('cartographer',name)});
+            expect(signal.captured).toBe(true);expect(signal.refill).toBe(false);expect(piece.val).toBe(expected);
+        }
+    });
+    it('adds titan walls only where phase spawning permits them',()=>{
+        const r=rules('heavy','titan');
+        expect(getPhaseWallCount(4,'core_heavy',null,r)).toBe(3);
+        expect(getPhaseWallCount(4,'core_heavy',{id:'petrifying'},r)).toBe(0);
     });
     it('normalizes corrupt phase counters',()=>{
         expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0});

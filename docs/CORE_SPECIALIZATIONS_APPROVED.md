@@ -14,3 +14,5 @@ The final conversational implementation plan approved on 4 December supersedes t
 2. Next: baseline traces and adapter; immutable loadout/persistence; integration family by family; UI/assets; simulation and release.
 
 3. Storage V3 and profile preference added; old V2 terminal receipts remain recoverable. Runtime core identity separated from menu preference; Standard score and Calibro precision hooks integrated, including HUD and bot preview. Alternatives remain unexposed in UI. Other effect hooks, exact golden traces and full validation pending.
+
+4. Cartographer and Heavy hooks: existing signal resolver uses alternative beacon effects and shared impact cooldown; Geometer refund after actual move consumption; phase wall generation and wall-removal reward ledger integrated into existing removal paths. Phase preparation excludes configuration gold. Additional integration tests and HUD refinement remain required. Fixed initial lint failure (unused import).

@@ -2,6 +2,7 @@ import { GRID_SIZE } from '../utils/constants';
 import { buildGrid, getDropVector, traceDrop, absorbingHoles } from './grid';
 import { hashSeed } from './prng';
 import { getPrecisionRules, resolveCoreRules } from './coreRules';
+import { explorerPromotion, impactOpportunity } from './coreEffects';
 
 export const INITIAL_NAVIGATION = { lastPrecision: -3, lastBeacon: -1, captures: 0, lastBreach: -1 };
 
@@ -61,10 +62,19 @@ export function surveyValue(value, relics) {
 }
 
 // Resolve one primary launch before normal fusions. A twin, tool or cascade never claims a second signal.
-export function resolveSignalLanding({ piece, lane, plan, navigation, blocks, stop, activeRelics, selectedCore, activeAnomaly, moveCounter }) {
+export function resolveSignalLanding({ piece, lane, plan, navigation, blocks, stop, activeRelics, selectedCore, activeAnomaly, moveCounter, coreRules, corePhaseState }) {
     const result = { navigation, gold: 0, refill: false, recall: null, wallHit: false, captured: false, promoted: false, frozen: false };
     if (!piece || piece.val <= 0 || piece.isDestroyed) return result;
-    if (stop && stop.val < 0 && !stop.isDestroyed && navigation.lastBreach !== plan.cycle && levelOf(activeRelics, 'breach_bit')) {
+    const validWall = Boolean(stop && stop.val < 0 && !stop.isDestroyed);
+    const breachReady = validWall && navigation.lastBreach !== plan.cycle && Boolean(levelOf(activeRelics,'breach_bit'));
+    if(coreRules?.impact && corePhaseState) {
+        const impact=impactOpportunity(corePhaseState,coreRules,{cycle:plan.cycle,primary:true,validWall,breachReady});
+        if(impact.hit) {
+            result.wallHit=true;
+            result.navigation={...navigation,lastBreach:plan.cycle};
+            result.impactState=impact.state;
+        }
+    } else if (breachReady) {
         result.wallHit = true;
         result.navigation = { ...navigation, lastBreach: plan.cycle };
     }
@@ -74,11 +84,12 @@ export function resolveSignalLanding({ piece, lane, plan, navigation, blocks, st
         result.captured = true;
         result.navigation = { ...result.navigation, captures, lastBeacon: plan.cycle };
         const charged = surveyValue(piece.val, activeRelics);
-        result.promoted = charged !== piece.val;
-        piece.val = charged;
+        const promoted=coreRules?explorerPromotion(coreRules,charged,moveCounter,charged!==piece.val):charged;
+        result.promoted = promoted !== piece.val;
+        piece.val = promoted;
         const tracker = levelOf(activeRelics, 'survey_tracker');
         result.gold = tracker ? 1 + tracker * 2 : 0;
-        result.refill = selectedCore === 'core_cartographer' && captures % 2 === 0;
+        result.refill = (coreRules?coreRules.beaconMode==='laser':selectedCore === 'core_cartographer') && captures % 2 === 0;
         if (levelOf(activeRelics, 'parallax_recall')) {
             result.recall = piece.val;
             for (const neighbor of blocks) {

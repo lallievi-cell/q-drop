@@ -49,7 +49,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
     const launch = getLaunchPiece(activeRelics, twinDropCounter, nextPiece, activeGadget);
     const plan = actions.lanePlan;
-    const {limit,cooldown} = precisionRules(selectedCore,activeRelics,runLoadout?.configurationId);
+    const {limit,cooldown} = precisionRules(selectedCore,activeRelics,runLoadout?.coreId===selectedCore?runLoadout.configurationId:undefined);
     const recharge = Math.max(0, cooldown - (moveCounter - navigation.lastPrecision));
     const isEntropic = activeAnomaly?.id === 'entropic';
 
