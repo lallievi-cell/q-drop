@@ -237,6 +237,13 @@
   "shop.synergy": "Synergy",
 
   "shop.phase_title": "Phase {phase} complete",
+  "route.choose": "Route for phase {phase}",
+  "route.regular": "Standard route",
+  "route.regular_hint": "Usual reward",
+  "route.quarry": "Unstable Quarry",
+  "route.stakes": "+{walls} fragile walls · +{gold} gold on victory",
+  "route.no_room": "Insufficient space on the board",
+  "route.reward": "Phase {phase} · Quarry +{gold} gold",
   "shop.coins": "Coins",
   "shop.relics_upgrades": "Relics & Upgrades",
   "shop.almanac": "Almanac",

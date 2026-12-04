@@ -6,7 +6,7 @@ import { useGameEngine } from '../../hooks/useGameEngine';
 
 const readGame = context.useGame;
 const silent = () => {};
-const sfx = { init: silent, playClick: silent, playDrop: silent, playRotate: silent, playMerge: silent, playPowerup: silent, playCrash: silent, playNebula: silent };
+const sfx = { init: silent, playClick: silent, playDrop: silent, playRotate: silent, playMerge: silent, playPowerup: silent, playCrash: silent, playNebula: silent, playWin: silent };
 
 // Drive the same launch action as the board, capturing the two counters affected by these relics.
 async function playTurn(rows, column, activeRelics, overrides = {}) {
@@ -18,6 +18,7 @@ async function playTurn(rows, column, activeRelics, overrides = {}) {
         ...readGame(), gameState: 'playing', targetScore: 999999, nextPiece: 2, nextRotationDelta: 90,
         movesToGravityShift: 1, blocks, activeRelics, movesLeft, ...overrides,
         setScore: update => { score = update(score); },
+        readScore: () => score,
         setMovesLeft: update => { movesLeft = update(movesLeft); },
     }));
     function Board() {
@@ -33,6 +34,18 @@ async function playTurn(rows, column, activeRelics, overrides = {}) {
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it('settles a last-move quarry victory once and pays nothing on defeat', async () => {
+    for (const [quarryRoute, targetScore, reward] of [[false, 1, 45], [true, 1, 75], [true, 4000, 0]]) {
+        const setLastEarnedGold = vi.fn();
+        const setGameState = vi.fn();
+        await playTurn([[4, 0, 2], [4, 1, 2]], 2, [], {
+            phase: 4, quarryRoute, movesLeft: 1, movesToGravityShift: 4, targetScore, setLastEarnedGold, setGameState,
+        });
+        expect(setLastEarnedGold.mock.calls).toEqual(reward ? [[reward]] : []);
+        expect(setGameState.mock.calls).toEqual([[reward ? 'shop' : 'gameover']]);
+    }
+});
 
 it('awards Slingshot only when gravity completes the match on the same board', async () => {
     const rows = [[2, 2, 2], [3, 2, 2], [4, 2, -1], [4, 3, 3]];

@@ -1,3 +1,5 @@
+import { QUARRY } from './phaseBoard';
+
 const PHASE_TARGETS = {
     1: 1000,
     2: 2000,
@@ -46,6 +48,7 @@ export function calculatePhaseReward({
     selectedCore,
     activeRelics,
     gadgetsCount,
+    quarryRoute = false,
 }) {
     const baseGold = phase === 1 ? 45 : 25 + phase * 5;
     const movesMultiplier = Math.min(2, Math.max(1, Math.ceil(phase / 2)));
@@ -71,7 +74,8 @@ export function calculatePhaseReward({
     else if (phase > 3) fragmentsEarned += 5;
 
     return {
-        totalEarned: baseGold + movesBonus + goldenContractBonus + courageBonus + rolloverBonus,
+        totalEarned: baseGold + movesBonus + goldenContractBonus + courageBonus + rolloverBonus
+            + (phase === QUARRY.phase && quarryRoute ? QUARRY.bonusGold : 0),
         fragmentsEarned,
     };
 }
