@@ -77,12 +77,44 @@ try {
         // Navigation remains functional and changing the viewed core does not select it.
         await page.getByRole('button', { name: lang === 'it' ? 'Nucleo successivo' : 'Next core' }).click();
         await page.waitForFunction(() => document.querySelector('.qdrop-core-bay').dataset.core === 'core_cartographer');
+        // Compare actual browser geometry and computed styles, not class names alone.
+        const panelMetrics = async selector => page.locator(selector).evaluate(panel => {
+            const header = panel.querySelector('.qdrop-panel-heading');
+            const title = header.querySelector('h2');
+            const close = header.querySelector('button');
+            const toolbar = panel.querySelector('.qdrop-terminal-balance');
+            const rect = element => element.getBoundingClientRect();
+            const p = rect(panel), h = rect(header), b = rect(toolbar), x = rect(close);
+            const style = getComputedStyle(panel), type = getComputedStyle(title);
+            return {
+                width: p.width, height: p.height, padding: style.padding,
+                radius: style.borderRadius, border: style.borderColor,
+                headingLeft: h.left - p.left, headingRight: p.right - h.right, headingTop: h.top - p.top,
+                headingHeight: h.height, toolbarLeft: b.left - p.left, toolbarRight: p.right - b.right,
+                toolbarHeight: b.height, closeWidth: x.width, closeHeight: x.height,
+                font: type.fontFamily, fontSize: type.fontSize, weight: type.fontWeight,
+            };
+        });
+        await page.locator('.qdrop-home-nav-progression button').nth(2).click();
+        await page.locator('#qdrop-meta-title').waitFor();
+        const terminal = await panelMetrics('.qdrop-meta-panel');
+        await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}-terminal.png`, fullPage: true });
+        await page.keyboard.press('Escape');
+        await page.locator('#qdrop-meta-title').waitFor({ state: 'hidden' });
         await page.locator('.qdrop-archive-link').click();
         await page.locator('#archive-title').waitFor();
+        await page.locator('.qdrop-archive-panel').evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished.catch(() => {}))));
+        const archive = await panelMetrics('.qdrop-archive-panel');
+        for (const [key, value] of Object.entries(terminal)) {
+            if (typeof value === 'number') assert.ok(Math.abs(value - archive[key]) <= 1, `${key}: terminal ${value}, archive ${archive[key]}`);
+            else assert.equal(archive[key], value, key);
+        }
+        assert.equal(archive.padding, '0px');
+        assert.ok(archive.headingLeft <= 1 && archive.headingRight <= 1 && archive.headingTop <= 1, 'header must touch inner frame');
         await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-archive-panel img')].every(i => i.complete && i.naturalWidth > 0));
         const archiveIssues = await page.evaluate(() => {
             const panel = document.querySelector('.qdrop-archive-panel');
-            const heading = panel.querySelector('.qdrop-panel-heading.qdrop-menu-panel-heading');
+            const heading = panel.querySelector('.qdrop-panel-heading.qdrop-terminal-heading');
             const body = panel.querySelector('.qdrop-archive-body');
             const bounds = panel.getBoundingClientRect();
             const issues = [];
@@ -93,6 +125,8 @@ try {
         });
         await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}-archive.png`, fullPage: true });
         assert.deepEqual(archiveIssues, [], JSON.stringify(config));
+        await page.locator('.qdrop-archive-panel select').selectOption('physics');
+        assert.equal(await page.locator('.qdrop-archive-entry').count(), 4);
         await page.keyboard.press('Escape');
         await page.locator('#archive-title').waitFor({ state: 'hidden' });
         await page.close();

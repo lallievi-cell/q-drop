@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Gem, Lock, X } from 'lucide-react';
+import { Check, Gem, Lock } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -8,6 +8,7 @@ import { getResearchProject } from '../../engine/research';
 import { EntityVisual } from './EntitySvgArtwork';
 import { TierMark } from './RelicGrade';
 import RelicIcon from './RelicIcon';
+import PanelHeader from './PanelHeader';
 
 const modules = [
     { key: 'shopSlots', target: 4, title: 'meta.shop_slots', cost: 350 },
@@ -83,11 +84,8 @@ export default function SyncTerminal({ onClose }) {
     const { t } = useTranslation();
     useDialogEscape(onClose);
     return <div className="qdrop-overlay">
-        <section className="qdrop-dialog qdrop-meta-panel" role="dialog" aria-modal="true" aria-labelledby="qdrop-meta-title">
-            <header className="qdrop-panel-heading qdrop-terminal-heading">
-                <div><h2 id="qdrop-meta-title">{t('main.syncro_terminal')}</h2><p>{t('main.syncro_desc')}</p></div>
-                <button type="button" autoFocus onClick={onClose} className="qdrop-button qdrop-icon-button" aria-label={t('discovery.close')}><X size={20} /></button>
-            </header>
+        <section className="qdrop-dialog qdrop-tall-panel qdrop-meta-panel" role="dialog" aria-modal="true" aria-labelledby="qdrop-meta-title">
+            <PanelHeader id="qdrop-meta-title" title={t('main.syncro_terminal')} subtitle={t('main.syncro_desc')} onClose={onClose} />
             <div className="qdrop-terminal-balance">
                 <select aria-label={t('meta.category')} value={category} onChange={event => {
                     setCategory(event.target.value);

@@ -166,11 +166,6 @@
 /* Discovery archive / illustrated field records */
 .qdrop-archive-link { position: relative; }
 .qdrop-archive-count { position: absolute; top: 0; right: 0; padding: 1px 5px; border-radius: 9px; background: #e8c28e; color: #172126; font-size: .65rem; font-weight: 800; }
-.qdrop-archive-panel { width: min(100%, 550px); height: min(100%, 48rem); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.qdrop-archive-panel .qdrop-archive-heading { margin: 0; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; }
-.qdrop-archive-heading > div { min-width: 0; }
-.qdrop-archive-heading p { color: #e2d9c7; font-size: .85rem; line-height: 1.3; }
-.qdrop-archive-heading button { flex: 0 0 44px; }
 .qdrop-archive-summary { flex: none; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 6px; padding: 7px 12px; background: #12222c; border-bottom: 1px solid #576772; }
 .qdrop-archive-overall, .qdrop-archive-counter { padding: 10px 12px; background: #0e1a239c; border: 1px solid #405662; border-radius: 4px 9px 4px 4px; min-width: 0; }
 .qdrop-archive-overall > div:first-child, .qdrop-archive-counter { display: flex; flex-direction: column; gap: 2px; }
@@ -182,14 +177,8 @@
 .qdrop-archive-meter { height: 6px; min-width: 0; overflow: hidden; border-radius: 2px; background: #0a141e; border: 1px solid #425864; }
 .qdrop-archive-meter > span { display: block; height: 100%; background: linear-gradient(90deg, #4597a6, #a4eadb); transition: width .3s ease; box-shadow: 0 0 8px #80f0d7; }
 .qdrop-archive-overall .qdrop-archive-meter { margin-top: 6px; }
-.qdrop-archive-tabs { flex-shrink: 0; }
-.qdrop-archive-tab { display: grid; grid-template-columns: 34px minmax(0,1fr); grid-template-rows: auto auto; align-items: center; text-align: left; column-gap: 8px; padding: 9px 10px; min-height: 56px; color: #b7c8ce; background: #1a2833; border-bottom: 3px solid transparent; cursor: pointer; }
-.qdrop-archive-tab img { grid-row: 1/3; width: 34px; height: 34px; }
-.qdrop-archive-tab span { font-size: .85rem; font-weight: 650; }
-.qdrop-archive-tab small { font: 600 .68rem var(--qdrop-mono); color: #92aab4; }
 
-.qdrop-archive-tab:focus-visible { outline: 2px solid #d5faff; outline-offset: -3px; }
-.qdrop-archive-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 18px 22px; scrollbar-color: #54717e #111b25; }
+.qdrop-archive-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 12px; scrollbar-width: thin; scrollbar-color: #54717e #111b25; }
 .qdrop-archive-group { --archive-accent: #8cdaef; margin-bottom: 20px; }
 .qdrop-archive-group[data-category=physics] { --archive-accent: #a4e7cf; }
 .qdrop-archive-group[data-category=research] { --archive-accent: #d7b6f3; }
@@ -235,9 +224,6 @@
     .qdrop-archive-summary { grid-template-columns: 1.5fr 1fr 1fr; gap: 5px; }
     .qdrop-archive-overall, .qdrop-archive-counter { padding: 7px; }
     .qdrop-archive-summary span { font-size: .65rem; }
-    .qdrop-archive-tab { grid-template-columns: 1fr; grid-template-rows: 27px auto auto; justify-items: center; text-align: center; gap: 2px; padding: 5px 2px; }
-    .qdrop-archive-tab img { grid-row: auto; width: 27px; height: 27px; }
-    .qdrop-archive-tab span { font-size: .71rem; }
     .qdrop-archive-grid { grid-template-columns: 1fr; gap: 8px; }
     .qdrop-archive-body { padding: 12px 10px; }
     .qdrop-archive-section-title img { width: 34px; height: 34px; }
@@ -251,8 +237,6 @@
     .qdrop-archive-counter,.qdrop-archive-overall { padding: 5px; }
     .qdrop-archive-summary strong { font-size: 1.2rem; }
     .qdrop-archive-summary span { font-size: .6rem; }
-    .qdrop-archive-tab { min-height: 36px; padding: 4px 8px; }
-    .qdrop-archive-tab img { width: 24px; height: 24px; }
     .qdrop-archive-body { padding: 9px 12px; }
     .qdrop-archive-footer { min-height: 35px; padding-block: 4px; }
 }
@@ -260,16 +244,11 @@
 
 /* Rendered emblems: transparent WebP with small-screen friendly dimensions. */
 .qdrop-archive-counter { position: relative; overflow: hidden; isolation: isolate; }
-.qdrop-archive-counter-art { position: absolute; width: 52px; height: 52px; right: 3px; bottom: 1px; opacity: .46; z-index: -1; object-fit: contain; }
-.qdrop-archive-counter[data-ready=true] .qdrop-archive-counter-art { opacity: .82; }
 .qdrop-archive-counter strong { text-shadow: 0 1px 5px #071019, 0 0 8px #071019; }
 .qdrop-archive-reward .qdrop-archive-claimed-seal { width: 25px; height: 25px; }
 @media (max-width: 600px) {
-    .qdrop-archive-counter-art { width: 38px; height: 38px; opacity: .35; right: 0; }
-    .qdrop-archive-counter[data-ready=true] .qdrop-archive-counter-art { opacity: .55; }
 }
 @media (max-height: 490px) and (orientation: landscape) {
-    .qdrop-archive-counter-art { width: 28px; height: 28px; }
 }
 
 /* Consistent illustrated navigation at every breakpoint. */
@@ -284,8 +263,20 @@
     .qdrop-home-tile-icon { width: 28px; height: 28px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-    .qdrop-archive-panel .qdrop-archive-heading { min-height: 44px; padding-block: 4px; }
-    .qdrop-archive-heading p { display: none; }
     .qdrop-archive-summary strong { font-size: 1.1rem; }
-    .qdrop-archive-tab { display: flex; justify-content: center; gap: 4px; }
+}
+
+/* Archive content is inset, never the shared panel shell or toolbar. */
+.qdrop-archive-summary { background: transparent; padding: 7px 12px; gap: 5px; }
+.qdrop-archive-overall, .qdrop-archive-counter { padding: 6px 8px; border-radius: 3px 7px 3px 3px; }
+.qdrop-archive-summary strong { font-size: 1.4rem; }
+.qdrop-archive-summary span { line-height: 1.2; }
+.qdrop-archive-reward > span { color: #b8ece9; }
+.qdrop-archive-reward b { font-size: 1.05rem; }
+.qdrop-archive-footer { padding: 6px 12px; min-height: 34px; background: #12222c; }
+.qdrop-fragment-balance > svg { width: 25px; height: 25px; flex: none; color: #b8ece9; }
+@media (orientation: landscape) and (max-height: 480px) {
+    .qdrop-archive-summary { padding-block: 4px; }
+    .qdrop-archive-summary strong { font-size: 1.1rem; }
+    .qdrop-archive-footer { min-height: 28px; padding-block: 3px; }
 }

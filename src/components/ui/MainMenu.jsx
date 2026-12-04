@@ -8,7 +8,6 @@ import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
 import DiscoveryArchive from './DiscoveryArchive';
-import { discoveryArt } from './discoveryArtwork';
 import { menuArt } from './menuArtwork';
 import { DISCOVERIES, getDiscoveryStatus } from '../../engine/discoveries';
 import { EntityVisual } from './EntitySvgArtwork';
@@ -101,7 +100,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
             <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showArchive || showSettings || isAlmanacOpen || showSeedInput}>
                 <header className="qdrop-menu-header">
                     <span className="qdrop-fragment-balance" title={t('gameover.fragments')}>
-                        <img src={discoveryArt('fragment')} alt="" />
+                        <Gem aria-hidden="true" />
                         <span><small>{t('archive.balance')}</small><strong className="qdrop-number">{quantumFragments}</strong></span>
                     </span>
                     <div className="qdrop-home-call-sign" aria-hidden="true"><i /> Q-LAB <span> / 01</span></div>
