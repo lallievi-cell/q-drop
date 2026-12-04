@@ -16,6 +16,7 @@ import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
+import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
 const applyUpdate = (update, value) => typeof update === 'function' ? update(value) : update;
@@ -149,8 +150,9 @@ export const GameProvider = ({ children, sfx }) => {
         quantumFragments: initialMeta.quantumFragments,
         unlockedRelics: initialMeta.unlockedRelics,
         discoveredRelics: initialMeta.discoveredRelics,
+        claimedDiscoveries: initialMeta.claimedDiscoveries,
     }));
-    const { quantumFragments, unlockedRelics, discoveredRelics } = researchWallet;
+    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries } = researchWallet;
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
@@ -172,6 +174,8 @@ export const GameProvider = ({ children, sfx }) => {
         return { ...wallet, unlockedRelics: unlocked, discoveredRelics: [...new Set([...wallet.discoveredRelics, ...unlocked])] };
     }), []);
     const unlockResearch = useCallback(id => setResearchWallet(wallet => purchaseResearch(wallet, id)), []);
+    const setClaimedDiscoveries = useCallback(value => setResearchWallet(wallet => ({ ...wallet, claimedDiscoveries: normalizeClaimedDiscoveries(value) })), []);
+    const claimDiscovery = useCallback(id => setResearchWallet(wallet => claimDiscoveryReward(wallet, persistentStats, id)), [persistentStats]);
 
     const markDiscoverySeen = useCallback((type) => {
         setSeenDiscoveries((prev) => (prev.includes(type) ? prev : [...prev, type]));
@@ -187,9 +191,10 @@ export const GameProvider = ({ children, sfx }) => {
             metaUpgrades,
             discoveredRelics,
             seenDiscoveries,
+            claimedDiscoveries,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, hasSeenTutorial]);
 
     // Persist Stats
     useEffect(() => {
@@ -422,6 +427,7 @@ export const GameProvider = ({ children, sfx }) => {
         // Hazard & Discovery System
         gridHazards, setGridHazards,
         seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
+        claimedDiscoveries, setClaimedDiscoveries, claimDiscovery,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
         runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,

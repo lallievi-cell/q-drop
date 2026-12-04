@@ -21,3 +21,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          VITE_BASE_PATH: /
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qdrop-preview
+          path: dist
+          retention-days: 7

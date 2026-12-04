@@ -1,3 +1,5 @@
+import { normalizeClaimedDiscoveries } from '../engine/discoveries';
+
 const META_KEY = 'qdrop_meta_save';
 const STATS_KEY = 'qdrop_stats_save';
 const SETTINGS_KEY = 'qdrop_settings_save';
@@ -22,6 +24,7 @@ export const DEFAULT_META = {
     metaUpgrades: { shopSlots: 3, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 4 },
     discoveredRelics: [],
     seenDiscoveries: [],
+    claimedDiscoveries: [],
     hasSeenTutorial: false,
 };
 
@@ -73,6 +76,7 @@ function normalizeMeta(saved) {
         ...DEFAULT_META, ...saved,
         unlockedCores: [...new Set([...DEFAULT_META.unlockedCores, ...(Array.isArray(saved?.unlockedCores) ? saved.unlockedCores : [])])],
         unlockedRelics,
+        claimedDiscoveries: normalizeClaimedDiscoveries(saved?.claimedDiscoveries),
         discoveredRelics: [...new Set([...discovered, ...unlockedRelics])],
     };
 }
