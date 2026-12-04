@@ -10,6 +10,7 @@ import { createSeededRng } from '../prng';
 import { INITIAL_NAVIGATION, precisionLimit } from '../navigation';
 import { calculateNextTargetScore, getInitialPhaseGadgets } from '../scoring';
 import { getRotationInterval } from '../anomalies';
+import { normalizeRunCounters } from '../../utils/storage';
 import { ANOMALIES_DB, GRID_SIZE } from '../../utils/constants';
 
 const readProvider = context.useGame;
@@ -69,11 +70,16 @@ async function replay(seed, phase, core, boss) {
         gadgets: getInitialPhaseGadgets(relics, core), gold: 0, runSeed, nextRotationDelta: null, launchStreak: 0,
         isAnimating: false, totalWallsDestroyed: 0, maxBlockReached: 1, phaseScoreMultiplier: 1,
     };
+    // SSR renders a fresh provider for each action. Preserve all run counters outside it.
+    let runCounters = normalizeRunCounters();
     const captureControls = vi.fn();
     const spy = vi.spyOn(context, 'useGame').mockImplementation(() => {
         const value = {
             ...readProvider(), ...state, sfx: sound, nextRand: rng,
             readScore: () => state.score, emitBoardEvent: silent, updatePersistentStats: silent,
+            readRunCounter: key => runCounters[key],
+            writeRunCounter: (key, update) => { runCounters[key] = typeof update === 'function' ? update(runCounters[key]) : update; },
+            resetRunCounters: () => { runCounters = normalizeRunCounters(); },
         };
         for (const key of Object.keys(state)) {
             const setter = 'set' + key.charAt(0).toUpperCase() + key.slice(1);
@@ -153,16 +159,28 @@ it('replays seeded opening and boss phases through the board actions', async () 
     for (const [phase, core, boss] of cases) {
         let wins = 0;
         let turns = 0;
+        let score = 0;
         for (let seed = 1; seed <= seeds; seed++) {
             const result = await replay(seed, phase, core, boss);
             expect(result.turns).toBeGreaterThan(0);
             expect(Number.isFinite(result.score)).toBe(true);
             wins += Number(result.win);
             turns += result.turns;
+            score += result.score;
         }
         if (phase === 1) expect(wins).toBeGreaterThan(0);
         if (seeds > 2) {
-            console.info('QDROP replay', phase, core, boss || 'ordinary', wins + '/' + seeds, 'mean shots', (turns / seeds).toFixed(1));
+            console.info('QDROP replay', phase, core, boss || 'ordinary', wins + '/' + seeds, 'mean shots', (turns / seeds).toFixed(1), 'mean score', (score / seeds).toFixed(1));
         }
     }
 }, 240000);
+
+
+it('replays the same phase outcome for identical starting conditions and seed', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const first = await replay(7, 3, 'core_caliber', 'gatekeeper');
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    expect(await replay(7, 3, 'core_caliber', 'gatekeeper')).toEqual(first);
+}, 30000);

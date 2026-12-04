@@ -125,6 +125,8 @@ Il test usa gli stessi semi in dieci scenari delle fasi 1, 3 e 6. La strategia c
 QDROP_BALANCE_SEEDS=128 npm test -- src/engine/__tests__/navigationReplay.test.js --reporter=verbose --silent=false
 ```
 
+Il report include vittorie, lanci medi e punteggio medio. I contatori persistenti delle reliquie vengono mantenuti tra i render simulati. Il modulo `src/engine/turnRules.js` contiene le regole deterministiche di estrazione cubi/muri, priorità delle fusioni, streak, Superconduttore e costo del lancio, condivise con il motore reale. Questa prova misura scenari di singola fase; non è ancora una simulazione end-to-end delle run, del negozio e della meta-progressione.
+
 ---
 
 ## 💰 3. Economia (Monete d'Oro)

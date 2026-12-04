@@ -1,7 +1,7 @@
 import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
-import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
+import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked, getDropVector, traceDrop, absorbingHoles } from '../engine/grid';
 import { getLanePlan, INITIAL_NAVIGATION, precisionLimit, resolveSignalLanding, encounterAlternative } from '../engine/navigation';
 import { getPhaseWallCount, preparePhaseBoard, QUARRY } from '../engine/phaseBoard';
@@ -9,6 +9,7 @@ import { getBlockBaseValuePoints, calculateNextTargetScore, calculatePhaseReward
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
 import { applyGravityStep, mutateInNebula } from '../engine/gravity';
 import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
+import { drawNextPiece, drawWallValue, selectNonOverlappingFusions, resolveStreak, advanceSuperconductor, calculateLaunchMoves } from '../engine/turnRules';
 import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets, getLaunchPiece } from '../engine/relics';
 
 const ALL_GADGETS = [...GADGETS_DB, ...RARE_RELICS_DB.filter(r => r.type === 'active')];
@@ -270,35 +271,8 @@ export const useGameEngine = () => {
 
 
 
-    const getNextPieceLocal = useCallback((currentMax = 1) => {
-        const r = nextRand();
-
-        // 🧪 Relic: Quantum Infuser
-        const infuserRelic = activeRelics.find(rel => rel.id === 'quantum_infuser');
-        if (infuserRelic) {
-            const lvl = infuserRelic.level || 1;
-            const superChance = 0.08; // 8% base chance for a special spawn
-            if (r < superChance) {
-                const subR = nextRand();
-                if (lvl === 1) return 5;
-                if (lvl === 2) return subR < 0.6 ? 5 : 6;
-                // Level 3: 50% [5], 30% [6], 20% [7]
-                if (lvl === 3) {
-                    if (subR < 0.5) return 5;
-                    if (subR < 0.8) return 6;
-                    return 7;
-                }
-            }
-        }
-
-        if (currentMax >= 4) {
-            if (r < 0.40) return 1; if (r < 0.75) return 2; if (r < 0.95) return 3; return 4;
-        }
-        if (currentMax >= 3) {
-            if (r < 0.50) return 1; if (r < 0.85) return 2; return 3;
-        }
-        if (r < 0.70) return 1; return 2;
-    }, [activeRelics, nextRand]);
+    const getNextPieceLocal = useCallback((currentMax = 1) =>
+        drawNextPiece(currentMax, activeRelics, nextRand), [activeRelics, nextRand]);
 
     useEffect(() => {
         if (nextRotationDelta === null && activeRelics.some(r => r.id === 'giroscopio')) {
@@ -307,14 +281,8 @@ export const useGameEngine = () => {
         }
     }, [nextRotationDelta, setNextRotationDelta, activeRelics, nextRand]);
 
-    const generateWallValue = useCallback((currentPhase) => {
-        if (currentPhase < 5) return -1; // Stone
-        if (currentPhase < 7) return nextRand() < 0.4 ? -2 : -1; // 40% Metal (up from 30%)
-        const rand = nextRand();
-        if (rand < 0.3) return -3;       // 30% Obsidian (up from 20%)
-        if (rand < 0.7) return -2;       // 40% Metal
-        return -1;                       // 30% Stone
-    }, [nextRand]);
+    const generateWallValue = useCallback(currentPhase =>
+        drawWallValue(currentPhase, nextRand), [nextRand]);
 
     const generateShopOffer = useCallback(() => {
         const offer = generateShopOfferList(
@@ -438,9 +406,8 @@ export const useGameEngine = () => {
             const cmRelic = activeRelics.find(r => r.id === 'critical_mass');
             const cmLvl = cmRelic ? (cmRelic.level || 1) : 0;
 
-            let standardFusions = findFusions(currentBlocks, dir, fusionSteps === 0 ? precision : null);
-            let sequentialFusions = findSequentialFusions(currentBlocks);
-            let allFusions = [...standardFusions, ...sequentialFusions];
+            const standardFusions = findFusions(currentBlocks, dir, fusionSteps === 0 ? precision : null);
+            const sequentialFusions = findSequentialFusions(currentBlocks);
 
             // 🧱 Relic: Extreme Pressure - Calculate Multiplier
             const occupiedCells = currentBlocks.filter(b => !b.isDestroyed).length;
@@ -450,47 +417,14 @@ export const useGameEngine = () => {
                 activeRelics, activeAnomaly, localStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, occupiedCells, phase
             );
             
-            const getBasePoints = (f) => {
-                const base = getBlockBaseValuePoints(f.val);
-                let score = base * f.group.length;
-                if (f.isSequential) {
-                    score *= 1.5;
-                    if (f.length === 4) score *= 3;
-                    if (f.length === 5) score *= 10;
-                } else {
-                    if (f.group.length === 4) score *= 1.5;
-                    else if (f.group.length === 5) score *= 2;
-                    else if (f.group.length >= 6) score *= 3;
-                }
-                
-                if (f.isAssimilation) {
-                    score *= 0.5; // Assimilation merges yield half base points
-                }
-
-                // 🧱 Relic: Extreme Pressure - Score multiplier (Now handled in baseMult)
-                
-                // 💎 Piece 10 Special Multiplier (Handled in actual score below)
-
-                return score;
-            };
-
-            allFusions.sort((a, b) => getBasePoints(b) - getBasePoints(a));
-            const finalFusions = [];
-            const targetedBlockIds = new Set();
+            const { fusions: finalFusions, targetedBlockIds } = selectNonOverlappingFusions([...standardFusions, ...sequentialFusions]);
             const thawedBlocks = new Set();
-
-            allFusions.forEach(f => {
-                if (!f.group.some(b => targetedBlockIds.has(b.id))) {
-                    finalFusions.push(f);
-                    f.group.forEach(b => {
-                        targetedBlockIds.add(b.id);
-                        if (b.isFrozen) {
-                            thawedBlocks.add(b);
-                            b.isFrozen = false;
-                        }
-                    });
+            finalFusions.forEach(f => f.group.forEach(b => {
+                if (b.isFrozen) {
+                    thawedBlocks.add(b);
+                    b.isFrozen = false;
                 }
-            });
+            }));
 
             if (finalFusions.length > 0) {
                 resolving = true;
@@ -1462,8 +1396,7 @@ export const useGameEngine = () => {
 
     const finishLaunchMoves = useCallback((free, otherGains, slingshotRefund) => {
         // Other relics credit moves during resolution. Slingshot refunds the launch that caused the rotation.
-        const cost = free ? 0 : 1;
-        const afterLaunch = remaining => Math.min(baseMoves, Math.min(remaining, baseMoves) - cost + slingshotRefund);
+        const afterLaunch = remaining => calculateLaunchMoves({ remaining, baseMoves, free, slingshotRefund });
         setMovesLeft(afterLaunch);
         return afterLaunch(movesLeft + otherGains);
     }, [baseMoves, movesLeft, setMovesLeft]);
@@ -1929,65 +1862,43 @@ export const useGameEngine = () => {
         }
 
         // ── FINAL STREAK LOGIC ──
-        if (turnFusionOccurred) {
-            setLaunchStreak(localStreak);
-            emitBoardEvent(2, 0, 'streak', { count: localStreak });
-            writeRunCounter('metronomoShieldActive', true);
-        } else {
-            const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
-            if (metronomoRelic?.level === 3 && readRunCounter('metronomoShieldActive') && localStreak >= 1) {
-                // Metronomo L3: Total protection (Mantiene lo streak intatto)
-                emitBoardEvent(2, 0, 'streak_shield', { count: localStreak });
-                writeRunCounter('metronomoShieldActive', false);
-            } else if (localStreak > 1) {
-                // Base: Decay (Dimezza lo streak)
-                localStreak = Math.floor(localStreak / 2);
-                setLaunchStreak(localStreak);
-                emitBoardEvent(2, 0, 'streak_decay', { count: localStreak });
-                writeRunCounter('superconduttoreCapTurns', 0);
-            } else {
-                // Reset totale se lo streak è 1 o 0
-                localStreak = 0;
-                setLaunchStreak(0);
-                writeRunCounter('superconduttoreCapTurns', 0);
-            }
-        }
+        const streakResult = resolveStreak({
+            streak: localStreak, fusionOccurred: turnFusionOccurred, activeRelics,
+            shieldActive: readRunCounter('metronomoShieldActive'),
+            capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        localStreak = streakResult.streak;
+        if (streakResult.event !== 'streak_shield') setLaunchStreak(localStreak);
+        if (streakResult.event) emitBoardEvent(2, 0, streakResult.event, { count: localStreak });
+        writeRunCounter('metronomoShieldActive', streakResult.shieldActive);
+        writeRunCounter('superconduttoreCapTurns', streakResult.capTurns);
 
-        // ⚡ Relic: Superconduttore - Lv3 CAP Tracker & Spawn
-        const scRelic = activeRelics.find(r => r.id === 'superconduttore');
-        if (scRelic?.level === 3) {
-            const cappedStreakMult = calculateStreakMultiplier(localStreak, activeRelics);
-            const scLvl = scRelic?.level || 1;
-            const maxCap = scLvl >= 2 ? 8.0 : 5.0;
-
-            if (cappedStreakMult >= maxCap) {
-                writeRunCounter('superconduttoreCapTurns', previous => previous + 1);
-                if (readRunCounter('superconduttoreCapTurns') >= 3) {
-                    const emptyCells = [];
-                    const grid = buildGrid(currentBlocks);
-                    for (let r = 0; r < GRID_SIZE; r++) {
-                        for (let c = 0; c < GRID_SIZE; c++) {
-                            if (!grid[r][c]) emptyCells.push({ r, c });
-                        }
-                    }
-                    if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
-                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
-                        currentBlocks.push(bonusBlock);
-                        
-                        emitBoardEvent(target.c, target.r, 'overcharge');
-                        sfx.playPowerup();
-                        writeRunCounter('superconduttoreCapTurns', 0);
-                        const scRes = await processFusionsAndGravity([...currentBlocks], 0, finalGravityDir, localStreak);
-                        currentBlocks = scRes.blocks;
-                        movesGainedInTurn += (scRes.movesGained || 0);
-                    }
-                } else {
-                    emitBoardEvent(2, 1, 'capacitor', { count: readRunCounter('superconduttoreCapTurns') });
+        // Superconductor advances only at its cap; a full board defers the reward.
+        const charge = advanceSuperconductor({
+            streak: localStreak, activeRelics, capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        writeRunCounter('superconduttoreCapTurns', charge.capTurns);
+        if (charge.ready) {
+            const emptyCells = [];
+            const grid = buildGrid(currentBlocks);
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (!grid[row][col]) emptyCells.push({ r: row, c: col });
                 }
-            } else {
-                writeRunCounter('superconduttoreCapTurns', 0);
             }
+            if (emptyCells.length > 0) {
+                const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                currentBlocks.push(bonusBlock);
+                emitBoardEvent(target.c, target.r, 'overcharge');
+                sfx.playPowerup();
+                writeRunCounter('superconduttoreCapTurns', 0);
+                const scRes = await processFusionsAndGravity([...currentBlocks], 0, finalGravityDir, localStreak);
+                currentBlocks = scRes.blocks;
+                movesGainedInTurn += (scRes.movesGained || 0);
+            }
+        } else if (charge.charging) {
+            emitBoardEvent(2, 1, 'capacitor', { count: charge.capTurns });
         }
 
         // 🌋 Relic: Quake
@@ -2630,64 +2541,43 @@ export const useGameEngine = () => {
         movesGainedInTurn += (fRes.movesGained || 0);
 
         let localStreak = fRes.streak;
-        if (fRes.fusionOccurred) {
-            setLaunchStreak(localStreak);
-            emitBoardEvent(c, r, 'streak', { count: localStreak });
-            writeRunCounter('metronomoShieldActive', true);
-        } else {
-            const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
-            if (metronomoRelic?.level === 3 && readRunCounter('metronomoShieldActive') && localStreak >= 1) {
-                // Metronomo L3: Total protection
-                emitBoardEvent(c, r, 'streak_shield', { count: localStreak });
-                writeRunCounter('metronomoShieldActive', false);
-            } else if (localStreak > 1) {
-                // Base: Decay (Dimezza lo streak)
-                localStreak = Math.floor(localStreak / 2);
-                setLaunchStreak(localStreak);
-                emitBoardEvent(c, r, 'streak_decay', { count: localStreak });
-                writeRunCounter('superconduttoreCapTurns', 0);
-            } else {
-                localStreak = 0;
-                setLaunchStreak(0);
-                writeRunCounter('superconduttoreCapTurns', 0);
-            }
-        }
+        const streakResult = resolveStreak({
+            streak: localStreak, fusionOccurred: fRes.fusionOccurred, activeRelics,
+            shieldActive: readRunCounter('metronomoShieldActive'),
+            capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        localStreak = streakResult.streak;
+        if (streakResult.event !== 'streak_shield') setLaunchStreak(localStreak);
+        if (streakResult.event) emitBoardEvent(c, r, streakResult.event, { count: localStreak });
+        writeRunCounter('metronomoShieldActive', streakResult.shieldActive);
+        writeRunCounter('superconduttoreCapTurns', streakResult.capTurns);
 
-        // ⚡ Relic: Superconduttore - Lv3 CAP Tracker & Spawn (for useWormhole)
-        const scRelic = activeRelics.find(r => r.id === 'superconduttore');
-        if (scRelic?.level === 3) {
-            const cappedStreakMult = calculateStreakMultiplier(localStreak, activeRelics);
-            const scLvl = scRelic?.level || 1;
-            const maxCap = scLvl >= 2 ? 8.0 : 5.0;
-
-            if (cappedStreakMult >= maxCap) {
-                writeRunCounter('superconduttoreCapTurns', previous => previous + 1);
-                if (readRunCounter('superconduttoreCapTurns') >= 3) {
-                    const emptyCells = [];
-                    const grid = buildGrid(currentBlocks);
-                    for (let rG = 0; rG < GRID_SIZE; rG++) {
-                        for (let cG = 0; cG < GRID_SIZE; cG++) {
-                            if (!grid[rG][cG]) emptyCells.push({ r: rG, c: cG });
-                        }
-                    }
-                    if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
-                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
-                        currentBlocks.push(bonusBlock);
-                        
-                        emitBoardEvent(target.c, target.r, 'overcharge');
-                        sfx.playPowerup();
-                        writeRunCounter('superconduttoreCapTurns', 0);
-                        const scRes = await processFusionsAndGravity([...currentBlocks], 0, gravityDir, localStreak);
-                        currentBlocks = scRes.blocks;
-                        movesGainedInTurn += (scRes.movesGained || 0);
-                    }
-                } else {
-                    emitBoardEvent(2, 1, 'capacitor', { count: readRunCounter('superconduttoreCapTurns') });
+        // Superconductor advances only at its cap; a full board defers the reward.
+        const charge = advanceSuperconductor({
+            streak: localStreak, activeRelics, capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        writeRunCounter('superconduttoreCapTurns', charge.capTurns);
+        if (charge.ready) {
+            const emptyCells = [];
+            const grid = buildGrid(currentBlocks);
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (!grid[row][col]) emptyCells.push({ r: row, c: col });
                 }
-            } else {
-                writeRunCounter('superconduttoreCapTurns', 0);
             }
+            if (emptyCells.length > 0) {
+                const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                currentBlocks.push(bonusBlock);
+                emitBoardEvent(target.c, target.r, 'overcharge');
+                sfx.playPowerup();
+                writeRunCounter('superconduttoreCapTurns', 0);
+                const scRes = await processFusionsAndGravity([...currentBlocks], 0, gravityDir, localStreak);
+                currentBlocks = scRes.blocks;
+                movesGainedInTurn += (scRes.movesGained || 0);
+            }
+        } else if (charge.charging) {
+            emitBoardEvent(2, 1, 'capacitor', { count: charge.capTurns });
         }
 
         const newMoveCount = moveCounter + 1;
