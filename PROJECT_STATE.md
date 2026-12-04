@@ -19,7 +19,7 @@ Roadmap reconstructed from prior planning conversation; scope/order after curren
 | 2 Core Mastery V1 | Integrated | PR #20, 6 cores x 3 ranks, 180 total fragments, versioned checkpoints. |
 | 3 End-of-run recap | Basic version integrated | PR #20 includes mastery recap; verify full original phase-3 scope before marking complete. |
 | 4 Core Specializations V1 | Merged beta | PR #22; Pages deployment succeeded, device verification and human playtest outstanding, residual diagnostics below. |
-| 5 Sectors and alternate routes | Proposal awaiting approval | [Quantum Expedition / Quantum Atlas V1](docs/QUANTUM_EXPEDITION_V1.md): route graph, candidate mathematics, art bible, architecture, persistence V4, QDR2, study and release gates; no gameplay code changed. |
+| 5 Sectors and alternate routes | Approved / foundations in progress | [Quantum Expedition / Quantum Atlas V1](docs/QUANTUM_EXPEDITION_V1.md): route graph, candidate mathematics, art bible, architecture, persistence V4, QDR2, study and release gates; isolated development branch; no live gameplay changes. |
 | 6 Bosses and expeditions | Planned | Scope to design. |
 | 7 Quantum circuits | Planned | Scope to design. |
 | 8 Resonances | Planned | Scope to design. |
@@ -71,7 +71,7 @@ Diagnostic thresholds: phase 1 delta < -10pp; abs phase6 >10pp or phase9 >12pp; 
 ## Next actions (in order)
 1. Confirm production Pages deployment success and visible build revision. If PWA still serves previous version, check update/reload safely from menu; do not clear saved data.
 2. Human playtest: check Mastery II/III unlock, selecting and starting alternatives, resume, score/refund/economy feedback, UI on actual mobile, relative enjoyment and strength. Report exact seed/loadout, phase, build and reproduction steps. Record evidence or defects here. If critical defect, isolate and fix in separate PR. Balance diagnostics remain open for iteration.
-3. Phase 5 source audit and detailed proposal completed: [QUANTUM_EXPEDITION_V1.md](docs/QUANTUM_EXPEDITION_V1.md) (proposal only, commit 4b28bd40318b01a26bf904902c4ceb868fb3b8ba). Review and approve math/graph/scope before gameplay implementation, then style exploration and mobile mock, followed by pure engine modules, migration/journal, integration and release gates described in the plan. No candidate coefficients are approved yet. Keep Phase 4 human beta feedback visible.
+3. Phase 5 source audit and detailed proposal completed: [QUANTUM_EXPEDITION_V1.md](docs/QUANTUM_EXPEDITION_V1.md) (proposal only, commit 4b28bd40318b01a26bf904902c4ceb868fb3b8ba). Owner approved proceeding 5 December; added sector-themed combat arena scope. Candidate coefficients are approved for implementation/testing, not final balance. Work on qdrop/quantum-expedition; backup backup/pre-quantum-expedition-2026-12-05. Foundations slice only; no runtime wiring or release until subsequent gates. Follow the plan's style exploration, migration/journal, integration and release gates. Keep Phase 4 human beta feedback visible.
 
 ## Development protocol
 1. Read this file plus the applicable contracts and actual code; check main SHA, open PRs and workflows. Create backup before substantial changes.
