@@ -13,10 +13,13 @@ import {
     normalizeRunCounters,
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
-import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
+import { INITIAL_NAVIGATION, restoreNavigation, precisionRules } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
+import { reconcileConfigurationProgress, normalizeConfigurationProgress } from '../engine/configurationProgress';
 import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward, masteryLevel } from '../engine/mastery';
+import { canEquipConfiguration, normalizeEquippedConfigurations } from '../engine/coreConfigurations';
+import { emptyCorePhaseState } from '../engine/coreEffects';
 import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
@@ -55,7 +58,10 @@ export const GameProvider = ({ children, sfx }) => {
     const [quarryRoute, setQuarryRoute] = useState(false);
     const [targetScore, setTargetScore] = useState(1000);
     const [movesLeft, setMovesLeft] = useState(25);
-    const [gold, setGold] = useState(0);
+    const [gold,setGoldState]=useState(0);
+    const goldRef=useRef(0);
+    const setGold=useCallback(update=>{const next=applyUpdate(update,goldRef.current);goldRef.current=next;setGoldState(next);},[]);
+    const readGold=useCallback(()=>goldRef.current,[]);
     const [boardAngle, setBoardAngle] = useState(0);
     const [movesToGravityShift, setMovesToGravityShift] = useState(5);
     const [nextPiece, setNextPiece] = useState(1);
@@ -153,8 +159,9 @@ export const GameProvider = ({ children, sfx }) => {
         discoveredRelics: initialMeta.discoveredRelics,
         claimedDiscoveries: initialMeta.claimedDiscoveries,
         coreMastery: initialMeta.coreMastery,
+        configurationProgress:initialMeta.configurationProgress,
     }));
-    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries, coreMastery } = researchWallet;
+    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries, coreMastery, configurationProgress } = researchWallet;
     const masteryRunRef = useRef(null);
     const [masteryRun, setMasteryRun] = useState(null);
     const beginMasteryRun = useCallback((coreId, eligible) => {
@@ -165,12 +172,13 @@ export const GameProvider = ({ children, sfx }) => {
     const recordMastery = useCallback(event => {
         if (!isTutorialActive) masteryRunRef.current = recordMasteryEvent(masteryRunRef.current, event);
     }, [isTutorialActive]);
-    const commitMastery = useCallback(snapshot => {
+    const commitMastery = useCallback((snapshot,loadout) => {
         if (!snapshot?.eligible) return;
         setMasteryRun(snapshot);
         setResearchWallet(wallet => {
             const next = reconcileMastery(wallet.coreMastery, snapshot);
-            return next === wallet.coreMastery ? wallet : { ...wallet, coreMastery: next };
+            const progress=reconcileConfigurationProgress(wallet.configurationProgress,loadout,snapshot);
+            return next===wallet.coreMastery&&progress===wallet.configurationProgress?wallet:{...wallet,coreMastery:next,configurationProgress:progress};
         });
     }, []);
     const claimMastery = useCallback((id, tier) => setResearchWallet(wallet => claimMasteryReward(wallet, id, tier)), []);
@@ -182,8 +190,20 @@ export const GameProvider = ({ children, sfx }) => {
         setGameState('menu');
         setResearchWallet(wallet => ({ ...wallet, coreMastery: normalizeMastery(value) }));
     }, []);
+    const setConfigurationProgress=useCallback(value=>setResearchWallet(wallet=>({...wallet,configurationProgress:normalizeConfigurationProgress(value)})),[]);
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
+    const [equippedConfigurations, setEquippedConfigurations] = useState(initialMeta.equippedConfigurations);
+    const [runLoadout, setRunLoadout] = useState(null);
+    const corePhaseRef = useRef(emptyCorePhaseState());
+    const readCorePhaseState = useCallback(() => corePhaseRef.current, []);
+    const writeCorePhaseState = useCallback(update => { corePhaseRef.current = applyUpdate(update,corePhaseRef.current); }, []);
+    const equipConfiguration = useCallback(id => {
+        if (gameState !== 'menu' || !canEquipConfiguration({unlockedCores,coreMastery},id)) return false;
+        const coreId = id.split(':')[0];
+        setEquippedConfigurations(previous => ({...previous,[coreId]:id}));
+        return true;
+    },[gameState,unlockedCores,coreMastery]);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
 
     // Global Settings
@@ -216,15 +236,16 @@ export const GameProvider = ({ children, sfx }) => {
             quantumFragments,
             unlockedCores,
             selectedCore,
+            equippedConfigurations:normalizeEquippedConfigurations(equippedConfigurations,{unlockedCores,coreMastery}),
             unlockedRelics,
             metaUpgrades,
             discoveredRelics,
             seenDiscoveries,
             claimedDiscoveries,
-            coreMastery,
+            coreMastery, configurationProgress,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, configurationProgress, hasSeenTutorial,equippedConfigurations]);
 
     // Persist Stats
     useEffect(() => {
@@ -251,9 +272,9 @@ export const GameProvider = ({ children, sfx }) => {
             if (run?.eligible) {
                 if (run.completed) return;
                 const finished = recordMasteryEvent(run, { type: 'finish', score });
-                if (saveActiveRun({ gameState, masteryRun: finished })) {
+                if (saveActiveRun({ gameState, masteryRun: finished,runLoadout,corePhaseState:corePhaseRef.current })) {
                     masteryRunRef.current = finished;
-                    commitMastery(finished);
+                    commitMastery(finished,runLoadout);
                 }
             } else clearActiveRun();
             return;
@@ -264,6 +285,7 @@ export const GameProvider = ({ children, sfx }) => {
             masteryRunRef.current = checkpoint;
             const saved = saveActiveRun({
                 masteryRun: checkpoint,
+                runLoadout,corePhaseState:corePhaseRef.current,
                 gameState,
                 blocks,
                 phase,
@@ -304,14 +326,14 @@ export const GameProvider = ({ children, sfx }) => {
                 lastEarnedGold,
                 gridHazards,
                 sessionStats,
-                selectedCore,
+                selectedCore:runLoadout?.coreId || selectedCore,
                 runFragmentsEarned,
                 runSeed,
                 isDailyRun,
                 rngState: rngStateRef.current,
                 runCounters: { ...runCountersRef.current },
             });
-            if (saved) commitMastery(checkpoint);
+            if (saved) commitMastery(checkpoint,runLoadout);
         }
     }, [
         isTutorialActive, isChoosingRotation, isAnimating, gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
@@ -320,12 +342,14 @@ export const GameProvider = ({ children, sfx }) => {
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
-        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,runLoadout,
     ]);
 
     const resumeSavedRun = useCallback(() => {
         const snapshot = loadActiveRun();
         if (!snapshot) return false;
+        setRunLoadout(snapshot.runLoadout);
+        corePhaseRef.current = snapshot.corePhaseState;
         masteryRunRef.current = snapshot.masteryRun;
         setMasteryRun(snapshot.masteryRun);
 
@@ -338,7 +362,7 @@ export const GameProvider = ({ children, sfx }) => {
         setPhase(snapshot.phase || 1);
         setQuarryRoute(snapshot.quarryRoute === true && (snapshot.phase === QUARRY.phase ||
             (snapshot.phase === QUARRY.phase - 1 && snapshot.gameState === 'shop')));
-        setNavigation(restoreNavigation(snapshot.navigation));
+        setNavigation(restoreNavigation(snapshot.navigation,precisionRules(snapshot.runLoadout.coreId,snapshot.activeRelics||[],snapshot.runLoadout.configurationId).cooldown));
         setAlternateAnomaly(snapshot.alternateAnomaly || null);
         setScore(snapshot.score || 0);
         setTargetScore(snapshot.targetScore || 1000);
@@ -385,7 +409,7 @@ export const GameProvider = ({ children, sfx }) => {
         setLastEarnedGold(snapshot.lastEarnedGold || 0);
         setGridHazards(snapshot.gridHazards || []);
         setSessionStats(snapshot.sessionStats || createEmptySessionStats());
-        if (snapshot.selectedCore) setSelectedCore(snapshot.selectedCore);
+        // Restoring a run must not change the menu's equipped core.
         setRunFragmentsEarned(snapshot.runFragmentsEarned || 0);
         setIsAnimating(false);
         setIsBigBangAnimating(false);
@@ -393,7 +417,7 @@ export const GameProvider = ({ children, sfx }) => {
         clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng, clearBoardEvents, setScore, setDiscoveredRelics]);
+    }, [sfx, initRunRng, clearBoardEvents, setScore, setGold, setDiscoveredRelics]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -426,7 +450,7 @@ export const GameProvider = ({ children, sfx }) => {
         score, setScore, readScore, quarryRoute, setQuarryRoute, navigation, setNavigation, alternateAnomaly, setAlternateAnomaly,
         targetScore, setTargetScore,
         movesLeft, setMovesLeft,
-        gold, setGold,
+        gold, setGold,readGold,
         boardAngle, setBoardAngle,
         movesToGravityShift, setMovesToGravityShift,
         nextPiece, setNextPiece,
@@ -466,14 +490,15 @@ export const GameProvider = ({ children, sfx }) => {
         quantumFragments, setQuantumFragments, earnFragments,
         runFragmentsEarned, setRunFragmentsEarned,
         unlockedCores, setUnlockedCores, unlockCore,
-        selectedCore, setSelectedCore,
+        selectedCore:gameState==='menu'?selectedCore:runLoadout?.coreId||selectedCore, setSelectedCore,
+        menuCore:selectedCore, equippedConfigurations, setEquippedConfigurations, equipConfiguration,runLoadout,setRunLoadout,readCorePhaseState,writeCorePhaseState,
         unlockedRelics, setUnlockedRelics, unlockResearch,
         metaUpgrades, setMetaUpgrades,
         // Hazard & Discovery System
         gridHazards, setGridHazards,
         seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
         claimedDiscoveries, setClaimedDiscoveries, claimDiscovery,
-        coreMastery, masteryRun, beginMasteryRun, recordMastery, claimMastery, setCoreMastery,
+        coreMastery, masteryRun, beginMasteryRun, recordMastery, claimMastery, setCoreMastery,configurationProgress,setConfigurationProgress,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
         runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,

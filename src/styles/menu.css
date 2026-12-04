@@ -406,3 +406,32 @@
     .qdrop-menu-shell { gap: 5px; }
     .qdrop-menu-stage { gap: 6px; }
 }
+
+/* Specializations: same panel frame as the Mastery terminal. */
+.qdrop-config-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 12px;border-bottom:1px solid #ffffff15;flex-shrink:0}
+.qdrop-config-tabs button{min-height:44px;font-size:12px}
+.qdrop-config-tabs button[aria-pressed=true]{border-color:#6adac6;color:#c5fff2;background:#123d3b}
+.qdrop-config-list{display:grid;gap:10px;min-width:0}
+.qdrop-config-card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:12px;border:1px solid #ffffff20;background:#0a1c24;border-radius:12px;min-width:0}
+.qdrop-config-card[data-equipped=true]{border-color:#6adac6;background:#102e32}
+.qdrop-config-card[data-unlocked=false] .qdrop-config-art{opacity:.55}
+.qdrop-config-art{width:64px;height:76px;display:grid;place-items:center}
+.qdrop-config-art img{width:100%;height:100%;object-fit:contain}
+.qdrop-config-copy{min-width:0}
+.qdrop-config-copy h4{font-size:15px;margin:4px 0;color:#e4fffa}
+.qdrop-config-copy p{font-size:12px;line-height:1.45;color:#a6c1cb;margin:0;overflow-wrap:anywhere}
+.qdrop-config-rank{display:flex;align-items:center;gap:6px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#a5cdc8}
+.qdrop-config-rank svg{width:24px;height:24px}
+.qdrop-config-equip{grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
+.qdrop-config-equip[aria-pressed=true]{color:#a7f5de}
+
+.qdrop-config-record{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;text-align:center}.qdrop-config-record div{background:#ffffff08;padding:7px 3px;border-radius:6px;min-width:0}.qdrop-config-record dt{font-size:10px;color:#a6c1cb}.qdrop-config-record dd{font-size:13px;font-weight:700;color:#e4fffa;margin:3px 0 0;overflow-wrap:anywhere}
+
+.qdrop-config-tactics{display:grid;gap:3px;margin-top:8px;font-size:11px;line-height:1.35;color:#a6c1cb}.qdrop-config-tactics strong{color:#8ed8ca;font-weight:650}.qdrop-config-tactics strong:nth-of-type(2){color:#d9b895;margin-top:3px}.qdrop-seed-preview{font-size:12px;line-height:1.4;color:#b9d1da;overflow-wrap:anywhere;grid-column:1/-1}
+
+/* Keep the image a meaningful visual anchor, and give strategy text the whole card width. */
+.qdrop-config-card{grid-template-columns:84px minmax(0,1fr)}
+.qdrop-config-art{width:84px;height:84px}
+.qdrop-config-tactics{grid-column:1/-1;border-top:1px solid #ffffff15;padding-top:7px;margin-top:0;grid-template-columns:minmax(0,1fr);gap:3px}
+.qdrop-config-tactics span{font-size:12px;line-height:1.4}
+@media(max-width:359px){.qdrop-config-card{grid-template-columns:70px minmax(0,1fr);padding:9px;gap:7px}.qdrop-config-art{width:70px;height:70px}}

@@ -9,6 +9,7 @@ import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { EntityVisual } from './EntitySvgArtwork';
 import PanelHeader from './PanelHeader';
 import MasteryBadge from './MasteryBadge';
+import CoreConfigurations from './CoreConfigurations';
 
 const roman = ['0', 'I', 'II', 'III'];
 export default function CoreMastery({ initialCore, onClose }) {
@@ -16,6 +17,7 @@ export default function CoreMastery({ initialCore, onClose }) {
     const { t } = useTranslation();
     const [coreId, setCoreId] = useState(initialCore);
     const [receipt, setReceipt] = useState(null);
+    const [tab,setTab]=useState('mastery');
     const reduced = useReducedMotion();
     useDialogEscape(onClose);
     const core = CORES_DB.find(c => c.id === coreId);
@@ -38,7 +40,12 @@ export default function CoreMastery({ initialCore, onClose }) {
                 </select>
                 <div className="qdrop-terminal-funds"><span>{t('gameover.fragments')}</span><strong><Gem size={17}/>{quantumFragments.toLocaleString()}</strong></div>
             </div>
-            <div className="qdrop-mastery-body">
+            <div className="qdrop-config-tabs" role="group" aria-label={t('mastery.title')}>
+                <button type="button" className="qdrop-button" aria-pressed={tab==='mastery'} onClick={()=>setTab('mastery')}>{t('mastery.title')}</button>
+                <button type="button" className="qdrop-button" aria-pressed={tab==='config'} onClick={()=>setTab('config')}>{t('config.tab')}</button>
+            </div>
+            <div className="qdrop-mastery-body" key={tab}>
+            {tab==='config'?<CoreConfigurations coreId={coreId}/>:<>
                 <header className="qdrop-mastery-core">
                     <div className="qdrop-mastery-core-art"><EntityVisual id={coreId}/></div>
                     <div><h3>{t('core.'+coreId+'.name', core.name)}</h3><p>{t('core.'+coreId+'.desc', core.desc)}</p>
@@ -60,6 +67,7 @@ export default function CoreMastery({ initialCore, onClose }) {
                     </article>;
                 })}
                 <p className="qdrop-mastery-note">{t('mastery.eligible_note')}</p>
+            </>}
             </div>
             <footer className="qdrop-archive-footer" role="status" aria-live="polite"><span>{t('mastery.title')} {roman[level]}</span>{confirmed && <span className="qdrop-archive-receipt"><Check size={15}/>{t('archive.reward_received',{count:receipt.reward})}</span>}</footer>
         </motion.section>

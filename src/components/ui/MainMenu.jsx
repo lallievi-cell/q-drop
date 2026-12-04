@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB } from '../../utils/constants';
 import { loadActiveRun } from '../../utils/storage';
+import { resolveSharedRun } from '../../engine/runShare';
+import { getConfiguration } from '../../engine/coreConfigurations';
 import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
@@ -36,7 +38,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
         setHasSeenTutorial,
         persistentStats,
         discoveredRelics, unlockedRelics, claimedDiscoveries, coreMastery,
-        resumeSavedRun,
+        resumeSavedRun, equippedConfigurations, setRunLoadout,hasSeenTutorial,
     } = useGame();
     
     const { t } = useTranslation();
@@ -50,6 +52,9 @@ const MainMenu = ({ onStart, onShowRules }) => {
     const readyDiscoveries = DISCOVERIES.filter(item => getDiscoveryStatus(item, persistentStats, { discoveredRelics, unlockedRelics, claimedDiscoveries }).ready).length;
     const [showSeedInput, setShowSeedInput] = useState(false);
     const [customSeed, setCustomSeed] = useState('');
+    const seedPreview=resolveSharedRun(customSeed,{unlockedCores,coreMastery},selectedCore,equippedConfigurations);
+    const previewConfig=seedPreview.ok?getConfiguration(seedPreview.configurationId):null;
+    const seedBlocked=!seedPreview.ok||(!hasSeenTutorial&&!previewConfig?.original);
     const recordsButtonRef = React.useRef(null);
     const settingsButtonRef = React.useRef(null);
     const terminalButtonRef = React.useRef(null);
@@ -72,6 +77,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
     });
 
     const currentCore = CORES_DB[viewingCoreIdx];
+    const currentConfig=getConfiguration(equippedConfigurations?.[currentCore.id]);
+    const coreArt=currentConfig?.artKey||currentCore.id;
     const isUnlocked = unlockedCores.includes(currentCore.id);
     const isSelected = selectedCore === currentCore.id;
     const rank = masteryLevel(coreMastery, currentCore.id);
@@ -174,9 +181,9 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <div className="qdrop-core-chamber" aria-hidden="true">
                             <div className="qdrop-core-ring">
                                 <AnimatePresence mode="wait" initial={false}>
-                                    <motion.div key={currentCore.id} className="qdrop-core-art"
+                                    <motion.div key={coreArt} className="qdrop-core-art"
                                         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .16 }}>
-                                        <EntityVisual id={currentCore.id} />
+                                        <EntityVisual id={coreArt} />
                                     </motion.div>
                                 </AnimatePresence>
                             </div>
@@ -191,7 +198,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                     <div key={core.id} aria-hidden={core.id !== currentCore.id}
                                         style={{ gridArea: '1 / 1', visibility: core.id === currentCore.id ? 'visible' : 'hidden' }}>
                                         <h2 id={core.id === currentCore.id ? 'qdrop-core-title' : undefined}>{t(`core.${core.id}.name`, core.name)}</h2>
-                                        <p>{t(`core.${core.id}.desc`, core.desc)}</p>
+                                        <p>{getConfiguration(equippedConfigurations?.[core.id])?.original===false ? t('config.'+getConfiguration(equippedConfigurations[core.id]).name+'.name')+' · '+t('config.'+getConfiguration(equippedConfigurations[core.id]).name+'.short') : t(`core.${core.id}.desc`, core.desc)}</p>
                                     </div>
                                 ))}
                             </div>
@@ -234,6 +241,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <button type="button" onClick={onShowRules} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('rules')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.rules')}</span></button>
                         <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('records')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.records')}</span></button>
                         <button type="button" className="qdrop-button qdrop-home-tile" onClick={() => {
+                            setRunLoadout(null);
                             setHasSeenTutorial(false);
                             setGameState('playing');
                             setIsTutorialActive(true);
@@ -251,11 +259,13 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             aria-label={t('discovery.close')}><X size={19} aria-hidden="true" /></button>
                         <form className="qdrop-seed-form" onSubmit={event => {
                             event.preventDefault();
-                            onStart({ seed: customSeed.trim() || undefined });
+                            if(!seedBlocked)onStart({seed:customSeed.trim()});
                         }}>
-                            <input type="text" value={customSeed} maxLength={32} onChange={event => setCustomSeed(event.target.value)}
+                            <input type="text" value={customSeed} maxLength={256} onChange={event => setCustomSeed(event.target.value)}
                                 placeholder={t('main.seed_placeholder')} aria-label={t('main.seed_placeholder')} />
-                            <button type="submit" className="qdrop-button qdrop-button-primary">{t('main.seed_go')}</button>
+                            <p className="qdrop-seed-preview" aria-live="polite">{seedPreview.ok?(seedBlocked?t('config.share.tutorial'):t('core.'+previewConfig.coreId+'.name')+' · '+t('config.'+previewConfig.name+'.name')):customSeed.trim()?t('config.share.'+seedPreview.error):t('config.share.hint')}</p>
+                            <p className="qdrop-seed-preview">{t('config.share.limit')}</p>
+                            <button type="submit" disabled={seedBlocked} className="qdrop-button qdrop-button-primary">{t('main.seed_go')}</button>
                         </form>
                     </section>
                 </div>

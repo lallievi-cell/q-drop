@@ -1,9 +1,13 @@
-import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
+import { resolveSharedRun } from '../engine/runShare';
+import { createRunLoadout } from '../engine/coreConfigurations';
+import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
+import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion,trackConfigurationEvent } from '../engine/coreEffects';
+import { getPhotonicRules } from '../engine/anomalies';
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked, getDropVector, traceDrop, absorbingHoles } from '../engine/grid';
-import { getLanePlan, INITIAL_NAVIGATION, precisionLimit, resolveSignalLanding, encounterAlternative } from '../engine/navigation';
+import { getLanePlan, initialNavigation, precisionRules, resolveSignalLanding, encounterAlternative } from '../engine/navigation';
 import { getPhaseWallCount, preparePhaseBoard, QUARRY } from '../engine/phaseBoard';
 import { getBlockBaseValuePoints, calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
@@ -27,7 +31,7 @@ export const useGameEngine = () => {
         setScore, readScore, quarryRoute, setQuarryRoute,
         targetScore, setTargetScore,
         movesLeft, setMovesLeft,
-        gold, setGold,
+        gold, setGold,readGold,
         boardAngle, setBoardAngle,
         movesToGravityShift, setMovesToGravityShift,
         nextPiece, setNextPiece,
@@ -63,7 +67,7 @@ export const useGameEngine = () => {
         hasExchangedThisTurn, setHasExchangedThisTurn,
         isNextPiecePromoted, setIsNextPiecePromoted,
         // Meta Progression
-        selectedCore, earnFragments, setRunFragmentsEarned, unlockedRelics, metaUpgrades,
+        selectedCore, menuCore,unlockedCores,coreMastery,equippedConfigurations,runLoadout,setRunLoadout,readCorePhaseState,writeCorePhaseState, earnFragments, setRunFragmentsEarned, unlockedRelics, metaUpgrades,
         // Hazard System
         gridHazards, setGridHazards,
         gadgetCooldowns, setGadgetCooldowns,
@@ -89,6 +93,9 @@ export const useGameEngine = () => {
         nextRand, readRunCounter, writeRunCounter, resetRunCounters
     } = useGame();
 
+    const configurationId = gameState==='menu'?undefined:runLoadout?.configurationId;
+    const coreRules = useMemo(()=>resolveCoreRules(selectedCore,configurationId),[selectedCore,configurationId]);
+    const precisionRule = useMemo(()=>precisionRules(selectedCore,activeRelics,configurationId),[selectedCore,activeRelics,configurationId]);
     const lanePlan = useMemo(() => getLanePlan({ blocks, boardAngle, activeRelics, selectedCore, activeAnomaly,
         gridHazards, phase, moveCounter, runSeed, navigation }),
     [blocks, boardAngle, activeRelics, selectedCore, activeAnomaly, gridHazards, phase, moveCounter, runSeed, navigation]);
@@ -105,6 +112,11 @@ export const useGameEngine = () => {
     // Guard to prevent multiple simultaneous drop sequences
     const processingRef = useRef(false);
     const rewardedPhaseRef = useRef(null);
+    const phasePreparationRef = useRef(false);
+    const pendingBeaconRef = useRef(null);
+    const consumedOfferRef=useRef(new Set());
+    const shopTransactionRef=useRef(false);
+    useEffect(()=>{shopTransactionRef.current=false;},[shopOffer,activeRelics,gold,gameState]);
     const triggerShake = useCallback(() => {
         setScreenShake(true);
         setTimeout(() => setScreenShake(false), 300);
@@ -113,7 +125,7 @@ export const useGameEngine = () => {
     const getGravityDir = useCallback((angle) => computeGravityDir(angle), []);
 
     const getBaseMovesToShift = useCallback((anomaly = activeAnomaly) =>
-        getRotationInterval(activeRelics, anomaly, selectedCore), [activeRelics, activeAnomaly, selectedCore]);
+        rotationInterval(coreRules,activeRelics,anomaly,readCorePhaseState().intervalIndex).moves, [coreRules,activeRelics, activeAnomaly,readCorePhaseState]);
 
     // --- ☀️ HAZARD SYNC: Ensures permanent hazards are always present ---
     useEffect(() => {
@@ -275,11 +287,15 @@ export const useGameEngine = () => {
         drawNextPiece(currentMax, activeRelics, nextRand), [activeRelics, nextRand]);
 
     useEffect(() => {
+        if(gameState==='playing'&&coreRules.rotationDelta!==null){
+            if(nextRotationDelta!==coreRules.rotationDelta) setNextRotationDelta(coreRules.rotationDelta);
+            return;
+        }
         if (nextRotationDelta === null && activeRelics.some(r => r.id === 'giroscopio')) {
             const deltas = [90, -90, 180];
             setNextRotationDelta(deltas[Math.floor(nextRand() * deltas.length)]);
         }
-    }, [nextRotationDelta, setNextRotationDelta, activeRelics, nextRand]);
+    }, [nextRotationDelta, setNextRotationDelta, activeRelics, nextRand,coreRules,gameState]);
 
     const generateWallValue = useCallback(currentPhase =>
         drawWallValue(currentPhase, nextRand), [nextRand]);
@@ -292,14 +308,27 @@ export const useGameEngine = () => {
                 activeRelics,
                 unlockedRelics: [...unlockedRelics, ...legacyResearch],
                 phase,
-                selectedCore,
+                selectedCore,configurationId,
             },
             metaUpgrades?.shopSlots || 3,
             nextRand
         );
+        consumedOfferRef.current=new Set();
         setShopOffer(offer);
-    }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, legacyResearch, metaUpgrades, runRelicPool, nextRand]);
+    }, [configurationId,activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, legacyResearch, metaUpgrades, runRelicPool, nextRand]);
 
+
+    const rewardConfigurationWall=useCallback(wall=>{
+        if(!coreRules.wallGold||phasePreparationRef.current||!wall) return;
+        const state=readCorePhaseState();
+        const result=wallRemovalReward(state,coreRules,{id:String(wall.id),removed:true,fromAction:true});
+        if(result.state!==state) writeCorePhaseState(result.gold?trackConfigurationEvent(result.state):result.state);
+        if(result.gold){
+            setGold(value=>value+result.gold);
+            setSessionStats(stats=>({...stats,totalGoldEarned:stats.totalGoldEarned+result.gold}));
+            emitBoardEvent(wall.c,wall.r,'gold',{count:result.gold});
+        }
+    },[coreRules,readCorePhaseState,writeCorePhaseState,setGold,setSessionStats,emitBoardEvent]);
 
     const applyGravity = useCallback((currentBlocks, dir, hazards = gridHazards) => {
         const wallsBefore = currentBlocks.filter(b => b.val < 0 && !b.isDestroyed);
@@ -308,14 +337,15 @@ export const useGameEngine = () => {
             activeRelics,
             rng: nextRand,
         });
-        const removedWalls = wallsBefore.filter(b => b.isDestroyed || b.val >= 0).length;
-        if (removedWalls) recordMastery({ type: 'wall', count: removedWalls });
+        const removedWalls = wallsBefore.filter(b => b.isDestroyed || b.val >= 0);
+        if (removedWalls.length) recordMastery({ type: 'wall', count: removedWalls.length });
+        removedWalls.forEach(rewardConfigurationWall);
         events.forEach(({ c, r, key, values }) => {
             emitBoardEvent(c, r, key, values);
         });
         if (events.some(event => event.key === 'mutation' || event.key === 'paradox_boost')) sfx.playNebula();
         return moved;
-    }, [gridHazards, activeRelics, emitBoardEvent, nextRand, sfx, recordMastery]);
+    }, [gridHazards, activeRelics, emitBoardEvent, nextRand, sfx, recordMastery,rewardConfigurationWall]);
 
     const findFusions = useCallback((currentBlocks, dir, precision) => (
         findPureFusions(currentBlocks, dir, activeRelics, gridHazards, precision)
@@ -346,6 +376,7 @@ export const useGameEngine = () => {
             emitBoardEvent(rock.c, rock.r, 'shatter', { relics: bonuses.map(relic => relic.id) });
             setTotalWallsDestroyed(prev => prev + 1);
             recordMastery({ type: 'wall', count: 1 });
+            rewardConfigurationWall(rock);
             earnFragments(1);
             emitBoardEvent(rock.c, rock.r, 'fragment');
 
@@ -365,12 +396,12 @@ export const useGameEngine = () => {
             sfx.playWallCrack();
         }
         return { points, wallGold };
-    }, [activeRelics, sfx, emitBoardEvent, setTotalWallsDestroyed, earnFragments, nextRand, recordMastery]);
+    }, [activeRelics, sfx, emitBoardEvent, setTotalWallsDestroyed, earnFragments, nextRand, recordMastery,rewardConfigurationWall]);
 
-    const processFusionsAndGravity = useCallback(async (initialBlocks, startingCombo, dir, startingStreak = 0, source = 'board', recalledId = null) => {
+    const processFusionsAndGravity = useCallback(async (initialBlocks, startingCombo, dir, startingStreak = 0, source = 'board', recalledId = null,rotationOrigin=source==='rotation') => {
         let currentBlocks = [...initialBlocks];
-        const precision = recalledId && moveCounter - navigation.lastPrecision >= 3
-            ? { id: recalledId, limit: precisionLimit(selectedCore, activeRelics) } : null;
+        const precision = recalledId && moveCounter - navigation.lastPrecision >= precisionRule.cooldown
+            ? { id: recalledId, limit: precisionRule.limit } : null;
         const counterweight = recalledId && activeRelics.find(item => item.id === 'counterweight');
         const permafrost = activeRelics.find(relic => relic.id === 'permafrost');
         const slingshotRelic = source === 'rotation' && activeRelics.find(relic => relic.id === 'slingshot');
@@ -388,7 +419,7 @@ export const useGameEngine = () => {
             }
         }
 
-        let combo = startingCombo + (selectedCore === 'core_chaotic' ? 1 : 0);
+        let combo = startingCombo + comboOffset(coreRules,rotationOrigin);
         let resolving = true;
         let goldEarnedInTurn = 0;
         let singularityTriggered = false;
@@ -520,6 +551,7 @@ export const useGameEngine = () => {
                                     targetWall.isDestroyed = true;
                                     setTotalWallsDestroyed(prev => prev + 1);
                                     recordMastery({ type: 'wall', count: 1 });
+                                    rewardConfigurationWall(targetWall);
                                     emitBoardEvent(targetWall.c, targetWall.r, 'combustion');
                                     sfx.playCrash();
                                     triggerShake();
@@ -593,6 +625,7 @@ export const useGameEngine = () => {
                                         b.isDestroyed = true;
                                         setTotalWallsDestroyed(prev => prev + 1);
                                         recordMastery({ type: 'wall', count: 1 });
+                                        rewardConfigurationWall(b);
                             earnFragments(1);
                                         emitBoardEvent(b.c, b.r, 'shatter');
                                     }
@@ -730,7 +763,9 @@ export const useGameEngine = () => {
                         }
                     }
 
-                    stepScore += points;
+                    const adjusted=applyConfigurationScore(points,coreRules,f,fusionSteps,rotationOrigin);
+                    if(adjusted!==points)writeCorePhaseState(state=>trackConfigurationEvent(state,adjusted-points));
+                    stepScore += adjusted;
 
                     // 📳 Relic: Resonance
                     const resRelic = activeRelics.find(r => r.id === 'resonance');
@@ -836,7 +871,7 @@ export const useGameEngine = () => {
                             if (phoenixRelic) {
                                 const level = phoenixRelic.level || 1;
                                 const chance = level === 1 ? 0.3 : level === 2 ? 0.6 : 1.0;
-                                if (nextRand() < chance) {
+                                if (nextRand() < chance && !currentBlocks.some(other => other !== b && !other.isDestroyed && other.r === b.r && other.c === b.c)) {
                                     b.isDestroyed = false;
                                     // Phoenix L3: 8+ blocks return intact
                                     if (level === 3 && b.val >= 8) {
@@ -869,7 +904,7 @@ export const useGameEngine = () => {
                                     if (wLoc) {
                                         const sNeighbor = gridForWalls[wLoc.r][wLoc.c];
                                         if (sNeighbor && !sNeighbor.isDestroyed) {
-                                            if (sNeighbor.val < 0) recordMastery({ type: 'wall', count: 1 });
+                                            if (sNeighbor.val < 0) { recordMastery({ type: 'wall', count: 1 }); rewardConfigurationWall(sNeighbor); }
                                             sNeighbor.isDestroyed = true;
                                         }
                                     }
@@ -877,7 +912,7 @@ export const useGameEngine = () => {
                             }
 
                             // Destroy ALL walls on entire grid
-                            currentBlocks.forEach(wb => { if (wb.val === -1 && !wb.isDestroyed) { wb.isDestroyed = true; recordMastery({ type: 'wall', count: 1 }); } });
+                            currentBlocks.forEach(wb => { if (wb.val === -1 && !wb.isDestroyed) { wb.isDestroyed = true; recordMastery({ type: 'wall', count: 1 }); rewardConfigurationWall(wb); } });
 
                             // Singularity block itself is consumed
                             f.center.isDestroyed = true;
@@ -935,6 +970,7 @@ export const useGameEngine = () => {
                                         // Still destroy walls
                                         neighbor.isDestroyed = true;
                                         recordMastery({ type: 'wall', count: 1 });
+                                        rewardConfigurationWall(neighbor);
                                         const wallPoints = level >= 2 ? 150 : 80;
                                         stepScore += wallPoints;
                                         emitBoardEvent(nc, nr, 'points', { count: wallPoints });
@@ -966,8 +1002,9 @@ export const useGameEngine = () => {
                         const numClones = level >= 2 ? 2 : 1;
                         const cloneVal = Math.min(10, level === 3 ? f.val + 2 : f.val + 1);
 
+                        const liveGrid = buildGrid(currentBlocks);
                         let emptyCells = [];
-                        for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
+                        for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!liveGrid[r][c]) emptyCells.push({ r, c }); } }
 
                         for (let i = 0; i < numClones && emptyCells.length > 0; i++) {
                             const index = Math.floor(nextRand() * emptyCells.length);
@@ -1001,9 +1038,9 @@ export const useGameEngine = () => {
                                 if ((Math.abs(rDist) <= maxDist && Math.abs(rDist) > 1 && cDist === 0) || (rDist === 0 && Math.abs(cDist) <= maxDist && Math.abs(cDist) > 1)) {
                                     const dr = -Math.sign(rDist);
                                     const dc = -Math.sign(cDist);
-                                    const targetCell = grid[b.r + dr][b.c + dc];
+                                    const occupied = currentBlocks.some(other => !other.isDestroyed && other.r === b.r + dr && other.c === b.c + dc);
 
-                                    if (!targetCell || targetCell.isDestroyed) {
+                                    if (!occupied) {
                                         const from = { r: b.r, c: b.c };
                                         grid[b.r][b.c] = null;
                                         b.r += dr;
@@ -1029,8 +1066,9 @@ export const useGameEngine = () => {
                 });
 
                 if (cascadeAmpLvl === 3 && combo >= 5 && nextRand() < 0.6) {
+                    const liveGrid = buildGrid(currentBlocks);
                     let emptyCells = [];
-                    for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!grid[r][c] || grid[r][c].isDestroyed) emptyCells.push({ r, c }); } }
+                    for (let r = 0; r < GRID_SIZE; r++) { for (let c = 0; c < GRID_SIZE; c++) { if (!liveGrid[r][c]) emptyCells.push({ r, c }); } }
                     if (emptyCells.length > 0) {
                         const cell = emptyCells[Math.floor(nextRand() * emptyCells.length)];
                         currentBlocks.push({ id: nextRand().toString(), val: 3, r: cell.r, c: cell.c, isNew: true, isRelicSpawned: true });
@@ -1179,7 +1217,7 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained, slingshotRefund };
-    }, [readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery]);
+    }, [writeCorePhaseState,rewardConfigurationWall,coreRules,precisionRule,readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
@@ -1274,13 +1312,38 @@ export const useGameEngine = () => {
 
     const checkGameState = useCallback(async (finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
         if (rewardedPhaseRef.current === phase) return;
-        const currentScore = readScore();
+        let currentScore = readScore();
+        const hasLane = board => Array.from({length:GRID_SIZE},(_,lane)=>lane).some(lane=>!isEntryBlocked(board,currentAngle,lane));
+        let blocked = !hasLane(finalBlocks);
+        // Score wins before either terminal condition. A shield must restore a playable
+        // board as well as a positive move budget when both failure conditions occur.
+        if(currentScore < currentTargetScore && (currentMovesLeft<=0||blocked)
+            && !entropicShieldUsed && activeRelics.some(r=>r.id==='entropic_shield')){
+            setEntropicShieldUsed(true);
+            const halfMoves=Math.max(5,Math.floor(baseMoves/2));
+            currentMovesLeft=halfMoves;
+            setMovesLeft(halfMoves);
+            if(blocked){
+                const cleared=finalBlocks.map(b=>b.val>0&&b.val<=3?{...b,isDestroyed:true}:b);
+                setBlocks(cleared);
+                emitBoardEvent(2,2,'shield_clear');
+                triggerShake();
+                const recovery=await processFusionsAndGravity(cleared,0,getGravityDir(currentAngle),launchStreak);
+                finalBlocks=recovery.blocks;
+                currentMovesLeft=Math.min(baseMoves,halfMoves+recovery.movesGained);
+                currentScore=readScore();
+                blocked=!hasLane(finalBlocks);
+            }else{
+                emitBoardEvent(2,2,'shield');
+                triggerShake();
+            }
+        }
         if (currentScore >= currentTargetScore) {
             rewardedPhaseRef.current = phase;
             recordMastery({ type: 'phase', phase, score: currentScore });
             sfx.playWin();
 
-            const { totalEarned, fragmentsEarned } = calculatePhaseReward({
+            const { totalEarned:ordinaryEarned, fragmentsEarned } = calculatePhaseReward({
                 phase, quarryRoute,
                 currentScore,
                 currentTargetScore,
@@ -1290,6 +1353,12 @@ export const useGameEngine = () => {
                 gadgetsCount: gadgets.length,
             });
 
+            let interest=0;
+            if(coreRules.interestPercent){
+                const state=readCorePhaseState();
+                if(!state.interestRewarded){interest=phaseInterest(readGold(),coreRules);writeCorePhaseState(interest?trackConfigurationEvent({...state,interestRewarded:true,interestAmount:interest}):{...state,interestRewarded:true,interestAmount:interest});}
+            }
+            const totalEarned=ordinaryEarned+interest;
             if (fragmentsEarned > 0) earnFragments(fragmentsEarned);
 
             setLastEarnedGold(totalEarned);
@@ -1332,77 +1401,24 @@ export const useGameEngine = () => {
                     dailyLastDate: todayDailySeed
                 } : {})
             });
-        } else if (currentMovesLeft <= 0) {
-            // Rare Relic: Entropic Shield — survive 1 game over per run
-            if (!entropicShieldUsed && activeRelics.some(r => r.id === 'entropic_shield')) {
-                setEntropicShieldUsed(true);
-                const halfMoves = Math.max(5, Math.floor(baseMoves / 2));
-                setMovesLeft(halfMoves);
-                emitBoardEvent(2, 2, 'shield');
-                triggerShake();
-            } else {
-                setGameOverReason('moves');
-                setGameState('gameover');
-
-                // 🏆 GLOBAL STATS: Update Records on Game Over
-                const todayDailySeed = getDailySeed();
-                const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
-                updatePersistentStats({
-                    bestScore: Math.max(persistentStats.bestScore, currentScore),
-                    ...(isDailyRun ? {
-                        dailyBestScore: Math.max(prevDailyBest, currentScore),
-                        dailyLastDate: todayDailySeed
-                    } : {}),
-                    totalPoints: persistentStats.totalPoints + currentScore,
-                    totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
-                    totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
-                    maxCombo: Math.max(persistentStats.maxCombo, sessionStats.maxComboReached),
-                    maxMerge: Math.max(persistentStats.maxMerge, maxBlockReached)
-                });
-            }
-        } else {
-            const grid = buildGrid(finalBlocks);
-            const dir = getGravityDir(currentAngle);
-            let canShoot = false;
-            for (let i = 0; i < GRID_SIZE; i++) {
-                if (dir === 'down' && !grid[0][i]) canShoot = true;
-                if (dir === 'right' && !grid[i][0]) canShoot = true;
-                if (dir === 'up' && !grid[GRID_SIZE - 1][i]) canShoot = true;
-                if (dir === 'left' && !grid[i][GRID_SIZE - 1]) canShoot = true;
-            }
-            if (!canShoot) {
-                if (!entropicShieldUsed && activeRelics.some(r => r.id === 'entropic_shield')) {
-                    setEntropicShieldUsed(true);
-                    const halfMoves = Math.max(5, Math.floor(baseMoves / 2));
-                    setMovesLeft(halfMoves);
-                    // Clear lower level blocks to provide space
-                    const cleared = finalBlocks.map(b => (b.val > 0 && b.val <= 3) ? { ...b, isDestroyed: true } : b);
-                    setBlocks(cleared);
-                    emitBoardEvent(2, 2, 'shield_clear');
-                    triggerShake();
-                    // Trigger gravity and fusions on the remaining blocks
-                    await processFusionsAndGravity(cleared, 0, dir, launchStreak);
-                } else {
-                    setGameOverReason('grid');
-                    setGameState('gameover');
-                    const todayDailySeed = getDailySeed();
-                    const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
-                    updatePersistentStats({
-                        bestScore: Math.max(persistentStats.bestScore, currentScore),
-                        ...(isDailyRun ? {
-                            dailyBestScore: Math.max(prevDailyBest, currentScore),
-                            dailyLastDate: todayDailySeed
-                        } : {}),
-                        totalPoints: persistentStats.totalPoints + currentScore,
-                        totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
-                        totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
-                        maxCombo: Math.max(persistentStats.maxCombo, sessionStats.maxComboReached),
-                        maxMerge: Math.max(persistentStats.maxMerge, maxBlockReached)
-                    });
-                }
-            }
+        } else if (currentMovesLeft<=0||blocked) {
+            // An exhausted shield cannot leave the player on a sealed board. If its
+            // low-block purge did not open a lane, end the run instead of soft-locking.
+            setGameOverReason(currentMovesLeft<=0?'moves':'grid');
+            setGameState('gameover');
+            const todayDailySeed=getDailySeed();
+            const prevDailyBest=persistentStats.dailyLastDate===todayDailySeed?(persistentStats.dailyBestScore||0):0;
+            updatePersistentStats({
+                bestScore:Math.max(persistentStats.bestScore,currentScore),
+                ...(isDailyRun?{dailyBestScore:Math.max(prevDailyBest,currentScore),dailyLastDate:todayDailySeed}:{}),
+                totalPoints:persistentStats.totalPoints+currentScore,
+                totalFusions:persistentStats.totalFusions+sessionStats.totalFusions,
+                totalWallsDestroyed:persistentStats.totalWallsDestroyed+totalWallsDestroyed,
+                maxCombo:Math.max(persistentStats.maxCombo,sessionStats.maxComboReached),
+                maxMerge:Math.max(persistentStats.maxMerge,maxBlockReached)
+            });
         }
-    }, [setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery]);
+    }, [coreRules,readCorePhaseState,writeCorePhaseState,readGold,setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery]);
 
     const finishLaunchMoves = useCallback((free, otherGains, slingshotRefund) => {
         // Other relics credit moves during resolution. Slingshot refunds the launch that caused the rotation.
@@ -1410,6 +1426,29 @@ export const useGameEngine = () => {
         setMovesLeft(afterLaunch);
         return afterLaunch(movesLeft + otherGains);
     }, [baseMoves, movesLeft, setMovesLeft]);
+
+    const applyBeaconRefund=useCallback((signal,free,slingshotRefund,movesAfter)=>{
+        if(coreRules.beaconMode!=='refund'||!signal) return movesAfter;
+        const state=readCorePhaseState();
+        const result=beaconRefund(state,coreRules,{captured:signal.captured,captures:signal.navigation.captures,
+            spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
+        if(result.refund){
+            writeCorePhaseState(trackConfigurationEvent(result.state));
+            setMovesLeft(value=>Math.min(baseMoves,value+1));
+            emitBoardEvent(2,0,'moves',{count:1});
+        }
+        return Math.min(baseMoves,movesAfter+result.refund);
+    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,setMovesLeft,emitBoardEvent]);
+
+    const applyRotationCompletion=useCallback((rotation,free,slingshotRefund,movesAfter)=>{
+        if(!coreRules.alternatingInterval||!rotation) return movesAfter;
+        const state=readCorePhaseState();
+        const result=rotationCompletion(state,coreRules,{...rotation,spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
+        writeCorePhaseState(result.refund?trackConfigurationEvent(result.state):result.state);
+        setMovesToGravityShift(rotationInterval(coreRules,activeRelics,activeAnomaly,result.state.intervalIndex).moves);
+        if(result.refund){setMovesLeft(value=>Math.min(baseMoves,value+1));emitBoardEvent(2,0,'moves',{count:1});}
+        return Math.min(baseMoves,movesAfter+result.refund);
+    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,activeRelics,activeAnomaly,setMovesToGravityShift,setMovesLeft,emitBoardEvent]);
 
     const handleDrop = useCallback(async (btnIndex) => {
         if (processingRef.current || gameState !== 'playing' || movesLeft <= 0 || lanePlan.gate === btnIndex) return;
@@ -1521,14 +1560,16 @@ export const useGameEngine = () => {
         });
         const stop = grid[newBlock.r + dr]?.[newBlock.c + dc];
         const signal = resolveSignalLanding({ piece: newBlock, lane: btnIndex, plan: lanePlan, navigation,
-            blocks: currentBlocks, stop, activeRelics, selectedCore, activeAnomaly, moveCounter });
+            blocks: currentBlocks, stop, activeRelics, selectedCore, activeAnomaly, moveCounter,coreRules,corePhaseState:readCorePhaseState() });
+        if(signal.impactState) writeCorePhaseState(trackConfigurationEvent(signal.impactState));
+        if(signal.configurationPromoted)writeCorePhaseState(state=>trackConfigurationEvent(state));
         if (signal.navigation !== navigation) setNavigation(signal.navigation);
         let contactGold = signal.gold;
         if (signal.wallHit) {
             const reward = strikeWall(stop, currentBlocks);
             contactGold += reward.wallGold;
             if (reward.points) setScore(value => value + reward.points);
-            emitBoardEvent(stop.c, stop.r, 'breach', { relic: 'breach_bit' });
+            emitBoardEvent(stop.c, stop.r, 'breach', { relic: coreRules.impact && !activeRelics.some(r=>r.id==='breach_bit')?undefined:'breach_bit' });
         }
         if (contactGold) {
             setGold(value => value + contactGold);
@@ -1661,14 +1702,16 @@ export const useGameEngine = () => {
         let newAngle = boardAngle;
         let finalGravityDir = gravityDir;
         let rotatedThisTurn = false;
+        let completedRotation=null;
 
         if (newMoves <= 0) {
-            newMoves = getBaseMovesToShift();
+            const interval=rotationInterval(coreRules,activeRelics,activeAnomaly,readCorePhaseState().intervalIndex);
+            newMoves = interval.moves;
             const deltas = [90, -90, 180];
 
             // 🎡 Relic: Giroscopio - Rotation choice logic
             const giroscopioRelic = activeRelics.find(r => r.id === 'giroscopio');
-            let delta = nextRotationDelta !== null ? nextRotationDelta : deltas[Math.floor(nextRand() * deltas.length)];
+            let delta = coreRules.rotationDelta ?? (nextRotationDelta !== null ? nextRotationDelta : deltas[Math.floor(nextRand() * deltas.length)]);
 
             if (giroscopioRelic?.level === 2 && forcedRotation) {
                 delta = (forcedRotation === 'cw') ? 90 : -90;
@@ -1686,6 +1729,7 @@ export const useGameEngine = () => {
 
                 // I will return early here and the UI will trigger a separate 'setManualGravity' call.
                 setMovesToGravityShift(0); // Ensure it stays at 0
+                if(coreRules.beaconMode==='refund') pendingBeaconRef.current={signal,bounce:isBounceTriggered};
                 return;
             }
 
@@ -1695,7 +1739,7 @@ export const useGameEngine = () => {
             setBoardAngle(newAngle);
 
             // Pick next prediction
-            const nextDelta = deltas[Math.floor(nextRand() * deltas.length)];
+            const nextDelta = coreRules.rotationDelta ?? deltas[Math.floor(nextRand() * deltas.length)];
             setNextRotationDelta(nextDelta);
 
             sfx.playRotate();
@@ -1724,7 +1768,7 @@ export const useGameEngine = () => {
             const hasSlingshotTurn = finalGravityDir !== gravityDir && activeRelics.some(relic => relic.id === 'slingshot');
             let productiveRotation = false;
             const settleTurn = async (source) => {
-                const result = await processFusionsAndGravity(currentBlocks, currentCombo, finalGravityDir, localStreak, source);
+                const result = await processFusionsAndGravity(currentBlocks, currentCombo, finalGravityDir, localStreak, source,null,delta%360!==0);
                 currentBlocks = result.blocks;
                 movesGainedInTurn += result.movesGained;
                 slingshotRefund += result.slingshotRefund;
@@ -1872,6 +1916,7 @@ export const useGameEngine = () => {
 
             await settleTurn('board');
             recordMastery({ type: 'rotation', delta, productive: productiveRotation });
+            completedRotation={delta,productive:productiveRotation,interval};
         }
 
         // ── FINAL STREAK LOGIC ──
@@ -1939,6 +1984,7 @@ export const useGameEngine = () => {
                 targetCells.forEach(b => {
                     if (quakeLvl === 3 && b.val < 0) {
                         recordMastery({ type: 'wall', count: 1 });
+                        rewardConfigurationWall(b);
                         b.val = 1;
                         emitBoardEvent(b.c, b.r, 'transform');
                     } else {
@@ -1984,7 +2030,9 @@ export const useGameEngine = () => {
             }
         }
 
-        const effectiveMovesLeft = finishLaunchMoves(isFreeMoveEcho || isBounceTriggered, movesGainedInTurn, slingshotRefund);
+        const freeLaunch=isFreeMoveEcho||isBounceTriggered;
+        const afterBeacon=applyBeaconRefund(signal,freeLaunch,slingshotRefund,finishLaunchMoves(freeLaunch,movesGainedInTurn,slingshotRefund));
+        const effectiveMovesLeft=applyRotationCompletion(completedRotation,freeLaunch,slingshotRefund,afterBeacon);
 
         // 🎒 Relic: Tasca Dimensionale - Passive Growth
         const pocketRelicTurn = activeRelics.find(r => r.id === 'dimensional_pocket');
@@ -2009,7 +2057,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [readRunCounter, writeRunCounter, lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand, recordMastery]);
+    }, [coreRules,readCorePhaseState,writeCorePhaseState,applyBeaconRefund,applyRotationCompletion,rewardConfigurationWall,readRunCounter, writeRunCounter, lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand, recordMastery]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
@@ -2031,7 +2079,8 @@ export const useGameEngine = () => {
 
         const nextAngle = boardAngle + delta;
         setBoardAngle(nextAngle);
-        setMovesToGravityShift(getBaseMovesToShift());
+        const interval=rotationInterval(coreRules,activeRelics,activeAnomaly,readCorePhaseState().intervalIndex);
+        setMovesToGravityShift(interval.moves);
 
         sfx.playRotate();
         triggerShake();
@@ -2138,7 +2187,7 @@ export const useGameEngine = () => {
         }
 
         // --- 🧪 FINAL STABILITY CHECK: Always resolve physics at end of manual rotation! ---
-        const postHazardRes = await processFusionsAndGravity(finalBlocks, 0, dir);
+        const postHazardRes = await processFusionsAndGravity(finalBlocks, 0, dir,0,'board',null,delta%360!==0);
         movesGainedInTurn += (postHazardRes.movesGained || 0);
         finalBlocks = postHazardRes.blocks;
         recordMastery({ type: 'rotation', delta, productive: res.fusionOccurred || postHazardRes.fusionOccurred });
@@ -2163,10 +2212,14 @@ export const useGameEngine = () => {
 
         // Pick next prediction
         const deltas = [90, -90, 180];
-        setNextRotationDelta(deltas[Math.floor(nextRand() * deltas.length)]);
+        setNextRotationDelta(coreRules.rotationDelta ?? deltas[Math.floor(nextRand() * deltas.length)]);
 
         // 3. Final Stability Check
-        const effectiveMovesLeftFinal = finishLaunchMoves(isFreeMoveEcho, movesGainedInTurn, res.slingshotRefund);
+        const pendingBeacon=pendingBeaconRef.current;
+        pendingBeaconRef.current=null;
+        const free=isFreeMoveEcho||Boolean(pendingBeacon?.bounce);
+        const afterBeacon=applyBeaconRefund(pendingBeacon?.signal,free,res.slingshotRefund,finishLaunchMoves(free,movesGainedInTurn,res.slingshotRefund));
+        const effectiveMovesLeftFinal=applyRotationCompletion({delta,productive:res.fusionOccurred||postHazardRes.fusionOccurred,interval},free,res.slingshotRefund,afterBeacon);
         await checkGameState(finalBlocks, effectiveMovesLeftFinal, nextAngle, targetScore);
 
         setHasExchangedThisTurn(false);
@@ -2176,28 +2229,46 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [isChoosingRotation, boardAngle, blocks, moveCounter, finishLaunchMoves, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand, recordMastery]);
+    }, [applyBeaconRefund,applyRotationCompletion,coreRules,readCorePhaseState,activeAnomaly,isChoosingRotation, boardAngle, blocks, moveCounter, finishLaunchMoves, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand, recordMastery]);
 
 
     const startRun = useCallback((options = {}) => {
         const dailyMode = Boolean(options?.isDaily);
+        const manualMode = typeof options?.seed==='string' && Boolean(options.seed.trim());
+        const mode = !hasSeenTutorial||isTutorialActive?'tutorial':dailyMode?'daily':manualMode?'manual':'random';
+        const profile={unlockedCores,coreMastery};
+        const retry=gameState==='gameover'&&options?.seed;
+        const preferredCore=retry?selectedCore:(menuCore||selectedCore);
+        const preferences=retry?{...equippedConfigurations,[preferredCore]:runLoadout?.configurationId}:equippedConfigurations;
+        const shared=manualMode&&!dailyMode?resolveSharedRun(options.seed,profile,preferredCore,preferences):null;
+        if(shared&&!shared.ok)return false;
+        const startingCore=shared?.coreId||preferredCore;
+        // An explicitly shared alternative must never silently become the base configuration.
+        if(shared?.configurationId&&mode==='tutorial'&&shared.configurationId!==createRunLoadout({coreId:startingCore,mode:'tutorial',profile})?.configurationId)return false;
+        const loadout=createRunLoadout({coreId:startingCore,requested:shared?.configurationId||preferences?.[startingCore],mode,profile});
+        if(!loadout) return false;
+        const initialRules = resolveCoreRules(startingCore,loadout.configurationId);
+        setRunLoadout(loadout);
+        writeCorePhaseState(emptyCorePhaseState());
+        pendingBeaconRef.current=null;
+        consumedOfferRef.current=new Set();
         const seed = dailyMode
             ? getDailySeed()
-            : (typeof options?.seed === 'string' && options.seed.trim() ? options.seed.trim() : generateRandomSeed());
+            : (shared?.seed || generateRandomSeed());
         initRunRng(seed);
         setIsDailyRun(dailyMode);
 
         // Initialize Curated Relic Pool
         setLegacyResearch([]);
-        setRunRelicPool(buildCuratedRelicPool(RELICS_DB, unlockedRelics, nextRand, selectedCore));
+        setRunRelicPool(buildCuratedRelicPool(RELICS_DB, unlockedRelics, nextRand, startingCore));
 
         sfx.init();
         sfx.playClick();
-        setBlocks([]);
+        setBlocks(initialConfigurationWalls(initialRules));
         setScore(0);
         setPhase(1);
         setQuarryRoute(false);
-        setNavigation(INITIAL_NAVIGATION);
+        setNavigation(initialNavigation(initialRules.precisionCooldown));
         setAlternateAnomaly(null);
         rewardedPhaseRef.current = null;
         setTargetScore(1000);
@@ -2205,18 +2276,18 @@ export const useGameEngine = () => {
         setBaseMoves(25);
         setGold(0);
 
-        beginMasteryRun(selectedCore, hasSeenTutorial && !isTutorialActive && !dailyMode && !(typeof options?.seed === 'string' && options.seed.trim()));
+        beginMasteryRun(startingCore, hasSeenTutorial && !isTutorialActive && !dailyMode && !(typeof options?.seed === 'string' && options.seed.trim()));
         setGameOverReason('moves');
         setRunFragmentsEarned(0);
 
-        const startingRelics = selectedCore === 'core_heavy'
+        const startingRelics = initialRules.starterBulldozer
             ? [RELICS_DB.find(r => r.id === 'bulldozer')]
             : [];
         setActiveRelics(startingRelics);
 
         setNextPiece(1);
         setBoardAngle(0);
-        setMovesToGravityShift(selectedCore === 'core_chaotic' ? 3 : 5);
+        setMovesToGravityShift(initialRules.rotationInterval);
         setGameState('playing');
         
         // 🏆 GLOBAL STATS: Increment Total Runs
@@ -2230,12 +2301,12 @@ export const useGameEngine = () => {
         setWormholeAvailable(false);
         setEntropicShieldUsed(false);
         setPendingRareDraft(null);
-        setGadgets(getInitialPhaseGadgets(startingRelics, selectedCore));
+        setGadgets(getInitialPhaseGadgets(startingRelics, startingCore));
         setPendingAnomaly(null);
         setPhaseScoreMultiplier(1);
         setSingularityActive(false);
         setGridHazards([]);
-        setReservedPiece(selectedCore === 'core_caliber' ? 2 : null);
+        setReservedPiece(startingCore === 'core_caliber' ? 2 : null);
         setReservedPieceGlow(false);
         setStasisMovesLeft(0);
         
@@ -2260,7 +2331,7 @@ export const useGameEngine = () => {
         setTwinDropCounter(0);
         setLastEarnedGold(0);
         setForcedRotation(null);
-        setNextRotationDelta(null);
+        setNextRotationDelta(initialRules.rotationDelta);
         setIsChoosingRotation(false);
         setIsBigBangAnimating(false);
         clearBoardEvents();
@@ -2275,15 +2346,16 @@ export const useGameEngine = () => {
         wormholeSelectionRef.current = null;
 
         setIsAnimating(false);
-    }, [resetRunCounters, setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, beginMasteryRun, hasSeenTutorial, isTutorialActive, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
+        return true;
+    }, [gameState,menuCore,runLoadout,equippedConfigurations,unlockedCores,coreMastery,setRunLoadout,writeCorePhaseState,resetRunCounters, setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, beginMasteryRun, hasSeenTutorial, isTutorialActive, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const canEnterQuarry = useCallback(() => {
         if (phase + 1 !== QUARRY.phase) return false;
         const rng = copyRunRng();
         const gravity = (pieces, dir) => applyGravityStep(pieces, dir, { activeRelics, rng }).moved;
         const board = preparePhaseBoard(blocks, getGravityDir(boardAngle), rng, gravity);
-        return board.hasOpenEntry && board.wallCells.length >= getPhaseWallCount(QUARRY.phase, selectedCore) + QUARRY.extraWalls;
-    }, [phase, copyRunRng, activeRelics, blocks, boardAngle, getGravityDir, selectedCore]);
+        return board.hasOpenEntry && board.wallCells.length >= getPhaseWallCount(QUARRY.phase, selectedCore,null,coreRules) + QUARRY.extraWalls;
+    }, [phase, copyRunRng, activeRelics, blocks, boardAngle, getGravityDir, selectedCore,coreRules]);
 
     // Initial cascades resolve after the render that installs the new phase's rules.
     const phaseResolvers = useRef(null);
@@ -2294,13 +2366,16 @@ export const useGameEngine = () => {
     const nextPhase = useCallback(async () => {
         if (gameState !== 'shop' || pendingRareDraft?.choices?.length || processingRef.current || isAnimating) return;
         processingRef.current = true;
+        phasePreparationRef.current=true;
         setIsAnimating(true);
         try {
             sfx.playClick();
             const nextPhaseNum = phase + 1;
             const takingQuarry = nextPhaseNum === QUARRY.phase && quarryRoute && canEnterQuarry();
             setQuarryRoute(takingQuarry);
-            setNavigation(INITIAL_NAVIGATION);
+            setNavigation(initialNavigation(coreRules.precisionCooldown));
+            writeCorePhaseState(emptyCorePhaseState());
+            pendingBeaconRef.current=null;
             setHasExchangedThisTurn(false);
             setAlternateAnomaly(null);
             setPhase(nextPhaseNum);
@@ -2358,7 +2433,7 @@ export const useGameEngine = () => {
             const currentGrav = getGravityDir(boardAngle);
             const phaseGravity = (pieces, dir) => applyGravity(pieces, dir, nextHazards);
             const { blocks: newBlocks, wallCells } = preparePhaseBoard(blocks, currentGrav, nextRand, phaseGravity);
-            const normalWalls = getPhaseWallCount(nextPhaseNum, selectedCore, anomaly);
+            const normalWalls = getPhaseWallCount(nextPhaseNum, selectedCore, anomaly,coreRules);
             const rocksToSpawn = normalWalls + (takingQuarry ? QUARRY.extraWalls : 0);
             const shuffledCells = shuffleArray(wallCells, nextRand);
 
@@ -2380,10 +2455,11 @@ export const useGameEngine = () => {
             // Opening cascades start at the phase's move cap.
             await check(result.blocks, phaseMoves, boardAngle, newTarget);
         } finally {
+            phasePreparationRef.current=false;
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [setHasExchangedThisTurn, setAlternateAnomaly, setNavigation, gameState, pendingRareDraft, isAnimating, setIsAnimating, quarryRoute, setQuarryRoute, canEnterQuarry, sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, setBlocks, setGameState, setActiveGadget, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, setOverdriveMovesLeft, nextRand]);
+    }, [coreRules,writeCorePhaseState,setHasExchangedThisTurn, setAlternateAnomaly, setNavigation, gameState, pendingRareDraft, isAnimating, setIsAnimating, quarryRoute, setQuarryRoute, canEnterQuarry, sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, setBlocks, setGameState, setActiveGadget, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, setOverdriveMovesLeft, nextRand]);
 
 
     const triggerActiveArtifact = useCallback(async (id) => {
@@ -2651,7 +2727,8 @@ export const useGameEngine = () => {
         sfx.playCrash();
         vibrate(50);
         triggerShake();
-        if (blocks.some(b => b.r === r && b.c === c && !b.isDestroyed && b.val < 0)) recordMastery({ type: 'wall', count: 1 });
+        const wall=blocks.find(b=>b.r===r&&b.c===c&&!b.isDestroyed&&b.val<0);
+        if(wall){recordMastery({type:'wall',count:1});rewardConfigurationWall(wall);}
         setBlocks(prev => {
             const nb = [...prev];
             const target = nb.find(b => b.r === r && b.c === c && !b.isDestroyed);
@@ -2680,7 +2757,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery]);
+    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery,rewardConfigurationWall]);
 
     const triggerUnstableCoreOnTarget = useCallback(async (r, c) => {
         if (activeGadget !== 'unstable_core' || processingRef.current) return;
@@ -2690,7 +2767,9 @@ export const useGameEngine = () => {
         try {
         sfx.playCrash();
         triggerShake();
-        recordMastery({ type: 'wall', count: blocks.filter(block => !block.isDestroyed && block.val === -1 && Math.abs(block.r - r) <= 1 && Math.abs(block.c - c) <= 1).length });
+        const walls=blocks.filter(block=>!block.isDestroyed&&block.val===-1&&Math.abs(block.r-r)<=1&&Math.abs(block.c-c)<=1);
+        recordMastery({type:'wall',count:walls.length});
+        walls.forEach(rewardConfigurationWall);
         const hit = blocks.map(block => {
             if (block.isDestroyed || Math.abs(block.r - r) > 1 || Math.abs(block.c - c) > 1) return block;
             if (block.val < 0) return { ...block, val: block.val + 1, isDestroyed: block.val === -1 };
@@ -2712,7 +2791,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery]);
+    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery,rewardConfigurationWall]);
 
     const triggerWormholeOnTarget = useCallback(async (r, c) => {
         if (activeGadget !== 'wormhole' || processingRef.current) return;
@@ -2759,20 +2838,24 @@ export const useGameEngine = () => {
     }, [activeGadget, blocks, emitBoardEvent, sfx, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const buyRelic = useCallback((relic) => {
-        if (gameState === 'shop' && shopOffer.some(offer => offer.id === relic.id && offer.cost === relic.cost) && gold >= relic.cost) {
+        if (!relic||coreRules.resaleCap&&shopTransactionRef.current) return;
+        const offered=shopOffer.find(offer=>offer.id===relic.id&&offer.cost===relic.cost);
+        if (gameState === 'shop' && offered && (coreRules.resaleCap?readGold():gold) >= offered.cost && (!coreRules.resaleCap||!consumedOfferRef.current.has(offered.id))) {
+            relic=offered;
             const owned = activeRelics.find(item => item.id === relic.id);
             const acquiredLevel = owned ? (owned.level || 1) + 1 : 1;
-            if (acquiredLevel > 3) return;
+            if (acquiredLevel > 3||coreRules.resaleCap&&offered.nextLevel!==acquiredLevel) return;
             const maxSlots = calculateMaxRelicSlots(metaUpgrades, activeRelics);
             const canBuy = activeRelics.filter(r => !r.rarity).length < maxSlots || activeRelics.some(r => r.id === relic.id);
             if (!canBuy) return;
+            if(coreRules.resaleCap){consumedOfferRef.current.add(relic.id);shopTransactionRef.current=true;}
             sfx.playClick();
             setGold(g => g - relic.cost);
             recordMastery({ type: 'purchase', id: relic.id, level: acquiredLevel, cost: relic.cost });
             setShopOffer(offer => offer.filter(r => r.id !== relic.id));
             setActiveRelics(prev => {
                 const owned = prev.find(r => r.id === relic.id);
-                if (owned) return prev.map(r => r.id === relic.id ? { ...r, level: (r.level || 1) + 1 } : r);
+                if (owned) return prev.map(r => r.id === relic.id ? { ...r, level: (r.level || 1) + 1,...(coreRules.resaleCap?{paidPrice:relic.cost}:{}) } : r);
 
                 // Track Discovery
                 setDiscoveredRelics(discovered => {
@@ -2780,28 +2863,31 @@ export const useGameEngine = () => {
                     return [...discovered, relic.id];
                 });
 
-                return [...prev, { ...relic, level: 1 }];
+                return [...prev, { ...relic, level: 1,...(coreRules.resaleCap?{paidPrice:relic.cost}:{}) }];
             });
         }
-    }, [gold, activeRelics, metaUpgrades, sfx, setGold, setShopOffer, setActiveRelics, setDiscoveredRelics, gameState, shopOffer, recordMastery]);
+    }, [gold, activeRelics, metaUpgrades, sfx, setGold, setShopOffer, setActiveRelics, setDiscoveredRelics, gameState, shopOffer, recordMastery,coreRules,readGold]);
 
     const sellRelic = useCallback((relic) => {
-        if (activeRelics.some(r => r.id === relic.id)) {
-            const sellPrice = Math.floor((relic.cost || 100) / 2);
+        const owned=activeRelics.find(r=>r.id===relic.id);
+        if (owned && (!coreRules.resaleCap||gameState==='shop'&&!shopTransactionRef.current)) {
+            if(coreRules.resaleCap)shopTransactionRef.current=true;
+            const sellPrice = cappedResale(Math.floor(((coreRules.resaleCap?owned:relic).cost || 100) / 2),owned.paidPrice,coreRules);
             setGold(g => g + sellPrice);
             sfx.playBuy();
             setActiveRelics(prev => prev.filter(r => r.id !== relic.id));
         }
-    }, [activeRelics, setGold, sfx, setActiveRelics]);
+    }, [activeRelics, setGold, sfx, setActiveRelics,coreRules,gameState]);
 
     const rerollShop = useCallback(() => {
-        if (gold >= rerollCost) {
+        if ((coreRules.resaleCap?readGold():gold) >= rerollCost&&(!coreRules.resaleCap||gameState==='shop'&&!shopTransactionRef.current)) {
+            if(coreRules.resaleCap)shopTransactionRef.current=true;
             sfx.playClick();
             setGold(g => g - rerollCost);
             setRerollCost(prev => prev * 2); // Escalation!
             generateShopOffer();
         }
-    }, [gold, rerollCost, setRerollCost, sfx, setGold, generateShopOffer]);
+    }, [gold, rerollCost, setRerollCost, sfx, setGold, generateShopOffer,coreRules,readGold,gameState]);
 
     const isButtonBlocked = useCallback((index) => (
         lanePlan.gate === index || isEntryBlocked(blocks, boardAngle, index)

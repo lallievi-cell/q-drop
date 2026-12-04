@@ -4,6 +4,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      config_study:
+        description: 'Optional full configuration study (use holdout only after tuning)' 
+        type: choice
+        options: [none, tune, holdout]
+        default: none
 
 permissions:
   contents: read
@@ -61,3 +67,157 @@ jobs:
           QDROP_RUN_SEEDS: 100
           QDROP_RUN_POLICIES: ${{ matrix.policy }}
         run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
+
+  configuration-baseline:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare original gameplay state traces to frozen baseline
+        shell: bash
+        run: |
+          git fetch --depth=1 origin 7da3090c95c9b9e5c24b567390e155bad2e29bd4
+          git worktree add --detach "$RUNNER_TEMP/qdrop-baseline" 7da3090c95c9b9e5c24b567390e155bad2e29bd4
+          cp src/engine/__tests__/runBalance.test.js "$RUNNER_TEMP/qdrop-baseline/src/engine/__tests__/runBalance.test.js"
+          (cd "$RUNNER_TEMP/qdrop-baseline" && npm ci && QDROP_BASELINE_TRACE="$RUNNER_TEMP/before.json" QDROP_RUN_SEEDS=3 QDROP_RUN_POLICIES=intermediate,specialist npm test -- src/engine/__tests__/runBalance.test.js)
+          QDROP_BASELINE_TRACE="$RUNNER_TEMP/after.json" QDROP_RUN_SEEDS=3 QDROP_RUN_POLICIES=intermediate,specialist npm test -- src/engine/__tests__/runBalance.test.js
+          node scripts/compare-baseline-traces.mjs "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: configuration-baseline-traces
+          path: |
+            ${{ runner.temp }}/before.json
+            ${{ runner.temp }}/after.json
+          retention-days: 7
+
+  configuration-pilot:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [starter, advanced]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Exercise all 18 loadouts
+        env:
+          QDROP_CONFIG_STUDY: '1'
+          QDROP_CONFIG_SEEDS: '2'
+          QDROP_CONFIG_PHASE_CAP: '6'
+          QDROP_CONFIG_PROFILE: ${{ matrix.profile }}
+          QDROP_CONFIG_OUTPUT: pilot.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: configuration-pilot-${{ matrix.profile }}
+          path: pilot.json
+          retention-days: 7
+
+  configuration-study:
+    if: (github.event_name == 'workflow_dispatch' && inputs.config_study != 'none') || (github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations' && (contains(github.event.pull_request.title, '[study-tune]') || contains(github.event.pull_request.title, '[study-holdout]')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+        policy: [beginner, intermediate, specialist]
+        profile: [starter, advanced]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired 100-seed study
+        env:
+          QDROP_CONFIG_STUDY: '1'
+          QDROP_CONFIG_SEEDS: '100'
+          QDROP_CONFIG_CORE: ${{ matrix.core }}
+          QDROP_CONFIG_POLICY: ${{ matrix.policy }}
+          QDROP_CONFIG_PROFILE: ${{ matrix.profile }}
+          QDROP_CONFIG_STAGE: ${{ inputs.config_study || (contains(github.event.pull_request.title, '[study-holdout]') && 'holdout' || 'tune') }}
+          QDROP_CONFIG_OUTPUT: study.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: config-${{ inputs.config_study || (contains(github.event.pull_request.title, '[study-holdout]') && 'holdout' || 'tune') }}-${{ matrix.core }}-${{ matrix.policy }}-${{ matrix.profile }}
+          path: study.json
+          retention-days: 30
+
+  configuration-report:
+    needs: configuration-study
+    if: needs.configuration-study.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: config-*
+          path: study-artifacts
+      - run: node scripts/analyze-configuration-study.mjs study-artifacts configuration-report.json 100
+      - run: cat configuration-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: configuration-study-report
+          path: configuration-report.*
+          retention-days: 30
+      - name: Reject incomplete runs in final holdout
+        if: inputs.config_study == 'holdout' || contains(github.event.pull_request.title, '[study-holdout]')
+        run: node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const r=JSON.parse(fs.readFileSync('configuration-report.json')); assert.ok(r.cells.every(c=>c.stage==='holdout')); assert.equal(r.cells.reduce((n,c)=>n+c.stats.incomplete,0),0,'Holdout contains nonterminal runs');"
+
+  configuration-stress:
+    if: (github.event_name == 'workflow_dispatch' && inputs.config_study == 'holdout') || (github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations' && contains(github.event.pull_request.title, '[study-holdout]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Phase 12 stress study
+        env:
+          QDROP_CONFIG_STUDY: '1'
+          QDROP_CONFIG_SEEDS: '30'
+          QDROP_CONFIG_CORE: ${{ matrix.core }}
+          QDROP_CONFIG_POLICY: specialist
+          QDROP_CONFIG_PROFILE: advanced
+          QDROP_CONFIG_STAGE: stress
+          QDROP_CONFIG_PHASE_CAP: '12'
+          QDROP_CONFIG_OUTPUT: stress.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
+      - name: Verify completed or naturally terminated runs
+        run: node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const rows=JSON.parse(fs.readFileSync('stress.json')); assert.equal(rows.length,3); for(const row of rows){assert.equal(row.results.length,30); for(const r of row.results) assert.ok(r.endState==='gameover'||r.cleared>=12,JSON.stringify({id:row.configurationId,seed:r.seed,stopped:r.stopped}));} console.log('90 stress runs reached a valid terminal boundary');"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-${{ matrix.core }}
+          path: stress.json
+          retention-days: 30

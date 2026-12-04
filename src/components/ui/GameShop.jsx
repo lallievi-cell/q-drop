@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Spar
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { hasRelicSynergy } from '../../engine/relics';
+import { cappedResale,resolveCoreRules } from '../../engine/coreRules';
 import { encounterAlternative } from '../../engine/navigation';
 import { QUARRY } from '../../engine/phaseBoard';
 import { ANOMALIES_DB, calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
@@ -28,7 +29,7 @@ function Price({ amount }) {
 
 export default function GameShop({ actions }) {
     const {
-        phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,
+        phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,runLoadout,
         metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,
     } = useGame();
     const { t } = useTranslation();
@@ -99,7 +100,8 @@ export default function GameShop({ actions }) {
 
                 {inventoryOpen ? <ShopInventory relics={activeRelics} slots={slots} used={equipped.length}
                     onAlmanac={() => setIsAlmanacOpen(true)} almanacOpen={isAlmanacOpen}
-                    onSell={relic => { actions.sellRelic(relic); if (purchase?.id === relic.id) setPurchase(null); }} />
+                    sellValue={relic=>runLoadout?cappedResale(Math.floor((relic.cost||100)/2),relic.paidPrice,resolveCoreRules(runLoadout.coreId,runLoadout.configurationId)):Math.floor((relic.cost||100)/2)}
+                     onSell={relic => { actions.sellRelic(relic); if (purchase?.id === relic.id) setPurchase(null); }} />
                 : <div className="qdrop-shop-body">
                     <section className="qdrop-stock" aria-labelledby="qdrop-stock-title">
                         <header className="qdrop-stock-header">
