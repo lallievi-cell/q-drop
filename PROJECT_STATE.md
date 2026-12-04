@@ -3,7 +3,7 @@ Last updated: 2026-12-05 (Europe/Rome). Owner: Luca. This is the living entry po
 
 ## Current release
 - Main gameplay milestone: Core Specializations V1, playable solo-player **beta**, merged via [PR #22](https://github.com/lallievi-cell/q-drop/pull/22) at `137167a5c16a41b9056337bc8640eab9a37ea4e2`. Validated candidate `7af1fc5865cb279e69876d77bc2ab3965a4b192b`.
-- [Production](https://lallievi-cell.github.io/q-drop/) — deployment [47447901958](https://github.com/lallievi-cell/q-drop/actions/runs/47447901958) was in progress when this entry was prepared. Merge is not proof of deployment; check Pages workflow and visible build SHA.
+- [Production](https://lallievi-cell.github.io/q-drop/) — deployment [47447901958](https://github.com/lallievi-cell/q-drop/actions/runs/47447901958) succeeded; documentation commit deployment [47448061193](https://github.com/lallievi-cell/q-drop/actions/runs/47448061193) also succeeded. Actual device build SHA is not independently verified.
 - [Final validation](https://github.com/lallievi-cell/q-drop/actions/runs/47444368814) succeeded; [holdout report](https://github.com/lallievi-cell/q-drop/actions/runs/47444368814/artifacts/15896989925). CI artifacts expire; key results retained below.
 - Backup branch: `backup/pre-core-specializations-2026-12-04`, prior main `7da3090c95c9b9e5c24b567390e155bad2e29bd4`. Export profile before rollback; old app cannot resume V3 active runs. Avoid rollback during an active run. Human playtest and balance sign-off remain outstanding; release as beta is an explicit decision, not a claim of full parity.
 
@@ -18,8 +18,8 @@ Roadmap reconstructed from prior planning conversation; scope/order after curren
 | Side work: Discovery Archive and home | Integrated | PRs #16–19 and #21; 12 milestones, dedicated art, shared panel shell, responsive home, six core artworks, build SHA. |
 | 2 Core Mastery V1 | Integrated | PR #20, 6 cores x 3 ranks, 180 total fragments, versioned checkpoints. |
 | 3 End-of-run recap | Basic version integrated | PR #20 includes mastery recap; verify full original phase-3 scope before marking complete. |
-| 4 Core Specializations V1 | Merged beta | PR #22; publish verification and human playtest outstanding, residual diagnostics below. |
-| 5 Sectors and alternate routes | Next design | Write detailed proposal first; define route graph, risk/reward, seeded generation, persistence and simulation; no approved numbers yet. |
+| 4 Core Specializations V1 | Merged beta | PR #22; Pages deployment succeeded, device verification and human playtest outstanding, residual diagnostics below. |
+| 5 Sectors and alternate routes | Proposal awaiting approval | [Quantum Expedition / Quantum Atlas V1](docs/QUANTUM_EXPEDITION_V1.md): route graph, candidate mathematics, art bible, architecture, persistence V4, QDR2, study and release gates; no gameplay code changed. |
 | 6 Bosses and expeditions | Planned | Scope to design. |
 | 7 Quantum circuits | Planned | Scope to design. |
 | 8 Resonances | Planned | Scope to design. |
@@ -71,7 +71,7 @@ Diagnostic thresholds: phase 1 delta < -10pp; abs phase6 >10pp or phase9 >12pp; 
 ## Next actions (in order)
 1. Confirm production Pages deployment success and visible build revision. If PWA still serves previous version, check update/reload safely from menu; do not clear saved data.
 2. Human playtest: check Mastery II/III unlock, selecting and starting alternatives, resume, score/refund/economy feedback, UI on actual mobile, relative enjoyment and strength. Report exact seed/loadout, phase, build and reproduction steps. Record evidence or defects here. If critical defect, isolate and fix in separate PR. Balance diagnostics remain open for iteration.
-3. Before Phase 5, inspect current phase transition, anomalies, shops, bosses, save/restore, deterministic RNG and simulator. Draft detailed implementation plan with math, route topology, choices and constraints, risk/reward/expected values, interaction with all 18 loadouts, localization/art, accessibility, migration and rollback, failure cases and acceptance tests. No invented approved thresholds; obtain approval before implementation. Keep phase 4 human beta feedback visible.
+3. Phase 5 source audit and detailed proposal completed: [QUANTUM_EXPEDITION_V1.md](docs/QUANTUM_EXPEDITION_V1.md) (proposal only, commit 4b28bd40318b01a26bf904902c4ceb868fb3b8ba). Review and approve math/graph/scope before gameplay implementation, then style exploration and mobile mock, followed by pure engine modules, migration/journal, integration and release gates described in the plan. No candidate coefficients are approved yet. Keep Phase 4 human beta feedback visible.
 
 ## Development protocol
 1. Read this file plus the applicable contracts and actual code; check main SHA, open PRs and workflows. Create backup before substantial changes.
