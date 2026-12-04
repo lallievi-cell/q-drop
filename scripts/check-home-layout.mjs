@@ -80,6 +80,17 @@ try {
         await page.getByRole('button', { name: lang === 'it' ? 'Nucleo successivo' : 'Next core' }).click();
         await page.waitForFunction(() => document.querySelector('.qdrop-core-bay').dataset.core === 'core_cartographer');
         // Compare actual browser geometry and computed styles, not class names alone.
+        const waitForPanel = async selector => {
+            await page.waitForFunction(selector => {
+                const panel = document.querySelector(selector);
+                const overlay = panel?.closest('.qdrop-overlay');
+                if (!panel || !overlay) return false;
+                const visible = element => Number(getComputedStyle(element).opacity) >= .999;
+                const transform = getComputedStyle(panel).transform;
+                const centered = transform === 'none' || Math.abs(new DOMMatrixReadOnly(transform).m42) < .5;
+                return visible(panel) && visible(overlay) && centered;
+            }, selector);
+        };
         const panelMetrics = async selector => page.locator(selector).evaluate(panel => {
             const header = panel.querySelector('.qdrop-panel-heading');
             const title = header.querySelector('h2');
@@ -99,6 +110,7 @@ try {
         });
         await page.locator('.qdrop-home-nav-progression button').nth(2).click();
         await page.locator('#qdrop-meta-title').waitFor();
+        await waitForPanel('.qdrop-meta-panel');
         const terminal = await panelMetrics('.qdrop-meta-panel');
         await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}-terminal.png`, fullPage: true });
         await page.keyboard.press('Escape');
@@ -106,6 +118,7 @@ try {
         await page.locator('.qdrop-archive-link').click();
         await page.locator('#archive-title').waitFor();
         await page.locator('.qdrop-archive-panel').evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished.catch(() => {}))));
+        await waitForPanel('.qdrop-archive-panel');
         const archive = await panelMetrics('.qdrop-archive-panel');
         for (const [key, value] of Object.entries(terminal)) {
             if (typeof value === 'number') assert.ok(Math.abs(value - archive[key]) <= 1, `${key}: terminal ${value}, archive ${archive[key]}`);
@@ -134,6 +147,7 @@ try {
         await page.locator('.qdrop-core-mastery-action').click();
         await page.locator('#mastery-title').waitFor();
         await page.locator('.qdrop-mastery-panel').evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished.catch(() => {}))));
+        await waitForPanel('.qdrop-mastery-panel');
         const mastery = await panelMetrics('.qdrop-mastery-panel');
         for (const [key, value] of Object.entries(terminal)) {
             if (typeof value === 'number') assert.ok(Math.abs(value - mastery[key]) <= 1, `mastery ${key}: terminal ${value}, mastery ${mastery[key]}`);
@@ -148,7 +162,8 @@ try {
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('qdrop_meta_save')).coreMastery.cores.core_cartographer.claimedRewards), [1]);
         await page.locator('.qdrop-mastery-panel select').selectOption('core_caliber');
         assert.equal(await page.locator('.qdrop-mastery-card button:disabled').count(), 3);
-        await page.screenshot({path: `home-screenshots/${width}x${height}-${lang}-mastery.png`, fullPage:true});
+        await waitForPanel('.qdrop-mastery-panel');
+        await page.screenshot({path: `home-screenshots/${width}x${height}-${lang}-mastery.png`});
         await page.keyboard.press('Escape');
         await page.locator('#mastery-title').waitFor({state:'hidden'});
         await page.reload();
