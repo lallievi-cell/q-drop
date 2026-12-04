@@ -61,7 +61,7 @@ const getTutorialSteps = (t) => ({
         {
             id: 'reserve',
             title: t('tutorial.reserve.title', "La Riserva Quantica"),
-            text: t('tutorial.reserve.text', "Puoi conservare un blocco premendo sullo slot centrale. Scambialo strategicamente per preparare grandi fusioni o salvarti da situazioni difficili!"),
+            text: t('tutorial.reserve.text', "La riserva ha un solo posto. Se è vuota, toccala per mettere da parte il cubo in lancio. Se contiene già un cubo, toccala per scambiarlo con quello in lancio."),
             highlight: '.reserve-indicator',
             icon: <Play className="text-cyan-400" />,
             position: 'top'
