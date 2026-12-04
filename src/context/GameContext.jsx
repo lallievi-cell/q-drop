@@ -13,9 +13,11 @@ import {
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
+import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
 
 const GameContext = createContext();
+const applyUpdate = (update, value) => typeof update === 'function' ? update(value) : update;
 
 export const useGame = () => useContext(GameContext);
 
@@ -57,7 +59,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [activeRelics, setActiveRelics] = useState([]);
     const [shopOffer, setShopOffer] = useState([]);
     const [runRelicPool, setRunRelicPool] = useState([]);
-    const [discoveredRelics, setDiscoveredRelics] = useState(() => initialMeta.discoveredRelics);
+    const [legacyResearch, setLegacyResearch] = useState([]);
     const [seenDiscoveries, setSeenDiscoveries] = useState(() => initialMeta.seenDiscoveries || []);
     const [isAlmanacOpen, setIsAlmanacOpen] = useState(false);
     const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
@@ -133,10 +135,14 @@ export const GameProvider = ({ children, sfx }) => {
     const [gridHazards, setGridHazards] = useState([]);
 
     // Meta-Progression States
-    const [quantumFragments, setQuantumFragments] = useState(() => initialMeta.quantumFragments);
+    const [researchWallet, setResearchWallet] = useState(() => ({
+        quantumFragments: initialMeta.quantumFragments,
+        unlockedRelics: initialMeta.unlockedRelics,
+        discoveredRelics: initialMeta.discoveredRelics,
+    }));
+    const { quantumFragments, unlockedRelics, discoveredRelics } = researchWallet;
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
-    const [unlockedRelics, setUnlockedRelicsState] = useState(() => initialMeta.unlockedRelics);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
 
     // Global Settings
@@ -145,19 +151,17 @@ export const GameProvider = ({ children, sfx }) => {
     // Global Persistent Records
     const [persistentStats, setPersistentStats] = useState(() => initialStats);
 
-    // Keep discoveredRelics synchronized when relics are unlocked in Meta-Shop
-    const setUnlockedRelics = useCallback((updater) => {
-        setUnlockedRelicsState((prev) => {
-            const next = typeof updater === 'function' ? updater(prev) : updater;
-            if (next.length > 0) {
-                setDiscoveredRelics((disc) => {
-                    const missing = next.filter((id) => !disc.includes(id));
-                    return missing.length > 0 ? [...disc, ...missing] : disc;
-                });
-            }
-            return next;
-        });
-    }, []);
+    const setQuantumFragments = useCallback(update => setResearchWallet(wallet => ({
+        ...wallet, quantumFragments: applyUpdate(update, wallet.quantumFragments),
+    })), []);
+    const setDiscoveredRelics = useCallback(update => setResearchWallet(wallet => ({
+        ...wallet, discoveredRelics: applyUpdate(update, wallet.discoveredRelics),
+    })), []);
+    const setUnlockedRelics = useCallback(update => setResearchWallet(wallet => {
+        const unlocked = applyUpdate(update, wallet.unlockedRelics);
+        return { ...wallet, unlockedRelics: unlocked, discoveredRelics: [...new Set([...wallet.discoveredRelics, ...unlocked])] };
+    }), []);
+    const unlockResearch = useCallback(id => setResearchWallet(wallet => purchaseResearch(wallet, id)), []);
 
     const markDiscoverySeen = useCallback((type) => {
         setSeenDiscoveries((prev) => (prev.includes(type) ? prev : [...prev, type]));
@@ -219,7 +223,7 @@ export const GameProvider = ({ children, sfx }) => {
                 reservedPieceGlow,
                 activeRelics,
                 shopOffer,
-                runRelicPool,
+                runRelicPool, legacyResearch,
                 gadgets,
                 gadgetCooldowns,
                 activeAnomaly,
@@ -253,7 +257,7 @@ export const GameProvider = ({ children, sfx }) => {
     }, [
         isTutorialActive, isChoosingRotation, isAnimating, gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
         baseMoves, gold, boardAngle, movesToGravityShift, nextPiece, reservedPiece, reservedPieceGlow,
-        activeRelics, shopOffer, runRelicPool, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
+        activeRelics, shopOffer, runRelicPool, legacyResearch, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
@@ -291,7 +295,9 @@ export const GameProvider = ({ children, sfx }) => {
             return recovered.length ? [...new Set([...previous, ...recovered])] : previous;
         });
         setShopOffer(snapshot.shopOffer || []);
-        setRunRelicPool(snapshot.runRelicPool || []);
+        const legacy = restoreRunResearch(snapshot);
+        setLegacyResearch(legacy);
+        setRunRelicPool([...new Set([...(snapshot.runRelicPool || []), ...legacy])]);
         setGadgets(snapshot.gadgets || ['disruptor', 'dark_matter']);
         setActiveGadget(null);
         setGadgetCooldowns(snapshot.gadgetCooldowns || {});
@@ -325,7 +331,7 @@ export const GameProvider = ({ children, sfx }) => {
         clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng, clearBoardEvents, setScore]);
+    }, [sfx, initRunRng, clearBoardEvents, setScore, setDiscoveredRelics]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -334,7 +340,7 @@ export const GameProvider = ({ children, sfx }) => {
     const earnFragments = useCallback((amount) => {
         setQuantumFragments((prev) => prev + amount);
         setRunFragmentsEarned((prev) => prev + amount);
-    }, []);
+    }, [setQuantumFragments]);
 
     const updatePersistentStats = useCallback((newStats) => {
         setPersistentStats((prev) => ({
@@ -350,7 +356,7 @@ export const GameProvider = ({ children, sfx }) => {
             return true;
         }
         return false;
-    }, [quantumFragments, unlockedCores]);
+    }, [quantumFragments, unlockedCores, setQuantumFragments]);
 
     const value = {
         blocks, setBlocks,
@@ -399,14 +405,14 @@ export const GameProvider = ({ children, sfx }) => {
         runFragmentsEarned, setRunFragmentsEarned,
         unlockedCores, setUnlockedCores, unlockCore,
         selectedCore, setSelectedCore,
-        unlockedRelics, setUnlockedRelics,
+        unlockedRelics, setUnlockedRelics, unlockResearch,
         metaUpgrades, setMetaUpgrades,
         // Hazard & Discovery System
         gridHazards, setGridHazards,
         seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
-        runRelicPool, setRunRelicPool,
+        runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,
         discoveredRelics, setDiscoveredRelics,
         isAlmanacOpen, setIsAlmanacOpen,
         isStatsModalOpen, setIsStatsModalOpen,

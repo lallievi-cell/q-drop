@@ -31,12 +31,14 @@
     padding: 9px clamp(15px,3.8vw,25px); min-height: 68px;
 }
 /* The terminal keeps its wallet visible while the constellation tree scrolls. */
-.qdrop-meta-panel { width: min(100%,550px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.qdrop-meta-panel { width: min(100%,550px); height: min(100%,48rem); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .qdrop-terminal-heading, .qdrop-terminal-balance { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; }
 .qdrop-terminal-heading { min-height: 73px; padding: 9px 16px; }
 .qdrop-terminal-heading p { color: #e2d9c7; font-size: .85rem; }
 .qdrop-terminal-balance { padding: 7px 16px; background: #12222c; border-bottom: 1px solid #576772; }
-.qdrop-terminal-balance > span { color: #b6cbd0; font: 650 .82rem/1.1 "Outfit",sans-serif; }
+.qdrop-terminal-balance select { min-width: 0; max-width: 72%; min-height: 44px; padding: 3px 6px; background: #192b36; border: 1px solid #576d78; border-radius: 3px; color: #e4edef; font: 650 .83rem/1.2 "Outfit",sans-serif; }
+.qdrop-terminal-funds { flex: none; display: grid; justify-items: end; gap: 2px; }
+.qdrop-terminal-funds > span { color: #b6cbd0; font: 650 .75rem/1.1 "Outfit",sans-serif; }
 .qdrop-terminal-balance strong { display: flex; align-items: center; gap: 6px; color: #b8ece9; font: 700 1.4rem/1.1 var(--qdrop-display); font-variant-numeric: tabular-nums; }
 .qdrop-terminal-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 12px 12px; }
 .qdrop-module, .qdrop-constellation header, .qdrop-constellation ol > li { display: grid; align-items: center; grid-template-columns: 39px minmax(0,1fr) auto; gap: 8px; }
@@ -51,6 +53,12 @@
 .qdrop-unlock-key:disabled { opacity: 1; background: #202b34; border-color: #485762; color: #adbcc5; box-shadow: inset 0 1px #a4b9bf12; }
 .qdrop-unlock-key[data-installed="true"]:disabled { border-color: #506d62; color: #b7decb; background: #1c302c; }
 .qdrop-matrix-title { margin: 20px 0 7px; color: #f0dbba; font: 700 1.35rem/1.06 var(--qdrop-display); }
+.qdrop-terminal-body .qdrop-research-hint { margin: 0 0 10px; }
+.qdrop-research-paths { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: #101d26; }
+.qdrop-research-paths button { display: flex; align-items: center; gap: 4px; min-height: 44px; min-width: 0; padding: 3px 6px; color: #c6d3d9; border: 1px solid #465b67; border-radius: 3px; font: 650 .8rem/1.1 "Outfit",sans-serif; text-align: left; }
+.qdrop-research-paths button[aria-pressed="true"] { color: #effbfb; border-color: #83b3b1; background: #233d47; box-shadow: inset 0 -2px #8ac7c2; }
+.qdrop-research-paths img { width: 23px; height: 23px; flex: none; object-fit: contain; }
+.qdrop-research-paths small { margin-left: auto; font: 650 .68rem/1 var(--qdrop-mono); }
 .qdrop-constellation + .qdrop-constellation { margin-top: 12px; }
 .qdrop-constellation { overflow: hidden; border: 1px solid #4f606e; border-radius: 3px 9px 3px 3px; }
 .qdrop-constellation header { padding: 8px; background: linear-gradient(110deg,#34444f,#1d2c37); }

@@ -43,28 +43,28 @@ export const RELICS_DB = [
         desc: "Attiva il faro. I cubi fino al [2] che lo centrano salgono di un livello prima della fusione.",
         descL2: "Il faro promuove cubi fino al [3].",
         descL3: "Il faro promuove cubi fino al [4].",
-        cost: 110, tier: 2, minPhase: 4, tags: ['beacon', 'utility'],
+        cost: 110, isUnlockable: true, unlockCost: 180, tier: 2, minPhase: 4, tags: ['beacon', 'utility'],
     },
     {
         id: 'survey_tracker', name: "Tracciante",
         desc: "Attiva il faro. Centrarlo con un cubo numerato dà 3 monete, una volta ogni tre lanci.",
         descL2: "Ogni centro dà 5 monete.",
         descL3: "Ogni centro dà 7 monete.",
-        cost: 50, tier: 1, minPhase: 1, tags: ['beacon', 'economy'],
+        cost: 50, isUnlockable: true, unlockCost: 80, tier: 1, minPhase: 1, tags: ['beacon', 'economy'],
     },
     {
         id: 'counterweight', name: "Contrappeso",
         desc: "Se il cubo richiamato si fonde subito, la riserva sale al valore prodotto, fino al [3].",
         descL2: "Il limite della riserva sale al [4].",
         descL3: "Il limite della riserva sale al [5].",
-        cost: 105, tier: 2, minPhase: 4, tags: ['reserve', 'utility'],
+        cost: 105, isUnlockable: true, unlockCost: 180, tier: 2, minPhase: 4, tags: ['reserve', 'utility'],
     },
     {
         id: 'precision_chuck', name: "Mandrino",
         desc: "Una coppia richiamata dalla riserva si fonde fino al [2] o al [4] con Calibro. Ricarica di 3 lanci.",
         descL2: "Il limite della coppia sale al [3] o al [5] con Calibro.",
         descL3: "Il limite della coppia sale al [4] o al [6] con Calibro.",
-        cost: 55, tier: 1, minPhase: 1, tags: ['reserve', 'utility'],
+        cost: 55, isUnlockable: true, unlockCost: 80, tier: 1, minPhase: 1, tags: ['reserve', 'utility'],
     },
     // 🟢 TIER 1 - COMUNI (Sbloccate da subito, costo base basso)
     {
@@ -620,20 +620,20 @@ export const calculateCurrentMultipliers = (activeRelics, activeAnomaly, launchS
 
 
 // 🌌 CONSTELLATIONS DB (Meta-Shop Skill Trees)
+export const CORE_RESEARCH = {
+    core_caliber: ['precision_chuck', 'counterweight'],
+    core_cartographer: ['survey_tracker', 'survey_coil'],
+};
+
 export const CONSTELLATIONS_DB = [
     {
         id: 'space',
+        specialization: 'core_caliber',
         nameKey: 'constellation.space',
         descKey: 'constellation.space.desc',
         color: 'from-indigo-500 to-purple-600',
         icon: '🌌',
-        nodes: [
-            { relicId: 'discount', cost: 80 },
-            { relicId: 'architect', cost: 120 },
-            { relicId: 'mirror', cost: 200 },
-            { relicId: 'diagonal', cost: 350 },
-            { relicId: 'mobius_strip', cost: 500 }
-        ]
+        nodes: ['discount', 'architect', 'mirror', 'diagonal', 'mobius_strip']
     },
     {
         id: 'destruction',
@@ -641,27 +641,16 @@ export const CONSTELLATIONS_DB = [
         descKey: 'constellation.destruction.desc',
         color: 'from-orange-500 to-red-600',
         icon: '💥',
-        nodes: [
-            { relicId: 'recycler', cost: 75 },
-            { relicId: 'quake', cost: 180 },
-            { relicId: 'sbriciolatore', cost: 250 },
-            { relicId: 'eclipse', cost: 350 },
-            { relicId: 'apocalypse', cost: 500 }
-        ]
+        nodes: ['recycler', 'quake', 'sbriciolatore', 'eclipse', 'apocalypse']
     },
     {
         id: 'gravity',
+        specialization: 'core_cartographer',
         nameKey: 'constellation.gravity',
         descKey: 'constellation.gravity.desc',
         color: 'from-blue-500 to-cyan-500',
         icon: '🎡',
-        nodes: [
-            { relicId: 'gravity_bounce', cost: 100 },
-            { relicId: 'giroscopio', cost: 180 },
-            { relicId: 'slingshot', cost: 250 },
-            { relicId: 'sniper', cost: 300 },
-            { relicId: 'entanglement', cost: 450 }
-        ]
+        nodes: ['gravity_bounce', 'giroscopio', 'slingshot', 'sniper', 'entanglement']
     },
     {
         id: 'mastery',
@@ -669,13 +658,7 @@ export const CONSTELLATIONS_DB = [
         descKey: 'constellation.mastery.desc',
         color: 'from-yellow-400 to-amber-600',
         icon: '⚡',
-        nodes: [
-            { relicId: 'condensatore', cost: 80 },
-            { relicId: 'sequencer', cost: 200 },
-            { relicId: 'last_breath', cost: 250 },
-            { relicId: 'modular_interface', cost: 350 },
-            { relicId: 'superconduttore', cost: 500 }
-        ]
+        nodes: ['condensatore', 'sequencer', 'last_breath', 'modular_interface', 'superconduttore']
     },
     {
         id: 'anomaly',
@@ -683,12 +666,6 @@ export const CONSTELLATIONS_DB = [
         descKey: 'constellation.anomaly.desc',
         color: 'from-emerald-500 to-teal-600',
         icon: '☢️',
-        nodes: [
-            { relicId: 'permafrost', cost: 90 },
-            { relicId: 'thermal_core', cost: 120 },
-            { relicId: 'dimensional_pocket', cost: 150 },
-            { relicId: 'resonance', cost: 250 },
-            { relicId: 'quantum_infuser', cost: 400 }
-        ]
+        nodes: ['permafrost', 'thermal_core', 'dimensional_pocket', 'resonance', 'quantum_infuser']
     }
 ];

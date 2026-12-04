@@ -266,6 +266,8 @@
     .qdrop-menu-wordmark { width: min(100%, clamp(152px, 54vw, 244px)); margin-left: 0; justify-self: center; }
     .qdrop-menu-description { max-width: 100%; font-size: .9375rem; line-height: 1.35; }
     .qdrop-menu-actions { width: 100%; gap: 8px; margin-top: 7px; }
+    .qdrop-menu-actions:has(.qdrop-resume-phase) { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    .qdrop-menu-actions:has(.qdrop-resume-phase) .qdrop-play-button { min-width: 0; gap: 5px; padding-inline: 7px; }
     .qdrop-play-button { min-height: 47px; }
     .qdrop-core-chamber { height: clamp(145px, 22svh, 205px); }
     .qdrop-core-selector { padding-top: 7px; }

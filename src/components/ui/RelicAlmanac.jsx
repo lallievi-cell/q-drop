@@ -4,6 +4,7 @@ import { Lock, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { ANOMALIES_DB, RELICS_DB, RARE_RELICS_DB, getRelicDescriptions } from '../../utils/constants';
 import { useTranslation } from '../../hooks/useTranslation';
+import { getResearchProject } from '../../engine/research';
 import RelicIcon from './RelicIcon';
 import RareRelicUse from './RareRelicUse';
 import { TierMark } from './RelicGrade';
@@ -13,15 +14,17 @@ import { EntityVisual } from './EntitySvgArtwork';
 const sections = ['standard', 'rare', 'boss'];
 
 export default function RelicAlmanac({ isOpen, onClose }) {
-    const { runRelicPool, discoveredRelics, unlockedRelics } = useGame();
+    const { gameState, runRelicPool, legacyResearch, discoveredRelics, unlockedRelics } = useGame();
     const { t } = useTranslation();
     const [section, setSection] = useState('standard');
     const collection = section === 'rare' ? RARE_RELICS_DB : RELICS_DB;
     const discoveries = collection.filter(relic => discoveredRelics.includes(relic.id)).length;
 
     function relicEntry(relic) {
-        const locked = relic.isUnlockable && !unlockedRelics.includes(relic.id);
-        const known = !locked && discoveredRelics.includes(relic.id);
+        const research = getResearchProject(relic.id);
+        const inLegacyRun = (gameState === 'playing' || gameState === 'shop') && legacyResearch.includes(relic.id);
+        const locked = relic.isUnlockable && !unlockedRelics.includes(relic.id) && !inLegacyRun;
+        const known = discoveredRelics.includes(relic.id) && (!locked || Boolean(research?.core));
         return (
             <article key={relic.id} className="qdrop-almanac-entry" data-id={relic.id} data-known={known}>
                 <div className="qdrop-almanac-art">
@@ -29,7 +32,8 @@ export default function RelicAlmanac({ isOpen, onClose }) {
                     {locked && <Lock size={15} className="qdrop-almanac-lock" aria-hidden="true" />}
                 </div>
                 <div>
-                    <h4>{known ? t(`relic.${relic.id}.name`, relic.name) : t(locked ? 'shop.locked' : 'almanac.unknown')}</h4>
+                    <h4>{known || (locked && research?.core) ? t(`relic.${relic.id}.name`, relic.name) : t(locked ? 'shop.locked' : 'almanac.unknown')}</h4>
+                    {locked && research?.core && <p>{t('meta.project_origin', { tree: t(research.tree.nameKey), core: t('core.' + research.core + '.name') })}</p>}
                     {relic.originBoss && <p>{t('nav.boss_origin', { boss: t(`anomaly.${relic.originBoss}.name`) })}</p>}
                     {known && runRelicPool.includes(relic.id) && <span className="qdrop-synergy">{t('almanac.available_in_run')}</span>}
                     {known && (relic.rarity

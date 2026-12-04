@@ -67,7 +67,7 @@ export const useGameEngine = () => {
         gridHazards, setGridHazards,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
-        runRelicPool, setRunRelicPool,
+        runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,
         setDiscoveredRelics,
         // Giroscopio
         persistentStats,
@@ -326,7 +326,7 @@ export const useGameEngine = () => {
                 relicsDb: RELICS_DB,
                 runRelicPool,
                 activeRelics,
-                unlockedRelics,
+                unlockedRelics: [...unlockedRelics, ...legacyResearch],
                 phase,
                 selectedCore,
             },
@@ -334,7 +334,7 @@ export const useGameEngine = () => {
             nextRand
         );
         setShopOffer(offer);
-    }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, metaUpgrades, runRelicPool, nextRand]);
+    }, [activeRelics, setShopOffer, phase, selectedCore, unlockedRelics, legacyResearch, metaUpgrades, runRelicPool, nextRand]);
 
 
     const applyGravity = useCallback((currentBlocks, dir, hazards = gridHazards) => {
@@ -2271,6 +2271,7 @@ export const useGameEngine = () => {
         setIsDailyRun(dailyMode);
 
         // Initialize Curated Relic Pool
+        setLegacyResearch([]);
         setRunRelicPool(buildCuratedRelicPool(RELICS_DB, unlockedRelics, nextRand, selectedCore));
 
         sfx.init();
@@ -2361,7 +2362,7 @@ export const useGameEngine = () => {
         phaseTunerCounterRef.current = 0;
 
         setIsAnimating(false);
-    }, [setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
+    }, [setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const canEnterQuarry = useCallback(() => {
         if (phase + 1 !== QUARRY.phase) return false;
