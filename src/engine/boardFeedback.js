@@ -9,7 +9,7 @@ const impacts = {
     corrode: 'acid', erode: 'acid', mutation: 'nebula', paradox_boost: 'nebula',
     decay: 'acid', sacrifice: 'blast', quake: 'fracture', ballast: 'fracture', impact: 'fracture',
     upgrade: 'emission', rebirth: 'rebirth', overcharge: 'prism', transform: 'nebula', eclipse: 'pull',
-    combustion: 'shatter',
+    combustion: 'shatter', beacon: 'emission', precision: 'prism', breach: 'fracture',
 };
 
 const commands = new Set(['laser', 'blast', 'exchange', 'select_second', 'cancel', 'stasis_start', 'big_bang', 'shield', 'shield_clear']);

@@ -30,6 +30,7 @@ export default function RelicAlmanac({ isOpen, onClose }) {
                 </div>
                 <div>
                     <h4>{known ? t(`relic.${relic.id}.name`, relic.name) : t(locked ? 'shop.locked' : 'almanac.unknown')}</h4>
+                    {relic.originBoss && <p>{t('nav.boss_origin', { boss: t(`anomaly.${relic.originBoss}.name`) })}</p>}
                     {known && runRelicPool.includes(relic.id) && <span className="qdrop-synergy">{t('almanac.available_in_run')}</span>}
                     {known && (relic.rarity
                         ? <><RareRelicUse relic={relic} /><p>{t(`relic.${relic.id}.desc`, relic.desc)}</p></>

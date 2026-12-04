@@ -14,6 +14,8 @@ const KNOWN_SYNERGY_PAIRS = {
 };
 
 const BOSS_REWARDS = {
+    gatekeeper: ['breach_bit'],
+    parallax: ['parallax_recall'],
     kinetic: ['time_stasis'],
     entropic: ['entropic_shield'],
     petrifying: ['unstable_core'],
@@ -35,7 +37,7 @@ export function getLaunchPiece(relics, twinDropCounter, nextPiece, activeGadget)
 /**
  * Curates the per-run relic pool from unlocked relics (8 T1, 6 T2, 4 T3).
  */
-export function buildCuratedRelicPool(relicsDb, unlockedRelics = [], rng = Math.random) {
+export function buildCuratedRelicPool(relicsDb, unlockedRelics = [], rng = Math.random, core) {
     const unlockedSet = new Set(unlockedRelics);
     const isAvailable = (r) => !r.isUnlockable || unlockedSet.has(r.id);
 
@@ -49,6 +51,12 @@ export function buildCuratedRelicPool(relicsDb, unlockedRelics = [], rng = Math.
         .slice(0, 4)
         .map((r) => r.id);
 
+    const kit = core === 'core_caliber' ? ['precision_chuck', 'counterweight']
+        : core === 'core_cartographer' ? ['survey_tracker', 'survey_coil'] : [];
+    for (const [index, id] of kit.entries()) {
+        const tier = index === 0 ? t1 : t2;
+        if (tier.length && !tier.includes(id) && relicsDb.some(r => r.id === id && isAvailable(r))) tier[tier.length - 1] = id;
+    }
     return [...t1, ...t2, ...t3];
 }
 
@@ -125,7 +133,7 @@ export function pickPhaseAnomaly(anomaliesDb, rng = Math.random) {
  */
 export function buildRareDraftChoices(rareRelicsDb, activeRelics = [], rng = Math.random, anomalyId) {
     const ownedIds = new Set(activeRelics.map((r) => r.id));
-    const available = rareRelicsDb.filter((r) => !ownedIds.has(r.id));
+    const available = rareRelicsDb.filter((r) => !ownedIds.has(r.id) && (!r.originBoss || r.originBoss === anomalyId));
     if (available.length === 0) return null;
     const shuffled = shuffleArray(available, rng);
     const affinity = BOSS_REWARDS[anomalyId] || [];

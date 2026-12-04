@@ -83,10 +83,12 @@ export function calculatePhaseReward({
 /**
  * Derives the starting base gadget array for a phase from currently active relics.
  */
-export function getInitialPhaseGadgets(activeRelics) {
+export function getInitialPhaseGadgets(activeRelics, core) {
     const ptRelic = activeRelics?.find((r) => r.id === 'phase_tuner');
     const ptLvl = ptRelic?.level || 0;
-    const gadgets = ['disruptor', 'dark_matter'];
+    const gadgets = [];
+    if (core !== 'core_caliber') gadgets.push('disruptor');
+    if (core !== 'core_cartographer') gadgets.push('dark_matter');
     if (ptLvl >= 1) gadgets.push('disruptor');
     if (ptLvl >= 2) gadgets.push('disruptor');
     return gadgets;

@@ -12,6 +12,7 @@ import {
     clearActiveRun,
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
+import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
 import { QUARRY } from '../engine/phaseBoard';
 
 const GameContext = createContext();
@@ -44,6 +45,8 @@ export const GameProvider = ({ children, sfx }) => {
         setScoreState(next);
     }, []);
     const readScore = useCallback(() => scoreRef.current, []);
+    const [navigation, setNavigation] = useState(INITIAL_NAVIGATION);
+    const [alternateAnomaly, setAlternateAnomaly] = useState(null);
     const [quarryRoute, setQuarryRoute] = useState(false);
     const [targetScore, setTargetScore] = useState(1000);
     const [movesLeft, setMovesLeft] = useState(25);
@@ -193,7 +196,7 @@ export const GameProvider = ({ children, sfx }) => {
 
     // Persist Active Run when idle in 'playing' or 'shop'
     useEffect(() => {
-        if (isTutorialActive) return;
+        if (isTutorialActive || isChoosingRotation) return;
         if (gameState === 'gameover') {
             clearActiveRun();
             return;
@@ -203,7 +206,7 @@ export const GameProvider = ({ children, sfx }) => {
                 gameState,
                 blocks,
                 phase,
-                quarryRoute,
+                quarryRoute, navigation, alternateAnomaly,
                 score,
                 targetScore,
                 movesLeft,
@@ -248,7 +251,7 @@ export const GameProvider = ({ children, sfx }) => {
             });
         }
     }, [
-        isTutorialActive, isAnimating, gameState, blocks, phase, quarryRoute, score, targetScore, movesLeft,
+        isTutorialActive, isChoosingRotation, isAnimating, gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
         baseMoves, gold, boardAngle, movesToGravityShift, nextPiece, reservedPiece, reservedPieceGlow,
         activeRelics, shopOffer, runRelicPool, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
@@ -269,6 +272,8 @@ export const GameProvider = ({ children, sfx }) => {
         setPhase(snapshot.phase || 1);
         setQuarryRoute(snapshot.quarryRoute === true && (snapshot.phase === QUARRY.phase ||
             (snapshot.phase === QUARRY.phase - 1 && snapshot.gameState === 'shop')));
+        setNavigation(restoreNavigation(snapshot.navigation));
+        setAlternateAnomaly(snapshot.alternateAnomaly || null);
         setScore(snapshot.score || 0);
         setTargetScore(snapshot.targetScore || 1000);
         setMovesLeft(snapshot.movesLeft ?? 25);
@@ -350,7 +355,7 @@ export const GameProvider = ({ children, sfx }) => {
     const value = {
         blocks, setBlocks,
         phase, setPhase,
-        score, setScore, readScore, quarryRoute, setQuarryRoute,
+        score, setScore, readScore, quarryRoute, setQuarryRoute, navigation, setNavigation, alternateAnomaly, setAlternateAnomaly,
         targetScore, setTargetScore,
         movesLeft, setMovesLeft,
         gold, setGold,

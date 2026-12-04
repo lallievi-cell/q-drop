@@ -5,7 +5,7 @@ const ACTIVE_RUN_KEY = 'qdrop_active_run';
 
 export const DEFAULT_META = {
     quantumFragments: 0,
-    unlockedCores: ['core_standard'],
+    unlockedCores: ['core_standard', 'core_caliber', 'core_cartographer'],
     selectedCore: 'core_standard',
     unlockedRelics: [],
     metaUpgrades: { shopSlots: 3, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 4 },
@@ -57,7 +57,9 @@ function safeWriteJson(key, value) {
 
 export function loadMetaSave() {
     const parsed = safeReadJson(META_KEY);
-    return parsed ? { ...DEFAULT_META, ...parsed } : { ...DEFAULT_META };
+    return { ...DEFAULT_META, ...parsed, unlockedCores: [...new Set([
+        ...DEFAULT_META.unlockedCores, ...(Array.isArray(parsed?.unlockedCores) ? parsed.unlockedCores : []),
+    ])] };
 }
 
 export function saveMetaSave(metaState) {

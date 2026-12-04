@@ -26,12 +26,13 @@ describe('boss phases', () => {
     });
     it('offers every boss reward when it is the last one missing, and stops once all are owned', () => {
         for (const relic of RARE_RELICS_DB) {
-            expect(buildRareDraftChoices(RARE_RELICS_DB, RARE_RELICS_DB.filter(other => other.id !== relic.id))).toEqual({ choices: [relic] });
+            expect(buildRareDraftChoices(RARE_RELICS_DB, RARE_RELICS_DB.filter(other => other.id !== relic.id), createSeededRng('last'), relic.originBoss)).toEqual({ choices: [relic], ...(relic.originBoss && { bossRelicId: relic.id }) });
         }
         expect(buildRareDraftChoices(RARE_RELICS_DB, RARE_RELICS_DB)).toBeNull();
     });
 
     it.each([
+        ['gatekeeper', ['breach_bit']], ['parallax', ['parallax_recall']],
         ['kinetic', ['time_stasis']], ['entropic', ['entropic_shield']],
         ['petrifying', ['unstable_core']], ['photonic', ['temporal_echo']],
         ['event_horizon', ['controlled_paradox']], ['seismic', ['wormhole', 'big_bang']],

@@ -229,6 +229,12 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
                                 </div>
                             </div>
 
+                            <section className="qdrop-navigation-rules">
+                                <h3>{t('nav.rules_title')}</h3>
+                                <p className="qdrop-rule-copy">{t('nav.rules_precision')}</p>
+                                <p className="qdrop-rule-copy">{t('nav.rules_beacon')}</p>
+                            </section>
+
                             {/* Event Horizon Section Title */}
                             <div className="flex items-center mt-6 mb-2 border-b border-amber-700/30 pb-1">
                                 <h3 className="text-xs font-bold text-amber-500">{t('rules.events.title', 'Eventi Cataclismatici')}</h3>
