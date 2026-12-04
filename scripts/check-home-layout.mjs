@@ -2,12 +2,27 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 
 // Use the same explicit base for the preview server, the URL and the built app.
 const rawBase = process.env.VITE_BASE_PATH || '/q-drop/';
 const trimmed = rawBase.replace(/^\/+|\/+$/g, '');
 const base = trimmed ? '/' + trimmed + '/' : '/';
 const url = 'http://127.0.0.1:4173' + base;
+const coreIds = ['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy'];
+// Validate source alpha, not just file extension or apparent dark backgrounds.
+for (const id of coreIds) {
+    const source = sharp('src/assets/art/' + id + '.webp');
+    const info = await source.metadata();
+    assert.equal(info.hasAlpha, true, id + ' lacks alpha');
+    assert.equal(info.width,160); assert.equal(info.height,160);
+    const { data } = await source.ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const corners = [0,159,159*160,160*160-1];
+    assert.ok(corners.every(p=>data[p*4+3]===0), id+' opaque corners');
+    let transparent=0, opaque=0;
+    for(let i=3;i<data.length;i+=4){if(data[i]===0)transparent++;if(data[i]>=240)opaque++;}
+    assert.ok(transparent>2560 && opaque>2560,id+' missing visible subject or transparent border');
+}
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit', env: { ...process.env, VITE_BASE_PATH: base } });
 let browser;
 try {
@@ -93,7 +108,7 @@ try {
         for (const core of ['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy']) {
             await page.locator('.qdrop-core-pagination button').nth(['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy'].indexOf(core)).click();
             await page.waitForFunction(id => document.querySelector('.qdrop-core-bay').dataset.core === id, core);
-            await page.waitForFunction(() => document.querySelector('.qdrop-core-art img')?.complete);
+            await page.waitForFunction(id => { const img = document.querySelector('.qdrop-core-art img'); return img?.complete && img.naturalWidth === 160 && img.src.includes(id); }, core);
             assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight+1 && document.querySelector('.qdrop-menu-nav').getBoundingClientRect().bottom <= innerHeight+1), JSON.stringify({config,core,issue:'vertical overflow'}));
         }
         await page.locator('.qdrop-core-pagination button').nth(2).click();
