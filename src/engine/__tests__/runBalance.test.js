@@ -148,6 +148,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
     const accumulateConfigEvents=()=>{const snapshot=recordConfigEvents();for(const key of Object.keys(telemetry))telemetry[key]+=snapshot[key];};
     const result = { cleared: 0, purchases: 0, bossRewards: 0, transitions: 0, shots: 0, phases: [] };
     const telemetry={scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0};
+    let stopped=null;
     try {
         render().startRun({ seed });
         let actions = render();
@@ -191,7 +192,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                 if (state.gameState !== 'playing') continue;
                 choice = chooseShot(state, actions, false, policy, policyRandom);
             }
-            if (!choice) break;
+            if (!choice){if(configurationId)stopped={reason:'no-legal-shot',phase:state.phase,moves:state.movesLeft,shieldUsed:state.entropicShieldUsed,angle:state.boardAngle,blocks:state.blocks.filter(b=>!b.isDestroyed).map(({r,c,val})=>({r,c,val})),gadgets:state.gadgets};break;}
             if (!choice.match && state.gadgets.includes('dark_matter')) {
                 const wild = chooseShot(state, actions, true, policy, policyRandom);
                 if (wild?.match) {
@@ -218,7 +219,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
         if(configurationId)accumulateConfigEvents();
         return { ...result, endState: state.gameState, endPhase: state.phase, finalScore: state.score,
             mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
-            ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached}:{}),
+            ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached,stopped}:{}),
             ...(process.env.QDROP_BASELINE_TRACE?{trace:session.trace}:{}) };
     } finally {
         session.dispose();
@@ -324,3 +325,26 @@ it.skipIf(!study)('runs all selected specializations through real engine hooks',
     if(process.env.QDROP_CONFIG_OUTPUT)writeFileSync(process.env.QDROP_CONFIG_OUTPUT,JSON.stringify(records,null,2));
     expect(records.length).toBe(selected?3:18);
 },900000);
+
+it.skipIf(Boolean(process.env.QDROP_BASELINE_TRACE))('entropic shield recovers simultaneous move exhaustion and sealed entry or ends an unrecoverable run',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    for(const [nextPiece,expected] of [[1,'playing'],[9,'gameover']]){
+        const session=createSession('core_standard','shield-boundary');
+        const {state,render,settle}=session;
+        try{
+            render().startRun({seed:'shield-boundary'});
+            const blocks=[];
+            for(let r=0;r<5;r++)for(let c=0;c<5;c++)if(r!==0||c!==2)blocks.push({id:'shield-'+r+'-'+c,r,c,val:4+(r+c)%2});
+            Object.assign(state,{blocks,boardAngle:0,movesLeft:1,baseMoves:25,nextPiece,score:0,targetScore:1000000000,
+                movesToGravityShift:5,activeRelics:[{id:'entropic_shield',rarity:'rare',level:1}],entropicShieldUsed:false,
+                gridHazards:[],activeAnomaly:null,reservedPiece:null});
+            const actions=await settle(render().handleDrop(2));
+            expect(state.entropicShieldUsed).toBe(true);
+            expect(state.gameState).toBe(expected);
+            if(expected==='playing'){
+                expect(state.movesLeft).toBeGreaterThan(0);
+                expect([0,1,2,3,4].some(l=>!actions.isButtonBlocked(l))).toBe(true);
+            }else expect(state.gameOverReason).toBe('grid');
+        }finally{session.dispose();}
+    }
+});

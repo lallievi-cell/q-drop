@@ -53,12 +53,12 @@ describe('core specializations contract',()=>{
         expect(getPrecisionRules(rules('caliber','mandrel'),level)).toEqual({limit:3+level,cooldown:3});
         expect(getPrecisionRules(rules('caliber','compression'),level)).toEqual({limit:4+level,cooldown:4});
     });
-    it('geometer caps refunds and rejects free, full or failed actions',()=>{
+    it('geometer caps refund and rejects free, full or failed actions',()=>{
         const r=rules('cartographer','geometer');let s=emptyCorePhaseState();
         const e={captured:true,captures:3,spentMoves:1,movesAfter:23,baseMoves:25};
         for(const patch of [{captured:false},{captures:1},{spentMoves:0},{movesAfter:25}]) expect(beaconRefund(s,r,{...e,...patch}).refund).toBe(0);
-        for(const captures of [3,6,9]) {const result=beaconRefund(s,r,{...e,captures});expect(result.refund).toBe(captures===9?0:1);s=result.state;}
-        expect(s.beaconRefunds).toBe(2);
+        for(const captures of [3,6,9]) {const result=beaconRefund(s,r,{...e,captures});expect(result.refund).toBe(captures===3?1:0);s=result.state;}
+        expect(s.beaconRefunds).toBe(1);
     });
     it('explorer promotes exactly once in first launch of cycle',()=>{
         const r=rules('cartographer','explorer');
@@ -83,17 +83,17 @@ describe('core specializations contract',()=>{
         expect(result).toMatchObject({hit:true,consumeBreach:true,state:{lastImpactCycle:0}});
         expect(impactOpportunity(result.state,r,{cycle:0,primary:true,validWall:true}).hit).toBe(false);
     });
-    it('pendulum alternates and respects time warp and kinetic; refund capped at 3',()=>{
+    it('pendulum alternates and respects time warp and kinetic; refund capped at 2',()=>{
         const r=rules('chaotic','pendulum');let s=emptyCorePhaseState(), intervals=[],refunds=[];
         for(let i=0;i<8;i++) {const interval=rotationInterval(r,[],null,s.intervalIndex);intervals.push(interval.moves);
             const result=rotationCompletion(s,r,{delta:90,productive:true,interval,spentMoves:1,movesAfter:20,baseMoves:25});
             refunds.push(result.refund);s=result.state;}
-        expect(intervals).toEqual([2,4,2,4,2,4,2,4]);expect(refunds).toEqual([1,0,1,0,1,0,0,0]);
+        expect(intervals).toEqual([2,5,2,5,2,5,2,5]);expect(refunds).toEqual([1,0,1,0,0,0,0,0]);
         for(const anomaly of [null,{id:'kinetic'}]) {const interval=rotationInterval(r,[{id:'time_warp',level:3}],anomaly,0);
             expect(interval.moves).toBe(anomaly?5:8);
             expect(rotationCompletion(emptyCorePhaseState(),r,{delta:90,productive:true,interval,spentMoves:1,movesAfter:20,baseMoves:25}).refund).toBe(0);}
         expect(rotationCompletion(s,r,{delta:0,interval:rotationInterval(r)})).toMatchObject({refund:0,state:{intervalIndex:s.intervalIndex+1}});
-        expect(comboOffset(r,false)).toBe(0);expect(comboOffset(r,true)).toBe(2);
+        expect(comboOffset(r,false)).toBe(1);expect(comboOffset(r,true)).toBe(2);
     });
     it('economy uses gross level price, interest floor/cap and safe resale',()=>{
         const a=rules('greedy','merchant'),b=rules('greedy','investor'),c=rules('greedy','transmuter');

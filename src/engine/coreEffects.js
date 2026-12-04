@@ -9,7 +9,7 @@ export function normalizeCorePhaseState(saved) {
         beaconRefunds:Math.min(2,count(saved?.beaconRefunds)), wallGold:Math.min(36,count(saved?.wallGold)),
         destroyedWallIds:Array.isArray(saved?.destroyedWallIds)?[...new Set(saved.destroyedWallIds.filter(id=>typeof id==='string'&&id.length>0&&id.length<=200))]:[],
         lastImpactCycle:Number.isSafeInteger(saved?.lastImpactCycle)&&saved.lastImpactCycle>=-1?saved.lastImpactCycle:-1,
-        intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(3,count(saved?.rotationRefunds)),
+        intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(2,count(saved?.rotationRefunds)),
         interestRewarded:saved?.interestRewarded===true,interestAmount:Math.min(35,count(saved?.interestAmount)),
         scoreBonus:count(saved?.scoreBonus),scorePenalty:count(saved?.scorePenalty),boostedGroups:count(saved?.boostedGroups),penalizedGroups:count(saved?.penalizedGroups),configEvents:count(saved?.configEvents),
     };
@@ -19,7 +19,7 @@ export function explorerPromotion(rules, value, moveCounter, alreadyPromoted) {
 }
 // Only call for a genuine capture; apply after legacy move consumption/refunds.
 export function beaconRefund(state,rules,{captured,captures,spentMoves,movesAfter,baseMoves}) {
-    const eligible=rules.beaconMode==='refund'&&captured&&captures>0&&captures%rules.beaconRefundEvery===0&&state.beaconRefunds<2
+    const eligible=rules.beaconMode==='refund'&&captured&&captures>0&&captures%rules.beaconRefundEvery===0&&state.beaconRefunds<rules.beaconRefundCap
         && spentMoves>0&&movesAfter<baseMoves;
     return eligible?{state:{...state,beaconRefunds:state.beaconRefunds+1},refund:1}:{state,refund:0};
 }

@@ -57,7 +57,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const cs=readCorePhaseState?.() || {};
     const configRules=config&&!config.original?resolveCoreRules(config.coreId,config.id):null;
     let configStatus=config?t('config.'+config.name+'.short'):'';
-    if(config?.name==='geometer'||config?.name==='pendulum')configStatus=t('config.remaining',{count:Math.max(0,(config.name==='geometer'?2:configRules.rotationRefundCap)-(config.name==='geometer'?(cs.beaconRefunds||0):(cs.rotationRefunds||0))),max:config.name==='geometer'?2:configRules.rotationRefundCap});
+    if(config?.name==='geometer'||config?.name==='pendulum')configStatus=t('config.remaining',{count:Math.max(0,(config.name==='geometer'?configRules.beaconRefundCap:configRules.rotationRefundCap)-(config.name==='geometer'?(cs.beaconRefunds||0):(cs.rotationRefunds||0))),max:config.name==='geometer'?configRules.beaconRefundCap:configRules.rotationRefundCap});
     if(config?.name==='recycler')configStatus=t('config.wall_gold',{count:cs.wallGold||0,max:configRules.wallGoldCap});
     if(config?.name==='investor')configStatus=t('config.interest',{count:phaseInterest(gold,configRules)});
     if(config?.name==='titan')configStatus=t('config.impact',{status:t(cs.lastImpactCycle===Math.floor(moveCounter/3)?'config.recharge':'config.ready')});

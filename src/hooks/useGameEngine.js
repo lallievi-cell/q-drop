@@ -1310,7 +1310,32 @@ export const useGameEngine = () => {
 
     const checkGameState = useCallback(async (finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
         if (rewardedPhaseRef.current === phase) return;
-        const currentScore = readScore();
+        let currentScore = readScore();
+        const hasLane = board => Array.from({length:GRID_SIZE},(_,lane)=>lane).some(lane=>!isEntryBlocked(board,currentAngle,lane));
+        let blocked = !hasLane(finalBlocks);
+        // Score wins before either terminal condition. A shield must restore a playable
+        // board as well as a positive move budget when both failure conditions occur.
+        if(currentScore < currentTargetScore && (currentMovesLeft<=0||blocked)
+            && !entropicShieldUsed && activeRelics.some(r=>r.id==='entropic_shield')){
+            setEntropicShieldUsed(true);
+            const halfMoves=Math.max(5,Math.floor(baseMoves/2));
+            currentMovesLeft=halfMoves;
+            setMovesLeft(halfMoves);
+            if(blocked){
+                const cleared=finalBlocks.map(b=>b.val>0&&b.val<=3?{...b,isDestroyed:true}:b);
+                setBlocks(cleared);
+                emitBoardEvent(2,2,'shield_clear');
+                triggerShake();
+                const recovery=await processFusionsAndGravity(cleared,0,getGravityDir(currentAngle),launchStreak);
+                finalBlocks=recovery.blocks;
+                currentMovesLeft=Math.min(baseMoves,halfMoves+recovery.movesGained);
+                currentScore=readScore();
+                blocked=!hasLane(finalBlocks);
+            }else{
+                emitBoardEvent(2,2,'shield');
+                triggerShake();
+            }
+        }
         if (currentScore >= currentTargetScore) {
             rewardedPhaseRef.current = phase;
             recordMastery({ type: 'phase', phase, score: currentScore });
@@ -1374,77 +1399,24 @@ export const useGameEngine = () => {
                     dailyLastDate: todayDailySeed
                 } : {})
             });
-        } else if (currentMovesLeft <= 0) {
-            // Rare Relic: Entropic Shield — survive 1 game over per run
-            if (!entropicShieldUsed && activeRelics.some(r => r.id === 'entropic_shield')) {
-                setEntropicShieldUsed(true);
-                const halfMoves = Math.max(5, Math.floor(baseMoves / 2));
-                setMovesLeft(halfMoves);
-                emitBoardEvent(2, 2, 'shield');
-                triggerShake();
-            } else {
-                setGameOverReason('moves');
-                setGameState('gameover');
-
-                // 🏆 GLOBAL STATS: Update Records on Game Over
-                const todayDailySeed = getDailySeed();
-                const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
-                updatePersistentStats({
-                    bestScore: Math.max(persistentStats.bestScore, currentScore),
-                    ...(isDailyRun ? {
-                        dailyBestScore: Math.max(prevDailyBest, currentScore),
-                        dailyLastDate: todayDailySeed
-                    } : {}),
-                    totalPoints: persistentStats.totalPoints + currentScore,
-                    totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
-                    totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
-                    maxCombo: Math.max(persistentStats.maxCombo, sessionStats.maxComboReached),
-                    maxMerge: Math.max(persistentStats.maxMerge, maxBlockReached)
-                });
-            }
-        } else {
-            const grid = buildGrid(finalBlocks);
-            const dir = getGravityDir(currentAngle);
-            let canShoot = false;
-            for (let i = 0; i < GRID_SIZE; i++) {
-                if (dir === 'down' && !grid[0][i]) canShoot = true;
-                if (dir === 'right' && !grid[i][0]) canShoot = true;
-                if (dir === 'up' && !grid[GRID_SIZE - 1][i]) canShoot = true;
-                if (dir === 'left' && !grid[i][GRID_SIZE - 1]) canShoot = true;
-            }
-            if (!canShoot) {
-                if (!entropicShieldUsed && activeRelics.some(r => r.id === 'entropic_shield')) {
-                    setEntropicShieldUsed(true);
-                    const halfMoves = Math.max(5, Math.floor(baseMoves / 2));
-                    setMovesLeft(halfMoves);
-                    // Clear lower level blocks to provide space
-                    const cleared = finalBlocks.map(b => (b.val > 0 && b.val <= 3) ? { ...b, isDestroyed: true } : b);
-                    setBlocks(cleared);
-                    emitBoardEvent(2, 2, 'shield_clear');
-                    triggerShake();
-                    // Trigger gravity and fusions on the remaining blocks
-                    await processFusionsAndGravity(cleared, 0, dir, launchStreak);
-                } else {
-                    setGameOverReason('grid');
-                    setGameState('gameover');
-                    const todayDailySeed = getDailySeed();
-                    const prevDailyBest = persistentStats.dailyLastDate === todayDailySeed ? (persistentStats.dailyBestScore || 0) : 0;
-                    updatePersistentStats({
-                        bestScore: Math.max(persistentStats.bestScore, currentScore),
-                        ...(isDailyRun ? {
-                            dailyBestScore: Math.max(prevDailyBest, currentScore),
-                            dailyLastDate: todayDailySeed
-                        } : {}),
-                        totalPoints: persistentStats.totalPoints + currentScore,
-                        totalFusions: persistentStats.totalFusions + sessionStats.totalFusions,
-                        totalWallsDestroyed: persistentStats.totalWallsDestroyed + totalWallsDestroyed,
-                        maxCombo: Math.max(persistentStats.maxCombo, sessionStats.maxComboReached),
-                        maxMerge: Math.max(persistentStats.maxMerge, maxBlockReached)
-                    });
-                }
-            }
+        } else if (currentMovesLeft<=0||blocked) {
+            // An exhausted shield cannot leave the player on a sealed board. If its
+            // low-block purge did not open a lane, end the run instead of soft-locking.
+            setGameOverReason(currentMovesLeft<=0?'moves':'grid');
+            setGameState('gameover');
+            const todayDailySeed=getDailySeed();
+            const prevDailyBest=persistentStats.dailyLastDate===todayDailySeed?(persistentStats.dailyBestScore||0):0;
+            updatePersistentStats({
+                bestScore:Math.max(persistentStats.bestScore,currentScore),
+                ...(isDailyRun?{dailyBestScore:Math.max(prevDailyBest,currentScore),dailyLastDate:todayDailySeed}:{}),
+                totalPoints:persistentStats.totalPoints+currentScore,
+                totalFusions:persistentStats.totalFusions+sessionStats.totalFusions,
+                totalWallsDestroyed:persistentStats.totalWallsDestroyed+totalWallsDestroyed,
+                maxCombo:Math.max(persistentStats.maxCombo,sessionStats.maxComboReached),
+                maxMerge:Math.max(persistentStats.maxMerge,maxBlockReached)
+            });
         }
-    }, [coreRules,readCorePhaseState,writeCorePhaseState,readGold,setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, buildGrid, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery]);
+    }, [coreRules,readCorePhaseState,writeCorePhaseState,readGold,setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery]);
 
     const finishLaunchMoves = useCallback((free, otherGains, slingshotRefund) => {
         // Other relics credit moves during resolution. Slingshot refunds the launch that caused the rotation.

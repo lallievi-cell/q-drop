@@ -5,12 +5,12 @@ const overrides = Object.freeze({
     resonance: { scoreMode: 'resonance' },
     frequency: { precisionBase: 2, precisionCooldown: 2 },
     compression: { precisionBase: 4, precisionCooldown: 4 },
-    geometer: { beaconMode: 'refund', beaconRefundEvery:3 },
+    geometer: { beaconMode: 'refund', beaconRefundEvery:3, beaconRefundCap:1 },
     explorer: { beaconMode: 'promote' },
     recycler: { starterBulldozer: false, initialWalls: [[4,2]], wallGold:12, wallGoldCap:36 },
     titan: { starterBulldozer: false, initialWalls: [[4,1],[4,3]], extraWalls:0, impact:true },
     inversion: { rotationDelta:180, scoreMode:'inversion' },
-    pendulum: { rotationInterval:2, alternatingInterval:true, comboMode:'rotation', rotationRefund:true, rotationRefundCap:3 },
+    pendulum: { rotationInterval:2, alternatingInterval:true, comboMode:'pendulum', rotationRefund:true, rotationRefundCap:2 },
     investor: { newPricePercent:80, upgradePricePercent:80, interestPercent:15, interestCap:35, resaleCap:true },
     transmuter: { newPricePercent:100, upgradePricePercent:60, resaleCap:true },
 });
@@ -24,7 +24,7 @@ export function resolveCoreRules(coreId, configurationId = getBaseConfiguration(
         initialReserve:caliber?2:null, initialLaser:!caliber, initialJoker:coreId!=='core_cartographer',
         beaconMode:coreId==='core_cartographer'?'laser':'none',
         starterBulldozer:coreId==='core_heavy', initialWalls:Object.freeze([]), extraWalls:0, impact:false,
-        wallGold:0, wallGoldCap:0, beaconRefundEvery:2, rotationRefundCap:2, rotationInterval:chaotic?3:5, alternatingInterval:false, rotationDelta:null,
+        wallGold:0, wallGoldCap:0, beaconRefundEvery:2, beaconRefundCap:2, rotationRefundCap:2, rotationInterval:chaotic?3:5, alternatingInterval:false, rotationDelta:null,
         comboMode:chaotic?'always':'none', rotationRefund:false,
         newPricePercent:greedy?70:100, upgradePricePercent:greedy?70:100, interestPercent:0, interestCap:0, resaleCap:false,
         ...overrides[config.name],
@@ -54,11 +54,11 @@ export function rotationInterval(rules, relics=[], anomaly=null, intervalIndex=0
     const timeWarp = relics.find(r=>r.id==='time_warp');
     if(anomaly?.id==='kinetic') return {moves:timeWarp?.level===3?5:2, overridden:true, short:false};
     if(timeWarp) return {moves:timeWarp.level>=2?8:6, overridden:true, short:false};
-    const moves = rules.alternatingInterval && intervalIndex%2===1?4:rules.rotationInterval;
+    const moves = rules.alternatingInterval && intervalIndex%2===1?5:rules.rotationInterval;
     return {moves,overridden:false,short:rules.alternatingInterval&&moves===2};
 }
 export function comboOffset(rules, rotation=false) {
-    return rules.comboMode==='always'?1:rules.comboMode==='rotation'&&rotation?2:0;
+    return rules.comboMode==='pendulum'?(rotation?2:1):rules.comboMode==='always'?1:0;
 }
 export function grossConfigurationPrice(baseCost,acquiredLevel,original=true){
     if(acquiredLevel===2)return original?Math.ceil(baseCost*1.5):Math.ceil(baseCost*3/2);
