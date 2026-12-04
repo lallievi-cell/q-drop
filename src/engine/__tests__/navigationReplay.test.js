@@ -4,48 +4,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as context from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { buildGrid, getDropVector, traceDrop, absorbingHoles } from '../grid';
-import { findFusions } from '../fusions';
+import { chooseShot } from './helpers/balancePolicy';
 import { createSeededRng } from '../prng';
-import { INITIAL_NAVIGATION, precisionLimit } from '../navigation';
+import { INITIAL_NAVIGATION } from '../navigation';
 import { calculateNextTargetScore, getInitialPhaseGadgets } from '../scoring';
 import { getRotationInterval } from '../anomalies';
+import { normalizeRunCounters } from '../../utils/storage';
 import { ANOMALIES_DB, GRID_SIZE } from '../../utils/constants';
 
 const readProvider = context.useGame;
 const silent = () => {};
 const sound = new Proxy({}, { get: () => silent });
 
-// The policy sees the current launch and reserve only. It prefers an immediate match,
-// then same-value neighbours, an active beacon and deeper lanes. It never reads future draws.
-function chooseShot(state, actions, joker = false) {
-    const { blocks, boardAngle, activeRelics, gridHazards, selectedCore, navigation, moveCounter } = state;
-    const grid = buildGrid(blocks);
-    const dir = getDropVector(boardAngle, 0).dir;
-    let best;
-    for (const swap of joker ? [false] : [false, true]) {
-        const val = joker ? 0 : swap ? state.reservedPiece : state.nextPiece;
-        if (val == null) continue;
-        const holes = absorbingHoles(gridHazards, activeRelics, val);
-        for (let lane = 0; lane < GRID_SIZE; lane++) {
-            if (actions.isButtonBlocked(lane)) continue;
-            const hit = traceDrop(grid, getDropVector(boardAngle, lane), holes);
-            if (!hit) continue;
-            const trial = { id: 'probe', r: hit.r, c: hit.c, val };
-            const beacon = !actions.lanePlan.claimed && lane === actions.lanePlan.beacon && !hit.absorbed;
-            const precision = swap && moveCounter - navigation.lastPrecision >= 3
-                ? { id: trial.id, limit: precisionLimit(selectedCore, activeRelics) } : null;
-            const groups = hit.absorbed ? [] : findFusions([...blocks.map(b => ({ ...b })), trial], dir, activeRelics, gridHazards, precision);
-            const match = groups.find(fusion => fusion.group.includes(trial));
-            const neighbors = blocks.filter(b => !b.isDestroyed && b.val === val && Math.abs(b.r - hit.r) + Math.abs(b.c - hit.c) === 1);
-            const value = (match ? 20 + match.val * 3 + match.group.length : 0) + neighbors.length * 3
-                + hit.cellsTraveled * .6 + (beacon ? 3 : 0) - (hit.absorbed ? 5 : 0)
-                - Math.abs(2 - lane) * .08 - (swap ? .05 : 0);
-            if (!best || value > best.value) best = { swap, lane, value, match: Boolean(match) };
-        }
-    }
-    return best;
-}
 
 async function replay(seed, phase, core, boss) {
     const runSeed = 'playtest-' + seed;
@@ -69,11 +39,16 @@ async function replay(seed, phase, core, boss) {
         gadgets: getInitialPhaseGadgets(relics, core), gold: 0, runSeed, nextRotationDelta: null, launchStreak: 0,
         isAnimating: false, totalWallsDestroyed: 0, maxBlockReached: 1, phaseScoreMultiplier: 1,
     };
+    // SSR renders a fresh provider for each action. Preserve all run counters outside it.
+    let runCounters = normalizeRunCounters();
     const captureControls = vi.fn();
     const spy = vi.spyOn(context, 'useGame').mockImplementation(() => {
         const value = {
             ...readProvider(), ...state, sfx: sound, nextRand: rng,
             readScore: () => state.score, emitBoardEvent: silent, updatePersistentStats: silent,
+            readRunCounter: key => runCounters[key],
+            writeRunCounter: (key, update) => { runCounters[key] = typeof update === 'function' ? update(runCounters[key]) : update; },
+            resetRunCounters: () => { runCounters = normalizeRunCounters(); },
         };
         for (const key of Object.keys(state)) {
             const setter = 'set' + key.charAt(0).toUpperCase() + key.slice(1);
@@ -153,16 +128,28 @@ it('replays seeded opening and boss phases through the board actions', async () 
     for (const [phase, core, boss] of cases) {
         let wins = 0;
         let turns = 0;
+        let score = 0;
         for (let seed = 1; seed <= seeds; seed++) {
             const result = await replay(seed, phase, core, boss);
             expect(result.turns).toBeGreaterThan(0);
             expect(Number.isFinite(result.score)).toBe(true);
             wins += Number(result.win);
             turns += result.turns;
+            score += result.score;
         }
         if (phase === 1) expect(wins).toBeGreaterThan(0);
         if (seeds > 2) {
-            console.info('QDROP replay', phase, core, boss || 'ordinary', wins + '/' + seeds, 'mean shots', (turns / seeds).toFixed(1));
+            console.info('QDROP replay', phase, core, boss || 'ordinary', wins + '/' + seeds, 'mean shots', (turns / seeds).toFixed(1), 'mean score', (score / seeds).toFixed(1));
         }
     }
 }, 240000);
+
+
+it('replays the same phase outcome for identical starting conditions and seed', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const first = await replay(7, 3, 'core_caliber', 'gatekeeper');
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    expect(await replay(7, 3, 'core_caliber', 'gatekeeper')).toEqual(first);
+}, 30000);

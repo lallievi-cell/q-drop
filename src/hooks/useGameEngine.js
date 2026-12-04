@@ -1,14 +1,15 @@
 import { getPhotonicRules, getRotationInterval } from '../engine/anomalies';
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
-import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateStreakMultiplier, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
+import { GRID_SIZE, RELICS_DB, ANOMALIES_DB, ANOMALY_INTERVAL, RARE_RELICS_DB, GADGETS_DB, calculateCurrentMultipliers, calculateMaxRelicSlots } from '../utils/constants';
 import { getGravityDir as computeGravityDir, buildGrid as createGridMatrix, isEntryBlocked, getDropVector, traceDrop, absorbingHoles } from '../engine/grid';
 import { getLanePlan, INITIAL_NAVIGATION, precisionLimit, resolveSignalLanding, encounterAlternative } from '../engine/navigation';
 import { getPhaseWallCount, preparePhaseBoard, QUARRY } from '../engine/phaseBoard';
-import { calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
+import { getBlockBaseValuePoints, calculateNextTargetScore, calculatePhaseReward, getInitialPhaseGadgets } from '../engine/scoring';
 import { findFusions as findPureFusions, findSequentialFusions as findPureSequentialFusions } from '../engine/fusions';
 import { applyGravityStep, mutateInNebula } from '../engine/gravity';
 import { getDailySeed, generateRandomSeed, shuffleArray } from '../engine/prng';
+import { drawNextPiece, drawWallValue, selectNonOverlappingFusions, resolveStreak, advanceSuperconductor, calculateLaunchMoves } from '../engine/turnRules';
 import { buildCuratedRelicPool, generateShopOfferList, pickPhaseAnomaly, buildRareDraftChoices, getOverdriveActivationMoves, getSupernovaTargets, getLaunchPiece } from '../engine/relics';
 
 const ALL_GADGETS = [...GADGETS_DB, ...RARE_RELICS_DB.filter(r => r.type === 'active')];
@@ -85,7 +86,7 @@ export const useGameEngine = () => {
         isDailyRun,
         setIsDailyRun,
         initRunRng, copyRunRng, runSeed, navigation, setNavigation, setAlternateAnomaly,
-        nextRand
+        nextRand, readRunCounter, writeRunCounter, resetRunCounters
     } = useGame();
 
     const lanePlan = useMemo(() => getLanePlan({ blocks, boardAngle, activeRelics, selectedCore, activeAnomaly,
@@ -96,9 +97,6 @@ export const useGameEngine = () => {
     const paceDelay = useCallback((ms) => delay(gameSettings?.turboMode ? Math.max(40, Math.round(ms * 0.45)) : ms), [gameSettings?.turboMode]);
     // Track Overdrive relic
     const overdriveMovesLeftRef = useRef(0);
-    const metronomoShieldActiveRef = useRef(true); // Lv3 Streak Shield
-    const superconduttoreCapTurnsRef = useRef(0); // Lv3 Reward tracker
-    const phaseTunerCounterRef = useRef(0); // Lv3 Recharge tracker
 
     useEffect(() => {
         overdriveMovesLeftRef.current = overdriveMovesLeft;
@@ -111,7 +109,6 @@ export const useGameEngine = () => {
         setScreenShake(true);
         setTimeout(() => setScreenShake(false), 300);
     }, [setScreenShake]);
-    const eclipseCounterRef = useRef(0);
 
     const getGravityDir = useCallback((angle) => computeGravityDir(angle), []);
 
@@ -274,35 +271,8 @@ export const useGameEngine = () => {
 
 
 
-    const getNextPieceLocal = useCallback((currentMax = 1) => {
-        const r = nextRand();
-
-        // 🧪 Relic: Quantum Infuser
-        const infuserRelic = activeRelics.find(rel => rel.id === 'quantum_infuser');
-        if (infuserRelic) {
-            const lvl = infuserRelic.level || 1;
-            const superChance = 0.08; // 8% base chance for a special spawn
-            if (r < superChance) {
-                const subR = nextRand();
-                if (lvl === 1) return 5;
-                if (lvl === 2) return subR < 0.6 ? 5 : 6;
-                // Level 3: 50% [5], 30% [6], 20% [7]
-                if (lvl === 3) {
-                    if (subR < 0.5) return 5;
-                    if (subR < 0.8) return 6;
-                    return 7;
-                }
-            }
-        }
-
-        if (currentMax >= 4) {
-            if (r < 0.40) return 1; if (r < 0.75) return 2; if (r < 0.95) return 3; return 4;
-        }
-        if (currentMax >= 3) {
-            if (r < 0.50) return 1; if (r < 0.85) return 2; return 3;
-        }
-        if (r < 0.70) return 1; return 2;
-    }, [activeRelics, nextRand]);
+    const getNextPieceLocal = useCallback((currentMax = 1) =>
+        drawNextPiece(currentMax, activeRelics, nextRand), [activeRelics, nextRand]);
 
     useEffect(() => {
         if (nextRotationDelta === null && activeRelics.some(r => r.id === 'giroscopio')) {
@@ -311,14 +281,8 @@ export const useGameEngine = () => {
         }
     }, [nextRotationDelta, setNextRotationDelta, activeRelics, nextRand]);
 
-    const generateWallValue = useCallback((currentPhase) => {
-        if (currentPhase < 5) return -1; // Stone
-        if (currentPhase < 7) return nextRand() < 0.4 ? -2 : -1; // 40% Metal (up from 30%)
-        const rand = nextRand();
-        if (rand < 0.3) return -3;       // 30% Obsidian (up from 20%)
-        if (rand < 0.7) return -2;       // 40% Metal
-        return -1;                       // 30% Stone
-    }, [nextRand]);
+    const generateWallValue = useCallback(currentPhase =>
+        drawWallValue(currentPhase, nextRand), [nextRand]);
 
     const generateShopOffer = useCallback(() => {
         const offer = generateShopOfferList(
@@ -442,9 +406,8 @@ export const useGameEngine = () => {
             const cmRelic = activeRelics.find(r => r.id === 'critical_mass');
             const cmLvl = cmRelic ? (cmRelic.level || 1) : 0;
 
-            let standardFusions = findFusions(currentBlocks, dir, fusionSteps === 0 ? precision : null);
-            let sequentialFusions = findSequentialFusions(currentBlocks);
-            let allFusions = [...standardFusions, ...sequentialFusions];
+            const standardFusions = findFusions(currentBlocks, dir, fusionSteps === 0 ? precision : null);
+            const sequentialFusions = findSequentialFusions(currentBlocks);
 
             // 🧱 Relic: Extreme Pressure - Calculate Multiplier
             const occupiedCells = currentBlocks.filter(b => !b.isDestroyed).length;
@@ -454,48 +417,14 @@ export const useGameEngine = () => {
                 activeRelics, activeAnomaly, localStreak, phaseScoreMultiplier, movesLeft, gold, totalWallsDestroyed, occupiedCells, phase
             );
             
-            const getBasePoints = (f) => {
-                let v = f.val;
-                let base = v <= 3 ? v * 25 : (v === 4 ? 150 : (v === 5 ? 400 : (v === 6 ? 800 : (v === 7 ? 1500 : (v === 8 ? 3000 : (v === 9 ? 6000 : 15000))))));
-                let score = base * f.group.length;
-                if (f.isSequential) {
-                    score *= 1.5;
-                    if (f.length === 4) score *= 3;
-                    if (f.length === 5) score *= 10;
-                } else {
-                    if (f.group.length === 4) score *= 1.5;
-                    else if (f.group.length === 5) score *= 2;
-                    else if (f.group.length >= 6) score *= 3;
-                }
-                
-                if (f.isAssimilation) {
-                    score *= 0.5; // Assimilation merges yield half base points
-                }
-
-                // 🧱 Relic: Extreme Pressure - Score multiplier (Now handled in baseMult)
-                
-                // 💎 Piece 10 Special Multiplier (Handled in actual score below)
-
-                return score;
-            };
-
-            allFusions.sort((a, b) => getBasePoints(b) - getBasePoints(a));
-            const finalFusions = [];
-            const targetedBlockIds = new Set();
+            const { fusions: finalFusions, targetedBlockIds } = selectNonOverlappingFusions([...standardFusions, ...sequentialFusions]);
             const thawedBlocks = new Set();
-
-            allFusions.forEach(f => {
-                if (!f.group.some(b => targetedBlockIds.has(b.id))) {
-                    finalFusions.push(f);
-                    f.group.forEach(b => {
-                        targetedBlockIds.add(b.id);
-                        if (b.isFrozen) {
-                            thawedBlocks.add(b);
-                            b.isFrozen = false;
-                        }
-                    });
+            finalFusions.forEach(f => f.group.forEach(b => {
+                if (b.isFrozen) {
+                    thawedBlocks.add(b);
+                    b.isFrozen = false;
                 }
-            });
+            }));
 
             if (finalFusions.length > 0) {
                 resolving = true;
@@ -596,15 +525,7 @@ export const useGameEngine = () => {
 
                     const goldBeforeFusion = goldEarnedInTurn;
 
-                    let valueMult = 1;
-                    if (f.val <= 3) valueMult = f.val * 25;
-                    else if (f.val === 4) valueMult = 150;
-                    else if (f.val === 5) valueMult = 400;
-                    else if (f.val === 6) valueMult = 800;
-                    else if (f.val === 7) valueMult = 1500;
-                    else if (f.val === 8) valueMult = 3000;
-                    else if (f.val === 9) valueMult = 6000;
-                    else valueMult = 15000;
+                    const valueMult = getBlockBaseValuePoints(f.val);
 
 
                     let mergeMult = 1;
@@ -1175,12 +1096,12 @@ export const useGameEngine = () => {
                 if (ptRelic?.level === 3) {
                     const bigFusions = finalFusions.filter(f => f.val >= 4).length;
                     if (bigFusions > 0) {
-                        phaseTunerCounterRef.current += bigFusions;
-                        if (phaseTunerCounterRef.current >= 3) {
+                        writeRunCounter('phaseTunerCounter', previous => previous + bigFusions);
+                        if (readRunCounter('phaseTunerCounter') >= 3) {
                             setGadgets(prev => [...prev, 'disruptor']);
                             emitBoardEvent(2, 1, 'laser_ready');
                             sfx.playPowerup();
-                            phaseTunerCounterRef.current -= 3;
+                            writeRunCounter('phaseTunerCounter', previous => previous - 3);
                         }
                     }
                 }
@@ -1249,7 +1170,7 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained, slingshotRefund };
-    }, [moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand]);
+    }, [readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
@@ -1342,7 +1263,7 @@ export const useGameEngine = () => {
         return res.blocks;
     }, [sfx, emitBoardEvent, setBlocks, processFusionsAndGravity, nextRand]);
 
-    const checkGameState = useCallback((finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
+    const checkGameState = useCallback(async (finalBlocks, currentMovesLeft, currentAngle, currentTargetScore) => {
         if (rewardedPhaseRef.current === phase) return;
         const currentScore = readScore();
         if (currentScore >= currentTargetScore) {
@@ -1450,7 +1371,7 @@ export const useGameEngine = () => {
                     emitBoardEvent(2, 2, 'shield_clear');
                     triggerShake();
                     // Trigger gravity and fusions on the remaining blocks
-                    processFusionsAndGravity(cleared, 0, dir, launchStreak);
+                    await processFusionsAndGravity(cleared, 0, dir, launchStreak);
                 } else {
                     setGameOverReason('grid');
                     setGameState('gameover');
@@ -1475,8 +1396,7 @@ export const useGameEngine = () => {
 
     const finishLaunchMoves = useCallback((free, otherGains, slingshotRefund) => {
         // Other relics credit moves during resolution. Slingshot refunds the launch that caused the rotation.
-        const cost = free ? 0 : 1;
-        const afterLaunch = remaining => Math.min(baseMoves, Math.min(remaining, baseMoves) - cost + slingshotRefund);
+        const afterLaunch = remaining => calculateLaunchMoves({ remaining, baseMoves, free, slingshotRefund });
         setMovesLeft(afterLaunch);
         return afterLaunch(movesLeft + otherGains);
     }, [baseMoves, movesLeft, setMovesLeft]);
@@ -1495,6 +1415,7 @@ export const useGameEngine = () => {
 
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         sfx.init();
         sfx.playClick();
 
@@ -1628,10 +1549,10 @@ export const useGameEngine = () => {
         // 🌑 Relic: Eclipse
         const eclipseRelic = activeRelics.find(r => r.id === 'eclipse');
         if (eclipseRelic) {
-            eclipseCounterRef.current += 1;
+            writeRunCounter('eclipseCounter', previous => previous + 1);
             const threshold = (eclipseRelic.level || 1) >= 2 ? 7 : 10;
-            if (eclipseCounterRef.current >= threshold) {
-                eclipseCounterRef.current = 0;
+            if (readRunCounter('eclipseCounter') >= threshold) {
+                writeRunCounter('eclipseCounter', 0);
                 const eclLvl = eclipseRelic.level || 1;
                 const viableBlocks = currentBlocks.filter(b => b.val > 0 && !b.isDestroyed);
                 if (viableBlocks.length > 0) {
@@ -1754,8 +1675,6 @@ export const useGameEngine = () => {
 
                 // I will return early here and the UI will trigger a separate 'setManualGravity' call.
                 setMovesToGravityShift(0); // Ensure it stays at 0
-                processingRef.current = false;
-                setIsAnimating(false);
                 return;
             }
 
@@ -1943,65 +1862,43 @@ export const useGameEngine = () => {
         }
 
         // ── FINAL STREAK LOGIC ──
-        if (turnFusionOccurred) {
-            setLaunchStreak(localStreak);
-            emitBoardEvent(2, 0, 'streak', { count: localStreak });
-            metronomoShieldActiveRef.current = true;
-        } else {
-            const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
-            if (metronomoRelic?.level === 3 && metronomoShieldActiveRef.current && localStreak >= 1) {
-                // Metronomo L3: Total protection (Mantiene lo streak intatto)
-                emitBoardEvent(2, 0, 'streak_shield', { count: localStreak });
-                metronomoShieldActiveRef.current = false;
-            } else if (localStreak > 1) {
-                // Base: Decay (Dimezza lo streak)
-                localStreak = Math.floor(localStreak / 2);
-                setLaunchStreak(localStreak);
-                emitBoardEvent(2, 0, 'streak_decay', { count: localStreak });
-                superconduttoreCapTurnsRef.current = 0;
-            } else {
-                // Reset totale se lo streak è 1 o 0
-                localStreak = 0;
-                setLaunchStreak(0);
-                superconduttoreCapTurnsRef.current = 0;
-            }
-        }
+        const streakResult = resolveStreak({
+            streak: localStreak, fusionOccurred: turnFusionOccurred, activeRelics,
+            shieldActive: readRunCounter('metronomoShieldActive'),
+            capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        localStreak = streakResult.streak;
+        if (streakResult.event !== 'streak_shield') setLaunchStreak(localStreak);
+        if (streakResult.event) emitBoardEvent(2, 0, streakResult.event, { count: localStreak });
+        writeRunCounter('metronomoShieldActive', streakResult.shieldActive);
+        writeRunCounter('superconduttoreCapTurns', streakResult.capTurns);
 
-        // ⚡ Relic: Superconduttore - Lv3 CAP Tracker & Spawn
-        const scRelic = activeRelics.find(r => r.id === 'superconduttore');
-        if (scRelic?.level === 3) {
-            const cappedStreakMult = calculateStreakMultiplier(localStreak, activeRelics);
-            const scLvl = scRelic?.level || 1;
-            const maxCap = scLvl >= 2 ? 8.0 : 5.0;
-
-            if (cappedStreakMult >= maxCap) {
-                superconduttoreCapTurnsRef.current += 1;
-                if (superconduttoreCapTurnsRef.current >= 3) {
-                    const emptyCells = [];
-                    const grid = buildGrid(currentBlocks);
-                    for (let r = 0; r < GRID_SIZE; r++) {
-                        for (let c = 0; c < GRID_SIZE; c++) {
-                            if (!grid[r][c]) emptyCells.push({ r, c });
-                        }
-                    }
-                    if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
-                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
-                        currentBlocks.push(bonusBlock);
-                        
-                        emitBoardEvent(target.c, target.r, 'overcharge');
-                        sfx.playPowerup();
-                        superconduttoreCapTurnsRef.current = 0;
-                        const scRes = await processFusionsAndGravity([...currentBlocks], 0, finalGravityDir, localStreak);
-                        currentBlocks = scRes.blocks;
-                        movesGainedInTurn += (scRes.movesGained || 0);
-                    }
-                } else {
-                    emitBoardEvent(2, 1, 'capacitor', { count: superconduttoreCapTurnsRef.current });
+        // Superconductor advances only at its cap; a full board defers the reward.
+        const charge = advanceSuperconductor({
+            streak: localStreak, activeRelics, capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        writeRunCounter('superconduttoreCapTurns', charge.capTurns);
+        if (charge.ready) {
+            const emptyCells = [];
+            const grid = buildGrid(currentBlocks);
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (!grid[row][col]) emptyCells.push({ r: row, c: col });
                 }
-            } else {
-                superconduttoreCapTurnsRef.current = 0;
             }
+            if (emptyCells.length > 0) {
+                const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                currentBlocks.push(bonusBlock);
+                emitBoardEvent(target.c, target.r, 'overcharge');
+                sfx.playPowerup();
+                writeRunCounter('superconduttoreCapTurns', 0);
+                const scRes = await processFusionsAndGravity([...currentBlocks], 0, finalGravityDir, localStreak);
+                currentBlocks = scRes.blocks;
+                movesGainedInTurn += (scRes.movesGained || 0);
+            }
+        } else if (charge.charging) {
+            emitBoardEvent(2, 1, 'capacitor', { count: charge.capTurns });
         }
 
         // 🌋 Relic: Quake
@@ -2090,19 +1987,22 @@ export const useGameEngine = () => {
             }
         }
 
-        checkGameState(currentBlocks, effectiveMovesLeft, newAngle, targetScore);
-        setIsAnimating(false);
+        await checkGameState(currentBlocks, effectiveMovesLeft, newAngle, targetScore);
         setHasExchangedThisTurn(false);
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
-        processingRef.current = false;
-    }, [lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand]);
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
+    }, [readRunCounter, writeRunCounter, lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
 
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         setIsChoosingRotation(false);
         let movesGainedInTurn = 0;
 
@@ -2252,13 +2152,15 @@ export const useGameEngine = () => {
 
         // 3. Final Stability Check
         const effectiveMovesLeftFinal = finishLaunchMoves(isFreeMoveEcho, movesGainedInTurn, res.slingshotRefund);
-        checkGameState(finalBlocks, effectiveMovesLeftFinal, nextAngle, targetScore);
+        await checkGameState(finalBlocks, effectiveMovesLeftFinal, nextAngle, targetScore);
 
-        setIsAnimating(false);
         setHasExchangedThisTurn(false);
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
-        processingRef.current = false;
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
     }, [isChoosingRotation, boardAngle, blocks, moveCounter, finishLaunchMoves, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, getBaseMovesToShift, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand]);
 
 
@@ -2314,7 +2216,6 @@ export const useGameEngine = () => {
         setEntropicShieldUsed(false);
         setPendingRareDraft(null);
         setGadgets(getInitialPhaseGadgets(startingRelics, selectedCore));
-        phaseTunerCounterRef.current = 0;
         setPendingAnomaly(null);
         setPhaseScoreMultiplier(1);
         setSingularityActive(false);
@@ -2353,16 +2254,13 @@ export const useGameEngine = () => {
 
         // --- 🕵️ HIDDEN REFS RESET (Relic/Logic Internals) ---
         processingRef.current = false;
-        eclipseCounterRef.current = 0;
+        resetRunCounters();
         overdriveMovesLeftRef.current = 0;
         setOverdriveMovesLeft(0);
-        superconduttoreCapTurnsRef.current = 0;
-        metronomoShieldActiveRef.current = true;
         wormholeSelectionRef.current = null;
-        phaseTunerCounterRef.current = 0;
 
         setIsAnimating(false);
-    }, [setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
+    }, [resetRunCounters, setAlternateAnomaly, setNavigation, sfx, setBlocks, setScore, setPhase, setQuarryRoute, setTargetScore, setMovesLeft, setBaseMoves, setGold, setActiveRelics, setNextPiece, setBoardAngle, setMovesToGravityShift, setGameState, setIsAnimating, setActiveGadget, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setEntropicShieldUsed, setPendingRareDraft, setGadgets, setPhaseScoreMultiplier, setSingularityActive, setGridHazards, setRunRelicPool, setLegacyResearch, setStasisMovesLeft, unlockedRelics, selectedCore, setSessionStats, setTotalWallsDestroyed, setGadgetCooldowns, setRerollCost, setReservedPieceGlow, setHasExchangedThisTurn, setIsNextPiecePromoted, setTwinDropCounter, setLastEarnedGold, setForcedRotation, setNextRotationDelta, setIsChoosingRotation, setIsBigBangAnimating, clearBoardEvents, setScreenShake, setShopOffer, clearSavedRunState, setGameOverReason, setRunFragmentsEarned, persistentStats.totalRuns, updatePersistentStats, setLaunchStreak, setMaxBlockReached, setPendingAnomaly, setReservedPiece, initRunRng, setIsDailyRun, setOverdriveMovesLeft, nextRand]);
 
     const canEnterQuarry = useCallback(() => {
         if (phase + 1 !== QUARRY.phase) return false;
@@ -2465,7 +2363,7 @@ export const useGameEngine = () => {
             const { processFusionsAndGravity: resolve, checkGameState: check } = phaseResolvers.current;
             const result = await resolve(newBlocks, 0, currentGrav);
             // Opening cascades start at the phase's move cap.
-            check(result.blocks, phaseMoves, boardAngle, newTarget);
+            await check(result.blocks, phaseMoves, boardAngle, newTarget);
         } finally {
             processingRef.current = false;
             setIsAnimating(false);
@@ -2511,7 +2409,7 @@ export const useGameEngine = () => {
                     await paceDelay(500);
                 }
                 const result = await processFusionsAndGravity(updated, 0, getGravityDir(boardAngle));
-                checkGameState(result.blocks, movesLeft + (result.movesGained || 0), boardAngle, targetScore);
+                await checkGameState(result.blocks, movesLeft + (result.movesGained || 0), boardAngle, targetScore);
             } finally {
                 processingRef.current = false;
                 setIsAnimating(false);
@@ -2552,6 +2450,7 @@ export const useGameEngine = () => {
 
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         sfx.init();
         sfx.playClick();
 
@@ -2642,64 +2541,43 @@ export const useGameEngine = () => {
         movesGainedInTurn += (fRes.movesGained || 0);
 
         let localStreak = fRes.streak;
-        if (fRes.fusionOccurred) {
-            setLaunchStreak(localStreak);
-            emitBoardEvent(c, r, 'streak', { count: localStreak });
-            metronomoShieldActiveRef.current = true;
-        } else {
-            const metronomoRelic = activeRelics.find(r => r.id === 'metronomo');
-            if (metronomoRelic?.level === 3 && metronomoShieldActiveRef.current && localStreak >= 1) {
-                // Metronomo L3: Total protection
-                emitBoardEvent(c, r, 'streak_shield', { count: localStreak });
-                metronomoShieldActiveRef.current = false;
-            } else if (localStreak > 1) {
-                // Base: Decay (Dimezza lo streak)
-                localStreak = Math.floor(localStreak / 2);
-                setLaunchStreak(localStreak);
-                emitBoardEvent(c, r, 'streak_decay', { count: localStreak });
-                superconduttoreCapTurnsRef.current = 0;
-            } else {
-                localStreak = 0;
-                setLaunchStreak(0);
-                superconduttoreCapTurnsRef.current = 0;
-            }
-        }
+        const streakResult = resolveStreak({
+            streak: localStreak, fusionOccurred: fRes.fusionOccurred, activeRelics,
+            shieldActive: readRunCounter('metronomoShieldActive'),
+            capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        localStreak = streakResult.streak;
+        if (streakResult.event !== 'streak_shield') setLaunchStreak(localStreak);
+        if (streakResult.event) emitBoardEvent(c, r, streakResult.event, { count: localStreak });
+        writeRunCounter('metronomoShieldActive', streakResult.shieldActive);
+        writeRunCounter('superconduttoreCapTurns', streakResult.capTurns);
 
-        // ⚡ Relic: Superconduttore - Lv3 CAP Tracker & Spawn (for useWormhole)
-        const scRelic = activeRelics.find(r => r.id === 'superconduttore');
-        if (scRelic?.level === 3) {
-            const cappedStreakMult = calculateStreakMultiplier(localStreak, activeRelics);
-            const scLvl = scRelic?.level || 1;
-            const maxCap = scLvl >= 2 ? 8.0 : 5.0;
-
-            if (cappedStreakMult >= maxCap) {
-                superconduttoreCapTurnsRef.current += 1;
-                if (superconduttoreCapTurnsRef.current >= 3) {
-                    const emptyCells = [];
-                    const grid = buildGrid(currentBlocks);
-                    for (let rG = 0; rG < GRID_SIZE; rG++) {
-                        for (let cG = 0; cG < GRID_SIZE; cG++) {
-                            if (!grid[rG][cG]) emptyCells.push({ r: rG, c: cG });
-                        }
-                    }
-                    if (emptyCells.length > 0) {
-                        const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
-                        const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
-                        currentBlocks.push(bonusBlock);
-                        
-                        emitBoardEvent(target.c, target.r, 'overcharge');
-                        sfx.playPowerup();
-                        superconduttoreCapTurnsRef.current = 0;
-                        const scRes = await processFusionsAndGravity([...currentBlocks], 0, gravityDir, localStreak);
-                        currentBlocks = scRes.blocks;
-                        movesGainedInTurn += (scRes.movesGained || 0);
-                    }
-                } else {
-                    emitBoardEvent(2, 1, 'capacitor', { count: superconduttoreCapTurnsRef.current });
+        // Superconductor advances only at its cap; a full board defers the reward.
+        const charge = advanceSuperconductor({
+            streak: localStreak, activeRelics, capTurns: readRunCounter('superconduttoreCapTurns'),
+        });
+        writeRunCounter('superconduttoreCapTurns', charge.capTurns);
+        if (charge.ready) {
+            const emptyCells = [];
+            const grid = buildGrid(currentBlocks);
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (!grid[row][col]) emptyCells.push({ r: row, c: col });
                 }
-            } else {
-                superconduttoreCapTurnsRef.current = 0;
             }
+            if (emptyCells.length > 0) {
+                const target = emptyCells[Math.floor(nextRand() * emptyCells.length)];
+                const bonusBlock = { id: nextRand().toString(), val: 10, r: target.r, c: target.c, isNew: true };
+                currentBlocks.push(bonusBlock);
+                emitBoardEvent(target.c, target.r, 'overcharge');
+                sfx.playPowerup();
+                writeRunCounter('superconduttoreCapTurns', 0);
+                const scRes = await processFusionsAndGravity([...currentBlocks], 0, gravityDir, localStreak);
+                currentBlocks = scRes.blocks;
+                movesGainedInTurn += (scRes.movesGained || 0);
+            }
+        } else if (charge.charging) {
+            emitBoardEvent(2, 1, 'capacitor', { count: charge.capTurns });
         }
 
         const newMoveCount = moveCounter + 1;
@@ -2728,12 +2606,14 @@ export const useGameEngine = () => {
             }
         }
 
-        checkGameState(currentBlocks, effectiveMovesLeft, boardAngle, targetScore);
-        setIsAnimating(false);
+        await checkGameState(currentBlocks, effectiveMovesLeft, boardAngle, targetScore);
         setIsNextPiecePromoted(false);
         setSessionStats(prev => ({ ...prev, totalMovesMade: prev.totalMovesMade + 1 }));
-        processingRef.current = false;
-    }, [hasExchangedThisTurn, wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, emitBoardEvent, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
+    }, [readRunCounter, writeRunCounter, hasExchangedThisTurn, wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, emitBoardEvent, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
 
     const armDarkMatter = useCallback(() => {
         if (!gadgets.includes('dark_matter')) return;
@@ -2752,6 +2632,7 @@ export const useGameEngine = () => {
         emitBoardEvent(c, r, 'laser');
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         sfx.playCrash();
         vibrate(50);
         triggerShake();
@@ -2778,9 +2659,11 @@ export const useGameEngine = () => {
         }
         const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
         const movesGained = res.movesGained || 0;
-        processingRef.current = false;
-        setIsAnimating(false);
-        checkGameState(currentBlocks, movesLeft + movesGained, boardAngle, targetScore);
+        await checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
     }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerUnstableCoreOnTarget = useCallback(async (r, c) => {
@@ -2788,6 +2671,7 @@ export const useGameEngine = () => {
         emitBoardEvent(c, r, 'blast');
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         sfx.playCrash();
         triggerShake();
         const hit = blocks.map(block => {
@@ -2805,10 +2689,12 @@ export const useGameEngine = () => {
         await applyGravity(currentBlocks, currentGrav);
         setBlocks([...currentBlocks]);
         const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
-        processingRef.current = false;
-        setIsAnimating(false);
         const movesGained = res.movesGained || 0;
-        checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
+        await checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
     }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const triggerWormholeOnTarget = useCallback(async (r, c) => {
@@ -2829,6 +2715,7 @@ export const useGameEngine = () => {
         }
         processingRef.current = true;
         setIsAnimating(true);
+        try {
         sfx.playPortal();
         emitBoardEvent(source.c, source.r, 'exchange', { toC: target.c, toR: target.r, relic: 'wormhole' });
         const swapped = blocks.map(block => {
@@ -2846,10 +2733,12 @@ export const useGameEngine = () => {
         setBlocks(currentBlocks);
         const currentGrav = getGravityDir(boardAngle);
         const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
-        processingRef.current = false;
-        setIsAnimating(false);
         const movesGained = res.movesGained || 0;
-        checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
+        await checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
+        } finally {
+            processingRef.current = false;
+            setIsAnimating(false);
+        }
     }, [activeGadget, blocks, emitBoardEvent, sfx, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const buyRelic = useCallback((relic) => {

@@ -10,11 +10,13 @@ import {
     loadActiveRun,
     saveActiveRun,
     clearActiveRun,
+    normalizeRunCounters,
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
+import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
 const applyUpdate = (update, value) => typeof update === 'function' ? update(value) : update;
@@ -77,6 +79,15 @@ export const GameProvider = ({ children, sfx }) => {
     const [runSeed, setRunSeed] = useState('QDROP');
     const [isDailyRun, setIsDailyRun] = useState(false);
     const rngStateRef = useRef(hashSeed('QDROP'));
+    // These counters affect gameplay, so they belong to the saved run, not the UI.
+    const runCountersRef = useRef(normalizeRunCounters());
+    const readRunCounter = useCallback(key => runCountersRef.current[key], []);
+    const writeRunCounter = useCallback((key, update) => {
+        runCountersRef.current[key] = applyUpdate(update, runCountersRef.current[key]);
+    }, []);
+    const resetRunCounters = useCallback(() => {
+        runCountersRef.current = normalizeRunCounters();
+    }, []);
     const copyRunRng = useCallback(() => createSeededRng(rngStateRef.current), []);
 
     const initRunRng = useCallback((seedStr, explicitState = null) => {
@@ -139,8 +150,9 @@ export const GameProvider = ({ children, sfx }) => {
         quantumFragments: initialMeta.quantumFragments,
         unlockedRelics: initialMeta.unlockedRelics,
         discoveredRelics: initialMeta.discoveredRelics,
+        claimedDiscoveries: initialMeta.claimedDiscoveries,
     }));
-    const { quantumFragments, unlockedRelics, discoveredRelics } = researchWallet;
+    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries } = researchWallet;
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
@@ -162,6 +174,8 @@ export const GameProvider = ({ children, sfx }) => {
         return { ...wallet, unlockedRelics: unlocked, discoveredRelics: [...new Set([...wallet.discoveredRelics, ...unlocked])] };
     }), []);
     const unlockResearch = useCallback(id => setResearchWallet(wallet => purchaseResearch(wallet, id)), []);
+    const setClaimedDiscoveries = useCallback(value => setResearchWallet(wallet => ({ ...wallet, claimedDiscoveries: normalizeClaimedDiscoveries(value) })), []);
+    const claimDiscovery = useCallback(id => setResearchWallet(wallet => claimDiscoveryReward(wallet, persistentStats, id)), [persistentStats]);
 
     const markDiscoverySeen = useCallback((type) => {
         setSeenDiscoveries((prev) => (prev.includes(type) ? prev : [...prev, type]));
@@ -177,9 +191,10 @@ export const GameProvider = ({ children, sfx }) => {
             metaUpgrades,
             discoveredRelics,
             seenDiscoveries,
+            claimedDiscoveries,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, hasSeenTutorial]);
 
     // Persist Stats
     useEffect(() => {
@@ -252,6 +267,7 @@ export const GameProvider = ({ children, sfx }) => {
                 runSeed,
                 isDailyRun,
                 rngState: rngStateRef.current,
+                runCounters: { ...runCountersRef.current },
             });
         }
     }, [
@@ -271,6 +287,7 @@ export const GameProvider = ({ children, sfx }) => {
         sfx?.init();
         sfx?.playClick();
         initRunRng(snapshot.runSeed || 'QDROP', snapshot.rngState ?? null);
+        runCountersRef.current = normalizeRunCounters(snapshot.runCounters);
         setIsDailyRun(Boolean(snapshot.isDailyRun));
         setBlocks(snapshot.blocks || []);
         setPhase(snapshot.phase || 1);
@@ -410,6 +427,7 @@ export const GameProvider = ({ children, sfx }) => {
         // Hazard & Discovery System
         gridHazards, setGridHazards,
         seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
+        claimedDiscoveries, setClaimedDiscoveries, claimDiscovery,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
         runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,
@@ -431,6 +449,7 @@ export const GameProvider = ({ children, sfx }) => {
         runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand, copyRunRng,
         // Active Run Persistence
         resumeSavedRun, clearSavedRunState,
+        readRunCounter, writeRunCounter, resetRunCounters,
     };
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

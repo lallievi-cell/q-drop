@@ -1,7 +1,20 @@
+import { normalizeClaimedDiscoveries } from '../engine/discoveries';
+
 const META_KEY = 'qdrop_meta_save';
 const STATS_KEY = 'qdrop_stats_save';
 const SETTINGS_KEY = 'qdrop_settings_save';
 const ACTIVE_RUN_KEY = 'qdrop_active_run';
+export const ACTIVE_RUN_VERSION = 1;
+
+export function normalizeRunCounters(saved) {
+    const count = key => Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? saved[key] : 0;
+    return {
+        eclipseCounter: count('eclipseCounter'),
+        metronomoShieldActive: typeof saved?.metronomoShieldActive === 'boolean' ? saved.metronomoShieldActive : true,
+        superconduttoreCapTurns: count('superconduttoreCapTurns'),
+        phaseTunerCounter: count('phaseTunerCounter'),
+    };
+}
 
 export const DEFAULT_META = {
     quantumFragments: 0,
@@ -11,6 +24,7 @@ export const DEFAULT_META = {
     metaUpgrades: { shopSlots: 3, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 4 },
     discoveredRelics: [],
     seenDiscoveries: [],
+    claimedDiscoveries: [],
     hasSeenTutorial: false,
 };
 
@@ -62,6 +76,7 @@ function normalizeMeta(saved) {
         ...DEFAULT_META, ...saved,
         unlockedCores: [...new Set([...DEFAULT_META.unlockedCores, ...(Array.isArray(saved?.unlockedCores) ? saved.unlockedCores : [])])],
         unlockedRelics,
+        claimedDiscoveries: normalizeClaimedDiscoveries(saved?.claimedDiscoveries),
         discoveredRelics: [...new Set([...discovered, ...unlockedRelics])],
     };
 }
@@ -97,11 +112,13 @@ export function loadActiveRun() {
     if (!parsed || (parsed.gameState !== 'playing' && parsed.gameState !== 'shop')) {
         return null;
     }
-    return parsed;
+    // Unversioned snapshots are the legacy format; do not silently load a future format.
+    if (parsed.version !== undefined && parsed.version !== ACTIVE_RUN_VERSION) return null;
+    return { ...parsed, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(parsed.runCounters) };
 }
 
 export function saveActiveRun(snapshot) {
-    safeWriteJson(ACTIVE_RUN_KEY, { ...snapshot, savedAt: Date.now() });
+    safeWriteJson(ACTIVE_RUN_KEY, { ...snapshot, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(snapshot.runCounters), savedAt: Date.now() });
 }
 
 export function clearActiveRun() {

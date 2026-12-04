@@ -125,6 +125,8 @@ Il test usa gli stessi semi in dieci scenari delle fasi 1, 3 e 6. La strategia c
 QDROP_BALANCE_SEEDS=128 npm test -- src/engine/__tests__/navigationReplay.test.js --reporter=verbose --silent=false
 ```
 
+Il report include vittorie, lanci medi e punteggio medio. I contatori persistenti delle reliquie vengono mantenuti tra i render simulati. Il modulo `src/engine/turnRules.js` contiene le regole deterministiche di estrazione cubi/muri, priorità delle fusioni, streak, Superconduttore e costo del lancio, condivise con il motore reale. Questa prova misura scenari di singola fase; non è ancora una simulazione end-to-end delle run, del negozio e della meta-progressione.
+
 ---
 
 ## 💰 3. Economia (Monete d'Oro)
@@ -421,3 +423,15 @@ I muri di pietra, metallo e ossidiana non sono più resi come semplici emoji tes
 - **`GameHUD.jsx`**: Gestisce le statistiche vitali e la toolbar superiore per le Reliquie Rare Attive.
 - **`GameShop.jsx`**: Gestisce l'interfaccia del negozio e l'acquisto delle reliquie.
 - **`TutorialOverlay.jsx`**: Sistema interattivo di onboarding per nuovi giocatori.
+
+
+### Simulazione di spedizioni multi-fase (Foundations)
+
+`QDROP_RUN_SEEDS=20 npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false`
+
+Il banco di prova parte da startRun, usa le azioni effettive del motore, acquista offerte accessibili, reclama le ricompense dei boss e passa alle fasi successive mantenendo griglia, reliquie, seed e contatori. Riporta il numero di run che completano ciascuna fase 1–6, lanci medi, acquisti e premi boss. La policy è euristica, non rappresenta un giocatore umano; la simulazione è limitata a sei fasi e non copre tutte le strategie, tutte le reliquie o i percorsi opzionali. Non sostituisce test UI o playtest reali. Nessun parametro di bilanciamento viene modificato da questo test.
+
+
+### Registro delle scoperte — prima versione
+
+Dodici obiettivi persistenti in tre categorie (esplorazione, fisica, ricerca), con premi una tantum in frammenti. Il progresso deriva dai record già salvati e riconosce i traguardi storici; i record di combo, blocchi e muri si aggiornano alla fine della run. I premi sono riscossi manualmente nel menu Scoperte e conservati nel backup del profilo. Le soglie e le ricompense sono iniziali, da calibrare dopo i playtest. Non sono ancora implementate maestria dei nuclei, missioni specifiche delle run o nuove risorse.

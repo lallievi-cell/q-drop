@@ -1,0 +1,15 @@
+{
+  "name": "Q-DROP Preview",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [
+    5173
+  ],
+  "portsAttributes": {
+    "5173": {
+      "label": "Q-DROP Preview",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "bash -lc 'curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1 || (nohup env VITE_BASE_PATH=/ npm run dev -- --host 0.0.0.0 --port 5173 --strictPort >/tmp/qdrop-preview.log 2>&1 </dev/null &)'"
+}

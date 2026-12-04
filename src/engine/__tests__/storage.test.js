@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+    ACTIVE_RUN_VERSION,
+    normalizeRunCounters,
     DEFAULT_META,
     DEFAULT_STATS,
     loadMetaSave,
@@ -45,6 +47,25 @@ describe('storage persistence and backups', () => {
         saveActiveRun({ gameState: 'shop', phase: 5, score: 11000 });
         expect(loadActiveRun().gameState).toBe('shop');
         clearActiveRun();
+        expect(loadActiveRun()).toBeNull();
+    });
+
+    it('preserves gameplay counters across active-run saves', () => {
+        const runCounters = {
+            eclipseCounter: 6, metronomoShieldActive: false,
+            superconduttoreCapTurns: 2, phaseTunerCounter: 1,
+        };
+        saveActiveRun({ gameState: 'playing', phase: 6, rngState: 42, runCounters });
+        expect(loadActiveRun()).toMatchObject({ version: ACTIVE_RUN_VERSION, rngState: 42, runCounters });
+    });
+
+    it('migrates legacy runs and normalizes malformed counters without discarding the board', () => {
+        const blocks = [{ id: 'a', r: 4, c: 0, val: 2 }];
+        localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', blocks }));
+        expect(loadActiveRun()).toMatchObject({ blocks, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters() });
+        expect(normalizeRunCounters({ eclipseCounter: -1, phaseTunerCounter: 1.5, metronomoShieldActive: false, superconduttoreCapTurns: 2 }))
+            .toEqual({ eclipseCounter: 0, phaseTunerCounter: 0, metronomoShieldActive: false, superconduttoreCapTurns: 2 });
+        localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', version: ACTIVE_RUN_VERSION + 1 }));
         expect(loadActiveRun()).toBeNull();
     });
 
