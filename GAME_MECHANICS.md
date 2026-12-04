@@ -94,7 +94,7 @@ Nel negozio dopo il boss della fase 3 si sceglie il percorso della fase 4. La **
 
 ### 2.3 Nuclei Calibro e Cartografo
 
-Entrambi sono disponibili dal primo avvio. Il nucleo scelto include nel catalogo della run le sue due reliquie affini. Le offerte di ciascun negozio vengono poi estratte da quel catalogo.
+Entrambi i nuclei si possono equipaggiare dal primo avvio. Ciascuno include nel catalogo della nuova run le proprie reliquie affini già sbloccate nel Terminal Sincro. Anche gli altri nuclei possono pescarle dopo lo sblocco. Le offerte di ciascun negozio vengono estratte dal catalogo della run.
 
 | Nucleo | Decisione sulla plancia | Equipaggiamento |
 | --- | --- | --- |
@@ -170,10 +170,16 @@ Per bilanciare la quantità estrema di oro accumulabile dalle reazioni a catena 
         - `utility`: Movimento speciale, cloni, sopravvivenza o utility pura.
 
 ### 4.3 Matrice delle Costellazioni (Meta-Progression)
-Per ridurre il sovraccarico cognitivo dei nuovi giocatori e offrire una progressione a lungo termine gratificante (stile AAA Roguelite), il pool delle reliquie è diviso in due set:
-- **Pool Iniziale (Vanilla)**: 18 reliquie sempre disponibili fin dalla prima partita nel negozio di gioco. Include strumenti base di utility ed economia.
-- **Matrice delle Costellazioni (Skill Tree)**: Le restanti 25 reliquie sono "Bloccate" (e offuscate nell'Almanacco) e devono essere sbloccate nel *Terminal Sincro* (Meta-Shop) spendendo i Frammenti Quantici (💠) ottenuti sconfiggendo i Boss.
-  Le 25 reliquie sono divise in 5 Rami tematici (Costellazioni) di 5 nodi sequenziali ciascuno. I nodi avanzati costano sempre di più dei precedenti.
+Il catalogo standard comprende **18 reliquie di base** e **29 progetti permanenti** acquistabili con Frammenti Quantici nel Terminal Sincro. All'inizio di una run vengono selezionate otto reliquie T1, sei T2 e quattro T3 fra quelle disponibili. Durante la run ogni acquisto o potenziamento costa oro e richiede la fase prevista per il suo tier.
+
+Le cinque Costellazioni hanno cinque progetti principali in sequenza ciascuna. Architettura Spaziale e Fisica Cinetica offrono anche un percorso facoltativo di due progetti, accessibile dal primo acquisto indipendentemente dal ramo principale e dal nucleo equipaggiato.
+
+| Costellazione | Specializzazione | Primo progetto | Secondo progetto |
+| --- | --- | --- | --- |
+| Architettura Spaziale | Calibro, fusioni dalla riserva | Mandrino · T1 · 80 frammenti | Contrappeso · T2 · 180 frammenti, richiede Mandrino |
+| Fisica Cinetica | Cartografo, lanci sul faro | Tracciante · T1 · 80 frammenti | Bobina di rilevamento · T2 · 180 frammenti, richiede Tracciante |
+
+Una run salvata prima di questa modifica conserva il proprio catalogo, le offerte già esposte e la possibilità di potenziare le reliquie acquistate. Lo sblocco permanente per le run successive passa dal Terminal. **Punta di varco** e **Richiamo** si ottengono sconfiggendo rispettivamente il Doganiere e Parallasse.
 
 **Le 5 Costellazioni da decodificare:**
 1. **Architettura Spaziale**: Manipolazione della griglia e dei cloni.

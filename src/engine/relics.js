@@ -1,4 +1,5 @@
 import { shuffleArray } from './prng';
+import { CORE_RESEARCH } from '../utils/constants';
 
 const KNOWN_SYNERGY_PAIRS = {
     mobius_strip: ['diagonal', 'quantum_infuser'],
@@ -51,8 +52,7 @@ export function buildCuratedRelicPool(relicsDb, unlockedRelics = [], rng = Math.
         .slice(0, 4)
         .map((r) => r.id);
 
-    const kit = core === 'core_caliber' ? ['precision_chuck', 'counterweight']
-        : core === 'core_cartographer' ? ['survey_tracker', 'survey_coil'] : [];
+    const kit = CORE_RESEARCH[core] || [];
     for (const [index, id] of kit.entries()) {
         const tier = index === 0 ? t1 : t2;
         if (tier.length && !tier.includes(id) && relicsDb.some(r => r.id === id && isAvailable(r))) tier[tier.length - 1] = id;

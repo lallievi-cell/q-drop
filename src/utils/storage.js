@@ -55,11 +55,19 @@ function safeWriteJson(key, value) {
     }
 }
 
+function normalizeMeta(saved) {
+    const unlockedRelics = Array.isArray(saved?.unlockedRelics) ? saved.unlockedRelics : [];
+    const discovered = Array.isArray(saved?.discoveredRelics) ? saved.discoveredRelics : [];
+    return {
+        ...DEFAULT_META, ...saved,
+        unlockedCores: [...new Set([...DEFAULT_META.unlockedCores, ...(Array.isArray(saved?.unlockedCores) ? saved.unlockedCores : [])])],
+        unlockedRelics,
+        discoveredRelics: [...new Set([...discovered, ...unlockedRelics])],
+    };
+}
+
 export function loadMetaSave() {
-    const parsed = safeReadJson(META_KEY);
-    return { ...DEFAULT_META, ...parsed, unlockedCores: [...new Set([
-        ...DEFAULT_META.unlockedCores, ...(Array.isArray(parsed?.unlockedCores) ? parsed.unlockedCores : []),
-    ])] };
+    return normalizeMeta(safeReadJson(META_KEY));
 }
 
 export function saveMetaSave(metaState) {
@@ -124,7 +132,7 @@ export function parseProfileBackup(rawJson) {
         throw new Error('Invalid Q-Drop backup payload');
     }
     return {
-        meta: { ...DEFAULT_META, ...parsed.meta },
+        meta: normalizeMeta(parsed.meta),
         stats: { ...DEFAULT_STATS, ...parsed.stats },
         settings: parsed.settings ? { ...DEFAULT_SETTINGS, ...parsed.settings } : null,
     };
