@@ -5,6 +5,7 @@ import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 import MainMenu from '../ui/MainMenu';
 import SettingsModal from '../ui/SettingsModal';
 import SplashScreen from '../ui/SplashScreen';
+import MasteryNotice from '../ui/MasteryNotice';
 import GameHUD from './GameHUD';
 import GameGrid from './GameGrid';
 import GadgetDock from './GadgetDock';
@@ -146,6 +147,8 @@ const QDropGame = () => {
             <Suspense fallback={null}>
                 <TutorialOverlay />
             </Suspense>
+
+            <MasteryNotice blocked={showSplash || boardBlocked || isTutorialActive || isAnimating} />
 
             {/* Cinematic Page Transitions */}
             <AnimatePresence mode="wait">

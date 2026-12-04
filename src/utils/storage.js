@@ -1,10 +1,11 @@
 import { normalizeClaimedDiscoveries } from '../engine/discoveries';
+import { emptyMastery, normalizeMastery, normalizeMasteryRun, reconcileMastery } from '../engine/mastery';
 
 const META_KEY = 'qdrop_meta_save';
 const STATS_KEY = 'qdrop_stats_save';
 const SETTINGS_KEY = 'qdrop_settings_save';
 const ACTIVE_RUN_KEY = 'qdrop_active_run';
-export const ACTIVE_RUN_VERSION = 1;
+export const ACTIVE_RUN_VERSION = 2;
 
 export function normalizeRunCounters(saved) {
     const count = key => Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? saved[key] : 0;
@@ -25,6 +26,7 @@ export const DEFAULT_META = {
     discoveredRelics: [],
     seenDiscoveries: [],
     claimedDiscoveries: [],
+    coreMastery: emptyMastery(),
     hasSeenTutorial: false,
 };
 
@@ -64,8 +66,10 @@ function safeReadJson(key) {
 function safeWriteJson(key, value) {
     try {
         localStorage.setItem(key, JSON.stringify(value));
+        return true;
     } catch (e) {
         console.error(`Failed to write localStorage key "${key}"`, e);
+        return false;
     }
 }
 
@@ -77,16 +81,23 @@ function normalizeMeta(saved) {
         unlockedCores: [...new Set([...DEFAULT_META.unlockedCores, ...(Array.isArray(saved?.unlockedCores) ? saved.unlockedCores : [])])],
         unlockedRelics,
         claimedDiscoveries: normalizeClaimedDiscoveries(saved?.claimedDiscoveries),
+        coreMastery: normalizeMastery(saved?.coreMastery),
         discoveredRelics: [...new Set([...discovered, ...unlockedRelics])],
     };
 }
 
 export function loadMetaSave() {
-    return normalizeMeta(safeReadJson(META_KEY));
+    const meta = normalizeMeta(safeReadJson(META_KEY));
+    const pending = safeReadJson(ACTIVE_RUN_KEY);
+    if (pending?.version === ACTIVE_RUN_VERSION) meta.coreMastery = reconcileMastery(meta.coreMastery, pending.masteryRun);
+    return meta;
 }
 
 export function saveMetaSave(metaState) {
-    safeWriteJson(META_KEY, metaState);
+    if (!safeWriteJson(META_KEY, metaState)) return false;
+    const pending = safeReadJson(ACTIVE_RUN_KEY);
+    if (pending?.gameState === 'gameover' && metaState.coreMastery?.receipts?.[pending.masteryRun?.runId]?.completed) clearActiveRun();
+    return true;
 }
 
 export function loadStatsSave() {
@@ -113,12 +124,12 @@ export function loadActiveRun() {
         return null;
     }
     // Unversioned snapshots are the legacy format; do not silently load a future format.
-    if (parsed.version !== undefined && parsed.version !== ACTIVE_RUN_VERSION) return null;
-    return { ...parsed, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(parsed.runCounters) };
+    if (parsed.version !== undefined && ![1, ACTIVE_RUN_VERSION].includes(parsed.version)) return null;
+    return { ...parsed, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(parsed.runCounters), masteryRun: normalizeMasteryRun(parsed.masteryRun) };
 }
 
 export function saveActiveRun(snapshot) {
-    safeWriteJson(ACTIVE_RUN_KEY, { ...snapshot, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(snapshot.runCounters), savedAt: Date.now() });
+    return safeWriteJson(ACTIVE_RUN_KEY, { ...snapshot, version: ACTIVE_RUN_VERSION, runCounters: normalizeRunCounters(snapshot.runCounters), masteryRun: normalizeMasteryRun(snapshot.masteryRun), savedAt: Date.now() });
 }
 
 export function clearActiveRun() {

@@ -3,16 +3,23 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Copy, Check, Calendar, Hash, Gem, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
+import { MASTERY_RULES, masteryLevel } from '../../engine/mastery';
 
 const GameOver = ({ onRestart }) => {
     const {
         score, phase, quantumFragments, runFragmentsEarned, maxBlockReached, sessionStats,
-        gameOverReason, runSeed, isDailyRun, setGameState,
+        gameOverReason, runSeed, isDailyRun, setGameState, masteryRun, coreMastery,
     } = useGame();
     const { t, lang } = useTranslation();
     const [copiedSeed, setCopiedSeed] = useState(false);
     const numberFormat = new Intl.NumberFormat(lang === 'en' ? 'en' : 'it');
     const SeedIcon = isDailyRun ? Calendar : Hash;
+    const rule = masteryRun?.eligible ? MASTERY_RULES[masteryRun.coreId] : null;
+    const rank = rule ? masteryLevel(coreMastery, masteryRun.coreId) : 0;
+    const record = rule ? coreMastery.cores[masteryRun.coreId] : null;
+    const pending = rule ? rank - (record?.claimedRewards.length || 0) : 0;
+    const current = rule ? record?.lifetime?.[rule.metric] || 0 : 0;
+    const prior = rule ? Math.max(0, current - masteryRun.totals[rule.metric]) : 0;
 
     const handleCopySeed = async () => {
         if (!runSeed || !navigator.clipboard) return;
@@ -45,6 +52,8 @@ const GameOver = ({ onRestart }) => {
                         <dd className="qdrop-number"><Gem size={16} aria-hidden="true" />{quantumFragments}{runFragmentsEarned > 0 && <small>+{runFragmentsEarned}</small>}</dd>
                     </div>
                 </dl>
+
+                {rule && <div className="qdrop-mastery-result"><strong>{t('mastery.title')} — {t('core.'+masteryRun.coreId+'.name')}</strong><span>{t('mastery.metric.'+rule.metric)} +{masteryRun.totals[rule.metric]} · {t('mastery.rank_'+rank)}</span><span>{Math.min(prior,rule.target)}/{rule.target} → {Math.min(current,rule.target)}/{rule.target}</span>{rank > masteryRun.startLevel && <small>{t('mastery.notice')}</small>}{pending > 0 && <small>{t('archive.ready')}: {pending}</small>}</div>}
 
                 {runSeed && (
                     <div className="qdrop-result-seed">

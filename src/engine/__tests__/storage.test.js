@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createMasteryRun, recordMasteryEvent } from '../mastery';
 import {
     ACTIVE_RUN_VERSION,
     normalizeRunCounters,
@@ -67,6 +68,38 @@ describe('storage persistence and backups', () => {
             .toEqual({ eclipseCounter: 0, phaseTunerCounter: 0, metronomoShieldActive: false, superconduttoreCapTurns: 2 });
         localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', version: ACTIVE_RUN_VERSION + 1 }));
         expect(loadActiveRun()).toBeNull();
+    });
+
+    it('recovers terminal mastery checkpoint before clearing it after wallet write', () => {
+        let run = createMasteryRun('core_caliber', 'crash-test', true);
+        run = recordMasteryEvent(run, { type: 'fusion', groups: 4, precision: 3 });
+        run = recordMasteryEvent(run, { type: 'finish', score: 500 });
+        saveActiveRun({ gameState: 'gameover', masteryRun: run });
+        expect(loadActiveRun()).toBeNull();
+        const meta = loadMetaSave();
+        expect(meta.coreMastery.cores.core_caliber.lifetime.precisionFusions).toBe(3);
+        saveMetaSave(meta);
+        expect(localStorage.getItem('qdrop_active_run')).toBeNull();
+        expect(loadMetaSave().coreMastery.cores.core_caliber.lifetime.precisionFusions).toBe(3);
+    });
+
+    it('recovers active progress from a committed checkpoint without double credit', () => {
+        const run = recordMasteryEvent(createMasteryRun('core_cartographer','active-recovery',true), {type:'beacon'});
+        saveActiveRun({gameState:'playing',phase:1,masteryRun:run,rngState:123});
+        const recovered = loadMetaSave();
+        expect(recovered.coreMastery.cores.core_cartographer.lifetime.beaconCaptures).toBe(1);
+        saveMetaSave(recovered);
+        expect(loadMetaSave().coreMastery.cores.core_cartographer.lifetime.beaconCaptures).toBe(1);
+        expect(loadActiveRun().rngState).toBe(123);
+        expect(parseProfileBackup(exportProfileBackup()).meta.coreMastery).toEqual(recovered.coreMastery);
+    });
+
+    it('migrates a v1 run and preserves its board and legacy profile balance', () => {
+        const board = [{id:'old',r:4,c:3,val:2}];
+        localStorage.setItem('qdrop_active_run', JSON.stringify({version:1,gameState:'playing',blocks:board,rngState:777}));
+        localStorage.setItem('qdrop_meta_save', JSON.stringify({quantumFragments:297,unlockedRelics:['recycler']}));
+        expect(loadActiveRun()).toMatchObject({version:2,blocks:board,rngState:777,masteryRun:null});
+        expect(loadMetaSave()).toMatchObject({quantumFragments:297,unlockedRelics:['recycler']});
     });
 
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {

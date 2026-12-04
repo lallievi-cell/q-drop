@@ -78,7 +78,6 @@
   "settings.reset_data": "Reset Dati Profilo",
   "settings.reset_confirm": "Azzerare tutti i progressi locali?",
   "settings.reset_confirm_btn": "Conferma",
-
   "main.start_run": "Inizia run",
   "main.resume_run": "Continua run",
   "main.rules": "Regole",
@@ -95,7 +94,6 @@
   "main.core_insuff": "(Insuff.)",
   "main.syncro_terminal": "Terminal Sincro",
   "main.syncro_desc": "Sblocchi permanenti",
-
   "stats.global.title": "STATISTICHE GLOBALI",
   "stats.global.best_score": "Miglior Punteggio",
   "stats.global.best_phase": "Fase Massima",
@@ -106,7 +104,6 @@
   "stats.global.max_combo": "Combo Massima",
   "stats.global.max_merge": "Blocco Massimo",
   "stats.global.close": "Chiudi",
-
   "ui.moves": "Mosse",
   "ui.moves_left": "Mosse Rimaste",
   "ui.score": "Punteggio",
@@ -116,7 +113,6 @@
   "ui.gold": "Oro",
   "ui.combo": "COMBO",
   "ui.active_control": "Controllo Totale Attivo",
-
   "hud.next": "In lancio",
   "hud.reserve": "Riserva",
   "hud.rotation": "Rotazione",
@@ -127,7 +123,6 @@
   "hud.tap_to_close": "Tocca per chiudere",
   "hud.next_dir": "Prossima",
   "hud.choose_gravity": "Scegli la gravità",
-
   "shop.title": "Negozio",
   "shop.stock": "Offerte",
   "shop.inventory": "Inventario",
@@ -186,7 +181,6 @@
   "shop.sell_confirm": "Vuoi vendere {name} per {gold} monete?",
   "shop.cancel": "Annulla",
   "shop.sell": "Vendi",
-
   "stats.title": "Statistiche Partita",
   "stats.session": "Sessione Corrente",
   "stats.multipliers": "Moltiplicatori Attivi",
@@ -201,7 +195,6 @@
   "stats.total_moves": "Mosse Totali Effettuate",
   "stats.total_fusions": "Fusioni Totali",
   "stats.protip": "Protip: Le fusioni di alto livello caricano esponenzialmente il punteggio e attivano reliquie rare.",
-
   "relic.multiplier.name": "Catalizzatore",
   "relic.multiplier.desc": "Bonus punti fisso (+0.5x base).",
   "relic.multiplier.descL2": "Bonus punti aumentato (+1.0x base).",
@@ -392,7 +385,6 @@
   "relic.controlled_paradox.desc": "Le nebulose aumentano di uno il valore dei cubi, fino a 10. I buchi neri inghiottono solo i muri.",
   "relic.ritual_sacrifice.name": "Sacrificio Rituale",
   "relic.ritual_sacrifice.desc": "A ogni rotazione sacrifica il cubo di valore più basso. I cubi da 1 a 6 che ne toccano un lato salgono di un livello.",
-
   "core.core_standard.name": "Nucleo Standard",
   "core.core_standard.desc": "Bilanciamento perfetto. Nessun malus, nessun bonus.",
   "core.core_heavy.name": "Nucleo Pesante",
@@ -401,7 +393,6 @@
   "core.core_chaotic.desc": "Rotazione ogni 3 mosse. Combo Multiplier parte da x2 fisse.",
   "core.core_greedy.name": "Nucleo Avaro",
   "core.core_greedy.desc": "Shop scontato del 30%. Zero Oro bonus per le mosse avanzate.",
-
   "anomaly.kinetic.name": "Anomalia Cinetica",
   "anomaly.kinetic.subtitle": "Il Caos",
   "anomaly.kinetic.desc": "La plancia ruota ogni 2 mosse.",
@@ -423,12 +414,10 @@
   "anomaly.mutant.name": "Mutante",
   "anomaly.mutant.subtitle": "Il Decadimento",
   "anomaly.mutant.desc": "A ogni rotazione, il cubo di valore più alto perde un livello.",
-
   "gadget.disruptor.name": "Laser",
   "gadget.disruptor.desc": "Distrugge istantaneamente un blocco selezionato (1 uso/fase).",
   "gadget.dark_matter.name": "Joker",
   "gadget.dark_matter.desc": "Sostituisce il prossimo pezzo con Materia Oscura [0] (1 uso/fase).",
-
   "ui.run_lock": "RUN",
   "draft.boss_cleared": "Boss superato · Fase {phase}",
   "draft.boss_affinity": "Affinità boss",
@@ -461,12 +450,10 @@
   "almanac.active": "ATTIVA",
   "almanac.progress": "Progresso Scoperte",
   "almanac.decode_terminal": "Decodifica questo artefatto nel Terminal Sincro",
-
   "draft.title": "Reliquia Rara!",
   "draft.desc": "Scegli la tua ricompensa",
   "draft.skip": "Salta Ricompensa (+10 🪙)",
   "draft.rare_badge": "Rara",
-
   "gameover.title": "Partita terminata",
   "gameover.failed": "FALLITA",
   "gameover.phase": "Fase Raggiunta:",
@@ -478,7 +465,6 @@
   "gameover.fragments": "Frammenti",
   "gameover.back": "Torna al menu",
   "gameover.retry": "Nuova run",
-
   "tutorial.intro.title": "Benvenuto nel Multiverso",
   "tutorial.intro.text": "Q-Drop è un puzzle tattico di precisione. La tua missione è fondere blocchi energetici per prevenire il collasso dimensionale.",
   "tutorial.launch_info.title": "Il Lancio Tattico",
@@ -536,7 +522,6 @@
   "tutorial.ui.next": "Avanti",
   "tutorial.ui.finish": "Fine",
   "tutorial.ui.great": "Ottimo! Prosegui",
-
   "rules.title": "Manuale di Gioco",
   "rules.back": "Torna alla Partita",
   "rules.menu": "Menu",
@@ -612,7 +597,6 @@
   "rules.e1.desc2": " sulla plancia, danni enormi in un'area 3x3 radiante e applica un moltiplicatore Punti permanente per il resto del livello.",
   "rules.btn.resume": "RIPRENDI PARTITA",
   "rules.btn.start": "HO CAPITO, GIOCA",
-
   "meta.installed": "Installato",
   "meta.locked": "Bloccato",
   "meta.unlock_cost": "Sblocca {name} per {cost} frammenti",
@@ -667,7 +651,6 @@
   "discovery.stasis": "Un cubo sul campo di stasi è escluso dalle fusioni.",
   "discovery.prism": "Prisma: rifrange un blocco di valore ≥ 3 generando un frammento.",
   "discovery.repulsor": "Il repulsore devia di lato i pezzi spinti dalla gravità.",
-
   "main.new_run": "Nuova run",
   "main.game_description": "Fondi i blocchi e preparati al cambio di gravità.",
   "main.core_previous": "Nucleo precedente",
@@ -774,7 +757,6 @@
   "fx.erode_result": "Strati del muro · {before} → {after}",
   "fx.big_bang": "Rimescolamento",
   "fx.repulse": "Deviazione",
-
   "hud.detonator_target": "Scegli il centro dell’esplosione",
   "hud.wormhole_target": "Tocca due blocchi da scambiare",
   "hud.cancel_target": "Annulla",
@@ -833,5 +815,38 @@
   "archive.status_ready": "Premio pronto",
   "archive.status_claimed": "Archiviato",
   "archive.balance": "frammenti",
-  "archive.reward_received": "+{count} frammenti acquisiti"
+  "archive.reward_received": "+{count} frammenti acquisiti",
+  "mastery.title": "Maestria",
+  "mastery.subtitle": "Specializzazione dei nuclei",
+  "mastery.rank_0": "Non calibrato",
+  "mastery.rank_1": "Operatore",
+  "mastery.rank_2": "Specialista",
+  "mastery.rank_3": "Maestro quantistico",
+  "mastery.core_locked": "Sblocca il nucleo per iniziare la Maestria.",
+  "mastery.best_phase": "Fase migliore",
+  "mastery.runs": "Run iniziate",
+  "mastery.first": "Completa la fase 3.",
+  "mastery.previous_required": "Richiede il livello precedente.",
+  "mastery.eligible_note": "Solo run casuali standard, non tutorial, seed manuali o sfide del giorno. Le vecchie run restano giocabili ma non contribuiscono.",
+  "mastery.metric.fusions": "Fusioni",
+  "mastery.lifetime.fusions": "Realizza {count} fusioni complessive.",
+  "mastery.metric.precisionFusions": "Precisioni",
+  "mastery.lifetime.precisionFusions": "Esegui {count} fusioni di precisione.",
+  "mastery.metric.beaconCaptures": "Fari",
+  "mastery.lifetime.beaconCaptures": "Intercetta {count} fari complessivi.",
+  "mastery.metric.wallsDestroyed": "Muri",
+  "mastery.lifetime.wallsDestroyed": "Distruggi {count} muri complessivi.",
+  "mastery.metric.productiveRotations": "Rotazioni produttive",
+  "mastery.lifetime.productiveRotations": "Realizza {count} rotazioni produttive.",
+  "mastery.metric.validPurchases": "Acquisizioni valide",
+  "mastery.lifetime.validPurchases": "Effettua {count} acquisizioni o upgrade validi.",
+  "mastery.proof.core_standard": "Completa almeno la fase 6 con {count} fusioni in almeno 3 direzioni nella stessa run.",
+  "mastery.proof.core_caliber": "Completa almeno la fase 6 con {count} precisioni nella stessa run.",
+  "mastery.proof.core_cartographer": "Completa almeno la fase 6 con {count} fari nella stessa run.",
+  "mastery.proof.core_heavy": "Completa almeno la fase 6 con {count} muri distrutti nella stessa run.",
+  "mastery.proof.core_chaotic": "Completa almeno la fase 6 con {count} rotazioni produttive nella stessa run.",
+  "mastery.proof.core_greedy": "Completa almeno la fase 6 acquistando {count} reliquie differenti e totalizzando {purchases} acquisizioni valide nella stessa run.",
+  "mastery.notice": "Maestria aumentata",
+  "mastery.reward_waiting": "Nuova ricompensa disponibile",
+  "mastery.profile_menu_only": "Torna al menu principale per importare o azzerare il profilo."
 }

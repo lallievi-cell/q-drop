@@ -16,6 +16,7 @@ import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
+import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward, masteryLevel } from '../engine/mastery';
 import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
@@ -151,8 +152,36 @@ export const GameProvider = ({ children, sfx }) => {
         unlockedRelics: initialMeta.unlockedRelics,
         discoveredRelics: initialMeta.discoveredRelics,
         claimedDiscoveries: initialMeta.claimedDiscoveries,
+        coreMastery: initialMeta.coreMastery,
     }));
-    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries } = researchWallet;
+    const { quantumFragments, unlockedRelics, discoveredRelics, claimedDiscoveries, coreMastery } = researchWallet;
+    const masteryRunRef = useRef(null);
+    const [masteryRun, setMasteryRun] = useState(null);
+    const beginMasteryRun = useCallback((coreId, eligible) => {
+        const id = globalThis.crypto?.randomUUID?.() || ('run-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+        masteryRunRef.current = createMasteryRun(coreId, id, eligible, masteryLevel(coreMastery, coreId));
+        setMasteryRun(masteryRunRef.current);
+    }, [coreMastery]);
+    const recordMastery = useCallback(event => {
+        if (!isTutorialActive) masteryRunRef.current = recordMasteryEvent(masteryRunRef.current, event);
+    }, [isTutorialActive]);
+    const commitMastery = useCallback(snapshot => {
+        if (!snapshot?.eligible) return;
+        setMasteryRun(snapshot);
+        setResearchWallet(wallet => {
+            const next = reconcileMastery(wallet.coreMastery, snapshot);
+            return next === wallet.coreMastery ? wallet : { ...wallet, coreMastery: next };
+        });
+    }, []);
+    const claimMastery = useCallback((id, tier) => setResearchWallet(wallet => claimMasteryReward(wallet, id, tier)), []);
+    const setCoreMastery = useCallback(value => {
+        masteryRunRef.current = null;
+        setMasteryRun(null);
+        clearActiveRun();
+        setIsTutorialActive(false);
+        setGameState('menu');
+        setResearchWallet(wallet => ({ ...wallet, coreMastery: normalizeMastery(value) }));
+    }, []);
     const [unlockedCores, setUnlockedCores] = useState(() => initialMeta.unlockedCores);
     const [selectedCore, setSelectedCore] = useState(() => initialMeta.selectedCore);
     const [metaUpgrades, setMetaUpgrades] = useState(() => initialMeta.metaUpgrades);
@@ -192,9 +221,10 @@ export const GameProvider = ({ children, sfx }) => {
             discoveredRelics,
             seenDiscoveries,
             claimedDiscoveries,
+            coreMastery,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, hasSeenTutorial]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, hasSeenTutorial]);
 
     // Persist Stats
     useEffect(() => {
@@ -215,13 +245,25 @@ export const GameProvider = ({ children, sfx }) => {
 
     // Persist Active Run when idle in 'playing' or 'shop'
     useEffect(() => {
-        if (isTutorialActive || isChoosingRotation) return;
+        if (isTutorialActive || isChoosingRotation || isAnimating) return;
         if (gameState === 'gameover') {
-            clearActiveRun();
+            const run = masteryRunRef.current;
+            if (run?.eligible) {
+                if (run.completed) return;
+                const finished = recordMasteryEvent(run, { type: 'finish', score });
+                if (saveActiveRun({ gameState, masteryRun: finished })) {
+                    masteryRunRef.current = finished;
+                    commitMastery(finished);
+                }
+            } else clearActiveRun();
             return;
         }
         if ((gameState === 'playing' || gameState === 'shop') && !isAnimating) {
-            saveActiveRun({
+            const run = masteryRunRef.current;
+            const checkpoint = run ? { ...run, bestScore: Math.max(run.bestScore, Math.max(0, Math.floor(score))) } : null;
+            masteryRunRef.current = checkpoint;
+            const saved = saveActiveRun({
+                masteryRun: checkpoint,
                 gameState,
                 blocks,
                 phase,
@@ -269,6 +311,7 @@ export const GameProvider = ({ children, sfx }) => {
                 rngState: rngStateRef.current,
                 runCounters: { ...runCountersRef.current },
             });
+            if (saved) commitMastery(checkpoint);
         }
     }, [
         isTutorialActive, isChoosingRotation, isAnimating, gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
@@ -277,12 +320,14 @@ export const GameProvider = ({ children, sfx }) => {
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
-        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,
     ]);
 
     const resumeSavedRun = useCallback(() => {
         const snapshot = loadActiveRun();
         if (!snapshot) return false;
+        masteryRunRef.current = snapshot.masteryRun;
+        setMasteryRun(snapshot.masteryRun);
 
         sfx?.init();
         sfx?.playClick();
@@ -428,6 +473,7 @@ export const GameProvider = ({ children, sfx }) => {
         gridHazards, setGridHazards,
         seenDiscoveries, setSeenDiscoveries, markDiscoverySeen,
         claimedDiscoveries, setClaimedDiscoveries, claimDiscovery,
+        coreMastery, masteryRun, beginMasteryRun, recordMastery, claimMastery, setCoreMastery,
         gadgetCooldowns, setGadgetCooldowns,
         // Curated Pool
         runRelicPool, setRunRelicPool, legacyResearch, setLegacyResearch,

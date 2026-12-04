@@ -10,7 +10,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 
 const SettingsModal = ({ onClose }) => {
     const { 
-        gameSettings, 
+        gameSettings, gameState,
         setGameSettings, 
         setQuantumFragments, 
         setMetaUpgrades, 
@@ -19,6 +19,7 @@ const SettingsModal = ({ onClose }) => {
         setUnlockedRelics,
         setDiscoveredRelics,
         setClaimedDiscoveries,
+        setCoreMastery,
         setSeenDiscoveries,
         setHasSeenTutorial,
         setPersistentStats,
@@ -52,7 +53,7 @@ const SettingsModal = ({ onClose }) => {
 
     const handleImportBackup = async (e) => {
         const file = e.target.files?.[0];
-        if (!file) return;
+        if (!file || gameState !== 'menu') return;
         try {
             const text = await file.text();
             const restored = parseProfileBackup(text);
@@ -63,6 +64,7 @@ const SettingsModal = ({ onClose }) => {
             setMetaUpgrades(restored.meta.metaUpgrades);
             setDiscoveredRelics(restored.meta.discoveredRelics);
             setClaimedDiscoveries(restored.meta.claimedDiscoveries);
+            setCoreMastery(restored.meta.coreMastery);
             setSeenDiscoveries(restored.meta.seenDiscoveries || []);
             setHasSeenTutorial(Boolean(restored.meta.hasSeenTutorial));
             setPersistentStats(restored.stats);
@@ -168,6 +170,7 @@ const SettingsModal = ({ onClose }) => {
                                     <Download size={14} /> {t('settings.export_backup', 'Esporta')}
                                 </button>
                                 <button
+                                    disabled={gameState !== 'menu'}
                                     onClick={() => fileInputRef.current?.click()}
                                     className="qdrop-button qdrop-data-action"
                                 >
@@ -181,6 +184,7 @@ const SettingsModal = ({ onClose }) => {
                                     className="hidden"
                                 />
                             </div>
+                            {gameState !== 'menu' && <p className="text-[11px] text-center text-slate-300">{t('mastery.profile_menu_only')}</p>}
                             {backupStatus && (
                                 <p className={`text-[11px] font-bold text-center ${backupStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
                                     {backupStatus.text}
@@ -211,6 +215,7 @@ const SettingsModal = ({ onClose }) => {
                             
                             {!confirmReset ? (
                                 <button
+                                    disabled={gameState !== 'menu'}
                                     onClick={() => setConfirmReset(true)}
                                     className="qdrop-button qdrop-danger-button w-full"
                                 >
@@ -229,7 +234,9 @@ const SettingsModal = ({ onClose }) => {
                                             {t('shop.cancel', 'Annulla')}
                                         </button>
                                         <button
+                                            disabled={gameState !== 'menu'}
                                             onClick={() => {
+                                                if (gameState !== 'menu') return;
                                                 setQuantumFragments(DEFAULT_META.quantumFragments);
                                                 setMetaUpgrades({ ...DEFAULT_META.metaUpgrades });
                                                 setUnlockedCores([...DEFAULT_META.unlockedCores]);
@@ -237,6 +244,7 @@ const SettingsModal = ({ onClose }) => {
                                                 setUnlockedRelics([]);
                                                 setDiscoveredRelics([]);
                                                  setClaimedDiscoveries([]);
+                                                setCoreMastery(DEFAULT_META.coreMastery);
                                                 setSeenDiscoveries([]);
                                                 setHasSeenTutorial(false);
                                                 setPersistentStats({ ...DEFAULT_STATS });

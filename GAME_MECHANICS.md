@@ -435,3 +435,8 @@ Il banco di prova parte da startRun, usa le azioni effettive del motore, acquist
 ### Registro delle scoperte — prima versione
 
 Dodici obiettivi persistenti in tre categorie (esplorazione, fisica, ricerca), con premi una tantum in frammenti. Il progresso deriva dai record già salvati e riconosce i traguardi storici; i record di combo, blocchi e muri si aggiornano alla fine della run. I premi sono riscossi manualmente nel menu Scoperte e conservati nel backup del profilo. Le soglie e le ricompense sono iniziali, da calibrare dopo i playtest. Non sono ancora implementate maestria dei nuclei, missioni specifiche delle run o nuove risorse.
+
+
+### Core Mastery V1
+
+Persistent per-core rank 0–III; I requires phase 3, II cumulative characteristic events, III same-run proof at phase 6 or later. Earn 5/10/15 one-time fragments, 180 total across six cores. Standard random runs only; legacy run saves remain playable without mastery. See [Core Mastery implementation contract](docs/CORE_MASTERY.md) for precise rules, threshold study and persistence semantics. No core configuration modifiers in V1.
