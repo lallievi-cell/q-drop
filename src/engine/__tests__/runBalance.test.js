@@ -8,7 +8,7 @@ import { createSeededRng } from '../prng';
 import { normalizeRunCounters } from '../../utils/storage';
 import { calculateMaxRelicSlots } from '../../utils/constants';
 import { chooseShot } from './helpers/balancePolicy';
-import { createMasteryRun, recordMasteryEvent, MASTERY_RULES } from '../mastery';
+import { createMasteryRun, recordMasteryEvent, MASTERY_RULES, gravityCount } from '../mastery';
 
 // A lightweight hook adapter for the real engine, not a second implementation
 // of its rules. Refs survive renders; effects run after each synthetic render.
@@ -127,6 +127,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate') {
             if (state.gameState === 'gameover') break;
             if (state.gameState === 'shop') {
                 result.cleared = state.phase;
+                if (state.phase === 6) result.proofAtClear = state.masteryRun;
                 result.phases.push({ phase: state.phase, score: state.score, turns: state.moveCounter });
                 if (state.pendingRareDraft?.choices?.length) {
                     actions.claimRareRelic(state.pendingRareDraft.choices[0]);
@@ -218,10 +219,18 @@ it('simulates continuous seeded expeditions including shops and phase transition
         const rule = MASTERY_RULES[core];
         const events = results.map(r => r.mastery.totals[rule.metric]);
         const significant = results.filter(r => r.cleared >= 3);
+        const candidates = {core_standard:[15,25,30,35,40],core_caliber:[4,6,8,10,12,14],core_cartographer:[8,15,20,25,30,35],core_heavy:[6,8,9,10,12],core_chaotic:[2,3,4,5,6],core_greedy:[3,4,5,6]}[core];
+        const proofValues = results.filter(r => r.proofAtClear).map(r => {
+            const run = r.proofAtClear;
+            if (core === 'core_standard' && gravityCount(run.gravityMask) < 3) return 0;
+            if (core === 'core_greedy') return new Set(run.purchases.map(p => p.split(':')[0])).size;
+            return run.totals[rule.metric];
+        });
+        const candidateProofs = Object.fromEntries(candidates.map(v => [v,proofValues.filter(n=>n>=v).length]));
         console.info('QDROP run balance', JSON.stringify({
             core, policy, seeds, meanMastery: events.reduce((a,b)=>a+b,0)/seeds,
             meanSignificant: significant.length ? significant.reduce((sum,r)=>sum+r.mastery.totals[rule.metric],0)/significant.length : null,
-            proofCount: results.filter(r=>r.mastery.tier3).length, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
+            proofCount: results.filter(r=>r.mastery.tier3).length, candidateProofs, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
             meanShots: results.reduce((sum, r) => sum + r.shots, 0) / seeds,
             meanPurchases: results.reduce((sum, r) => sum + r.purchases, 0) / seeds,
             bossRewards: results.reduce((sum, r) => sum + r.bossRewards, 0),

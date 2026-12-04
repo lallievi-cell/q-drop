@@ -9,7 +9,7 @@ describe('core mastery V1', () => {
     });
     it('requires phase 3 and a same-run proof, even with accumulated metrics', () => {
         let run = createMasteryRun('core_standard', 'a', true);
-        run = event(run, 'fusion', { groups: 45, direction: 'down' });
+        run = event(run, 'fusion', { groups: MASTERY_RULES.core_standard.target, direction: 'down' });
         let profile = reconcileMastery(emptyMastery(), run);
         expect(masteryLevel(profile, run.coreId)).toBe(0);
         run = phase(run, 6);
@@ -27,7 +27,7 @@ describe('core mastery V1', () => {
         let profile = reconcileMastery(emptyMastery(), run);
         expect(masteryLevel(profile, run.coreId)).toBe(1);
         let later = createMasteryRun(run.coreId, 'b', true);
-        later = event(later, 'fusion', { groups: 26, precision: 26 });
+        later = event(later, 'fusion', { groups: MASTERY_RULES.core_caliber.target - 4, precision: MASTERY_RULES.core_caliber.target - 4 });
         profile = reconcileMastery(profile, later);
         expect(masteryLevel(profile, run.coreId)).toBe(3);
     });

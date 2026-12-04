@@ -5,12 +5,12 @@ I: clear phase 3. II: I plus lifetime threshold. III: II plus a same-run proof r
 
 | Core | Lifetime II | Same-run III (plus phase 6 clear) |
 | --- | --- | --- |
-| Standard | 45 resolved fusion groups | 15 groups and 3 gravity directions |
-| Caliber | 30 actual precision groups | 4 precision groups |
-| Cartographer | 24 captured beacons | 8 captures |
+| Standard | 110 resolved fusion groups | 15 groups and 3 gravity directions |
+| Caliber | 45 actual precision groups | 4 precision groups |
+| Cartographer | 100 captured beacons | 8 captures |
 | Heavy | 30 destroyed walls | 8 destroyed walls |
-| Chaotic | 20 productive rotations | 5 productive rotations |
-| Greedy | 12 distinct paid (relic, acquired level) pairs per run, summed | 4 distinct paid relic IDs |
+| Chaotic | 12 productive rotations | 5 productive rotations |
+| Greedy | 24 distinct paid (relic, acquired level) pairs per run, summed | 4 distinct paid relic IDs |
 
 Normal random runs only; tutorial, daily and manual seeds excluded. Losses and abandoned runs preserve committed checkpoints. No historical credit inferred. A checkpoint is absolute, with a receipt per run; replay is idempotent. Persist receipt and wallet together; do not delete the terminal checkpoint before successful profile write. Future levels IV/V and alternative configurations are intentionally not implemented.
 
@@ -21,3 +21,7 @@ Integration decision: old v1/unversioned boards remain resumable but their maste
 UI slice: same PanelHeader and tall panel, terminal wallet/filter row, original core artwork, 3 new coordinated vector rank emblems, rank/claim access inside core bay, bilingual milestone definitions and compact game-over summary. No new top-level navigation button. In-run toast and larger strategy/balance study remain pending. Browser checks compare the panel shell with Sync Terminal.
 
 Follow-up validation: add in-run rank toast (queued around blocking overlays, 2.5 seconds, reduced-motion support), cumulative before/after in result, browser reward claim and reload regression, and three independent 100-seed six-core studies. The specialist forecast is deliberately approximate; beginner still has the harness gadget heuristics, so neither is a calibrated human skill model. The real engine still resolves all turns. Thresholds remain as specified until results are reviewed.
+
+## First balance iteration (1,800 runs)
+
+GitHub Actions study 47417238102: 100 matched seeds per core and policy, three policies. All three study jobs passed. Mean characteristic events among runs clearing phase 3, for intermediate/specialist: Standard 36/36, Caliber 13.53/13.74, Cartographer 30.64/34.21, Heavy 7.68/7.76, Chaotic 0.65/3.22, Greedy 6.18/6.18. Adjust cumulative thresholds to 110/45/100/30/12/24, giving approximately 3–4 meaningful specialist runs and 4–6 meaningful beginner runs on the conditional mean. Chaotic intentionally rewards a rotation-oriented strategy; intermediate immediate-match policy remains slow. These are estimates, not measured sequential unlock times. Keep all fragment rewards unchanged. Add candidate proof counts measured before phase-6 shop purchases to tune tier III on the next study. No change to gameplay balance.

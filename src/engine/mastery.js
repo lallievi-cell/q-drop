@@ -1,11 +1,11 @@
 // Core Mastery V1. This module never consumes gameplay RNG or mutates a board.
 export const MASTERY_RULES = Object.freeze({
-    core_standard: { metric: 'fusions', target: 45, proof: 15 },
-    core_caliber: { metric: 'precisionFusions', target: 30, proof: 4 },
-    core_cartographer: { metric: 'beaconCaptures', target: 24, proof: 8 },
+    core_standard: { metric: 'fusions', target: 110, proof: 15 },
+    core_caliber: { metric: 'precisionFusions', target: 45, proof: 4 },
+    core_cartographer: { metric: 'beaconCaptures', target: 100, proof: 8 },
     core_heavy: { metric: 'wallsDestroyed', target: 30, proof: 8 },
-    core_chaotic: { metric: 'productiveRotations', target: 20, proof: 5 },
-    core_greedy: { metric: 'validPurchases', target: 12, proof: 4 },
+    core_chaotic: { metric: 'productiveRotations', target: 12, proof: 5 },
+    core_greedy: { metric: 'validPurchases', target: 24, proof: 4 },
 });
 export const MASTERY_REWARDS = Object.freeze([5, 10, 15]);
 export const MASTERY_METRICS = Object.freeze(['fusions', 'precisionFusions', 'beaconCaptures', 'wallsDestroyed', 'productiveRotations', 'validPurchases']);
