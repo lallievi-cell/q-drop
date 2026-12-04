@@ -6,11 +6,11 @@ export const emptyCorePhaseState = () => ({
 });
 export function normalizeCorePhaseState(saved) {
     return {
-        beaconRefunds:Math.min(2,count(saved?.beaconRefunds)), wallGold:Math.min(54,count(saved?.wallGold)),
+        beaconRefunds:Math.min(2,count(saved?.beaconRefunds)), wallGold:Math.min(36,count(saved?.wallGold)),
         destroyedWallIds:Array.isArray(saved?.destroyedWallIds)?[...new Set(saved.destroyedWallIds.filter(id=>typeof id==='string'&&id.length>0&&id.length<=200))]:[],
         lastImpactCycle:Number.isSafeInteger(saved?.lastImpactCycle)&&saved.lastImpactCycle>=-1?saved.lastImpactCycle:-1,
-        intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(2,count(saved?.rotationRefunds)),
-        interestRewarded:saved?.interestRewarded===true,interestAmount:Math.min(30,count(saved?.interestAmount)),
+        intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(3,count(saved?.rotationRefunds)),
+        interestRewarded:saved?.interestRewarded===true,interestAmount:Math.min(35,count(saved?.interestAmount)),
         scoreBonus:count(saved?.scoreBonus),scorePenalty:count(saved?.scorePenalty),boostedGroups:count(saved?.boostedGroups),penalizedGroups:count(saved?.penalizedGroups),configEvents:count(saved?.configEvents),
     };
 }
@@ -19,7 +19,7 @@ export function explorerPromotion(rules, value, moveCounter, alreadyPromoted) {
 }
 // Only call for a genuine capture; apply after legacy move consumption/refunds.
 export function beaconRefund(state,rules,{captured,captures,spentMoves,movesAfter,baseMoves}) {
-    const eligible=rules.beaconMode==='refund'&&captured&&captures>0&&captures%2===0&&state.beaconRefunds<2
+    const eligible=rules.beaconMode==='refund'&&captured&&captures>0&&captures%rules.beaconRefundEvery===0&&state.beaconRefunds<2
         && spentMoves>0&&movesAfter<baseMoves;
     return eligible?{state:{...state,beaconRefunds:state.beaconRefunds+1},refund:1}:{state,refund:0};
 }
@@ -38,7 +38,7 @@ export function impactOpportunity(state,rules,{cycle,primary,validWall,breachRea
 export function rotationCompletion(state,rules,{delta,productive,interval,spentMoves,movesAfter,baseMoves,automatic=true}) {
     if(!Number.isFinite(delta)) return {state,refund:0};
     const alternate=rules.alternatingInterval&&automatic&&!interval.overridden;
-    const refund=Number(Boolean(delta%360!==0&&alternate&&rules.rotationRefund&&interval.short&&productive&&spentMoves>0&&movesAfter<baseMoves&&state.rotationRefunds<2));
+    const refund=Number(Boolean(delta%360!==0&&alternate&&rules.rotationRefund&&interval.short&&productive&&spentMoves>0&&movesAfter<baseMoves&&state.rotationRefunds<rules.rotationRefundCap));
     return {state:{...state,intervalIndex:state.intervalIndex+(alternate?1:0),rotationRefunds:state.rotationRefunds+refund},refund};
 }
 export function initialConfigurationWalls(rules) {

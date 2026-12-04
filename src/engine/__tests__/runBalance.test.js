@@ -130,7 +130,8 @@ function buyAvailable(session, actions, policy='intermediate') {
         offers.sort((a, b) => Number(b.isUpgrade) - Number(a.isUpgrade)
             || Number(b.tags?.includes('scoring')) - Number(a.tags?.includes('scoring')) || a.cost - b.cost);
         if (!offers.length) break;
-        if(policy==='specialist'&&state.runLoadout?.configurationId==='core_greedy:investor'&&state.phase>=2&&state.gold-offers[0].cost<100) break;
+        // Save only after establishing a functional build; never skip an affordable upgrade merely to collect interest.
+        if(policy==='specialist'&&state.runLoadout?.configurationId==='core_greedy:investor'&&state.phase>=3&&state.activeRelics.filter(r=>!r.rarity).length>=3&&!offers[0].isUpgrade&&state.gold-offers[0].cost<40) break;
         actions.buyRelic(offers[0]);
         purchases++;
         actions = render();

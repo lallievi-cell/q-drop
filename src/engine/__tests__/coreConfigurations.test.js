@@ -37,16 +37,16 @@ describe('core specializations contract',()=>{
     });
     it.each([2,3,4,5,6,25])('synthesis group %i',n=>{
         const f={group:Array.from({length:n},()=>({val:2}))};
-        const factor=n<4?85:n===4?115:n===5?130:140;
+        const factor=n<4?95:n===4?120:n===5?130:140;
         expect(applyConfigurationScore(1001,rules('standard','synthesis'),f,1,false)).toBe(Math.floor(1001*factor/100));
         for(const flag of ['isSequential','isAssimilation','isPrecision']) expect(applyConfigurationScore(1001,rules('standard','synthesis'),{...f,[flag]:true},1,false)).toBe(1001);
         f.group[0].val=0;
         expect(applyConfigurationScore(1001,rules('standard','synthesis'),f,1,false)).toBe(1001);
     });
     it('resonance uses actual wave, not combo, and inversion only penalizes nonrotation',()=>{
-        expect([1,2,3,8].map(w=>applyConfigurationScore(1001,rules('standard','resonance'),{},w,false))).toEqual([850,1251,1501,1501]);
+        expect([1,2,3,8].map(w=>applyConfigurationScore(1001,rules('standard','resonance'),{},w,false))).toEqual([950,1301,1501,1501]);
         expect(applyConfigurationScore(1001,rules('chaotic','inversion'),{},1,true)).toBe(1001);
-        expect(applyConfigurationScore(1001,rules('chaotic','inversion'),{},1,false)).toBe(850);
+        expect(applyConfigurationScore(1001,rules('chaotic','inversion'),{},1,false)).toBe(950);
     });
     it.each([0,1,2,3])('precision chuck level %i',level=>{
         expect(getPrecisionRules(rules('caliber','frequency'),level)).toEqual({limit:2+level,cooldown:2});
@@ -55,9 +55,9 @@ describe('core specializations contract',()=>{
     });
     it('geometer caps refunds and rejects free, full or failed actions',()=>{
         const r=rules('cartographer','geometer');let s=emptyCorePhaseState();
-        const e={captured:true,captures:2,spentMoves:1,movesAfter:23,baseMoves:25};
+        const e={captured:true,captures:3,spentMoves:1,movesAfter:23,baseMoves:25};
         for(const patch of [{captured:false},{captures:1},{spentMoves:0},{movesAfter:25}]) expect(beaconRefund(s,r,{...e,...patch}).refund).toBe(0);
-        for(const captures of [2,4,6]) {const result=beaconRefund(s,r,{...e,captures});expect(result.refund).toBe(captures===6?0:1);s=result.state;}
+        for(const captures of [3,6,9]) {const result=beaconRefund(s,r,{...e,captures});expect(result.refund).toBe(captures===9?0:1);s=result.state;}
         expect(s.beaconRefunds).toBe(2);
     });
     it('explorer promotes exactly once in first launch of cycle',()=>{
@@ -67,12 +67,12 @@ describe('core specializations contract',()=>{
         expect(explorerPromotion(r,3,0,false)).toBe(3);
         expect(explorerPromotion(r,0,0,false)).toBe(0);
     });
-    it('recycler rejects non-action, partial damage and duplicate walls, caps at 54',()=>{
+    it('recycler rejects non-action, partial damage and duplicate walls, caps at 36',()=>{
         let s=emptyCorePhaseState();const r=rules('heavy','recycler');
         for(const patch of [{removed:false},{fromAction:false}]) expect(wallRemovalReward(s,r,{id:'a',removed:true,fromAction:true,...patch}).gold).toBe(0);
         const rewards=[];
         for(const id of ['a','a','b','c','d']) {const result=wallRemovalReward(s,r,{id,removed:true,fromAction:true});rewards.push(result.gold);s=result.state;}
-        expect(rewards).toEqual([18,0,18,18,0]);expect(s.wallGold).toBe(54);
+        expect(rewards).toEqual([12,0,12,12,0]);expect(s.wallGold).toBe(36);
         expect(initialConfigurationWalls(r)).toMatchObject([{r:4,c:2,val:-1}]);
     });
     it('titan shares breach opportunity and never damages two times on one contact',()=>{
@@ -83,24 +83,24 @@ describe('core specializations contract',()=>{
         expect(result).toMatchObject({hit:true,consumeBreach:true,state:{lastImpactCycle:0}});
         expect(impactOpportunity(result.state,r,{cycle:0,primary:true,validWall:true}).hit).toBe(false);
     });
-    it('pendulum alternates and respects time warp and kinetic; refund capped at 2',()=>{
+    it('pendulum alternates and respects time warp and kinetic; refund capped at 3',()=>{
         const r=rules('chaotic','pendulum');let s=emptyCorePhaseState(), intervals=[],refunds=[];
-        for(let i=0;i<6;i++) {const interval=rotationInterval(r,[],null,s.intervalIndex);intervals.push(interval.moves);
+        for(let i=0;i<8;i++) {const interval=rotationInterval(r,[],null,s.intervalIndex);intervals.push(interval.moves);
             const result=rotationCompletion(s,r,{delta:90,productive:true,interval,spentMoves:1,movesAfter:20,baseMoves:25});
             refunds.push(result.refund);s=result.state;}
-        expect(intervals).toEqual([2,4,2,4,2,4]);expect(refunds).toEqual([1,0,1,0,0,0]);
+        expect(intervals).toEqual([2,4,2,4,2,4,2,4]);expect(refunds).toEqual([1,0,1,0,1,0,0,0]);
         for(const anomaly of [null,{id:'kinetic'}]) {const interval=rotationInterval(r,[{id:'time_warp',level:3}],anomaly,0);
             expect(interval.moves).toBe(anomaly?5:8);
             expect(rotationCompletion(emptyCorePhaseState(),r,{delta:90,productive:true,interval,spentMoves:1,movesAfter:20,baseMoves:25}).refund).toBe(0);}
         expect(rotationCompletion(s,r,{delta:0,interval:rotationInterval(r)})).toMatchObject({refund:0,state:{intervalIndex:s.intervalIndex+1}});
-        expect(comboOffset(r,false)).toBe(0);expect(comboOffset(r,true)).toBe(1);
+        expect(comboOffset(r,false)).toBe(0);expect(comboOffset(r,true)).toBe(2);
     });
     it('economy uses gross level price, interest floor/cap and safe resale',()=>{
         const a=rules('greedy','merchant'),b=rules('greedy','investor'),c=rules('greedy','transmuter');
         expect([100,150,221].map((p,i)=>configurationPrice(p,i+1,a))).toEqual([70,105,155]);
-        expect([100,150,221].map((p,i)=>configurationPrice(p,i+1,b))).toEqual([85,128,188]);
+        expect([100,150,221].map((p,i)=>configurationPrice(p,i+1,b))).toEqual([80,120,177]);
         expect([100,150,221].map((p,i)=>configurationPrice(p,i+1,c))).toEqual([100,90,133]);
-        expect([0,50,100,249,250,1000].map(g=>phaseInterest(g,b))).toEqual([0,6,12,29,30,30]);
+        expect([0,50,100,233,234,1000].map(g=>phaseInterest(g,b))).toEqual([0,7,15,34,35,35]);
         expect(cappedResale(100,91,c)).toBe(45);expect(cappedResale(100,0,c)).toBe(0);expect(cappedResale(100,0,a)).toBe(100);
     });
     it('connects explorer and geometer to actual signal resolution without extra promotion or laser',()=>{
@@ -111,12 +111,12 @@ describe('core specializations contract',()=>{
             expect(signal.captured).toBe(true);expect(signal.refill).toBe(false);expect(piece.val).toBe(expected);
         }
     });
-    it('adds titan walls only where phase spawning permits them',()=>{
+    it('keeps titan phase-one walls but uses standard later wall count',()=>{
         const r=rules('heavy','titan');
-        expect(getPhaseWallCount(4,'core_heavy',null,r)).toBe(3);
+        expect(getPhaseWallCount(4,'core_heavy',null,r)).toBe(2);
         expect(getPhaseWallCount(4,'core_heavy',{id:'petrifying'},r)).toBe(0);
     });
     it('normalizes corrupt phase counters',()=>{
-        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0,interestRewarded:false,interestAmount:0,scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0});
+        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:36,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0,interestRewarded:false,interestAmount:0,scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0});
     });
 });
