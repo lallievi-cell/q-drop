@@ -60,6 +60,7 @@ function createSession(core, seed) {
         beginMasteryRun: (id) => { state.masteryRun = createMasteryRun(id, 'sim-' + seed, true); },
         recordMastery: event => { state.masteryRun = recordMasteryEvent(state.masteryRun, event); },
         readScore: () => state.score,
+        readGold:()=>state.gold,
         readCorePhaseState:()=>corePhaseState,
         writeCorePhaseState:update=>{corePhaseState=typeof update==='function'?update(corePhaseState):update;},
         nextRand: rng,

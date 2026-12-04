@@ -1,4 +1,5 @@
 import { shuffleArray } from './prng';
+import { configurationPrice,resolveCoreRules } from './coreRules';
 import { CORE_RESEARCH } from '../utils/constants';
 
 const KNOWN_SYNERGY_PAIRS = {
@@ -70,6 +71,7 @@ export function getShopEligibleRelics({
     unlockedRelics = [],
     phase = 1,
     selectedCore = 'core_standard',
+    configurationId,
 }) {
     const poolSet = new Set(runRelicPool);
     const unlockedSet = new Set(unlockedRelics);
@@ -102,7 +104,7 @@ export function getShopEligibleRelics({
             if (nextLevel === 2) baseCost = Math.ceil(r.cost * 1.5);
             if (nextLevel === 3) baseCost = Math.ceil(r.cost * 2.2);
 
-            const finalCost = selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
+            const finalCost = configurationId ? configurationPrice(baseCost,nextLevel,resolveCoreRules(selectedCore,configurationId)) : selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
             return {
                 ...r,
                 cost: finalCost,

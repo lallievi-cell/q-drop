@@ -2,7 +2,7 @@
 const count = n => Number.isSafeInteger(n)&&n>=0?n:0;
 export const emptyCorePhaseState = () => ({
     beaconRefunds:0, wallGold:0, destroyedWallIds:[], lastImpactCycle:-1,
-    intervalIndex:0, rotationRefunds:0,
+    intervalIndex:0, rotationRefunds:0,interestRewarded:false,interestAmount:0,
 });
 export function normalizeCorePhaseState(saved) {
     return {
@@ -10,6 +10,7 @@ export function normalizeCorePhaseState(saved) {
         destroyedWallIds:Array.isArray(saved?.destroyedWallIds)?[...new Set(saved.destroyedWallIds.filter(id=>typeof id==='string'&&id.length>0&&id.length<=200))]:[],
         lastImpactCycle:Number.isSafeInteger(saved?.lastImpactCycle)&&saved.lastImpactCycle>=-1?saved.lastImpactCycle:-1,
         intervalIndex:count(saved?.intervalIndex), rotationRefunds:Math.min(2,count(saved?.rotationRefunds)),
+        interestRewarded:saved?.interestRewarded===true,interestAmount:Math.min(30,count(saved?.interestAmount)),
     };
 }
 export function explorerPromotion(rules, value, moveCounter, alreadyPromoted) {
@@ -34,9 +35,9 @@ export function impactOpportunity(state,rules,{cycle,primary,validWall,breachRea
 }
 // The interval descriptor is captured BEFORE rotation, not inferred after the reset.
 export function rotationCompletion(state,rules,{delta,productive,interval,spentMoves,movesAfter,baseMoves,automatic=true}) {
-    if(!Number.isFinite(delta)||delta%360===0) return {state,refund:0};
+    if(!Number.isFinite(delta)) return {state,refund:0};
     const alternate=rules.alternatingInterval&&automatic&&!interval.overridden;
-    const refund=Number(Boolean(alternate&&rules.rotationRefund&&interval.short&&productive&&spentMoves>0&&movesAfter<baseMoves&&state.rotationRefunds<2));
+    const refund=Number(Boolean(delta%360!==0&&alternate&&rules.rotationRefund&&interval.short&&productive&&spentMoves>0&&movesAfter<baseMoves&&state.rotationRefunds<2));
     return {state:{...state,intervalIndex:state.intervalIndex+(alternate?1:0),rotationRefunds:state.rotationRefunds+refund},refund};
 }
 export function initialConfigurationWalls(rules) {

@@ -6,7 +6,7 @@ import RelicIcon from './RelicIcon';
 import RareRelicUse from './RareRelicUse';
 import { TierMark, LevelMark } from './RelicGrade';
 
-export default function ShopInventory({ relics, slots, used, onSell, onAlmanac, almanacOpen }) {
+export default function ShopInventory({ relics, slots, used, onSell, onAlmanac, almanacOpen,sellValue=relic=>Math.floor((relic.cost||100)/2) }) {
     const { t } = useTranslation();
     const [expanded, setExpanded] = useState(null);
     const heading = useRef(null);
@@ -70,7 +70,7 @@ export default function ShopInventory({ relics, slots, used, onSell, onAlmanac, 
                                     {!relic.rarity && <span>L{rank}</span>}{t('relic.' + relic.id + '.desc' + (rank > 1 ? 'L' + rank : ''), text)}
                                 </li>)}
                         </ul>
-                        <p>{t('shop.sell_confirm', { name: name(relic), gold: Math.floor((relic.cost || 100) / 2) })}</p>
+                        <p>{t('shop.sell_confirm', { name: name(relic), gold: sellValue(relic) })}</p>
                         <div className="qdrop-dialog-actions">
                             <button type="button" className="qdrop-button" onClick={() => collapse(index)}>{t('shop.cancel')}</button>
                             <button type="button" className="qdrop-button qdrop-danger-button sell-confirm-button"

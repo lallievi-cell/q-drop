@@ -57,7 +57,10 @@ export const GameProvider = ({ children, sfx }) => {
     const [quarryRoute, setQuarryRoute] = useState(false);
     const [targetScore, setTargetScore] = useState(1000);
     const [movesLeft, setMovesLeft] = useState(25);
-    const [gold, setGold] = useState(0);
+    const [gold,setGoldState]=useState(0);
+    const goldRef=useRef(0);
+    const setGold=useCallback(update=>{const next=applyUpdate(update,goldRef.current);goldRef.current=next;setGoldState(next);},[]);
+    const readGold=useCallback(()=>goldRef.current,[]);
     const [boardAngle, setBoardAngle] = useState(0);
     const [movesToGravityShift, setMovesToGravityShift] = useState(5);
     const [nextPiece, setNextPiece] = useState(1);
@@ -410,7 +413,7 @@ export const GameProvider = ({ children, sfx }) => {
         clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng, clearBoardEvents, setScore, setDiscoveredRelics]);
+    }, [sfx, initRunRng, clearBoardEvents, setScore, setGold, setDiscoveredRelics]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -443,7 +446,7 @@ export const GameProvider = ({ children, sfx }) => {
         score, setScore, readScore, quarryRoute, setQuarryRoute, navigation, setNavigation, alternateAnomaly, setAlternateAnomaly,
         targetScore, setTargetScore,
         movesLeft, setMovesLeft,
-        gold, setGold,
+        gold, setGold,readGold,
         boardAngle, setBoardAngle,
         movesToGravityShift, setMovesToGravityShift,
         nextPiece, setNextPiece,

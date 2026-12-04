@@ -92,7 +92,7 @@ describe('core specializations contract',()=>{
         for(const anomaly of [null,{id:'kinetic'}]) {const interval=rotationInterval(r,[{id:'time_warp',level:3}],anomaly,0);
             expect(interval.moves).toBe(anomaly?5:8);
             expect(rotationCompletion(emptyCorePhaseState(),r,{delta:90,productive:true,interval,spentMoves:1,movesAfter:20,baseMoves:25}).refund).toBe(0);}
-        expect(rotationCompletion(s,r,{delta:0,interval:rotationInterval(r)}).state).toBe(s);
+        expect(rotationCompletion(s,r,{delta:0,interval:rotationInterval(r)})).toMatchObject({refund:0,state:{intervalIndex:s.intervalIndex+1}});
         expect(comboOffset(r,false)).toBe(0);expect(comboOffset(r,true)).toBe(1);
     });
     it('economy uses gross level price, interest floor/cap and safe resale',()=>{
@@ -117,6 +117,6 @@ describe('core specializations contract',()=>{
         expect(getPhaseWallCount(4,'core_heavy',{id:'petrifying'},r)).toBe(0);
     });
     it('normalizes corrupt phase counters',()=>{
-        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0});
+        expect(normalizeCorePhaseState({beaconRefunds:99,wallGold:999,lastImpactCycle:-8,rotationRefunds:-1,destroyedWallIds:['a','a',null]})).toEqual({beaconRefunds:2,wallGold:54,destroyedWallIds:['a'],lastImpactCycle:-1,intervalIndex:0,rotationRefunds:0,interestRewarded:false,interestAmount:0});
     });
 });

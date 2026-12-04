@@ -141,7 +141,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                     <div>
                         <span className="qdrop-label">{t('hud.rotation')}</span>
                         <strong className="qdrop-rotation-label">{rotationLabel}</strong>
-                        {giroLevel > 0 && rotationSymbol && (
+                        {(giroLevel > 0||runLoadout?.configurationId==='core_chaotic:inversion') && rotationSymbol && (
                             <span className="qdrop-prediction qdrop-number">{t('hud.next_dir')} {rotationSymbol}</span>
                         )}
                     </div>
