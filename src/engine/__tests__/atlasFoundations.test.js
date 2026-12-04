@@ -59,7 +59,7 @@ describe('Quantum Atlas deterministic foundations',()=>{
 describe('candidate route arithmetic',()=>{
     it('matches canonical legacy curve through representative deep phases',()=>{
         let prior=0;
-        for(let p=1;p<=30;p++){
+        for(let p=1;p<=61;p++){
             prior=calculateNextTargetScore(p,prior);
             expect(canonicalTarget(p)).toBe(prior);
         }
@@ -81,7 +81,7 @@ describe('candidate route arithmetic',()=>{
         expect(computePhaseSpec({p:1,type:'transit'}).moves).toBe(25);
     });
     it('rejects invalid phase routes, caps rewards and adds quarry once',()=>{
-        for(const args of [{p:1,type:'drift'},{p:5,type:'quarry'},{p:3,type:'shelter'},{p:4,type:'boss',anomalyId:'kinetic'},{p:3,type:'boss'},{p:4,type:'transit',anomalyId:'kinetic'},{p:4,type:'toString'}]) expect(()=>computePhaseSpec(args)).toThrow();
+        for(const args of [{p:1,type:'drift'},{p:5,type:'quarry'},{p:3,type:'shelter'},{p:4,type:'boss',anomalyId:'kinetic'},{p:3,type:'boss'},{p:3,type:'boss',anomalyId:'fake'},{p:4,type:'transit',anomalyId:'kinetic'},{p:4,type:'toString'}]) expect(()=>computePhaseSpec(args)).toThrow();
         expect(computePhaseSpec({p:20,type:'overload'}).routeGold).toBe(45);
         expect(computePhaseSpec({p:20,type:'shelter'}).routeGold).toBe(-30);
         const legacy={phase:4,currentScore:4000,currentTargetScore:4000,movesLeft:5,selectedCore:'core_greedy',activeRelics:[],gadgetsCount:2};
