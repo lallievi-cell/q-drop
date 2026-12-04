@@ -4,10 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as context from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
-import { buildGrid, getDropVector, traceDrop, absorbingHoles } from '../grid';
-import { findFusions } from '../fusions';
+import { chooseShot } from './helpers/balancePolicy';
 import { createSeededRng } from '../prng';
-import { INITIAL_NAVIGATION, precisionLimit } from '../navigation';
+import { INITIAL_NAVIGATION } from '../navigation';
 import { calculateNextTargetScore, getInitialPhaseGadgets } from '../scoring';
 import { getRotationInterval } from '../anomalies';
 import { normalizeRunCounters } from '../../utils/storage';
@@ -17,36 +16,6 @@ const readProvider = context.useGame;
 const silent = () => {};
 const sound = new Proxy({}, { get: () => silent });
 
-// The policy sees the current launch and reserve only. It prefers an immediate match,
-// then same-value neighbours, an active beacon and deeper lanes. It never reads future draws.
-function chooseShot(state, actions, joker = false) {
-    const { blocks, boardAngle, activeRelics, gridHazards, selectedCore, navigation, moveCounter } = state;
-    const grid = buildGrid(blocks);
-    const dir = getDropVector(boardAngle, 0).dir;
-    let best;
-    for (const swap of joker ? [false] : [false, true]) {
-        const val = joker ? 0 : swap ? state.reservedPiece : state.nextPiece;
-        if (val == null) continue;
-        const holes = absorbingHoles(gridHazards, activeRelics, val);
-        for (let lane = 0; lane < GRID_SIZE; lane++) {
-            if (actions.isButtonBlocked(lane)) continue;
-            const hit = traceDrop(grid, getDropVector(boardAngle, lane), holes);
-            if (!hit) continue;
-            const trial = { id: 'probe', r: hit.r, c: hit.c, val };
-            const beacon = !actions.lanePlan.claimed && lane === actions.lanePlan.beacon && !hit.absorbed;
-            const precision = swap && moveCounter - navigation.lastPrecision >= 3
-                ? { id: trial.id, limit: precisionLimit(selectedCore, activeRelics) } : null;
-            const groups = hit.absorbed ? [] : findFusions([...blocks.map(b => ({ ...b })), trial], dir, activeRelics, gridHazards, precision);
-            const match = groups.find(fusion => fusion.group.includes(trial));
-            const neighbors = blocks.filter(b => !b.isDestroyed && b.val === val && Math.abs(b.r - hit.r) + Math.abs(b.c - hit.c) === 1);
-            const value = (match ? 20 + match.val * 3 + match.group.length : 0) + neighbors.length * 3
-                + hit.cellsTraveled * .6 + (beacon ? 3 : 0) - (hit.absorbed ? 5 : 0)
-                - Math.abs(2 - lane) * .08 - (swap ? .05 : 0);
-            if (!best || value > best.value) best = { swap, lane, value, match: Boolean(match) };
-        }
-    }
-    return best;
-}
 
 async function replay(seed, phase, core, boss) {
     const runSeed = 'playtest-' + seed;

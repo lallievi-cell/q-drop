@@ -423,3 +423,10 @@ I muri di pietra, metallo e ossidiana non sono più resi come semplici emoji tes
 - **`GameHUD.jsx`**: Gestisce le statistiche vitali e la toolbar superiore per le Reliquie Rare Attive.
 - **`GameShop.jsx`**: Gestisce l'interfaccia del negozio e l'acquisto delle reliquie.
 - **`TutorialOverlay.jsx`**: Sistema interattivo di onboarding per nuovi giocatori.
+
+
+### Simulazione di spedizioni multi-fase (Foundations)
+
+`QDROP_RUN_SEEDS=20 npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false`
+
+Il banco di prova parte da startRun, usa le azioni effettive del motore, acquista offerte accessibili, reclama le ricompense dei boss e passa alle fasi successive mantenendo griglia, reliquie, seed e contatori. Riporta il numero di run che completano ciascuna fase 1–6, lanci medi, acquisti e premi boss. La policy è euristica, non rappresenta un giocatore umano; la simulazione è limitata a sei fasi e non copre tutte le strategie, tutte le reliquie o i percorsi opzionali. Non sostituisce test UI o playtest reali. Nessun parametro di bilanciamento viene modificato da questo test.
