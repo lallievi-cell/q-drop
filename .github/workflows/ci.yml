@@ -182,3 +182,39 @@ jobs:
           name: configuration-study-report
           path: configuration-report.*
           retention-days: 30
+
+  configuration-stress:
+    if: (github.event_name == 'workflow_dispatch' && inputs.config_study == 'holdout') || (github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-specializations' && contains(github.event.pull_request.title, '[study-holdout]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Phase 12 stress study
+        env:
+          QDROP_CONFIG_STUDY: '1'
+          QDROP_CONFIG_SEEDS: '30'
+          QDROP_CONFIG_CORE: ${{ matrix.core }}
+          QDROP_CONFIG_POLICY: specialist
+          QDROP_CONFIG_PROFILE: advanced
+          QDROP_CONFIG_STAGE: stress
+          QDROP_CONFIG_PHASE_CAP: '12'
+          QDROP_CONFIG_OUTPUT: stress.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false
+      - name: Verify completed or naturally terminated runs
+        run: node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const rows=JSON.parse(fs.readFileSync('stress.json')); assert.equal(rows.length,3); for(const row of rows){assert.equal(row.results.length,30); for(const r of row.results) assert.ok(r.endState==='gameover'||r.cleared>=12,JSON.stringify({id:row.configurationId,seed:r.seed,stopped:r.stopped}));} console.log('90 stress runs reached a valid terminal boundary');"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-${{ matrix.core }}
+          path: stress.json
+          retention-days: 30

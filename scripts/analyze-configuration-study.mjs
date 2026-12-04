@@ -6,6 +6,7 @@ const expected=Number(expectedArg);
 function list(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?list(join(dir,e.name)):e.name==='study.json'?[join(dir,e.name)]:[]);}
 const rows=list(root).flatMap(path=>JSON.parse(readFileSync(path,'utf8')));
 assert.equal(rows.length,108,'18 configurations x 3 policies x 2 profiles');
+assert.equal(new Set(rows.map(r=>r.stage)).size,1,'mixed tuning/holdout stages');
 const map=new Map(rows.map(r=>[[r.core,r.policy,r.profile,r.configurationId].join('|'),r]));
 assert.equal(map.size,108,'duplicate or missing study cells');
 const baseline={core_standard:'equilibrium',core_caliber:'mandrel',core_cartographer:'tracker',core_heavy:'demolisher',core_chaotic:'vortex',core_greedy:'merchant'};
@@ -39,3 +40,4 @@ const lines=['# Configuration study report','','Flags are diagnostics, not autom
 for(const c of cells)lines.push('| '+[c.configurationId,c.policy,c.profile,(100*c.stats.clear6).toFixed(0)+'%',c.delta[6].pp.toFixed(1)+' ['+c.delta[6].ci95.map(x=>x.toFixed(1)).join(', ')+']',c.delta[9].pp.toFixed(1),c.scoreRatio?.toFixed(2)??'n/a',c.flags.join(', ')||'—'].join(' | ')+' |');
 writeFileSync(output.replace(/\.json$/,'.md'),lines.join('\n')+'\n');
 console.info('Study analyzed:',rows.length*expected,'runs;',cells.filter(c=>c.flags.length).length,'flagged cells');
+console.info('Incomplete cells:',cells.filter(c=>c.stats.incomplete).map(c=>[c.configurationId,c.policy,c.profile,c.stats.incomplete]));

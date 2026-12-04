@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { checkConfigurationPlay } from './check-config-play.mjs';
 
 // Use the same explicit base for the preview server, the URL and the built app.
 const rawBase = process.env.VITE_BASE_PATH || '/q-drop/';
@@ -363,6 +364,7 @@ try {
     await sharePage.screenshot({path:'home-screenshots/shared-compression-resume.png'});
     await sharePage.close();
     console.info('Shared loadout validation and resume passed');
+    await checkConfigurationPlay(browser,url);
 } finally {
     await browser?.close();
     server.kill();
