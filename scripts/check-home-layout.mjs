@@ -2,12 +2,27 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 
 // Use the same explicit base for the preview server, the URL and the built app.
 const rawBase = process.env.VITE_BASE_PATH || '/q-drop/';
 const trimmed = rawBase.replace(/^\/+|\/+$/g, '');
 const base = trimmed ? '/' + trimmed + '/' : '/';
 const url = 'http://127.0.0.1:4173' + base;
+const coreIds = ['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy'];
+// Validate source alpha, not just file extension or apparent dark backgrounds.
+for (const id of coreIds) {
+    const source = sharp('src/assets/art/' + id + '.webp');
+    const info = await source.metadata();
+    assert.equal(info.hasAlpha, true, id + ' lacks alpha');
+    assert.equal(info.width,160); assert.equal(info.height,160);
+    const { data } = await source.ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const corners = [0,159,159*160,160*160-1];
+    assert.ok(corners.every(p=>data[p*4+3]===0), id+' opaque corners');
+    let transparent=0, opaque=0;
+    for(let i=3;i<data.length;i+=4){if(data[i]===0)transparent++;if(data[i]>=240)opaque++;}
+    assert.ok(transparent>2560 && opaque>2560,id+' missing visible subject or transparent border');
+}
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit', env: { ...process.env, VITE_BASE_PATH: base } });
 let browser;
 try {
@@ -20,6 +35,8 @@ try {
     browser = await chromium.launch({ headless: true });
     const cases = [
         { width: 320, height: 568, lang: 'it', saved: true },
+        { width: 360, height: 640, lang: 'it', saved: true },
+        { width: 390, height: 700, lang: 'en', saved: true },
         { width: 390, height: 844, lang: 'it', saved: true },
         { width: 430, height: 932, lang: 'en', saved: false },
         { width: 844, height: 390, lang: 'it', saved: true },
@@ -72,6 +89,14 @@ try {
             const art = document.querySelector('.qdrop-core-art img');
             if (!contained(rect(art), rect(document.querySelector('.qdrop-core-chamber')))) issues.push('cropped core image');
             if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('horizontal overflow');
+            if (document.documentElement.scrollHeight > innerHeight + 1) issues.push('vertical overflow: '+ document.documentElement.scrollHeight + ' > ' + innerHeight);
+            for (const selector of ['.qdrop-menu-header','.qdrop-menu-intro','.qdrop-core-bay','.qdrop-menu-nav','.qdrop-core-mastery-action']) {
+                const bounds = rect(document.querySelector(selector));
+                if (bounds.top < -1 || bounds.bottom > innerHeight + 1) issues.push(selector + ' outside viewport: ' + bounds.top + '..' + bounds.bottom);
+            }
+            const mastery = rect(document.querySelector('.qdrop-core-mastery-action'));
+            const equip = rect(document.querySelector('.qdrop-core-status,.qdrop-core-action'));
+            if (Math.abs(mastery.top - equip.top) > 1 || mastery.height < 43 || equip.height < 43) issues.push('core actions not aligned or too small');
             return issues;
         });
         await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}.png`, fullPage: true });
@@ -79,6 +104,14 @@ try {
         // Navigation remains functional and changing the viewed core does not select it.
         await page.getByRole('button', { name: lang === 'it' ? 'Nucleo successivo' : 'Next core' }).click();
         await page.waitForFunction(() => document.querySelector('.qdrop-core-bay').dataset.core === 'core_cartographer');
+        // Every core, including locked cores and longer descriptions, must fit without scrolling.
+        for (const core of ['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy']) {
+            await page.locator('.qdrop-core-pagination button').nth(['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy'].indexOf(core)).click();
+            await page.waitForFunction(id => document.querySelector('.qdrop-core-bay').dataset.core === id, core);
+            await page.waitForFunction(id => { const img = document.querySelector('.qdrop-core-art img'); return img?.complete && img.naturalWidth === 160 && img.src.includes(id); }, core);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight+1 && document.querySelector('.qdrop-menu-nav').getBoundingClientRect().bottom <= innerHeight+1), JSON.stringify({config,core,issue:'vertical overflow'}));
+        }
+        await page.locator('.qdrop-core-pagination button').nth(2).click();
         // Compare actual browser geometry and computed styles, not class names alone.
         const waitForPanel = async selector => {
             await page.waitForFunction(selector => {

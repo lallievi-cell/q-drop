@@ -110,7 +110,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <Gem aria-hidden="true" />
                         <span><small>{t('archive.balance')}</small><strong className="qdrop-number">{quantumFragments}</strong></span>
                     </span>
-                    <div className="qdrop-home-call-sign" aria-hidden="true"><i /> Q-LAB <span> / 01</span></div>
+                    <div className="qdrop-home-call-sign"><i aria-hidden="true" /> Q-LAB <span className="qdrop-build-id">/{(import.meta.env.VITE_BUILD_ID || 'dev').slice(0,7)}</span></div>
                     <button type="button" ref={settingsButtonRef} onClick={() => setShowSettings(true)} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
                         aria-label={t('settings.title')} title={t('settings.title')}>
                         <Settings size={20} aria-hidden="true" />
@@ -157,7 +157,20 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     </section>
 
                     <section className="qdrop-core-bay" data-core={currentCore.id} aria-labelledby="qdrop-core-title">
-                        <header className="qdrop-core-bay-header"><span><i /> {t('main.core_selector')}</span><strong>{String(viewingCoreIdx + 1).padStart(2, '0')} / {String(CORES_DB.length).padStart(2, '0')}</strong></header>
+                        <header className="qdrop-core-bay-header">
+                            <button type="button" onClick={handlePrevCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
+                                aria-label={t('main.core_previous')}>
+                                <ChevronLeft size={22} aria-hidden="true" />
+                            </button>
+                            <div className="qdrop-core-header-copy"><span><i /> {t('main.core_selector')}</span><strong>{String(viewingCoreIdx + 1).padStart(2, '0')} / {String(CORES_DB.length).padStart(2, '0')}</strong></div>
+                            <div className="qdrop-core-pagination" aria-label={t('main.core_selector')}>
+                            {CORES_DB.map((core, index) => <button key={core.id} type="button" aria-label={t('core.' + core.id + '.name', core.name)} aria-pressed={index === viewingCoreIdx} onClick={() => setViewingCoreIdx(index)}><i /></button>)}
+                        </div>
+                            <button type="button" onClick={handleNextCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
+                                aria-label={t('main.core_next')}>
+                                <ChevronRight size={22} aria-hidden="true" />
+                            </button>
+                        </header>
                         <div className="qdrop-core-chamber" aria-hidden="true">
                             <div className="qdrop-core-ring">
                                 <AnimatePresence mode="wait" initial={false}>
@@ -172,10 +185,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         </div>
 
                         <div className="qdrop-core-selector">
-                            <button type="button" onClick={handlePrevCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
-                                aria-label={t('main.core_previous')}>
-                                <ChevronLeft size={22} aria-hidden="true" />
-                            </button>
+                            
                             <div className="qdrop-core-copy" aria-live="polite">
                                 {CORES_DB.map(core => (
                                     <div key={core.id} aria-hidden={core.id !== currentCore.id}
@@ -185,16 +195,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                     </div>
                                 ))}
                             </div>
-                            <button type="button" onClick={handleNextCore} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
-                                aria-label={t('main.core_next')}>
-                                <ChevronRight size={22} aria-hidden="true" />
-                            </button>
+                            
                         </div>
 
                         <div className="qdrop-core-footer">
-                        <div className="qdrop-core-pagination" aria-label={t('main.core_selector')}>
-                            {CORES_DB.map((core, index) => <button key={core.id} type="button" aria-label={t('core.' + core.id + '.name', core.name)} aria-pressed={index === viewingCoreIdx} onClick={() => setViewingCoreIdx(index)}><i /></button>)}
-                        </div>
+                        
                         {isSelected ? (
                             <p className="qdrop-core-status"><ShieldCheck size={16} aria-hidden="true" />{t('main.core_equipped')}</p>
                         ) : (
@@ -210,11 +215,11 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 )}
                             </button>
                         )}
-                        </div>
                         <button ref={masteryButtonRef} type="button" className="qdrop-button qdrop-core-mastery-action" aria-haspopup="dialog" onClick={() => setShowMastery(true)}>
                             <MasteryBadge level={rank}/><span>{t('mastery.title')} <b>{['0','I','II','III'][rank]}</b></span>
                             {pendingMastery > 0 && <span className="qdrop-mastery-ready">{pendingMastery}</span>}<ChevronRight size={17}/>
                         </button>
+                        </div>
                     </section>
                 </div>
 
