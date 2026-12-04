@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, Library, Info, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash, Gem, ShoppingBag, Flame, Layers, Zap } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, Settings, Trophy, BarChart3, RotateCcw, Calendar, Hash, Gem, Flame, Layers, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB } from '../../utils/constants';
@@ -9,6 +9,7 @@ import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
 import DiscoveryArchive from './DiscoveryArchive';
 import { discoveryArt } from './discoveryArtwork';
+import { menuArt } from './menuArtwork';
 import { DISCOVERIES, getDiscoveryStatus } from '../../engine/discoveries';
 import { EntityVisual } from './EntitySvgArtwork';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
@@ -210,18 +211,18 @@ const MainMenu = ({ onStart, onShowRules }) => {
                 <nav className="qdrop-menu-nav" aria-label={t('main.menu_links')}>
                     <div className="qdrop-home-section-title"><span>{t('main.home_progression')}</span><i /></div>
                     <div className="qdrop-home-nav-grid qdrop-home-nav-progression">
-                        <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Library size={22} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.almanac')}</span></button>
-                        <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-home-tile qdrop-archive-link" data-ready={readyDiscoveries > 0} aria-haspopup="dialog"><span className="qdrop-home-tile-icon"><img className="qdrop-archive-menu-art" src={discoveryArt('archive')} alt="" /></span><span className="qdrop-home-tile-label">{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
-                        <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><ShoppingBag size={22} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.shop')}</span></button>
+                        <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('almanac')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.almanac')}</span></button>
+                        <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-home-tile qdrop-archive-link" data-ready={readyDiscoveries > 0} aria-haspopup="dialog"><span className="qdrop-home-tile-icon"><img src={menuArt('archive')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
+                        <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('shop')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.shop')}</span></button>
                     </div>
                     <div className="qdrop-home-nav-grid qdrop-home-nav-secondary">
-                        <button type="button" onClick={onShowRules} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Info size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.rules')}</span></button>
-                        <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Trophy size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.records')}</span></button>
+                        <button type="button" onClick={onShowRules} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('rules')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.rules')}</span></button>
+                        <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('records')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.records')}</span></button>
                         <button type="button" className="qdrop-button qdrop-home-tile" onClick={() => {
                             setHasSeenTutorial(false);
                             setGameState('playing');
                             setIsTutorialActive(true);
-                        }}><span className="qdrop-home-tile-icon"><Play size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.tutorial')}</span></button>
+                        }}><span className="qdrop-home-tile-icon"><img src={menuArt('tutorial')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.tutorial')}</span></button>
                     </div>
                 </nav>
             </div>
