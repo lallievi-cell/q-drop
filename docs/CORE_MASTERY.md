@@ -1,0 +1,17 @@
+# Core Mastery V1 — implementation contract
+
+Status: first pure-engine slice; not a release. Six cores, three sequential levels, 18 one-time rewards.
+I: clear phase 3. II: I plus lifetime threshold. III: II plus a same-run proof recorded on a phase-clear checkpoint at phase >= 6. Proof can precede II and remains earned. Rewards 5/10/15 fragments, total 180. No gameplay modifiers or new RNG calls.
+
+| Core | Lifetime II | Same-run III (plus phase 6 clear) |
+| --- | --- | --- |
+| Standard | 45 resolved fusion groups | 15 groups and 3 gravity directions |
+| Caliber | 30 actual precision groups | 4 precision groups |
+| Cartographer | 24 captured beacons | 8 captures |
+| Heavy | 30 destroyed walls | 8 destroyed walls |
+| Chaotic | 20 productive rotations | 5 productive rotations |
+| Greedy | 12 distinct paid (relic, acquired level) pairs per run, summed | 4 distinct paid relic IDs |
+
+Normal random runs only; tutorial, daily and manual seeds excluded. Losses and abandoned runs preserve committed checkpoints. No historical credit inferred. A checkpoint is absolute, with a receipt per run; replay is idempotent. Persist receipt and wallet together; do not delete the terminal checkpoint before successful profile write. Future levels IV/V and alternative configurations are intentionally not implemented.
+
+Next integration gates: authoritative engine event hooks, versioned storage with crash reconciliation, backup/reset, shared-panel UI and end-run summary, six-core seeded regression, balance validation and Chromium layout/screenshots. Do not merge this slice alone as a completed feature.
