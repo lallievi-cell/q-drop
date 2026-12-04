@@ -1,5 +1,5 @@
 import { shuffleArray } from './prng';
-import { configurationPrice,resolveCoreRules } from './coreRules';
+import { configurationPrice,grossConfigurationPrice,resolveCoreRules } from './coreRules';
 import { CORE_RESEARCH } from '../utils/constants';
 
 const KNOWN_SYNERGY_PAIRS = {
@@ -100,11 +100,9 @@ export function getShopEligibleRelics({
             const currentLevel = owned ? (owned.level || 1) : 0;
             const nextLevel = currentLevel + 1;
 
-            let baseCost = r.cost;
-            if (nextLevel === 2) baseCost = Math.ceil(r.cost * 1.5);
-            if (nextLevel === 3) baseCost = Math.ceil(r.cost * 2.2);
-
-            const finalCost = configurationId ? configurationPrice(baseCost,nextLevel,resolveCoreRules(selectedCore,configurationId)) : selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
+            const rules=configurationId?resolveCoreRules(selectedCore,configurationId):null;
+            const baseCost=grossConfigurationPrice(r.cost,nextLevel,!rules||rules.original);
+            const finalCost = rules ? configurationPrice(baseCost,nextLevel,rules) : selectedCore === 'core_greedy' ? Math.ceil(baseCost * 0.7) : baseCost;
             return {
                 ...r,
                 cost: finalCost,

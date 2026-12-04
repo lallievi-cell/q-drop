@@ -60,6 +60,11 @@ export function rotationInterval(rules, relics=[], anomaly=null, intervalIndex=0
 export function comboOffset(rules, rotation=false) {
     return rules.comboMode==='always'||(rules.comboMode==='rotation'&&rotation)?1:0;
 }
+export function grossConfigurationPrice(baseCost,acquiredLevel,original=true){
+    if(acquiredLevel===2)return original?Math.ceil(baseCost*1.5):Math.ceil(baseCost*3/2);
+    if(acquiredLevel===3)return original?Math.ceil(baseCost*2.2):Math.ceil(baseCost*11/5);
+    return baseCost;
+}
 export function configurationPrice(baseCost, acquiredLevel, rules) {
     // Preserve legacy multiplication order and rounding for original cores.
     if(rules.original) return rules.coreId==='core_greedy'?Math.ceil(baseCost*.7):baseCost;

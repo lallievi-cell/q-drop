@@ -114,6 +114,8 @@ export const useGameEngine = () => {
     const phasePreparationRef = useRef(false);
     const pendingBeaconRef = useRef(null);
     const consumedOfferRef=useRef(new Set());
+    const shopTransactionRef=useRef(false);
+    useEffect(()=>{shopTransactionRef.current=false;},[shopOffer,activeRelics,gold,gameState]);
     const triggerShake = useCallback(() => {
         setScreenShake(true);
         setTimeout(() => setScreenShake(false), 300);
@@ -2849,17 +2851,17 @@ export const useGameEngine = () => {
     }, [activeGadget, blocks, emitBoardEvent, sfx, setBlocks, setGadgetCooldowns, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating]);
 
     const buyRelic = useCallback((relic) => {
-        if (!relic) return;
+        if (!relic||coreRules.resaleCap&&shopTransactionRef.current) return;
         const offered=shopOffer.find(offer=>offer.id===relic.id&&offer.cost===relic.cost);
         if (gameState === 'shop' && offered && (coreRules.resaleCap?readGold():gold) >= offered.cost && (!coreRules.resaleCap||!consumedOfferRef.current.has(offered.id))) {
             relic=offered;
             const owned = activeRelics.find(item => item.id === relic.id);
             const acquiredLevel = owned ? (owned.level || 1) + 1 : 1;
-            if (acquiredLevel > 3) return;
+            if (acquiredLevel > 3||coreRules.resaleCap&&offered.nextLevel!==acquiredLevel) return;
             const maxSlots = calculateMaxRelicSlots(metaUpgrades, activeRelics);
             const canBuy = activeRelics.filter(r => !r.rarity).length < maxSlots || activeRelics.some(r => r.id === relic.id);
             if (!canBuy) return;
-            if(coreRules.resaleCap) consumedOfferRef.current.add(relic.id);
+            if(coreRules.resaleCap){consumedOfferRef.current.add(relic.id);shopTransactionRef.current=true;}
             sfx.playClick();
             setGold(g => g - relic.cost);
             recordMastery({ type: 'purchase', id: relic.id, level: acquiredLevel, cost: relic.cost });
@@ -2881,8 +2883,9 @@ export const useGameEngine = () => {
 
     const sellRelic = useCallback((relic) => {
         const owned=activeRelics.find(r=>r.id===relic.id);
-        if (owned && (!coreRules.resaleCap||gameState==='shop')) {
-            const sellPrice = cappedResale(Math.floor((relic.cost || 100) / 2),owned.paidPrice,coreRules);
+        if (owned && (!coreRules.resaleCap||gameState==='shop'&&!shopTransactionRef.current)) {
+            if(coreRules.resaleCap)shopTransactionRef.current=true;
+            const sellPrice = cappedResale(Math.floor(((coreRules.resaleCap?owned:relic).cost || 100) / 2),owned.paidPrice,coreRules);
             setGold(g => g + sellPrice);
             sfx.playBuy();
             setActiveRelics(prev => prev.filter(r => r.id !== relic.id));
@@ -2890,13 +2893,14 @@ export const useGameEngine = () => {
     }, [activeRelics, setGold, sfx, setActiveRelics,coreRules,gameState]);
 
     const rerollShop = useCallback(() => {
-        if (gold >= rerollCost) {
+        if ((coreRules.resaleCap?readGold():gold) >= rerollCost&&(!coreRules.resaleCap||gameState==='shop'&&!shopTransactionRef.current)) {
+            if(coreRules.resaleCap)shopTransactionRef.current=true;
             sfx.playClick();
             setGold(g => g - rerollCost);
             setRerollCost(prev => prev * 2); // Escalation!
             generateShopOffer();
         }
-    }, [gold, rerollCost, setRerollCost, sfx, setGold, generateShopOffer]);
+    }, [gold, rerollCost, setRerollCost, sfx, setGold, generateShopOffer,coreRules,readGold,gameState]);
 
     const isButtonBlocked = useCallback((index) => (
         lanePlan.gate === index || isEntryBlocked(blocks, boardAngle, index)

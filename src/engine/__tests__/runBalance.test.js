@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import * as context from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { createSeededRng } from '../prng';
 import { normalizeRunCounters } from '../../utils/storage';
-import { calculateMaxRelicSlots } from '../../utils/constants';
+import { calculateMaxRelicSlots, RELICS_DB } from '../../utils/constants';
 import { chooseShot } from './helpers/balancePolicy';
 import { createMasteryRun, recordMasteryEvent, MASTERY_RULES, gravityCount } from '../mastery';
 
@@ -35,7 +36,7 @@ vi.mock('react', async importOriginal => {
 const silent = () => {};
 const sound = new Proxy({}, { get: () => silent });
 
-function createSession(core, seed) {
+function createSession(core, seed, configurationId, profileMode='starter') {
     // Capture real provider defaults once, so the harness follows new state fields.
     let defaults;
     function Capture() {
@@ -44,9 +45,20 @@ function createSession(core, seed) {
     }
     renderToStaticMarkup(createElement(context.GameProvider, { sfx: sound }, createElement(Capture)));
     const state = { ...defaults, selectedCore: core, menuCore:core,unlockedCores:[...new Set([...defaults.unlockedCores,core])], runLoadout:null };
+    if(configurationId){
+        const rule=MASTERY_RULES[core];
+        state.hasSeenTutorial=true;
+        state.coreMastery={version:1,cores:{[core]:{bestPhase:3,lifetime:{[rule.metric]:rule.target},tier3:true,claimedRewards:[]}},receipts:{}};
+        state.equippedConfigurations={...state.equippedConfigurations,[core]:configurationId};
+        if(profileMode==='advanced'){
+            state.unlockedRelics=RELICS_DB.filter(r=>r.isUnlockable).map(r=>r.id);
+            state.metaUpgrades={...state.metaUpgrades,shopSlots:4,relicSlots:6};
+        }
+    }
     const rng = createSeededRng(seed);
     let counters = normalizeRunCounters();
-    let corePhaseState = defaults.readCorePhaseState();
+    let corePhaseState = defaults.readCorePhaseState?.() || {};
+    const trace=[];
     const setters = {};
     for (const key of Object.keys(defaults)) {
         const name = 'set' + key[0].toUpperCase() + key.slice(1);
@@ -84,10 +96,18 @@ function createSession(core, seed) {
             actions = useGameEngine();
             for (const effect of adapter.effects) effect();
         }
+        if(process.env.QDROP_BASELINE_TRACE){
+            // Compare only pre-existing semantic gameplay state, not new loadout metadata or UI animation flags.
+            const fields=['gameState','phase','score','targetScore','movesLeft','baseMoves','gold','boardAngle','movesToGravityShift','nextPiece','reservedPiece','gadgets','activeGadget','activeAnomaly','pendingAnomaly','pendingRareDraft','moveCounter','navigation','nextRotationDelta','forcedRotation','isChoosingRotation','launchStreak','maxBlockReached','phaseScoreMultiplier','runFragmentsEarned','runRelicPool','shopOffer','activeRelics','gridHazards','sessionStats'];
+            const snapshot=Object.fromEntries(fields.map(key=>[key,state[key]]));
+            snapshot.blocks=state.blocks.filter(b=>!b.isDestroyed).map(({r,c,val,isFrozen,parallaxFrost})=>({r,c,val,isFrozen:Boolean(isFrozen),parallaxFrost})).sort((a,b)=>a.r-b.r||a.c-b.c||a.val-b.val);
+            snapshot.rngState=rng.getState();snapshot.counters={...counters};snapshot.mastery=state.masteryRun;
+            trace.push(JSON.parse(JSON.stringify(snapshot)));
+        }
         return actions;
     }
     return {
-        state, render,
+        state, render,trace,readCorePhaseState:()=>corePhaseState,
         async settle(promise) {
             // nextPhase installs new rules before its deferred opening cascade.
             render();
@@ -99,7 +119,7 @@ function createSession(core, seed) {
     };
 }
 
-function buyAvailable(session, actions) {
+function buyAvailable(session, actions, policy='intermediate') {
     const { state, render } = session;
     let purchases = 0;
     for (let i = 0; i < 10; i++) {
@@ -110,6 +130,7 @@ function buyAvailable(session, actions) {
         offers.sort((a, b) => Number(b.isUpgrade) - Number(a.isUpgrade)
             || Number(b.tags?.includes('scoring')) - Number(a.tags?.includes('scoring')) || a.cost - b.cost);
         if (!offers.length) break;
+        if(policy==='specialist'&&state.runLoadout?.configurationId==='core_greedy:investor'&&state.phase>=2&&state.gold-offers[0].cost<100) break;
         actions.buyRelic(offers[0]);
         purchases++;
         actions = render();
@@ -117,28 +138,29 @@ function buyAvailable(session, actions) {
     return purchases;
 }
 
-async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate') {
+async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', configurationId,profileMode='starter') {
     const policyRandom = createSeededRng('policy-' + seed);
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-    const session = createSession(core, seed);
+    const session = createSession(core, seed,configurationId,profileMode);
     const { state, render, settle } = session;
     const result = { cleared: 0, purchases: 0, bossRewards: 0, transitions: 0, shots: 0, phases: [] };
     try {
         render().startRun({ seed });
         let actions = render();
+        if(configurationId) expect(state.runLoadout?.configurationId).toBe(configurationId);
         // Hard cap is a test safety guard, not a game rule.
         for (let step = 0; step < 1000; step++) {
             if (state.gameState === 'gameover') break;
             if (state.gameState === 'shop') {
                 result.cleared = state.phase;
                 if (state.phase === 6) result.proofAtClear = state.masteryRun;
-                result.phases.push({ phase: state.phase, score: state.score, turns: state.moveCounter });
+                result.phases.push({ phase: state.phase, score: state.score, turns: state.moveCounter,...(configurationId?{gold:state.gold,coreState:session.readCorePhaseState()}: {}) });
                 if (state.pendingRareDraft?.choices?.length) {
                     actions.claimRareRelic(state.pendingRareDraft.choices[0]);
                     result.bossRewards++;
                     actions = render();
                 }
-                result.purchases += buyAvailable(session, actions);
+                result.purchases += buyAvailable(session, actions,policy);
                 actions = render();
                 if (state.phase >= phaseCap) break;
                 const previous = state.phase;
@@ -181,9 +203,17 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate') {
             result.shots++;
             expect(Number.isFinite(state.score)).toBe(true);
             expect(state.gold).toBeGreaterThanOrEqual(0);
+            if(configurationId){
+                const live=state.blocks.filter(b=>!b.isDestroyed);
+                expect(new Set(live.map(b=>b.r+':'+b.c)).size).toBe(live.length);
+                expect(live.every(b=>b.r>=0&&b.r<5&&b.c>=0&&b.c<5&&b.val<=10)).toBe(true);
+                expect(state.movesLeft).toBeLessThanOrEqual(state.baseMoves);
+            }
         }
         return { ...result, endState: state.gameState, endPhase: state.phase, finalScore: state.score,
-            mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]) };
+            mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
+            ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned}:{}),
+            ...(process.env.QDROP_BASELINE_TRACE?{trace:session.trace}:{}) };
     } finally {
         session.dispose();
     }
@@ -204,6 +234,7 @@ it('simulates continuous seeded expeditions including shops and phase transition
     expect(Number.isInteger(seeds) && seeds > 0 && seeds <= 1000).toBe(true);
     let transitions = 0;
     let purchases = 0;
+    const traceResults=[];
     const cores = ['core_standard', 'core_caliber', 'core_cartographer', 'core_heavy', 'core_chaotic', 'core_greedy'];
     const policies = (process.env.QDROP_RUN_POLICIES || 'intermediate').split(',');
     expect(policies.every(p => ['beginner','intermediate','specialist'].includes(p))).toBe(true);
@@ -219,6 +250,7 @@ it('simulates continuous seeded expeditions including shops and phase transition
             expect(result.mastery.coreId).toBe(core);
             expect(result.mastery.highestClearedPhase).toBe(result.cleared);
             results.push(result);
+            if(process.env.QDROP_BASELINE_TRACE) traceResults.push({core,policy,seed:i,result});
         }
         const rule = MASTERY_RULES[core];
         const events = results.map(r => r.mastery.totals[rule.metric]);
@@ -242,7 +274,47 @@ it('simulates continuous seeded expeditions including shops and phase transition
             ...(seeds <= 2 ? { mastery: results.map(r => ({ totals: r.mastery.totals, proof: r.mastery.tier3 })) } : {}),
         }));
     }
+    if(process.env.QDROP_BASELINE_TRACE) writeFileSync(process.env.QDROP_BASELINE_TRACE,JSON.stringify(traceResults));
     expect(transitions).toBeGreaterThan(0);
     expect(purchases).toBeGreaterThan(0);
     expect(await simulateRun('expedition-1', 'core_standard')).toEqual(await simulateRun('expedition-1', 'core_standard'));
 }, 600000);
+
+const catalog={
+    core_standard:['equilibrium','synthesis','resonance'],core_caliber:['mandrel','frequency','compression'],
+    core_cartographer:['tracker','geometer','explorer'],core_heavy:['demolisher','recycler','titan'],
+    core_chaotic:['vortex','inversion','pendulum'],core_greedy:['merchant','investor','transmuter']
+};
+const study=process.env.QDROP_CONFIG_STUDY;
+it.skipIf(!study)('runs all selected specializations through real engine hooks',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const seeds=Number(process.env.QDROP_CONFIG_SEEDS||2),phaseCap=Number(process.env.QDROP_CONFIG_PHASE_CAP||9);
+    const policy=process.env.QDROP_CONFIG_POLICY||'specialist',profile=process.env.QDROP_CONFIG_PROFILE||'starter';
+    const stage=process.env.QDROP_CONFIG_STAGE||'pilot';
+    const selected=process.env.QDROP_CONFIG_CORE;
+    const records=[];
+    for(const [core,names] of Object.entries(catalog)){
+        if(selected&&selected!==core)continue;
+        for(const name of names){
+            const configurationId=core+':'+name;
+            const results=[];
+            for(let i=1;i<=seeds;i++){
+                const seed='config-'+stage+'-'+i;
+                const result=await simulateRun(seed,core,phaseCap,policy,configurationId,profile);
+                expect(result.shots).toBeGreaterThan(0);expect(result.shots).toBeLessThan(1000);
+                expect(result.mastery.highestClearedPhase).toBe(result.cleared);
+                results.push({seed,...result});
+            }
+            records.push({core,configurationId,policy,profile,stage,results});
+            console.info('QDROP configuration study',JSON.stringify({configurationId,policy,profile,stage,seeds,
+                reached:Array.from({length:phaseCap},(_,i)=>results.filter(r=>r.cleared>=i+1).length),
+                meanShots:results.reduce((a,r)=>a+r.shots,0)/seeds,
+                meanPurchases:results.reduce((a,r)=>a+r.purchases,0)/seeds,
+                proofCount:results.filter(r=>r.mastery.tier3).length,
+                meanFragments:results.reduce((a,r)=>a+r.fragments,0)/seeds,
+                meanGoldEarned:results.reduce((a,r)=>a+r.goldEarned,0)/seeds}));
+        }
+    }
+    if(process.env.QDROP_CONFIG_OUTPUT)writeFileSync(process.env.QDROP_CONFIG_OUTPUT,JSON.stringify(records,null,2));
+    expect(records.length).toBe(selected?3:18);
+},900000);
