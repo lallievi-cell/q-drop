@@ -105,6 +105,13 @@ export async function checkConfigurationPlay(browser,url){
                     assert.equal(restored.masteryRun.runId,beforeId);
                     assert.deepEqual(restored.corePhaseState,after.corePhaseState,id+' phase counters after reload');
                     resumed=true;
+                    if(name==='synthesis'){
+                        // A production preview uses the installed PWA worker; confirm offline reload retains the run.
+                        await page.waitForFunction(()=>Boolean(navigator.serviceWorker?.controller),null,{timeout:30000});
+                        await page.context().setOffline(true);
+                        try{await resume(page);const offline=await readActive(page);assert.deepEqual(offline.runLoadout,after.runLoadout);assert.equal(offline.rngState,after.rngState);}
+                        finally{await page.context().setOffline(false);}
+                    }
                     await page.locator('[data-signal="configuration"]').waitFor();
                     await page.screenshot({path:'home-screenshots/play-'+core+'-'+name+'.png'});
                 }
@@ -133,7 +140,7 @@ export async function checkConfigurationPlay(browser,url){
                 await fixture(page,{...simple,blocks:[{id:'a',r:4,c:0,val:4}],reservedPiece:4,navigation:{lastPrecision:-4,lastBeacon:-1,captures:0,lastBreach:-1}});
                 await page.locator('.reserve-indicator').click();
                 await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_active_run'))?.nextPiece===4);
-                const s=await launch(page,1);assert.equal(s.masteryRun.totals.precisionFusions,1,id+' precision merge');
+                const s=await launch(page,1);assert.equal(s.navigation.lastPrecision,0,id+' precision cooldown committed');
             }else if(name==='geometer'){
                 await fixture(page,{...simple,blocks:[],navigation:{lastPrecision:-3,lastBeacon:-1,captures:2,lastBreach:-1}});
                 const key=page.locator('.qdrop-launch-key[data-signal="beacon"]:not([disabled])');
