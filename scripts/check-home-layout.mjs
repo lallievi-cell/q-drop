@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const url = 'http://127.0.0.1:4173/';
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
+let browser;
+try {
+    for (let attempt = 0; attempt < 80; attempt++) {
+        try { if ((await fetch(url)).ok) break; } catch { /* wait for preview */ }
+        if (attempt === 79) throw new Error('Vite preview not reachable');
+        await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    await mkdir('home-screenshots', { recursive: true });
+    browser = await chromium.launch({ headless: true });
+    const cases = [
+        { width: 320, height: 568, lang: 'it', saved: true },
+        { width: 390, height: 844, lang: 'it', saved: true },
+        { width: 430, height: 932, lang: 'en', saved: false },
+        { width: 844, height: 390, lang: 'it', saved: true },
+        { width: 1280, height: 800, lang: 'en', saved: false },
+    ];
+    for (const config of cases) {
+        const { width, height, lang, saved } = config;
+        const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', deviceScaleFactor: 1 });
+        await page.addInitScript(({ lang, saved }) => {
+            localStorage.setItem('qdrop_settings_save', JSON.stringify({ language: lang, masterVolume: 0, vfxEnabled: false }));
+            localStorage.setItem('qdrop_meta_save', JSON.stringify({ selectedCore: 'core_caliber', quantumFragments: 297, hasSeenTutorial: true }));
+            localStorage.setItem('qdrop_stats_save', JSON.stringify({ bestPhase: 6, maxMerge: 8, maxCombo: 3 }));
+            if (saved) localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', phase: 1 }));
+        }, { lang, saved });
+        await page.goto(url);
+        await page.locator('.qdrop-menu-nav').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await page.locator('.qdrop-core-art img').waitFor();
+        await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-core-art img,.qdrop-home-tile img')].every(i => i.complete && i.naturalWidth > 0));
+        const layout = await page.evaluate(() => {
+            const rect = el => el.getBoundingClientRect();
+            const contained = (inner, outer) => inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1;
+            const groups = [...document.querySelectorAll('.qdrop-home-nav-grid')];
+            const issues = [];
+            for (const group of groups) {
+                const tiles = [...group.querySelectorAll('button')];
+                if (tiles.length !== 3) issues.push('tile count');
+                if (Math.max(...tiles.map(t => rect(t).height)) - Math.min(...tiles.map(t => rect(t).height)) > 1) issues.push('unequal tile heights');
+                for (const tile of tiles) {
+                    const label = tile.querySelector('.qdrop-home-tile-label');
+                    if (!contained(rect(label), rect(tile)) || label.scrollWidth > label.clientWidth + 1) issues.push('clipped label: ' + label.textContent);
+                    if (rect(tile).height < 43) issues.push('short tap target');
+                }
+            }
+            const art = document.querySelector('.qdrop-core-art img');
+            if (!contained(rect(art), rect(document.querySelector('.qdrop-core-chamber')))) issues.push('cropped core image');
+            if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('horizontal overflow');
+            return issues;
+        });
+        await page.screenshot({ path: `home-screenshots/${width}x${height}-${lang}.png`, fullPage: true });
+        assert.deepEqual(layout, [], JSON.stringify(config));
+        // Navigation remains functional and changing the viewed core does not select it.
+        await page.getByRole('button', { name: lang === 'it' ? 'Nucleo successivo' : 'Next core' }).click();
+        await page.waitForFunction(() => document.querySelector('.qdrop-core-bay').dataset.core === 'core_cartographer');
+        await page.locator('.qdrop-archive-link').click();
+        await page.locator('#archive-title').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('#archive-title').waitFor({ state: 'hidden' });
+        await page.close();
+        console.info('Home layout passed', JSON.stringify(config));
+    }
+} finally {
+    await browser?.close();
+    server.kill();
+}

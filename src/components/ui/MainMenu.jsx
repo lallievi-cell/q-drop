@@ -100,9 +100,10 @@ const MainMenu = ({ onStart, onShowRules }) => {
             <div className="qdrop-menu-shell" inert={showMetaShop || showStats || showArchive || showSettings || isAlmanacOpen || showSeedInput}>
                 <header className="qdrop-menu-header">
                     <span className="qdrop-fragment-balance" title={t('gameover.fragments')}>
-                        <Gem size={18} aria-hidden="true" />
-                        <span className="qdrop-number">{quantumFragments}</span>
+                        <img src={discoveryArt('fragment')} alt="" />
+                        <span><small>{t('archive.balance')}</small><strong className="qdrop-number">{quantumFragments}</strong></span>
                     </span>
+                    <div className="qdrop-home-call-sign" aria-hidden="true"><i /> Q-LAB <span> / 01</span></div>
                     <button type="button" ref={settingsButtonRef} onClick={() => setShowSettings(true)} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
                         aria-label={t('settings.title')} title={t('settings.title')}>
                         <Settings size={20} aria-hidden="true" />
@@ -114,12 +115,12 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <GameBrand as="h1" className="qdrop-menu-wordmark" />
                         <p className="qdrop-menu-description">{t('main.game_description')}</p>
 
-                        <div className="qdrop-menu-actions">
+                        <div className="qdrop-menu-actions" data-resume={Boolean(savedRun)}>
                             {savedRun && (
                                 <button type="button" onClick={resumeSavedRun} className="qdrop-button qdrop-button-primary qdrop-play-button">
                                     <Play size={18} fill="currentColor" aria-hidden="true" />
-                                    <span>{t('main.resume_run')}</span>
-                                    <span className="qdrop-resume-phase">{t('ui.phase')} {savedRun.phase}</span>
+                                    <span className="qdrop-home-action-copy"><strong>{t('main.resume_run')}</strong><small className="qdrop-resume-phase">{t('ui.phase')} {savedRun.phase}</small></span>
+                                    <ChevronRight className="qdrop-home-action-chevron" size={19} aria-hidden="true" />
                                 </button>
                             )}
                             <button
@@ -128,7 +129,8 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 className={`qdrop-button qdrop-play-button ${savedRun ? '' : 'qdrop-button-primary'}`}
                             >
                                 {savedRun ? <RotateCcw size={18} aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
-                                <span>{t(savedRun ? 'main.new_run' : 'main.start_run')}</span>
+                                <span className="qdrop-home-action-copy"><strong>{t(savedRun ? 'main.new_run' : 'main.start_run')}</strong></span>
+                                {!savedRun && <ChevronRight className="qdrop-home-action-chevron" size={19} aria-hidden="true" />}
                             </button>
                         </div>
 
@@ -148,6 +150,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     </section>
 
                     <section className="qdrop-core-bay" data-core={currentCore.id} aria-labelledby="qdrop-core-title">
+                        <header className="qdrop-core-bay-header"><span><i /> {t('main.core_selector')}</span><strong>{String(viewingCoreIdx + 1).padStart(2, '0')} / {String(CORES_DB.length).padStart(2, '0')}</strong></header>
                         <div className="qdrop-core-chamber" aria-hidden="true">
                             <div className="qdrop-core-ring">
                                 <AnimatePresence mode="wait" initial={false}>
@@ -181,6 +184,10 @@ const MainMenu = ({ onStart, onShowRules }) => {
                             </button>
                         </div>
 
+                        <div className="qdrop-core-footer">
+                        <div className="qdrop-core-pagination" aria-label={t('main.core_selector')}>
+                            {CORES_DB.map((core, index) => <button key={core.id} type="button" aria-label={t('core.' + core.id + '.name', core.name)} aria-pressed={index === viewingCoreIdx} onClick={() => setViewingCoreIdx(index)}><i /></button>)}
+                        </div>
                         {isSelected ? (
                             <p className="qdrop-core-status"><ShieldCheck size={16} aria-hidden="true" />{t('main.core_equipped')}</p>
                         ) : (
@@ -196,22 +203,26 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 )}
                             </button>
                         )}
+                        </div>
                     </section>
                 </div>
 
                 <nav className="qdrop-menu-nav" aria-label={t('main.menu_links')}>
-                    <button type="button" onClick={onShowRules} className="qdrop-button qdrop-quiet-button"><Info size={17} aria-hidden="true" /><span>{t('main.rules')}</span></button>
-                    <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-quiet-button"><Library size={17} aria-hidden="true" /><span>{t('main.almanac')}</span></button>
-                    <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-quiet-button"><Trophy size={17} aria-hidden="true" /><span>{t('main.records')}</span></button>
-                    <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-quiet-button qdrop-archive-link" aria-haspopup="dialog"><img className="qdrop-archive-menu-art" src={discoveryArt("archive")} alt="" /><span>{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
-                    <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-quiet-button"><ShoppingBag size={17} aria-hidden="true" /><span>{t('main.shop')}</span></button>
-                    <button type="button" className="qdrop-button qdrop-quiet-button" onClick={() => {
-                        setHasSeenTutorial(false);
-                        setGameState('playing');
-                        setIsTutorialActive(true);
-                    }}>
-                        <Play size={17} aria-hidden="true" /><span>{t('main.tutorial')}</span>
-                    </button>
+                    <div className="qdrop-home-section-title"><span>{t('main.home_progression')}</span><i /></div>
+                    <div className="qdrop-home-nav-grid qdrop-home-nav-progression">
+                        <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Library size={22} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.almanac')}</span></button>
+                        <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-home-tile qdrop-archive-link" data-ready={readyDiscoveries > 0} aria-haspopup="dialog"><span className="qdrop-home-tile-icon"><img className="qdrop-archive-menu-art" src={discoveryArt('archive')} alt="" /></span><span className="qdrop-home-tile-label">{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
+                        <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><ShoppingBag size={22} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.shop')}</span></button>
+                    </div>
+                    <div className="qdrop-home-nav-grid qdrop-home-nav-secondary">
+                        <button type="button" onClick={onShowRules} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Info size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.rules')}</span></button>
+                        <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><Trophy size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.records')}</span></button>
+                        <button type="button" className="qdrop-button qdrop-home-tile" onClick={() => {
+                            setHasSeenTutorial(false);
+                            setGameState('playing');
+                            setIsTutorialActive(true);
+                        }}><span className="qdrop-home-tile-icon"><Play size={20} aria-hidden="true" /></span><span className="qdrop-home-tile-label">{t('main.tutorial')}</span></button>
+                    </div>
                 </nav>
             </div>
 

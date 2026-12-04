@@ -672,6 +672,7 @@
   "main.game_description": "Fondi i blocchi e preparati al cambio di gravità.",
   "main.core_previous": "Nucleo precedente",
   "main.core_next": "Nucleo successivo",
+  "main.home_progression": "Progressione e archivio",
   "main.menu_links": "Menu di gioco",
   "hud.rotation_one": "Tra 1 mossa",
   "hud.rotation_many": "Tra {count} mosse",

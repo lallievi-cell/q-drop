@@ -184,15 +184,15 @@
 .qdrop-direction-grid { padding: 3px; background: radial-gradient(circle,#47596855,transparent 68%); }
 .qdrop-direction-grid button { border-color: #728794; }
 .qdrop-tutorial-panel { border-color: #73828a; border-radius: 3px 11px 3px 3px; background: linear-gradient(128deg,#263540,#15212d 78%); }
-.qdrop-arena-tools .qdrop-quiet-button, .qdrop-menu-nav .qdrop-quiet-button {
+.qdrop-arena-tools .qdrop-quiet-button {
     position: relative; isolation: isolate;
 }
-.qdrop-arena-tools .qdrop-quiet-button::before, .qdrop-menu-nav .qdrop-quiet-button::before {
+.qdrop-arena-tools .qdrop-quiet-button::before::before {
     content: ""; position: absolute; z-index: -1; inset: 5px 2px; pointer-events: none;
     border: 1px solid #556771; border-radius: 3px 7px 3px 3px;
     background: linear-gradient(150deg,#2c3b46,#182632 78%); box-shadow: inset 0 1px #d1e0e421,inset 0 -2px #0c1722a8;
 }
-.qdrop-arena-tools .qdrop-quiet-button:hover::before, .qdrop-menu-nav .qdrop-quiet-button:hover::before { border-color: #a4bec4; }
+.qdrop-arena-tools .qdrop-quiet-button:hover::before:hover::before { border-color: #a4bec4; }
 .qdrop-shop-footer .qdrop-inventory-trigger, .qdrop-stock-header .reroll-button {
     border-color: #5c6e7c; border-radius: 3px 7px 3px 3px;
     background: linear-gradient(128deg,#263642,#192430); box-shadow: inset 0 1px #bdd5d327,inset 0 -2px #101923;
