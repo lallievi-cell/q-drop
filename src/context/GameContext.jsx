@@ -10,6 +10,7 @@ import {
     loadActiveRun,
     saveActiveRun,
     clearActiveRun,
+    normalizeRunCounters,
 } from '../utils/storage';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
@@ -77,6 +78,15 @@ export const GameProvider = ({ children, sfx }) => {
     const [runSeed, setRunSeed] = useState('QDROP');
     const [isDailyRun, setIsDailyRun] = useState(false);
     const rngStateRef = useRef(hashSeed('QDROP'));
+    // These counters affect gameplay, so they belong to the saved run, not the UI.
+    const runCountersRef = useRef(normalizeRunCounters());
+    const readRunCounter = useCallback(key => runCountersRef.current[key], []);
+    const writeRunCounter = useCallback((key, update) => {
+        runCountersRef.current[key] = applyUpdate(update, runCountersRef.current[key]);
+    }, []);
+    const resetRunCounters = useCallback(() => {
+        runCountersRef.current = normalizeRunCounters();
+    }, []);
     const copyRunRng = useCallback(() => createSeededRng(rngStateRef.current), []);
 
     const initRunRng = useCallback((seedStr, explicitState = null) => {
@@ -252,6 +262,7 @@ export const GameProvider = ({ children, sfx }) => {
                 runSeed,
                 isDailyRun,
                 rngState: rngStateRef.current,
+                runCounters: { ...runCountersRef.current },
             });
         }
     }, [
@@ -271,6 +282,7 @@ export const GameProvider = ({ children, sfx }) => {
         sfx?.init();
         sfx?.playClick();
         initRunRng(snapshot.runSeed || 'QDROP', snapshot.rngState ?? null);
+        runCountersRef.current = normalizeRunCounters(snapshot.runCounters);
         setIsDailyRun(Boolean(snapshot.isDailyRun));
         setBlocks(snapshot.blocks || []);
         setPhase(snapshot.phase || 1);
@@ -431,6 +443,7 @@ export const GameProvider = ({ children, sfx }) => {
         runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand, copyRunRng,
         // Active Run Persistence
         resumeSavedRun, clearSavedRunState,
+        readRunCounter, writeRunCounter, resetRunCounters,
     };
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
