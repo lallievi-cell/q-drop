@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir,readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -23,6 +24,36 @@ for (const id of coreIds) {
     for(let i=3;i<data.length;i+=4){if(data[i]===0)transparent++;if(data[i]>=240)opaque++;}
     assert.ok(transparent>2560 && opaque>2560,id+' missing visible subject or transparent border');
 }
+const configAssets={
+    "core_caliber_compression": "ebeb761c1547b0d5870bb3a87cdca75ccdcee696",
+    "core_caliber_frequency": "2e1b3600d53fac71cd4c25fa6e4b1d7b42e357e2",
+    "core_cartographer_explorer": "ba7eccad61c47269d12c57b86b4d35cde6097e61",
+    "core_cartographer_geometer": "78f0181d244604f7fa1d5dbd87095aa71d4c4e42",
+    "core_chaotic_inversion": "7ca4942fc921fc174270eedbdc73ccc91fdeb8dd",
+    "core_chaotic_pendulum": "206e0b2b061044446cee0f90bbb365725563a074",
+    "core_greedy_investor": "cb17b328f334d1936b8866d32aae0a9f43b8b867",
+    "core_greedy_transmuter": "94933f5cf4b6bc70467c2848772e22f1c90fcbd9",
+    "core_heavy_recycler": "08041735207282f3f2551aa36238486249510869",
+    "core_heavy_titan": "9322ade228bad31484e33f5330b9e08e8818de66",
+    "core_standard_resonance": "53ffb262491fbd9f13c04ec709773ac00858dab3",
+    "core_standard_synthesis": "b399b2ee936f648e095a54cf20893e0c4b140ce0"
+};
+let variantBytes=0;
+for(const [id,sha] of Object.entries(configAssets)){
+    const path='src/assets/art/configurations/'+id+'.webp';
+    const bytes=await readFile(path);variantBytes+=bytes.length;
+    const actual=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    assert.equal(actual,sha,id+' changed from reviewed generated source');
+    const source=sharp(bytes),info=await source.metadata();
+    assert.equal(info.width,384,id);assert.equal(info.height,384,id);assert.equal(info.hasAlpha,true,id);
+    assert.ok(bytes.length<=40000,id+' exceeds asset budget');
+    const {data}=await source.ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const corners=[0,383,383*384,384*384-1];
+    assert.ok(corners.every(p=>data[p*4+3]===0),id+' opaque corners');
+    let transparent=0,opaque=0;for(let i=3;i<data.length;i+=4){if(data[i]===0)transparent++;if(data[i]>=240)opaque++;}
+    assert.ok(transparent>14745&&opaque>14745,id+' invalid alpha coverage');
+}
+assert.ok(variantBytes<=480000,'variant artwork total budget');
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit', env: { ...process.env, VITE_BASE_PATH: base } });
 let browser;
 try {
@@ -202,6 +233,19 @@ try {
         await page.locator('.qdrop-config-tabs button').nth(1).click();
         assert.equal(await page.locator('.qdrop-config-card').count(),3);
         assert.equal(await page.locator('.qdrop-config-equip:disabled').count(),3);
+        for(const core of coreIds){
+            await page.locator('.qdrop-mastery-panel select').selectOption(core);
+            await page.waitForFunction(core=>{
+                const cards=[...document.querySelectorAll('.qdrop-config-card')];
+                return cards.length===3&&cards.every((card,i)=>{
+                    const img=card.querySelector('.qdrop-config-art img');
+                    const name=card.dataset.config.replace(':','_');
+                    return card.dataset.config.startsWith(core+':')&&img?.complete&&img.naturalWidth===(i===0?160:384)&&img.src.includes(i===0?core:name);
+                });
+            },core);
+            assert.ok(await page.locator('.qdrop-mastery-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.clientHeight>=45),'configuration body clipping '+core);
+            await page.screenshot({path:`home-screenshots/${width}x${height}-${lang}-${core}-configs.png`});
+        }
         await page.locator('.qdrop-mastery-panel select').selectOption('core_standard');
         await page.locator('[data-config="core_standard:synthesis"] button').click();
         await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_meta_save')).equippedConfigurations?.core_standard==='core_standard:synthesis');
@@ -210,6 +254,9 @@ try {
         await page.locator('.qdrop-config-tabs button').first().click();
         await page.keyboard.press('Escape');
         await page.locator('#mastery-title').waitFor({state:'hidden'});
+        await page.locator('.qdrop-core-pagination button').first().click();
+        await page.waitForFunction(()=>{const img=document.querySelector('.qdrop-core-art img');return img?.complete&&img.naturalWidth===384&&img.src.includes('core_standard_synthesis');});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'equipped synthesis home overflow');
         await page.reload();
         await page.locator('.qdrop-core-mastery-action').waitFor();
         await page.locator('.qdrop-core-mastery-action').click();
@@ -288,6 +335,34 @@ try {
     await page.screenshot({path:'home-screenshots/mastery-e2e-claimed.png'});
     await page.close();
     console.info('Mastery UI real launch/resume and phase-clear boundary passed');
+
+    const sharePage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const shareErrors=[];sharePage.on('pageerror',error=>shareErrors.push(error.message));
+    await sharePage.addInitScript(()=>{
+        if(sessionStorage.getItem('share-fixture'))return;
+        sessionStorage.setItem('share-fixture','1');
+        localStorage.setItem('qdrop_meta_save',JSON.stringify({selectedCore:'core_standard',hasSeenTutorial:true,unlockedCores:['core_standard','core_caliber'],coreMastery:{version:1,cores:{core_caliber:{bestPhase:6,lifetime:{precisionFusions:45},tier3:true,claimedRewards:[]}},receipts:{}}}));
+        localStorage.setItem('qdrop_settings_save',JSON.stringify({language:'it',masterVolume:0,turboMode:true,vfxEnabled:false}));
+    });
+    await sharePage.goto(url);
+    await sharePage.locator('.qdrop-core-mastery-action').waitFor();
+    await sharePage.getByRole('button',{name:'Seed'}).click();
+    const input=sharePage.locator('.qdrop-seed-form input'),submit=sharePage.locator('.qdrop-seed-form button[type=submit]');
+    await input.fill('QDR2|core_caliber:compression|TEST');assert.ok(await submit.isDisabled());
+    await input.fill('QDR1|core_standard:resonance|TEST');assert.ok(await submit.isDisabled());
+    await input.fill('QDR1|core_caliber:compression|TEST');assert.ok(await submit.isEnabled());
+    await submit.click();
+    await sharePage.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_active_run'))?.runLoadout?.configurationId==='core_caliber:compression');
+    const savedShare=await sharePage.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_active_run')));
+    assert.equal(savedShare.runSeed,'TEST');assert.equal(savedShare.runLoadout.mode,'manual');assert.equal(savedShare.masteryRun.eligible,false);
+    await sharePage.reload();
+    await sharePage.locator('.qdrop-menu-actions[data-resume=true] .qdrop-play-button').first().click();
+    await sharePage.locator('.qdrop-launch-rail').waitFor();
+    await sharePage.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_active_run'))?.runLoadout?.configurationId==='core_caliber:compression');
+    assert.deepEqual(shareErrors,[]);
+    await sharePage.screenshot({path:'home-screenshots/shared-compression-resume.png'});
+    await sharePage.close();
+    console.info('Shared loadout validation and resume passed');
 } finally {
     await browser?.close();
     server.kill();

@@ -6,7 +6,6 @@ import { CORES_DB } from '../../utils/constants';
 import { loadActiveRun } from '../../utils/storage';
 import { resolveSharedRun } from '../../engine/runShare';
 import { getConfiguration } from '../../engine/coreConfigurations';
-import { WEBP_ARTWORK } from '../../utils/artworkRegistry';
 import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
 import SyncTerminal from './SyncTerminal';
@@ -79,7 +78,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
 
     const currentCore = CORES_DB[viewingCoreIdx];
     const currentConfig=getConfiguration(equippedConfigurations?.[currentCore.id]);
-    const coreArt=currentConfig&&WEBP_ARTWORK[currentConfig.artKey]?currentConfig.artKey:currentCore.id;
+    const coreArt=currentConfig?.artKey||currentCore.id;
     const isUnlocked = unlockedCores.includes(currentCore.id);
     const isSelected = selectedCore === currentCore.id;
     const rank = masteryLevel(coreMastery, currentCore.id);
