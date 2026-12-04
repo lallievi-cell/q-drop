@@ -548,6 +548,7 @@
   "main.game_description": "Merge the blocks and prepare for the next gravity shift.",
   "main.core_previous": "Previous core",
   "main.core_next": "Next core",
+  "main.home_progression": "Progression and archive",
   "main.menu_links": "Game menu",
   "hud.rotation_one": "In 1 move",
   "hud.rotation_many": "In {count} moves",
