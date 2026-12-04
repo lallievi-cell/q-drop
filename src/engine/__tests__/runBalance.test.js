@@ -8,7 +8,7 @@ import { createSeededRng } from '../prng';
 import { normalizeRunCounters } from '../../utils/storage';
 import { calculateMaxRelicSlots } from '../../utils/constants';
 import { chooseShot } from './helpers/balancePolicy';
-import { createMasteryRun, recordMasteryEvent } from '../mastery';
+import { createMasteryRun, recordMasteryEvent, MASTERY_RULES } from '../mastery';
 
 // A lightweight hook adapter for the real engine, not a second implementation
 // of its rules. Refs survive renders; effects run after each synthetic render.
@@ -113,7 +113,8 @@ function buyAvailable(session, actions) {
     return purchases;
 }
 
-async function simulateRun(seed, core, phaseCap = 6) {
+async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate') {
+    const policyRandom = createSeededRng('policy-' + seed);
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const session = createSession(core, seed);
     const { state, render, settle } = session;
@@ -149,18 +150,18 @@ async function simulateRun(seed, core, phaseCap = 6) {
                 actions.exchangeReservedPiece();
                 actions = render();
             }
-            let choice = chooseShot(state, actions);
+            let choice = chooseShot(state, actions, false, policy, policyRandom);
             if ((!choice || !choice.match) && state.gadgets.includes('disruptor') && state.blocks.length >= 12) {
                 const target = state.blocks.find(b => b.val < 0) || state.blocks.reduce((low, b) => b.val < low.val ? b : low);
                 actions.activateDisruptor();
                 actions = render();
                 actions = await settle(actions.triggerDisruptorOnTarget(target.r, target.c));
                 if (state.gameState !== 'playing') continue;
-                choice = chooseShot(state, actions);
+                choice = chooseShot(state, actions, false, policy, policyRandom);
             }
             if (!choice) break;
             if (!choice.match && state.gadgets.includes('dark_matter')) {
-                const wild = chooseShot(state, actions, true);
+                const wild = chooseShot(state, actions, true, policy, policyRandom);
                 if (wild?.match) {
                     actions.armDarkMatter();
                     actions = render();
@@ -199,10 +200,12 @@ it('simulates continuous seeded expeditions including shops and phase transition
     let transitions = 0;
     let purchases = 0;
     const cores = ['core_standard', 'core_caliber', 'core_cartographer', 'core_heavy', 'core_chaotic', 'core_greedy'];
-    for (const core of cores) {
+    const policies = (process.env.QDROP_RUN_POLICIES || 'intermediate').split(',');
+    expect(policies.every(p => ['beginner','intermediate','specialist'].includes(p))).toBe(true);
+    for (const policy of policies) for (const core of cores) {
         const results = [];
         for (let i = 1; i <= seeds; i++) {
-            const result = await simulateRun('expedition-' + i, core);
+            const result = await simulateRun('expedition-' + i, core, 6, policy);
             expect(result.shots).toBeGreaterThan(0);
             expect(result.shots).toBeLessThan(1000);
             expect(result.cleared).toBeLessThanOrEqual(6);
@@ -212,15 +215,20 @@ it('simulates continuous seeded expeditions including shops and phase transition
             expect(result.mastery.highestClearedPhase).toBe(result.cleared);
             results.push(result);
         }
+        const rule = MASTERY_RULES[core];
+        const events = results.map(r => r.mastery.totals[rule.metric]);
+        const significant = results.filter(r => r.cleared >= 3);
         console.info('QDROP run balance', JSON.stringify({
-            core, seeds, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
+            core, policy, seeds, meanMastery: events.reduce((a,b)=>a+b,0)/seeds,
+            meanSignificant: significant.length ? significant.reduce((sum,r)=>sum+r.mastery.totals[rule.metric],0)/significant.length : null,
+            proofCount: results.filter(r=>r.mastery.tier3).length, reached: [1, 2, 3, 4, 5, 6].map(phase => results.filter(r => r.cleared >= phase).length),
             meanShots: results.reduce((sum, r) => sum + r.shots, 0) / seeds,
             meanPurchases: results.reduce((sum, r) => sum + r.purchases, 0) / seeds,
             bossRewards: results.reduce((sum, r) => sum + r.bossRewards, 0),
-            mastery: results.map(r => ({ totals: r.mastery.totals, proof: r.mastery.tier3 })),
+            ...(seeds <= 2 ? { mastery: results.map(r => ({ totals: r.mastery.totals, proof: r.mastery.tier3 })) } : {}),
         }));
     }
     expect(transitions).toBeGreaterThan(0);
     expect(purchases).toBeGreaterThan(0);
     expect(await simulateRun('expedition-1', 'core_standard')).toEqual(await simulateRun('expedition-1', 'core_standard'));
-}, 240000);
+}, 600000);

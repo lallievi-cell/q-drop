@@ -739,5 +739,7 @@
   "mastery.proof.core_cartographer": "Clear phase 6 or later with {count} beacon captures in one run.",
   "mastery.proof.core_heavy": "Clear phase 6 or later with {count} walls destroyed in one run.",
   "mastery.proof.core_chaotic": "Clear phase 6 or later with {count} productive rotations in one run.",
-  "mastery.proof.core_greedy": "Clear phase 6 or later after buying {count} different relics in one run."
+  "mastery.proof.core_greedy": "Clear phase 6 or later after buying {count} different relics in one run.",
+  "mastery.notice": "Mastery increased",
+  "mastery.reward_waiting": "New reward available"
 }

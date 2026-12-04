@@ -39,3 +39,24 @@ jobs:
           name: qdrop-preview
           path: dist
           retention-days: 7
+
+  mastery-balance:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/core-mastery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [beginner, intermediate, specialist]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Six-core seeded mastery study
+        env:
+          QDROP_RUN_SEEDS: 100
+          QDROP_RUN_POLICIES: ${{ matrix.policy }}
+        run: npm test -- src/engine/__tests__/runBalance.test.js --reporter=verbose --silent=false

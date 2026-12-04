@@ -41,14 +41,15 @@ export function normalizeMasteryRun(data) {
     const purchases = keys(data.purchases);
     return {
         runId: data.runId, coreId: data.coreId, eligible: data.eligible === true,
+        startLevel: Math.min(3, count(data.startLevel)),
         totals: { ...counters(data.totals), validPurchases: purchases.length },
         purchases, gravityMask: count(data.gravityMask) & 15,
         highestClearedPhase: count(data.highestClearedPhase), bestScore: count(data.bestScore),
         tier3: data.tier3 === true, completed: data.completed === true,
     };
 }
-export function createMasteryRun(coreId, runId, eligible) {
-    return normalizeMasteryRun({ coreId, runId, eligible });
+export function createMasteryRun(coreId, runId, eligible, startLevel = 0) {
+    return normalizeMasteryRun({ coreId, runId, eligible, startLevel });
 }
 export function gravityCount(mask) {
     return [1,2,4,8].filter(bit => (mask & bit) !== 0).length;

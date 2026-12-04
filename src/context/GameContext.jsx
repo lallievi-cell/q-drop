@@ -16,7 +16,7 @@ import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
 import { QUARRY } from '../engine/phaseBoard';
-import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward } from '../engine/mastery';
+import { createMasteryRun, recordMasteryEvent, reconcileMastery, normalizeMastery, claimMasteryReward, masteryLevel } from '../engine/mastery';
 import { claimDiscovery as claimDiscoveryReward, normalizeClaimedDiscoveries } from '../engine/discoveries';
 
 const GameContext = createContext();
@@ -159,9 +159,9 @@ export const GameProvider = ({ children, sfx }) => {
     const [masteryRun, setMasteryRun] = useState(null);
     const beginMasteryRun = useCallback((coreId, eligible) => {
         const id = globalThis.crypto?.randomUUID?.() || ('run-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-        masteryRunRef.current = createMasteryRun(coreId, id, eligible);
+        masteryRunRef.current = createMasteryRun(coreId, id, eligible, masteryLevel(coreMastery, coreId));
         setMasteryRun(masteryRunRef.current);
-    }, []);
+    }, [coreMastery]);
     const recordMastery = useCallback(event => {
         if (!isTutorialActive) masteryRunRef.current = recordMasteryEvent(masteryRunRef.current, event);
     }, [isTutorialActive]);

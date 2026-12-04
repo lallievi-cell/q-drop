@@ -29,8 +29,10 @@ try {
         const { width, height, lang, saved } = config;
         const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', deviceScaleFactor: 1 });
         await page.addInitScript(({ lang, saved }) => {
+            if (sessionStorage.getItem('qdrop-layout-fixture')) return;
+            sessionStorage.setItem('qdrop-layout-fixture','1');
             localStorage.setItem('qdrop_settings_save', JSON.stringify({ language: lang, masterVolume: 0, vfxEnabled: false }));
-            localStorage.setItem('qdrop_meta_save', JSON.stringify({ selectedCore: 'core_caliber', quantumFragments: 297, hasSeenTutorial: true }));
+            localStorage.setItem('qdrop_meta_save', JSON.stringify({ selectedCore: 'core_caliber', quantumFragments: 297, hasSeenTutorial: true, coreMastery: { version:1, cores:{ core_cartographer:{bestPhase:3, runsStarted:1, lifetime:{beaconCaptures:8}, claimedRewards:[]} }, receipts:{} } }));
             localStorage.setItem('qdrop_stats_save', JSON.stringify({ bestPhase: 6, maxMerge: 8, maxCombo: 3 }));
             if (saved) localStorage.setItem('qdrop_active_run', JSON.stringify({ gameState: 'playing', phase: 1 }));
         }, { lang, saved });
@@ -139,11 +141,22 @@ try {
         }
         await page.waitForFunction(() => [...document.querySelectorAll('.qdrop-mastery-panel img')].every(i => i.complete && i.naturalWidth > 0));
         assert.equal(await page.locator('.qdrop-mastery-card').count(), 3);
+        await page.locator('.qdrop-mastery-panel select').selectOption('core_cartographer');
+        await page.locator('.qdrop-mastery-card button:not(:disabled)').click();
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('qdrop_meta_save')).quantumFragments === 302);
+        assert.equal(await page.locator('.qdrop-mastery-card button:not(:disabled)').count(), 0);
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('qdrop_meta_save')).coreMastery.cores.core_cartographer.claimedRewards), [1]);
         await page.locator('.qdrop-mastery-panel select').selectOption('core_caliber');
         assert.equal(await page.locator('.qdrop-mastery-card button:disabled').count(), 3);
         await page.screenshot({path: `home-screenshots/${width}x${height}-${lang}-mastery.png`, fullPage:true});
         await page.keyboard.press('Escape');
         await page.locator('#mastery-title').waitFor({state:'hidden'});
+        await page.reload();
+        await page.locator('.qdrop-core-mastery-action').waitFor();
+        await page.locator('.qdrop-core-mastery-action').click();
+        await page.locator('.qdrop-mastery-panel select').selectOption('core_cartographer');
+        assert.equal(await page.locator('.qdrop-mastery-card button:not(:disabled)').count(), 0);
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('qdrop_meta_save')).quantumFragments), 302);
         await page.close();
         console.info('Home layout passed', JSON.stringify(config));
     }

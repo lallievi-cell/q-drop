@@ -863,5 +863,7 @@
   "mastery.proof.core_cartographer": "Completa almeno la fase 6 con {count} fari nella stessa run.",
   "mastery.proof.core_heavy": "Completa almeno la fase 6 con {count} muri distrutti nella stessa run.",
   "mastery.proof.core_chaotic": "Completa almeno la fase 6 con {count} rotazioni produttive nella stessa run.",
-  "mastery.proof.core_greedy": "Completa almeno la fase 6 acquistando {count} reliquie differenti nella stessa run."
+  "mastery.proof.core_greedy": "Completa almeno la fase 6 acquistando {count} reliquie differenti nella stessa run.",
+  "mastery.notice": "Maestria aumentata",
+  "mastery.reward_waiting": "Nuova ricompensa disponibile"
 }
