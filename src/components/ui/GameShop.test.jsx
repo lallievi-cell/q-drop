@@ -35,3 +35,20 @@ it('displays the actual purchase level after an offered upgrade has been sold', 
     expect(offers[2]).toContain('>Lv. 1<');
     expect(offers[2]).toContain('data-upgrade="false"');
 });
+
+it('offers the phase-four fork only after phase three and explains unavailable quarries', () => {
+    function renderFork(phase, quarryRoute, available) {
+        useGame.mockReturnValue({ phase, quarryRoute, activeRelics: [], shopOffer: [], gold: 80, rerollCost: 10 });
+        return renderToStaticMarkup(<GameShop actions={{ canEnterQuarry: () => available }} />);
+    }
+    const regular = renderFork(3, undefined, true);
+    expect(regular).toContain('Percorso della fase 4');
+    expect(regular.match(/<input[^>]*value="regular"[^>]*>/)[0]).toContain('checked');
+    expect(regular).toContain('+2 muri fragili · +30 oro se vinci');
+    expect(renderFork(3, true, true).match(/<input[^>]*value="quarry"[^>]*>/)[0]).toContain('checked');
+    const crowded = renderFork(3, true, false);
+    expect(crowded.match(/<input[^>]*value="quarry"[^>]*>/)[0]).toContain('disabled');
+    expect(crowded).toContain('Spazio insufficiente');
+    expect(renderFork(4, true, false)).toContain('Cava +30 oro');
+    for (const phase of [2, 4, 5, 6]) expect(renderFork(phase, false, false)).not.toContain('name="phase-route"');
+});

@@ -82,13 +82,15 @@ La progressione è stata resa più ripida per sfidare le Build di reliquie avanz
 - **Fase 2**: 2.000 pt
 - **Fase 3**: 3.000 pt
 - **Fase 4**: 4.000 pt
-- **Fase 5**: 10.000 pt
-- **Fase 6**: 20.000 pt
-- **Fase 7**: 40.000 pt (Tier 3 Unlock)
-- **Fase 8**: 85.000 pt
-- **Fase 9**: 135.000 pt
-- **Fase 10**: 200.000 pt
+- **Fase 5**: 7.500 pt
+- **Fase 6**: 14.000 pt
+- **Fase 7**: 26.000 pt (Tier 3 Unlock)
+- **Fase 8**: 55.000 pt
+- **Fase 9**: 100.000 pt
+- **Fase 10**: 175.000 pt
 - **Fase 11+**: Scala progressivamente (x1.6 + 50k offset)
+
+Nel negozio dopo il boss della fase 3 si sceglie il percorso della fase 4. La **Via ordinaria** è preselezionata. La **Cava instabile** aggiunge due muri di pietra da un colpo e paga 30 monete extra alla vittoria. Entrambe richiedono 4.000 punti in 28 mosse e proseguono alla fase 5. La Cava è disponibile quando la plancia può accogliere i muri lasciando almeno un ingresso libero.
 
 ---
 

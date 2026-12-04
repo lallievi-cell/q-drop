@@ -11,7 +11,8 @@ import {
     saveActiveRun,
     clearActiveRun,
 } from '../utils/storage';
-import { hashSeed, nextSeededState } from '../engine/prng';
+import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
+import { QUARRY } from '../engine/phaseBoard';
 
 const GameContext = createContext();
 
@@ -35,7 +36,15 @@ export const GameProvider = ({ children, sfx }) => {
 
     const [blocks, setBlocks] = useState([]);
     const [phase, setPhase] = useState(1);
-    const [score, setScore] = useState(0);
+    const [score, setScoreState] = useState(0);
+    const scoreRef = useRef(0);
+    const setScore = useCallback(update => {
+        const next = typeof update === 'function' ? update(scoreRef.current) : update;
+        scoreRef.current = next;
+        setScoreState(next);
+    }, []);
+    const readScore = useCallback(() => scoreRef.current, []);
+    const [quarryRoute, setQuarryRoute] = useState(false);
     const [targetScore, setTargetScore] = useState(1000);
     const [movesLeft, setMovesLeft] = useState(25);
     const [gold, setGold] = useState(0);
@@ -63,6 +72,7 @@ export const GameProvider = ({ children, sfx }) => {
     const [runSeed, setRunSeed] = useState('QDROP');
     const [isDailyRun, setIsDailyRun] = useState(false);
     const rngStateRef = useRef(hashSeed('QDROP'));
+    const copyRunRng = useCallback(() => createSeededRng(rngStateRef.current), []);
 
     const initRunRng = useCallback((seedStr, explicitState = null) => {
         const cleanSeed = String(seedStr || 'QDROP');
@@ -193,6 +203,7 @@ export const GameProvider = ({ children, sfx }) => {
                 gameState,
                 blocks,
                 phase,
+                quarryRoute,
                 score,
                 targetScore,
                 movesLeft,
@@ -237,7 +248,7 @@ export const GameProvider = ({ children, sfx }) => {
             });
         }
     }, [
-        isTutorialActive, isAnimating, gameState, blocks, phase, score, targetScore, movesLeft,
+        isTutorialActive, isAnimating, gameState, blocks, phase, quarryRoute, score, targetScore, movesLeft,
         baseMoves, gold, boardAngle, movesToGravityShift, nextPiece, reservedPiece, reservedPieceGlow,
         activeRelics, shopOffer, runRelicPool, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
@@ -256,6 +267,8 @@ export const GameProvider = ({ children, sfx }) => {
         setIsDailyRun(Boolean(snapshot.isDailyRun));
         setBlocks(snapshot.blocks || []);
         setPhase(snapshot.phase || 1);
+        setQuarryRoute(snapshot.quarryRoute === true && (snapshot.phase === QUARRY.phase ||
+            (snapshot.phase === QUARRY.phase - 1 && snapshot.gameState === 'shop')));
         setScore(snapshot.score || 0);
         setTargetScore(snapshot.targetScore || 1000);
         setMovesLeft(snapshot.movesLeft ?? 25);
@@ -307,7 +320,7 @@ export const GameProvider = ({ children, sfx }) => {
         clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng, clearBoardEvents]);
+    }, [sfx, initRunRng, clearBoardEvents, setScore]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
@@ -337,7 +350,7 @@ export const GameProvider = ({ children, sfx }) => {
     const value = {
         blocks, setBlocks,
         phase, setPhase,
-        score, setScore,
+        score, setScore, readScore, quarryRoute, setQuarryRoute,
         targetScore, setTargetScore,
         movesLeft, setMovesLeft,
         gold, setGold,
@@ -404,7 +417,7 @@ export const GameProvider = ({ children, sfx }) => {
         isTutorialActive, setIsTutorialActive,
         gameSettings, setGameSettings,
         // Seed & Daily Challenge
-        runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand,
+        runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand, copyRunRng,
         // Active Run Persistence
         resumeSavedRun, clearSavedRunState,
     };

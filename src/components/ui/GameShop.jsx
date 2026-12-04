@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Coins, RefreshCw, Spar
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { hasRelicSynergy } from '../../engine/relics';
+import { QUARRY } from '../../engine/phaseBoard';
 import { calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
@@ -27,7 +28,7 @@ function Price({ amount }) {
 export default function GameShop({ actions }) {
     const {
         phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,
-        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost,
+        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute,
     } = useGame();
     const { t } = useTranslation();
     const [selectedId, setSelectedId] = useState(null);
@@ -49,6 +50,9 @@ export default function GameShop({ actions }) {
     const current = descriptions.find(item => item.level === level);
     const noRoom = !upgrading && equipped.length >= slots;
     const hasDraft = Boolean(pendingRareDraft?.choices?.length);
+    const hasFork = phase + 1 === QUARRY.phase;
+    const quarryAvailable = hasFork && actions.canEnterQuarry();
+    const quarrySelected = quarryAvailable && quarryRoute;
     const notices = phaseNotices[phase] || [];
     const name = relic => t(`relic.${relic.id}.name`, relic.name);
     const describe = (relic, lvl, fallback) => t(`relic.${relic.id}.desc${lvl > 1 ? 'L' + lvl : ''}`, fallback);
@@ -78,7 +82,9 @@ export default function GameShop({ actions }) {
             }}>
                 <header className="qdrop-shop-header">
                     <div>
-                        <p className="qdrop-shop-phase">{t('shop.phase_title', { phase })}</p>
+                        <p className="qdrop-shop-phase">{phase === QUARRY.phase && quarryRoute
+                            ? t('route.reward', { phase, gold: QUARRY.bonusGold })
+                            : t('shop.phase_title', { phase })}</p>
                         <h1>{t(inventoryOpen ? 'shop.inventory' : 'shop.title')}</h1>
                     </div>
                     <div className="qdrop-shop-balance">
@@ -160,13 +166,27 @@ export default function GameShop({ actions }) {
                     </aside>}
                 </div>}
 
-                <footer className="qdrop-shop-footer">
+                <footer className="qdrop-shop-footer" data-fork={hasFork || undefined}>
                     <button type="button" ref={inventoryButton} className="qdrop-button qdrop-inventory-trigger shop-inventory"
                         aria-expanded={inventoryOpen} onClick={() => inventoryOpen ? closeInventory() : setInventoryOpen(true)}>
                         {inventoryOpen ? <ArrowLeft size={18} aria-hidden="true" /> : <BriefcaseBusiness size={18} aria-hidden="true" />}
                         <span>{t(inventoryOpen ? 'shop.back_offers' : 'shop.inventory')}</span>
                         {!inventoryOpen && <small>{equipped.length}/{slots}</small>}
                     </button>
+                    {hasFork && <fieldset className="qdrop-routes">
+                        <legend className="sr-only">{t('route.choose', { phase: QUARRY.phase })}</legend>
+                        <label>
+                            <input type="radio" name="phase-route" value="regular" checked={!quarrySelected} onChange={() => setQuarryRoute(false)} />
+                            <span><strong>{t('route.regular')}</strong><small>{t('route.regular_hint')}</small></span>
+                        </label>
+                        <label>
+                            <input type="radio" name="phase-route" value="quarry" checked={Boolean(quarrySelected)}
+                                disabled={!quarryAvailable} onChange={() => setQuarryRoute(true)} />
+                            <span><strong>{t('route.quarry')}</strong><small>{quarryAvailable
+                                ? t('route.stakes', { walls: QUARRY.extraWalls, gold: QUARRY.bonusGold })
+                                : t('route.no_room')}</small></span>
+                        </label>
+                    </fieldset>}
                     <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={actions.nextPhase}>
                         {pendingAnomaly ? `${t('shop.face_anomaly')} ${anomalyName}` : `${t('shop.start_phase')} ${phase + 1}`}
                         <ArrowRight size={18} aria-hidden="true" />

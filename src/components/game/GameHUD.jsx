@@ -9,6 +9,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { calculateCurrentMultipliers, calculateMaxRelicSlots, calculateStreakMultiplier, formatCompactNumber, getRelicTier, getRelicDescriptions } from '../../utils/constants';
 import { getLaunchPiece } from '../../engine/relics';
 import { getRelicActivations } from '../../engine/boardFeedback';
+import { QUARRY } from '../../engine/phaseBoard';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
 import RareRelicUse from '../ui/RareRelicUse';
@@ -28,7 +29,7 @@ const directionControls = [
 
 const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const {
-        phase, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
+        phase, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
         movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier,
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
@@ -95,7 +96,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             <div className="qdrop-scoreboard">
                 <div className="qdrop-objective">
-                    <span className="qdrop-label">{t('ui.target')}</span>
+                    <span className="qdrop-label">{t(phase === QUARRY.phase && quarryRoute ? 'route.quarry' : 'ui.target')}</span>
                     <div className="qdrop-score-line">
                         <strong className="qdrop-score qdrop-number score-indicator">
                             {showEffects ? (
