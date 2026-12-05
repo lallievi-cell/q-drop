@@ -13,6 +13,7 @@ import {reserveAvailable} from './anomalyLoadout.js';
 import {canActivate} from './gadgets.js';
 import {RELICS_DB} from '../../utils/constants';
 import {terminalReceipt,claimTerminalReceipt} from './progressionReceipts.js';
+import {prepareProfileRun} from './profileBridge.js';
 export const STUDY_VERSION='reactor-natural-baseline-v1';
 export const STUDY_POLICIES=Object.freeze(['random-legal','visible-greedy']);
 export const STUDY_PROFILES=Object.freeze(['starter','researched']);
@@ -111,14 +112,17 @@ function chooseRoute(s,p,policy){
     if(!route)throw Error('No offered destination');
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
-export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false}){
+export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
     if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
-    const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=memoryStorage(),rt=createReactorRuntime(db);
+    const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db);
     const unlocks=profile!=='starter'?RELICS_DB.filter(r=>r.isUnlockable&&MARKET_NORMAL_IDS.includes(r.id)).map(r=>r.id):[];
-    const research=buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
-    const options={runId:'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(profile==='prepared'?{preparation:'prep_energy_2'}:{})};
-    let result=rt.initialize(options),actions=0,lastReserve=null,command=null;
+    // Career runs must use the same rights/ownership bridge as the preview.
+    // Never grant the synthetic fully researched profile in a career.
+    const prepared=career?prepareProfileRun(db,{seed,configurationId,preparation:career.preparation}):null;
+    const research=career?prepared.options?.research:buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
+    const options={runId:career?.runId??'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(career?prepared.options:profile==='prepared'?{preparation:'prep_energy_2'}:{})};
+    let result=career&&!prepared.ok?{ok:false,error:prepared.error}:rt.initialize(options),actions=0,lastReserve=null,command=null;
     const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={};
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
