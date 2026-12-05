@@ -126,7 +126,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         if (fellIntoBlackhole) {
             movingBlock.isDestroyed = true;
             movingBlock.isBlackholed = true;
-            events.push({ c: currC, r: currR, key: 'absorb', values: { value: movingBlock.val } });
+            events.push({ c: currC, r: currR, key: 'absorb', values: { value: movingBlock.val }, ...(recordMotion&&movingBlock.val<0?{wallId:movingBlock.id}:{}) });
             if (grid[r][c] === movingBlock) grid[r][c] = null;
             moved = true;
         } else if (currR !== r || currC !== c) {
@@ -156,7 +156,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 if (landed.val <= 0) landed.isDestroyed = true;
             } else if (landed.val < 0) {
                 landed.val += 1;
-                events.push({ c: currC, r: currR, key: 'erode', values: { before: 1 - landed.val, after: Math.abs(landed.val) } });
+                events.push({ c: currC, r: currR, key: 'erode', values: { before: 1 - landed.val, after: Math.abs(landed.val) }, ...(recordMotion?{wallId:landed.id}:{}) });
                 if (landed.val === 0) landed.isDestroyed = true;
             }
             landed.isCorroded = true;

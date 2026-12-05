@@ -16,7 +16,7 @@ import {reactorNextPiece} from './utilityRelics.js';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
 import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
-import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward} from './economyRelics.js';
+import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
@@ -35,16 +35,24 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
         const before=clean(blocks),start=events.length,routes=[];
         const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route)});
-        for(const e of step.events)events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
+        const wallLosses=[];
+        for(const e of step.events){
+            events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
+            if(e.wallId&&(e.key==='absorb'||e.key==='erode'&&e.values.after===0)){
+                const original=before.find(b=>b.id===e.wallId&&b.val<0);
+                if(original)wallLosses.push({wall:{...original,r:e.r,c:e.c},source:e.key==='absorb'?'blackhole':'corrosive'});
+            }
+        }
         // A newly refracted cube can be born directly in an absorbing hole.
         // Resolve that contact once before another pass or a durable snapshot.
         let absorbed=false;
         for(const cube of blocks){
             if(!cube.isDestroyed&&(!paradox||cube.val<0)&&fields.some(f=>f.type==='blackhole'&&f.r===cube.r&&f.c===cube.c)){
                 cube.isDestroyed=true;absorbed=true;events.push({type:'absorb',r:cube.r,c:cube.c,values:{value:cube.val}});
+                if(cube.val<0)wallLosses.push({wall:{...cube},source:'blackhole'});
             }
         }
-        if(step.moved||absorbed||events.length>start)onPass({before,after:clean(blocks),effects:events.slice(start),routes});
+        if(step.moved||absorbed||events.length>start)onPass({before,after:clean(blocks),effects:events.slice(start),routes,wallLosses});
         if(!step.moved&&!absorbed)return clean(blocks);
     }
     throw new Error('Gravity safety limit');
@@ -103,7 +111,9 @@ function resolveBoard(s,command,actionId){
     };
     const settlePhysical=dir=>{
         b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{
-            frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:pass.effects,routes:pass.routes});
+            const start=events.length;
+            for(const loss of pass.wallLosses)accountWall(loss.wall,loss.source);
+            frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:[...pass.effects,...events.slice(start)],routes:pass.routes});
         },s.relics.filter(r=>['ballast','controlled_paradox'].includes(r.id)));
         if(level(s,'ballast')||level(s,'controlled_paradox'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
     };
@@ -130,6 +140,7 @@ function resolveBoard(s,command,actionId){
     const emit=(type,values)=>events.push({type,...values});
     const addGold=n=>{eventGold=add(eventGold,n);};
     let catalystWallAwards=0,wallSpawnIndex=0;
+    const destroyedWalls=new Set();
     const rewardWall=(wall,source,destroyed)=>{
         const reward=bulldozerReward(level(s,'bulldozer'),b.bulldozerGold,destroyed,source,{opening:command.kind==='opening'});
         if(reward.gold){b.bulldozerGold+=reward.gold;addGold(reward.gold);emit('relic-gold',{r:wall.r,c:wall.c,values:{count:reward.gold,relic:'bulldozer'}});}
@@ -141,16 +152,23 @@ function resolveBoard(s,command,actionId){
             emit('wall-spawn',{id,r:wall.r,c:wall.c,values:{value,relic:'bulldozer'}});
         }
     };
-    const removeWall=(wall,source,fragment=true)=>{
-        if(wall.isDestroyed||wall.val>=0)return;
-        wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
-        if(level(s,'multiplier')===3&&['fusion','breach_bit'].includes(source)&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;}
-        if(crusher&&command.kind!=='opening'&&!s.encounter.portal){
+    const accountWall=(wall,source)=>{
+        if(destroyedWalls.has(wall.id))return;
+        destroyedWalls.add(wall.id);
+        emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
+        const policy=wallDestructionPolicy(source,{kind:command.kind,overrun:Boolean(s.encounter.portal)});
+        if(level(s,'multiplier')===3&&policy.catalyst&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;emit('catalyst-wall',{id:wall.id,r:wall.r,c:wall.c,values:{relic:'multiplier',points:500}});}
+        if(crusher&&policy.crusher){
             b.crusherWalls=Math.min(30,b.crusherWalls+1);
             if(crusher===3&&crusherAwards<2){score=add(score,500);crusherAwards++;emit('crusher-bonus',{r:wall.r,c:wall.c,values:{points:500,relic:'sbriciolatore'}});}
         }
-        if(fragment)eventFragments=add(eventFragments,1);
+        if(policy.fragment)eventFragments=add(eventFragments,1);
         rewardWall(wall,source,true);
+    };
+    const removeWall=(wall,source)=>{
+        if(wall.isDestroyed||wall.val>=0)return;
+        wall.isDestroyed=true;
+        accountWall(wall,source);
     };
     const strikeWall=(wall,source)=>{
         if(!wall||wall.isDestroyed||wall.val>=0)return;
@@ -234,7 +252,7 @@ function resolveBoard(s,command,actionId){
                     propose('combustion_engine',combustion===3?2:1);
                     if(combustion===3&&launching&&!combustionHit&&b.combustionWalls<2){
                         const walls=b.blocks.filter(x=>x.val<0&&!x.isDestroyed);
-                        if(walls.length){removeWall(walls[Math.floor(rng()*walls.length)],'combustion_engine',false);b.combustionWalls++;combustionHit=true;}
+                        if(walls.length){removeWall(walls[Math.floor(rng()*walls.length)],'combustion_engine');b.combustionWalls++;combustionHit=true;}
                     }
                 }
                 const mobius=level(s,'mobius_strip');
@@ -261,7 +279,7 @@ function resolveBoard(s,command,actionId){
                 if(val>=10){
                     score=add(score,5000);
                     for(const block of singularityArea(b.blocks,center,mobius)){
-                        if(block.val<0)removeWall(block,'singularity',false);
+                        if(block.val<0)removeWall(block,'singularity');
                         else block.isDestroyed=true;
                     }
                     if(!s.encounter.portal)b.runMultiplier=Math.min(6,b.runMultiplier+1);
@@ -320,7 +338,7 @@ function resolveBoard(s,command,actionId){
                         target.val++;if(sniper===3)target.isSniperPromoted=true;
                         b.maxBlock=Math.max(b.maxBlock,target.val);emit('sniper-upgrade',{id:target.id,...cell,values:{relic:'sniper',value:target.val}});
                     }else if(target.val===-1){
-                        removeWall(target,'sniper',false);const points=sniper>=2?150:80;score=add(score,points);emit('sniper-points',{...cell,values:{relic:'sniper',count:points}});
+                        removeWall(target,'sniper');const points=sniper>=2?150:80;score=add(score,points);emit('sniper-points',{...cell,values:{relic:'sniper',count:points}});
                     }
                 }
                 b.blocks=b.blocks.filter(x=>!x.isDestroyed);
@@ -478,7 +496,7 @@ function resolveBoard(s,command,actionId){
                 const targets=quakeTargets(b.blocks,getGravityDir(b.angle),quake,rng);
                 for(const target of targets){
                     if(quake===3){
-                        removeWall(target,'quake',false);
+                        removeWall(target,'quake');
                         // Convert the actual wall in place; no additional wall
                         // fragment or direct Bulldozer reward is issued.
                         const replacement={id:target.id,r:target.r,c:target.c,val:1,isFrozen:false};
@@ -579,14 +597,14 @@ function resolveBoard(s,command,actionId){
             requireThat(targets.length>0,'Empty blast');
             emit('blast',{r:command.r,c:command.c,values:{relic:'unstable_core',count:targets.length}});
             for(const target of targets){
-                if(target.val===-1)removeWall(target,'unstable_core',false);
+                if(target.val===-1)removeWall(target,'unstable_core');
                 else if(target.val<0){target.val++;emit('wall-damaged',{id:target.id,r:target.r,c:target.c,value:target.val});}
                 else target.isDestroyed=true;
             }
         }else{
             const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
             requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
-            if(target.val<0)removeWall(target,'laser',false);
+            if(target.val<0)removeWall(target,'laser');
             else target.isDestroyed=true;
             emit('laser',{id:target.id,r:target.r,c:target.c});
         }

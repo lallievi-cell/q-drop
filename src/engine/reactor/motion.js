@@ -13,7 +13,10 @@ export function originalImpactEvents(frame){
     const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.combo??frame.wave??1,...(merge.relics?.length?{relics:merge.relics}:{})}));
     for(const event of frame.effects??[]){
         if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
-        if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
+        if(event.type==='wall-destroyed'){
+            // Absorption and corrosion already have their own original effect.
+            if(!['blackhole','corrosive'].includes(event.source))impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
+        }
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
         else if(event.type==='cascade-emission')impacts.push(projected(event,'emission',event.values));
         else if(event.type==='tuner-ready')impacts.push(projected(event,'laser_ready',event.values));

@@ -10,10 +10,17 @@ export function scavengerRoll(level,credited,rng,{opening=false,overrun=false}={
     const fragment=level===3&&rng()<.1?1:0;
     return {gold:Math.min(level===3?15:5,Math.max(0,scavengerCap(level)-credited)),fragment:overrun?0:fragment};
 }
+// Keep strike rewards separate from removal by gadgets or terrain.
+export const wallStrikeSource=source=>['fusion','breach_bit','magnet'].includes(source);
+export function wallDestructionPolicy(source,{kind,overrun=false}={}){
+    const action=kind==='launch'||kind==='gadget';
+    const real=wallStrikeSource(source)||['combustion_engine','singularity','sniper','quake','unstable_core','laser','blackhole','corrosive'].includes(source);
+    return {crusher:action&&real&&!overrun,catalyst:kind==='launch'&&wallStrikeSource(source),fragment:action&&wallStrikeSource(source)&&!overrun};
+}
 export function bulldozerReward(level,credited,destroyed,source,{opening=false}={}){
     // Only shared real wall strikes are admitted. Direct laser, singularity,
     // corrosion, combustion and administrative cleanup do not pay.
-    if(!level||opening||!['fusion','breach_bit'].includes(source))return {gold:0,spawn:false};
+    if(!level||opening||!wallStrikeSource(source))return {gold:0,spawn:false};
     const amount=destroyed?15:level>=2?5:0;
     return {gold:Math.min(amount,Math.max(0,bulldozerCap(level)-credited)),spawn:destroyed&&level===3};
 }
