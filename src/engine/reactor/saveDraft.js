@@ -13,7 +13,8 @@ import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCa
 import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
-import {STANDARD_CONFIGURATION,validStandardConfiguration} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules} from './coreLoadout.js';
+import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
@@ -80,7 +81,8 @@ function validCommand(c,s){
         canActivate(s.gadgets,c.id,c.kind)&&(c.id==='unstable_core'?blastTargets(b.blocks,c.r,c.c).length>0:b.blocks.some(x=>x.r===c.r&&x.c===c.c));
     return false;
 }
-function badSpecialCounters(b,relics,threshold){
+function badSpecialCounters(b,relics,threshold,configurationId){
+    const precision=reactorPrecisionRules({configurationId,relics});
     const thermal=relics.find(r=>r.id==='thermal_core')?.level??0;
     if(b.resonanceGold>resonanceCap(relics.find(r=>r.id==='resonance')?.level??0))return true;
     if(b.crusherWalls&&!relics.some(r=>r.id==='sbriciolatore')||b.overdriveTurns>(relics.some(r=>r.id==='overdrive'&&r.level>=2)?5:relics.some(r=>r.id==='overdrive')?3:0)||
@@ -93,16 +95,16 @@ function badSpecialCounters(b,relics,threshold){
     return b.scavengerGold>scavengerCap(relics.find(r=>r.id==='scavenger')?.level??0)||b.bulldozerGold>bulldozerCap(relics.find(r=>r.id==='bulldozer')?.level??0)||(b.diagonalGold>0&&!relics.some(r=>r.id==='diagonal'&&r.level>=2))||b.surveyGold>trackerCap(relics)||b.surveyGold>b.navigation.captures*(1+2*(relics.find(r=>r.id==='survey_tracker')?.level??0))||
         (!relics.some(r=>r.id==='breach_bit')&&b.navigation.lastBreach!==-1)||
         (!['beacon','parallax'].includes(b.navigationMode)&&!relics.some(r=>['survey_coil','survey_tracker','parallax_recall'].includes(r.id))&&b.navigation.captures!==0)||
-        b.twinDropCounter>Math.min(b.launchCount,Math.max(0,threshold-1))||(!relics.some(r=>r.id==='precision_chuck')&&b.navigation.lastPrecision!==-3);
+        b.twinDropCounter>Math.min(b.launchCount,Math.max(0,threshold-1))||(b.navigation.lastPrecision<0&&b.navigation.lastPrecision!==-precision.cooldown)||(!precision.limit&&b.navigation.lastPrecision!==-precision.cooldown);
 }
 export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
-            !validStandardConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
+            !validReactorConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
             ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!['kinetic','photonic'].includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
             !validBoard(s.board,s.relics)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
-            !validGadgets(s.gadgets)||s.gadgets.coreId!=='core_standard'||
+            !validGadgets(s.gadgets)||s.gadgets.coreId!==reactorCoreRules(s.configurationId).coreId||
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
         if(JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(s.relics)) )return false;
         if(s.gadgets.supernovaUsed!==Boolean(s.board.supernovaPhase)||s.board.supernovaPhase>s.encounter.contract.phase||
@@ -118,7 +120,7 @@ export function validDraft(s){
             s.gadgets.baseUsed.dark_matter!==Math.min(1,jokerUses)||s.gadgets.recharges.condensatore>s.board.launchCount)return false;
         const phase=s.encounter.contract.phase;
         const twin=s.relics.find(r=>r.id==='twin_drop'),threshold=twin?(twin.level>=2?3:5):0;
-        if(badSpecialCounters(s.board,s.relics,threshold))return false;
+        if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId))return false;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
         const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
         const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears);
@@ -148,7 +150,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
-        encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
+        encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -230,7 +232,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             board=result.board;
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
-            requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[]),'Invalid phase counter reset');
+            requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[],s.configurationId),'Invalid phase counter reset');
             validateEconomyReceipts(s.board,board,s.relics,result,{kind:'opening'});
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
@@ -239,7 +241,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             encounter=opening.encounter;events=result.events??[];records=opening.records;
             offeredGold=result.evidence.eventGold??0;creditedGold=opening.creditedGold;creditedFragments=opening.creditedFragments;
             board={...board,shieldUsed:encounter.shieldUsed};
-            gadgets=createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
+            gadgets=createGadgetLedger({coreId:reactorCoreRules(s.configurationId).coreId,rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
             history=[...history,s.encounter];
         }else if(p.command.kind==='extract'){
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets),contractLevel:s.relics.find(r=>r.id==='golden_contract')?.level??0});
@@ -264,6 +266,13 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             if(p.command.kind==='launch'&&requiresManualRotation(s.board,s.relics))requireThat(p.command.rotation!==null,'Missing manual rotation');
             const actionEvents=result.events??[];
             requireThat(Array.isArray(actionEvents),'Invalid action events');
+            const precisionEvents=actionEvents.filter(e=>e.type==='precision'),precisionFusions=actionEvents.filter(e=>e.type==='fusion'&&e.precision===true);
+            const primary=actionEvents.find(e=>e.type==='launch');
+            const precision=primary&&p.command.kind==='launch'?precisionCandidate(s,primary.id,p.command.joker===true):null;
+            requireThat(precisionEvents.length===precisionFusions.length&&precisionEvents.length<=1&&
+                board.navigation.lastPrecision===(precisionEvents.length?s.board.launchCount:s.board.navigation.lastPrecision)&&
+                (!precisionEvents.length||precision&&precisionFusions[0].wave===1&&precisionFusions[0].size===2&&precisionFusions[0].rotation===false&&
+                    precisionFusions[0].ids.includes(primary.id)&&precisionFusions[0].ids.includes(precisionEvents[0].id)&&precisionFusions[0].value<=precision.limit&&precisionFusions[0].value===precisionEvents[0].values.value),'Invalid precision receipt');
             const rebirths=actionEvents.filter(e=>e.type==='rebirth'),clones=actionEvents.filter(e=>e.type==='duplicate'&&e.values?.relic==='mirror'),devastations=actionEvents.filter(e=>e.type==='apocalypse');
             const originalIds=new Set([...s.board.blocks.map(b=>b.id),...actionEvents.filter(e=>e.type==='launch').map(e=>e.id)]);
             requireThat(board.phoenixRespawns-s.board.phoenixRespawns===rebirths.length&&new Set(rebirths.map(e=>e.id)).size===rebirths.length&&rebirths.every(e=>originalIds.has(e.id))&&

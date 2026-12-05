@@ -2,12 +2,12 @@
 import {getLanePlan,initialNavigation,resolveSignalLanding,surveyValue} from '../navigation';
 import {isEntryBlocked} from '../grid';
 export const NAV_MODES=Object.freeze([null,'beacon','gatekeeper','parallax']);
-export const newNavigation=()=>initialNavigation();
+export const newNavigation=(cooldown=3)=>initialNavigation(cooldown);
 export function validNavigation(board){
     const n=board.navigation;
     if(!NAV_MODES.includes(board.navigationMode)||!n||Object.keys(n).length!==4||
         !['lastPrecision','lastBeacon','captures','lastBreach'].every(k=>Object.hasOwn(n,k)))return false;
-    return Number.isSafeInteger(n.lastPrecision)&& (n.lastPrecision===-3||n.lastPrecision>=0&&n.lastPrecision<board.launchCount)&&Number.isSafeInteger(n.lastBreach)&&n.lastBreach>=-1&&n.lastBreach<=Math.floor((board.launchCount-1)/3)&&Number.isSafeInteger(n.lastBeacon)&&n.lastBeacon>=-1&&n.lastBeacon<=Math.floor((board.launchCount-1)/3)&&
+    return Number.isSafeInteger(n.lastPrecision)&& ([-2,-3,-4].includes(n.lastPrecision)||n.lastPrecision>=0&&n.lastPrecision<board.launchCount)&&Number.isSafeInteger(n.lastBreach)&&n.lastBreach>=-1&&n.lastBreach<=Math.floor((board.launchCount-1)/3)&&Number.isSafeInteger(n.lastBeacon)&&n.lastBeacon>=-1&&n.lastBeacon<=Math.floor((board.launchCount-1)/3)&&
         Number.isSafeInteger(n.captures)&&n.captures>=0&&n.captures<=Math.ceil(board.launchCount/3)&&
         (n.captures===0)===(n.lastBeacon===-1)&&(n.captures===0||n.captures<=n.lastBeacon+1)&&
         Number.isSafeInteger(board.surveyGold)&&board.surveyGold>=0&&board.surveyGold<=28;

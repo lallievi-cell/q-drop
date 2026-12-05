@@ -1,7 +1,8 @@
 // Shared legacy launch calculation, with an authoritative pre-action board.
 // Twin is one paid action, one queue draw, two independent legal trajectories.
 import {getLaunchPiece} from '../relics';
-import {precisionRules} from '../navigation';
+import {getPrecisionRules} from '../coreRules';
+import {reactorCoreRules} from './coreLoadout.js';
 import {buildGrid,getDropVector,traceDrop,absorbingHoles} from '../grid';
 import {legalReactorLane} from './navigation.js';
 export function launchPreview(s,joker=false){
@@ -20,8 +21,11 @@ export function planSpecialLaunch(s,lane,joker=false){
     });
     return {...launch,shots};
 }
+export function reactorPrecisionRules(s){
+    return getPrecisionRules(reactorCoreRules(s.configurationId),s.relics.find(r=>r.id==='precision_chuck')?.level??0);
+}
 export function precisionCandidate(s,launchId,joker=false){
-    const b=s.board,rules=precisionRules('core_standard',s.relics);
+    const b=s.board,rules=reactorPrecisionRules(s);
     return !joker&&b.reserveRecalled&&rules.limit>0&&b.launchCount-b.navigation.lastPrecision>=rules.cooldown
         ?{id:launchId,limit:rules.limit}:null;
 }

@@ -1,6 +1,7 @@
 import {newNavigation} from './navigation.js';
 import {rotationInterval} from './temporalRelics.js';
 import {permanentThermal} from './terrain.js';
+import {reactorCoreRules} from './coreLoadout.js';
 
 // Shared phase boundary registry: planner and journal cannot disagree.
 // The real opening cascade may increase streak/maxBlock/runMultiplier;
@@ -11,16 +12,16 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
     'superconductorTurns','twinDropCounter','launchCount','bounceGoldEvents','combustionWalls',
     'productiveRotations','pocketGoldEvents'
 ]);
-export function phaseReset(relics,anomalyId){
+export function phaseReset(relics,anomalyId,configurationId){
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),
-        navigation:newNavigation(),navigationMode:null,rotationHazard:null,
+        navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:null,rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,
         rotationRemaining:rotationInterval(relics,anomalyId),
         fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0)};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function validPhaseBoundary(before,after,relics,anomalyId,events=[]){
-    const reset=phaseReset(relics,anomalyId);
+export function validPhaseBoundary(before,after,relics,anomalyId,events=[],configurationId){
+    const reset=phaseReset(relics,anomalyId,configurationId);
     if(!Object.entries(reset).every(([key,value])=>same(after[key],value)))return false;
     const kept=['angle','nextPiece','reservedPiece','reservePromoted','nextRotationDelta','crusherWalls','supernovaPhase'];
     if(!kept.every(key=>same(before[key],after[key])))return false;

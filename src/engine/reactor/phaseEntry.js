@@ -31,6 +31,6 @@ export function resolvePhaseTwoEntry(s,command,next){
         const cell=shuffleArray(prepared.wallCells,rng)[0];
         blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
-    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId),rngState:rng.getState(),streak:0,shieldUsed:next.shieldUsed};
+    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});
 }

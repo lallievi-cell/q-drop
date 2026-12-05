@@ -21,7 +21,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {STANDARD_CONFIGURATION} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,reactorCoreRules} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
@@ -62,9 +62,9 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
 export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION}){
     let encounter=createEncounter();
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
-    const rng=createSeededRng(seed);
-    return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
-        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
+    const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
+    return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
@@ -241,7 +241,7 @@ function resolveBoard(s,command,actionId){
                 if(rules.paradox)emit('paradox',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 if(rules.paradoxTriple)emit('paradox_triple',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 score=add(score,points);
-                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(configurationPercent!==100?{configurationId:s.configurationId,configurationPercent}:{}),...(rules.sources.length?{relics:rules.sources}:{})});
+                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(f.isPrecision?{precision:true}:{}),...(configurationPercent!==100?{configurationId:s.configurationId,configurationPercent}:{}),...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
                 if(n>=6&&!f.isAssimilation&&!f.isSequential)offerFragment('large-fusion');
                 const loot=scavengerRoll(level(s,'scavenger'),b.scavengerGold,rng,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal)});
@@ -268,7 +268,7 @@ function resolveBoard(s,command,actionId){
                     }
                 }
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
-                if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
+                if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{value:val,...(level(s,'precision_chuck')?{relic:'precision_chuck'}:{core:'core_caliber'})},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
                 const counterweight=level(s,'counterweight');
                 if(immediate&&recalled&&counterweight){
