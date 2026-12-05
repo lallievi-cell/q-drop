@@ -13,6 +13,7 @@ import GameOver from './GameOver';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useTranslation } from '../../hooks/useTranslation';
 import { exportActiveRunRaw,readActiveRunStatus,clearActiveRun } from '../../utils/storage';
+import { themeForPhase } from '../../engine/atlasCatalog';
 import { TARGETED_GADGETS } from '../../utils/constants';
 
 const GameRules = lazy(() => import('../ui/GameRules'));
@@ -164,7 +165,7 @@ const QDropGame = () => {
     </main>;
     return (
         <MotionConfig reducedMotion={showEffects ? 'user' : 'always'}>
-        <div className="qdrop-app" data-scene={gameState} data-anomaly={gameState === 'playing' ? activeAnomaly?.id : undefined} data-vfx={showEffects ? 'on' : 'off'}>
+        <div className="qdrop-app" data-scene={gameState} data-sector-theme={runRoute?.mode==='expedition'&&['playing','gameover'].includes(gameState)?themeForPhase(runRoute.activeNode.p):undefined} data-anomaly={gameState === 'playing' ? activeAnomaly?.id : undefined} data-vfx={showEffects ? 'on' : 'off'}>
             <div className="qdrop-room" aria-hidden="true" />
             {showEffects && activeAnomaly && (
                 <Suspense fallback={null}><AmbientParticles /></Suspense>
