@@ -76,6 +76,8 @@ export const GameProvider = ({ children, sfx, expeditionEnabled=false }) => {
     const [gameState, setGameState] = useState('menu');
     const [gameOverReason, setGameOverReason] = useState('moves'); // 'moves' | 'grid'
     const [isAnimating, setIsAnimating] = useState(false);
+    // Presentation only; durable route intent is persisted independently.
+    const [expeditionJump,setExpeditionJump]=useState(null);
     const [isBigBangAnimating, setIsBigBangAnimating] = useState(false);
     const { boardEvents, emitBoardEvent, clearBoardEvents } = useBoardEvents();
     const [screenShake, setScreenShake] = useState(false);
@@ -522,7 +524,7 @@ export const GameProvider = ({ children, sfx, expeditionEnabled=false }) => {
         shopOffer, setShopOffer,
         gameState, setGameState,
         gameOverReason, setGameOverReason,
-        isAnimating, setIsAnimating,
+        isAnimating, setIsAnimating,expeditionJump,setExpeditionJump,
         isBigBangAnimating, setIsBigBangAnimating,
         boardEvents, emitBoardEvent, clearBoardEvents,
         screenShake, setScreenShake,
