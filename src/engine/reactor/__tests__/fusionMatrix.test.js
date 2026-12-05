@@ -9,7 +9,6 @@ import {REACTOR_RULES} from '../rules.js';
 
 const ids=['discount','critical_mass','permafrost','diagonal','mobius_strip','assimilation','sequencer'];
 const angles=[0,90,180,270];
-const block=(id,r,c,val,isFrozen=false)=>({id,r,c,val,isFrozen});
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};};
 const positioned=(id,r,c,val,isFrozen,angle)=>({id,...mapVisualToBoardCoords(c,r,angle),val,isFrozen});
 const field=(type,r,c,angle)=>({type,...mapVisualToBoardCoords(c,r,angle)});

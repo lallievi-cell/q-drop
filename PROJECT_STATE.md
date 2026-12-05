@@ -215,3 +215,7 @@ Parent 239c1bf CI 47517037656 lint/test/build and six legacy trace jobs passed a
 
 ### M3.1d — Fusion family regression and priority consolidation (2026-12-05)
 Parent 1009a2c CI 47517364015 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/PWA/general verify pending. Candidate makes V2 detection nonmutating, shares exact score between priority and resolver (deterministic greedy), fixes impure large-match fragment distinction, adds 1,536 candidate cases and 252 committed replay scenarios, targeted score/priority tests and dedicated Chromium sequence optical fixture. 23/58 admitted unchanged; no schema/shop/main deploy. New CI pending. Next verify all jobs and M3.2a economy/energy (Gold Contract, Scavenger, Bulldozer, then refund/streak mechanics); human comparative visual QA, contract fallback and Magnet synergy remain open. No balance certification from synthetic cases.
+
+
+### M3.1d validation repair (2026-12-05)
+CI 47517753003 verify failed at ESLint: unused `block` helper in fusionMatrix.test.js. npm test/build skipped, so 1788-case matrix not certified. Removed unused helper; added explicit final mixed-value range guard to candidate selection. Do not start new reward implementation until validation is green. No release.

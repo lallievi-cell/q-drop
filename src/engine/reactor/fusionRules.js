@@ -15,8 +15,14 @@ export function reactorFusions(blocks,dir,relics,fields,precision,context={}){
     // Deterministic greedy priority, not an optimal global packing search.
     // Use the exact same group-local score as the resolver, including heat,
     // frost, diagonal and paradox. Stable ties retain canonical candidate order.
-    const scores=new Map(candidates.map(f=>[f,scoreFusion(f,relics,fields,context).points]));
-    return selectNonOverlappingFusions(candidates,f=>scores.get(f));
+    const legal=candidates.filter(f=>{
+        if(!f.isAssimilation)return true;
+        const values=f.group.filter(b=>b.val>0).map(b=>b.val);
+        const max=Math.max(...values),min=Math.min(...values),gap=level(relics,'assimilation')===1?1:2;
+        return max>=6&&max<10&&max===f.val&&max-min<=gap;
+    });
+    const scores=new Map(legal.map(f=>[f,scoreFusion(f,relics,fields,context).points]));
+    return selectNonOverlappingFusions(legal,f=>scores.get(f));
 }
 export function fusionGroupFactor(f){
     if(f.isSequential)return {3:1.5,4:3,5:5}[f.length];
