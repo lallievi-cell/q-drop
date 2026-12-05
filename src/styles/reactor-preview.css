@@ -818,3 +818,45 @@
 .rx-app .rx-preflight>[data-rx-resume],.rx-app .rx-preflight>button{margin:0 11px 8px}
 @media(min-width:700px){.rx-app .rx-preflight-hero{min-height:174px;padding:20px;grid-template-columns:minmax(0,1fr) 105px}.rx-app .rx-preflight-emblem{width:105px;height:105px}.rx-app .rx-preflight>.rx-profile-preparation{padding:16px;gap:12px}}
 @media(max-height:650px) and (orientation:portrait){.rx-app .rx-preflight-hero{min-height:110px;padding:10px;grid-template-columns:minmax(0,1fr) 55px}.rx-app .rx-preflight-emblem{width:55px;height:55px}.rx-app .rx-preflight>.rx-profile-preparation{gap:7px;padding:8px}.rx-app .rx-preflight-loadout{padding:6px;gap:4px}.rx-app .rx-preflight-loadout .rx-profile-core>svg,.rx-app .rx-preflight-loadout .rx-profile-core>img,.rx-app .rx-preflight-loadout .rx-profile-core>.qdrop-entity-art{width:32px;height:32px}}
+
+/* M7c.3 — the route chart is the primary interaction, the inspector is
+   its live projection. Original sector and node assets, no gameplay RNG. */
+.rx-app .rx-atlas-cockpit{padding:10px;gap:8px;background:linear-gradient(145deg,#172e3bdb,#0d1722);border-color:#5a7383}
+.rx-app .rx-atlas-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 4px 5px;border-bottom:1px solid #6b8f9c50}
+.rx-app .rx-atlas-top small{font-size:9px;letter-spacing:.11em;color:#a6d4d7}
+.rx-app .rx-atlas-top h2{font-size:clamp(20px,5vw,29px);line-height:1.04;text-transform:uppercase;color:#edf4ed}
+.rx-app .rx-atlas-top>b{font:700 19px/1 ui-monospace,monospace;color:#b9e3dd}
+.rx-app .rx-atlas-body{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.rx-app .rx-atlas-cockpit .rx-chart{grid-template-rows:auto auto minmax(0,1fr) auto}
+.rx-app .rx-atlas-cockpit .rx-map{background:linear-gradient(180deg,#07111cbd,#0a1422a8),var(--rx-atlas-landscape) center/cover,#0b1722;min-height:clamp(210px,32vh,300px)}
+.rx-app .rx-atlas-cockpit .rx-map[data-expanded=true]{min-height:345px}
+.rx-app .rx-atlas-cockpit .rx-map[data-full-boss=true]{min-height:435px}
+.rx-app .rx-atlas-cockpit .atlas-chart-heading{padding:8px 10px}
+.rx-app .rx-atlas-cockpit .atlas-chart-heading h2{font-size:clamp(18px,4.6vw,27px);color:var(--sector-ink)}
+.rx-app .rx-atlas-history{padding:0;gap:0;display:block}
+.rx-app .rx-atlas-history summary{display:flex;align-items:center;gap:6px;min-height:32px;padding:6px 9px;cursor:pointer;list-style:none;font-size:10px;color:#c1d9e1}
+.rx-app .rx-atlas-history summary::-webkit-details-marker{display:none}
+.rx-app .rx-atlas-history summary span{flex:1}
+.rx-app .rx-atlas-history summary b{font:700 10px/1 ui-monospace,monospace;color:var(--sector-ink)}
+.rx-app .rx-atlas-history[open] summary svg{transform:rotate(180deg)}
+.rx-app .rx-atlas-history[open]>div{padding:7px}
+.rx-app .rx-atlas-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;padding:6px;background:#101b27;border-top:1px solid #5b778580;color:#b9cdd5;font-size:9px}
+.rx-app .rx-atlas-legend span{display:flex;align-items:center;gap:4px}
+.rx-app .rx-atlas-legend i{width:7px;height:7px;border:1px solid #a6e2d0;border-radius:2px;background:#a6e2d0}
+.rx-app .rx-atlas-legend span:nth-child(2) i{background:none;border-color:var(--sector-ink)}
+.rx-app .rx-atlas-legend span:nth-child(3) i{background:none;border:2px solid #efffff;box-shadow:0 0 4px var(--sector-ink)}
+.rx-app .rx-atlas-inspector{--sector-panel:#1c2a35;display:grid;align-content:start;gap:8px;padding:10px;min-width:0;background:linear-gradient(135deg,#203340,#101c28)}
+.rx-app .rx-atlas-inspector-heading{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:9px}
+.rx-app .rx-atlas-inspector-heading small{font-size:9px;color:#a6cdd4;letter-spacing:.07em}
+.rx-app .rx-atlas-inspector-heading h3{font-size:clamp(16px,4.2vw,22px);line-height:1.13;color:#eae5d9;margin-top:3px}
+.rx-app .rx-atlas-inspector-heading p{font-size:10px}
+.rx-app .rx-atlas-inspector .rx-route-note{font-size:11px;line-height:1.35}
+.rx-app .rx-atlas-inspector .atlas-metrics dd{font-size:clamp(16px,4.7vw,22px);font-variant-numeric:tabular-nums}
+.rx-app .rx-atlas-inspector .atlas-metrics div:last-child dd{color:#e5c285}
+.rx-app .rx-atlas-actions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+.rx-app .rx-atlas-actions button{min-height:44px;font-size:12px}
+.rx-app .rx-atlas-actions [data-rx-enter]{background:linear-gradient(135deg,#d9f4e9,#8ed5d1);color:#14282e}
+.rx-app .rx-atlas-cockpit[hidden]{display:none}
+@media(min-width:700px){.rx-app .rx-atlas-body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.rx-app .rx-atlas-inspector{min-height:100%}.rx-app .rx-atlas-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(orientation:landscape) and (max-height:550px){.rx-app .rx-atlas-cockpit{padding:7px;gap:6px}.rx-app .rx-atlas-cockpit .rx-map{min-height:200px}.rx-app .rx-atlas-cockpit .rx-map[data-expanded=true]{min-height:300px}.rx-app .rx-atlas-cockpit .rx-map[data-full-boss=true]{min-height:390px}}
+@media(max-width:350px){.rx-app .rx-atlas-cockpit{padding:7px}.rx-app .rx-atlas-inspector{padding:7px}.rx-app .rx-atlas-inspector-heading{grid-template-columns:45px minmax(0,1fr)}.rx-app .rx-atlas-cockpit .rx-map .atlas-node{width:65px}.rx-app .rx-atlas-cockpit .rx-map .atlas-node-frame{width:42px;height:42px}.rx-app .rx-atlas-cockpit .rx-map .atlas-node-name{font-size:10px}}

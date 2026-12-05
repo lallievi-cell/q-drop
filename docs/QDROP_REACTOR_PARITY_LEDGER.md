@@ -425,3 +425,6 @@ Reuse original Fracture landscape, transit and core art for expedition prep. Pri
 
 ### M8.3a — prism descendant contact guard
 Exact Caliber holdout P9 hits 128-wave Cascade safety limit. Target suspected self-renewing prism/fusion interaction: opt-in Reactor gravity marks both split children, propagates existing isPrismed flag across fusion survivor. Classic default unchanged. Preserve hard cascade limit and exact natural regression. Added targeted tests; pending CI, cause not yet fully verified. Browser disclosure mount race corrected separately.
+
+### M7c.3 — Atlas navigation presentation
+Original route/anomaly art and actual next-sector background, route-specific color, trace disclosure, selected destination inspector and separate confirmation. Existing graph identities, unknown silhouettes, energy/gold/targets, mission and maintenance retained. Browser checks actual selection values, no persisted mutation before confirmation, trace and original landscape. Pending new CI and screenshot review; no production change.

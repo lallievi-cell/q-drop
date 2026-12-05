@@ -423,6 +423,18 @@ try{
     const nodes=()=>researchPage.locator('[data-rx-node-id]').evaluateAll(els=>els.map(e=>[e.dataset.rxNodeId,e.dataset.rxNodeLane]));
     const firstNodes=await nodes();assert.equal(firstNodes.length,3);assert.deepEqual(firstNodes.map(n=>n[1]),['-1','0','1']);assert.equal(firstNodes[1][0],'reactor-atlas-v1:p2:transit');
     assert.equal(await researchPage.locator('.rx-atlas-unknown').count(),1);
+    const beforeInspection=await researchRaw();
+    const history=researchPage.locator('.rx-atlas-history');assert.equal(await history.getAttribute('open'),null);
+    await history.locator('summary').click();assert.equal(await researchPage.locator('.rx-atlas-unknown').isVisible(),true);await history.locator('summary').click();
+    for(const node of await researchPage.locator('[data-rx-route]').all()){
+        const route=await node.getAttribute('data-rx-route');await node.click();
+        const inspector=researchPage.locator('[data-rx-route-inspector]');assert.equal(await inspector.getAttribute('data-rx-route-inspector'),route);
+        assert.equal(await node.getAttribute('aria-pressed'),'true');
+        for(const metric of ['target','energy','gold'])assert.equal(await inspector.locator('[data-rx-inspector-'+metric+']').getAttribute('data-rx-inspector-'+metric),await node.getAttribute('data-rx-route-'+metric));
+        assert.equal(await researchRaw(),beforeInspection,'Route inspection must not mutate the journal');
+    }
+    await researchPage.locator('[data-rx-route="transit"]').click();
+    assert.ok((await researchPage.locator('.rx-map').evaluate(e=>getComputedStyle(e).backgroundImage)).includes('fracture-landscape'),'Original sector art missing');
     await researchPage.screenshot({path:'reactor-screenshots/seeded-atlas-frontier-390x844-it.png',fullPage:true});
     await researchPage.reload();await researchPage.locator('[data-rx-resume]').click();await researchPage.locator('[data-rx-open-atlas]').click();assert.deepEqual(await nodes(),firstNodes);
     await researchPage.locator('[data-rx-route="transit"]').click();await researchPage.locator('[data-rx-enter]').click();
