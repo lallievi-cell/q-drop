@@ -1,4 +1,5 @@
 import { resolveSharedRun } from '../engine/runShare';
+import { resolveExpeditionShare } from '../engine/expeditionShare';
 import { expeditionReward } from '../engine/routeRules';
 import { createRunLoadout } from '../engine/coreConfigurations';
 import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
@@ -92,7 +93,7 @@ export const useGameEngine = () => {
         setIsDailyRun,
         initRunRng, copyRunRng, runSeed, navigation, setNavigation, setAlternateAnomaly,
         nextRand, readRunCounter, writeRunCounter, resetRunCounters,
-        expeditionBridge // Optional; supplied only by the isolated integration harness for now.
+        expeditionBridge // Optional; enabled only in the isolated test build or harness.
     } = useGame();
 
     const configurationId = gameState==='menu'?undefined:runLoadout?.configurationId;
@@ -2247,13 +2248,15 @@ export const useGameEngine = () => {
         const retry=gameState==='gameover'&&options?.seed;
         const preferredCore=retry?selectedCore:(menuCore||selectedCore);
         const preferences=retry?{...equippedConfigurations,[preferredCore]:runLoadout?.configurationId}:equippedConfigurations;
-        const shared=manualMode&&!dailyMode?resolveSharedRun(options.seed,profile,preferredCore,preferences):null;
+        const shared=manualMode&&!dailyMode?(expeditionBridge?.enabled?resolveExpeditionShare(options.seed,profile,preferredCore,preferences):resolveSharedRun(options.seed,profile,preferredCore,preferences)):null;
         if(shared&&!shared.ok)return false;
         const startingCore=shared?.coreId||preferredCore;
         // An explicitly shared alternative must never silently become the base configuration.
         if(shared?.configurationId&&mode==='tutorial'&&shared.configurationId!==createRunLoadout({coreId:startingCore,mode:'tutorial',profile})?.configurationId)return false;
         const loadout=createRunLoadout({coreId:startingCore,requested:shared?.configurationId||preferences?.[startingCore],mode,profile});
         if(!loadout) return false;
+        const expeditionRequested=['random','manual'].includes(mode)&&(expeditionBridge?.enabled?shared?.routeMode!=='classic':options.expedition===true);
+        if(expeditionBridge?.canStart&&!expeditionBridge.canStart({enabled:expeditionRequested}))return false;
         const initialRules = resolveCoreRules(startingCore,loadout.configurationId);
         setRunLoadout(loadout);
         writeCorePhaseState(emptyCorePhaseState());
@@ -2284,7 +2287,7 @@ export const useGameEngine = () => {
         setGold(0);
 
         beginMasteryRun(startingCore, hasSeenTutorial && !isTutorialActive && !dailyMode && !(typeof options?.seed === 'string' && options.seed.trim()));
-        if(expeditionBridge)expeditionBridge.beginRun({seed,enabled:options.expedition===true&&['random','manual'].includes(mode)});
+        if(expeditionBridge)expeditionBridge.beginRun({seed,enabled:expeditionRequested});
         setGameOverReason('moves');
         setRunFragmentsEarned(0);
 
@@ -2372,7 +2375,7 @@ export const useGameEngine = () => {
     }, [processFusionsAndGravity, checkGameState]);
 
     const nextPhase = useCallback(async (nodeId) => {
-        if (gameState !== 'shop' || pendingRareDraft?.choices?.length || processingRef.current || isAnimating) return;
+        if (gameState !== 'shop' || pendingRareDraft?.choices?.length || processingRef.current || isAnimating || expeditionBridge?.isBlocked?.()) return;
         const route=expeditionBridge?.readRoute();
         const expedition=route?.mode==='expedition';
         const entry=expedition?expeditionBridge.stageEntry({nodeId,expectedRevision:route.revision}):null;
@@ -2481,6 +2484,9 @@ export const useGameEngine = () => {
             const result = await resolve(newBlocks, 0, currentGrav);
             // Opening cascades start at the phase's move cap.
             await check(result.blocks, phaseMoves, boardAngle, newTarget);
+        } catch(error) {
+            if(expedition&&expeditionBridge.abort)expeditionBridge.abort('transition-error');
+            else throw error;
         } finally {
             phasePreparationRef.current=false;
             processingRef.current = false;
