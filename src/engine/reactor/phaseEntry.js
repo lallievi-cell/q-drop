@@ -9,7 +9,7 @@ import {resolveOpeningBoard} from './boardResolver.js';
 import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
-import {atlasLimit,PROBABILITY_ATLAS} from './atlas.js';
+import {atlasLimit,PROBABILITY_ATLAS,FULL_ATLAS} from './atlas.js';
 import {drawWallValue} from '../turnRules';
 import {nextEncounter} from './encounter.js';
 import {legalReactorLane} from './navigation.js';
@@ -44,7 +44,7 @@ function planPhaseOpening(s,command,next){
     if(quarry)requireThat(prepared.hasOpenEntry&&eligibleWalls.length>=count+2,'Quarry geometry unavailable');
     if(count&&eligibleWalls.length){
         const cells=shuffleArray(eligibleWalls,rng).slice(0,count+(quarry?2:0));
-        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?QUARRY_IDS[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:s.atlasMode===PROBABILITY_ATLAS&&next.contract.phase>=7?drawWallValue(next.contract.phase,rng):-1,isFrozen:false});
+        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?QUARRY_IDS[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:[PROBABILITY_ATLAS,FULL_ATLAS].includes(s.atlasMode)&&next.contract.phase>=7?drawWallValue(next.contract.phase,rng):-1,isFrozen:false});
     }
     const board={...s.board,blocks,...reset,rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
     const result=resolveOpeningBoard({...s,encounter:next,board,pending:null});

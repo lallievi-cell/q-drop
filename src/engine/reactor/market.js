@@ -54,14 +54,14 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
         if(!batches.has(key))batches.set(key,researchOffer({seed,configurationId,research,nextPhase:phase+1,rerolls,relics,wallet}));
         return batches.get(key);
     };
-    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=(research?72:24)&&Array.isArray(clears)&&clears.length<=(research?9:4),'Invalid market history');
+    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=(research?96:24)&&Array.isArray(clears)&&clears.length<=(research?12:4),'Invalid market history');
     requireThat(!research||initialRelics.every(r=>!MARKET_RARE_IDS.includes(r.id)||r.level===1),'Invalid curated rare level');
     let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null,acquisitions=new Set();
     const rareChoices={};
     const bossOffers=phase=>research?researchRareDraft({seed,phase,anomalyId:clears[phase-1].contract.anomalyId,relics}):rareOffer(seed,relics);
     const slots=Math.max(4,clears.length+1),spent=Array(slots).fill(0),sales=Array(slots).fill(0),rerolls=Array(slots).fill(0),bought=new Set(),paid=new Map();
     for(const a of actions){
-        requireThat(a&&(research?[1,2,3,4,5,6,7,8,9]:[1,2,3]).includes(a.phase)&&a.phase>=lastPhase&&clears[a.phase-1]?.status==='shop','Invalid purchase phase');
+        requireThat(a&&(research?Number.isInteger(a.phase)&&a.phase>=1&&a.phase<=12:[1,2,3].includes(a.phase))&&a.phase>=lastPhase&&['shop','victory'].includes(clears[a.phase-1]?.status),'Invalid purchase phase');
         lastPhase=a.phase;
         const p=a.phase,wallet=clears[p-1].wallet;
         if(p%3===0){
@@ -96,7 +96,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
 }
 export function readMarket(s){
     const phase=s.encounter.contract.phase;
-    const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
+    const clears=[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])];
     const state=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId,s.research);
     requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
     if(s.encounter.status!=='shop'||phase%3===0||phase>=atlasLimit(s.atlasMode))return null;
@@ -129,14 +129,14 @@ export function planMarketAction(s,command){
 
 export function readRareDraft(s){
     const phase=s.encounter.contract.phase;
-    if(phase%3!==0||s.encounter.status!=='shop')return null;
+    if(phase%3!==0||!['shop','victory'].includes(s.encounter.status))return null;
     const state=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId,s.research);
     requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
     const selected=state.rareChoices[phase]??null;
     return {selected,offers:selected?[]:s.research?researchRareDraft({seed:s.seed,phase,anomalyId:s.encounter.contract.anomalyId,relics:state.relics}):rareOffer(s.seed,state.relics)};
 }
 export function planRareClaim(s,command){
-    requireThat(s.encounter.contract.phase%3===0&&s.encounter.status==='shop'&&command.kind==='claim-rare','Rare draft unavailable');
+    requireThat(s.encounter.contract.phase%3===0&&['shop','victory'].includes(s.encounter.status)&&command.kind==='claim-rare','Rare draft unavailable');
     const market=[...s.market,{kind:'claim-rare',phase:s.encounter.contract.phase,id:command.id}];
     const state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research);
     return {market,relics:state.relics};

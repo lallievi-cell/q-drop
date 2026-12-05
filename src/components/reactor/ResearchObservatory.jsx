@@ -58,7 +58,7 @@ export default function ResearchObservatory({lang,close,names,effect}){
                 <p>{effect(selected,1,lang)}</p>
                 <div className="rx-research-spec"><span>{L('Disponibile in spedizione dalla fase','Available in expedition from phase')}</span><strong>{p.phase}</strong></div>
                 {p.requires&&<div className="rx-research-spec"><span>{L('Prerequisito','Prerequisite')}</span><strong>{names(p.requires,lang)}</strong></div>}
-                {p.phase>9&&<p className="rx-research-note">{L('Ricerca per i settori futuri: oltre il limite P9 del prototipo.','Research for future sectors beyond the P9 prototype limit.')}</p>}
+                {p.phase>12&&<p className="rx-research-note">{L('Ricerca per i settori futuri: oltre il limite P12 del prototipo.','Research for future sectors beyond the P12 prototype limit.')}</p>}
                 <p className="rx-research-note">{L('Sblocca una possibilità nel pool, non una reliquia iniziale garantita.','Unlocks a pool possibility, not guaranteed starting equipment.')}</p>
                 <button type="button" className="rx-primary rx-research-buy" data-rx-research-buy={selected} disabled={busy||!supported||status!=='available'} onClick={()=>buy()}>{status==='inherited'?L('Già sbloccata in V1','Already unlocked in V1'):status==='researched'?L('Ricerca completata','Research complete'):status==='locked'?L('Prerequisito mancante','Prerequisite missing'):status==='unaffordable'?L('Frammenti insufficienti','Not enough fragments'):L('Completa ricerca','Complete research')+' · '+p.cost+' ◇'}</button>
                 {!supported&&<p role="status">{L('Acquisti non disponibili su questo browser.','Purchases unavailable on this browser.')}</p>}

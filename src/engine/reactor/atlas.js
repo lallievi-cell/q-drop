@@ -12,10 +12,11 @@ export const ATLAS_VERSION='reactor-atlas-v1';
 export const FORGE_ATLAS='seeded-v2';
 export const FORGE_COMPLETE_ATLAS='seeded-v3';
 export const PROBABILITY_ATLAS='seeded-v4';
-export const atlasLimit=mode=>mode===PROBABILITY_ATLAS?9:mode===FORGE_COMPLETE_ATLAS?6:mode===FORGE_ATLAS?4:3;
-export const seededAtlas=mode=>[SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS].includes(mode);
+export const FULL_ATLAS='seeded-v5';
+export const atlasLimit=mode=>mode===FULL_ATLAS?12:mode===PROBABILITY_ATLAS?9:mode===FORGE_COMPLETE_ATLAS?6:mode===FORGE_ATLAS?4:3;
+export const seededAtlas=mode=>[SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS].includes(mode);
 export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={}){
-    requireThat(typeof seed==='string'&&Number.isInteger(phase)&&phase>=2&&phase<=atlasLimit(mode)&&[OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS].includes(mode),'Invalid atlas request');
+    requireThat(typeof seed==='string'&&Number.isInteger(phase)&&phase>=2&&phase<=atlasLimit(mode)&&[OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS].includes(mode),'Invalid atlas request');
     const boss=phase%3===0;
     const all=boss?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):
         ordinaryPilotRoutes(research).map(type=>({type,anomalyId:null}));
@@ -50,6 +51,6 @@ export function atlasFrontier(s,{reveal=true}={}){
     if(!seededAtlas(s.atlasMode))return null;
     const routes=reveal&&phase<atlasLimit(s.atlasMode)&&s.encounter.status==='shop'?availableAtlasDestinations(s):[];
     return {version:ATLAS_VERSION,fingerprint:hashSeed(JSON.stringify([ATLAS_VERSION,s.seed,phase,routes])).toString(16).padStart(8,'0'),
-        visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:e.status==='shop'})),
+        visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:['shop','victory'].includes(e.status)})),
         next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase%3===1&&phase+2<=atlasLimit(s.atlasMode)?[{phase:phase+2,kind:'boss'}]:[]};
 }

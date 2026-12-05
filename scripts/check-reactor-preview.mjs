@@ -401,7 +401,7 @@ try{
     const researchPage=await researchContext.newPage(),researchErrors=[];researchPage.on('pageerror',e=>researchErrors.push(e.message));
     const researchRaw=()=>researchPage.evaluate(k=>localStorage.getItem(k),key);
     await researchPage.goto(url);await researchPage.locator('#rx-seed').fill('browser-research');await researchPage.locator('[data-rx-research-start]').click();
-    const researchFixture=JSON.parse(await researchRaw());assert.ok(researchFixture.research?.pool.length>0);assert.equal(researchFixture.atlasMode,'seeded-v4');
+    const researchFixture=JSON.parse(await researchRaw());assert.ok(researchFixture.research?.pool.length>0);assert.equal(researchFixture.atlasMode,'seeded-v5');
     researchFixture.board.blocks=[{id:'research-a',r:4,c:0,val:10,isFrozen:false},{id:'research-b',r:4,c:1,val:10,isFrozen:false}];
     researchFixture.board.nextPiece=10;researchFixture.board.maxBlock=10;researchFixture.encounter.wallet=500;
     await researchPage.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture:researchFixture});

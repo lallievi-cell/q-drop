@@ -1,12 +1,12 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
 import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {projectReactorRun} from '../runProjection.js';
 import {readRareDraft} from '../market.js';
-import {terminalReceipt,claimTerminalReceipt,readReactorProgress} from '../progressionReceipts.js';
+import {terminalReceipt,claimTerminalReceipt,readReactorProgress,validTerminalReceipt} from '../progressionReceipts.js';
 import {legalReactorLane} from '../navigation.js';
 import {rankThreeProof} from '../masteryProgress.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -186,6 +186,50 @@ describe('Probability Sea checkpoint P7–P9',()=>{
         expect(current.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6,9]);
         expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
         expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:3,bestPhase:9});
+        expect(readDraft(db).snapshot).toEqual(current.snapshot);
+    });
+});
+
+describe('Complete P12 Entropy campaign and terminal victory',()=>{
+    it('replays four sectors, four distinct rare claims and a single victory receipt; refuses P13 and further purchases',()=>{
+        const {db,extracted}=startBoss('kinetic',FULL_ATLAS),s=extracted.snapshot;
+        let current=act(db,extracted,{kind:'claim-rare',id:'time_stasis'}),checkpoint;
+        for(let phase=4;phase<=12;phase++){
+            const routes=projectReactorRun(current.snapshot).routeOffers;
+            const choice=phase%3===0?routes.find(r=>!['gatekeeper','event_horizon'].includes(r.anomalyId))??routes[0]:routes.find(r=>r.type==='transit');
+            expect(choice).toBeTruthy();
+            const entered=act(db,current,{kind:'enter',type:choice.type,maintenance:[],...(choice.anomalyId?{anomalyId:choice.anomalyId}:{})});
+            const t=structuredClone(entered.snapshot);t.board.angle=0;t.board.blocks=[];t.board.nextPiece=10;t.board.maxBlock=10;t.encounter.score=t.encounter.contract.target-1;
+            const lane=[0,1,3,4].find(l=>legalReactorLane(t.board,t.seed,phase,l,t.relics));
+            t.board.blocks=[cube('x',4,lane,10),cube('y',3,lane,10)];
+            db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,ready.error).toBe(true);
+            current=act(db,act(db,ready,{...shot,lane}),{kind:'extract'});
+            expect(current.snapshot.encounter.status).toBe(phase===12?'victory':'shop');
+            if(phase===6)checkpoint=structuredClone(current.snapshot.masteryCheckpoint);
+            if(phase>=7)expect(current.snapshot.masteryCheckpoint).toEqual(checkpoint);
+            if(phase%3===0){
+                const offers=readRareDraft(current.snapshot).offers;
+                expect(offers.length).toBeGreaterThan(0);
+                expect(terminalReceipt(current.snapshot)).toBeNull();
+                current=act(db,current,{kind:'claim-rare',id:offers[0]});
+            }
+            if(phase<12)expect(terminalReceipt(current.snapshot)).toBeNull();
+        }
+        const all=[3,6,9,12].flatMap(phase=>atlasDestinations(s.seed,phase,{mode:FULL_ATLAS,research:s.research}).map(r=>r.anomalyId));
+        expect(new Set(all).size).toBe(8);
+        const p=projectReactorRun(current.snapshot),r=terminalReceipt(current.snapshot);
+        expect(p).toMatchObject({victory:true,sliceComplete:true,cleared:12,routeOffers:[],shop:null});
+        expect(r).toMatchObject({outcome:'victory',cleared:12,masteryCheckpoint:checkpoint});
+        expect(r.fragments).toBeGreaterThanOrEqual(55);
+        expect(validTerminalReceipt({...r,outcome:'checkpoint-clear'})).toBe(false);
+        expect(validTerminalReceipt({...r,cleared:11})).toBe(false);
+        expect(current.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6,9,12]);
+        expect(new Set(current.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.id)).size).toBe(4);
+        for(const command of [{kind:'enter',type:'transit',maintenance:[]},{kind:'reroll'},shot,{kind:'extract'},{kind:'claim-rare',id:'time_stasis'}])expect(stage(db,current,command).ok).toBe(false);
+        expect(()=>atlasDestinations(s.seed,13,{mode:FULL_ATLAS,research:s.research})).toThrow();
+        expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
+        expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).replayed).toBe(true);
+        expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,victories:1,sectorClears:4,bestPhase:12});
         expect(readDraft(db).snapshot).toEqual(current.snapshot);
     });
 });

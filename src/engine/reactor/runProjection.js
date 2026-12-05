@@ -6,13 +6,13 @@ import {projectBossMission} from './bossMissions.js';
 import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
 import {availableAtlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
 
-// Read-only projection for the future UI. A P3 extraction ends the vertical
-// slice, not the full P12 expedition. Fragments are run-local accounting only.
+// Read-only projection. Earlier modes end at their own checkpoint; the
+// full campaign has a distinct P12 victory. Fragments remain run-local.
 export function projectReactorRun(s){
     requireThat(validDraft(s),'Invalid Reactor projection');
     const e=s.encounter,p=e.contract.phase;
     const encounters=[...s.history,e];
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId,s.research);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(e.status)?[e]:[])],s.configurationId,s.research);
     const rareDraft=readRareDraft(s),rarePending=Boolean(rareDraft?.offers.length),limit=atlasLimit(s.atlasMode);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
     const routes=e.status==='shop'&&p<limit&&!rarePending?availableAtlasDestinations(s):[];
@@ -24,7 +24,7 @@ export function projectReactorRun(s){
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
     const totalSpent=market.spent.reduce(add,0),totalSales=market.sales.reduce(add,0);
-    return {phase:p,status:e.status,sliceComplete:p===limit&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
+    return {phase:p,status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
         portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlas?{atlas}:{}),shop,routeOffers,rareDraft};

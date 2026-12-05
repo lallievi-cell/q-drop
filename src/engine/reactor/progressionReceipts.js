@@ -15,8 +15,8 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const runIdOk=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 export function validTerminalReceipt(r){
     return Boolean(r&&Object.keys(r).length===11+Number(Object.hasOwn(r,'mastery'))+Number(Object.hasOwn(r,'proof'))+Number(Object.hasOwn(r,'masteryCheckpoint'))&&(!Object.hasOwn(r,'masteryCheckpoint')||r.cleared>=6&&validMasteryCheckpoint(r.masteryCheckpoint,r.mastery,r.proof,r.revision))&&(r.cleared<=6||Object.hasOwn(r,'masteryCheckpoint'))&&(!Object.hasOwn(r,'proof')||validProofEvidence(r.proof,r.mastery))&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
-        count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=9&&
-        (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6,9].includes(r.cleared):r.cleared<9)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=540&&
+        count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear','victory'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=12&&
+        (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6,9].includes(r.cleared):r.outcome==='victory'?r.cleared===12:r.cleared<12)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=720&&
         count(r.fragments)&&(r.cleared>=3?r.fragments>=10+5*(r.cleared-3)&&r.fragments<=10+5*(r.cleared-3)+2*r.cleared+Number(r.outcome==='lost'):r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
 }
 export function terminalReceipt(s){
@@ -29,9 +29,9 @@ export function terminalReceipt(s){
     // paid preportal launches, and a committed game-over (not discard).
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])],s.configurationId,s.research);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])],s.configurationId,s.research);
     const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
-        outcome:lost?'lost':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery),proof:{gravityMask:s.masteryGravityMask,purchases:[...market.acquisitions].sort()},...(s.masteryCheckpoint?{masteryCheckpoint:structuredClone(s.masteryCheckpoint)}:{})};
+        outcome:lost?'lost':project.victory?'victory':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery),proof:{gravityMask:s.masteryGravityMask,purchases:[...market.acquisitions].sort()},...(s.masteryCheckpoint?{masteryCheckpoint:structuredClone(s.masteryCheckpoint)}:{})};
     return validTerminalReceipt(receipt)?receipt:null;
 }
 // Compare values rather than insertion order, including all receipt fields.
@@ -59,7 +59,7 @@ export function readReactorProgress(storage){
             receipts.push(r);fragments+=r.fragments;if(!count(fragments))return {ok:false,error:'invalid-receipt'};
             for(const id of r.discoveries)discoveries.add(id);
             const record=records[r.configurationId]??={runs:0,sectorClears:0,bestPhase:0,bestScore:0};
-            record.runs++;record.sectorClears+=Math.floor(r.cleared/3);record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
+            record.runs++;if(r.outcome==='victory')record.victories=(record.victories??0)+1;record.sectorClears+=Math.floor(r.cleared/3);record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
         }
         // A concurrent tab may add/change receipts during enumeration. Do
         // not expose a silently partial balance as authoritative.

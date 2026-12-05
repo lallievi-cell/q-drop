@@ -50,3 +50,6 @@ Original rank III proof evaluated on a single P6-completed receipt with actual c
 
 ### M5b2 frozen P6 proof
 At actual P6 extraction store exact totals, gravity mask and distinct paid keys. Later actions affect lifetime only; a failed P6 proof cannot become completed at P9 from late totals. Legacy P6 terminal receipts remain valid. Three-sector mode reaches P9; proof and economy still need natural-run calibration.
+
+### M5c1 reference campaign
+Seeded-v5 reaches all 12 reference phases with distinct victory receipt, four independent rare drafts and frozen P6 mastery trial. Final seal is a trophy/discovery, not a P13 transition. Keep P12 existing anomaly as provisional finale per GDD; original multi-phase boss deferred. Natural run evidence required before 12/14/16 length decision.
