@@ -419,3 +419,6 @@ Original SVG core forms with breakable armor and stage-specific colors/geometry,
 
 ### M7c.1 — finale screenshot review and layout correction
 Real previously-green screenshot artifact 15949775883 reviewed: original chassis/socket/relic visuals present, finale HUD pushes base gadgets below first portrait viewport. Merge anomaly aspect and mission into dedicated finale panel, concise stage-specific rule, stage damage numbers, compact spacing/board sizing; all original gameplay controls and asset identity retained. Existing Chromium finale checks now assert portrait first-viewport visibility for base gadgets, lanes, board and reserve, and single aspect mission. No gameplay or journal changes. New render and tests pending CI; not a claim of completed visual polish.
+
+### M7c.2 — preflight hierarchy
+Reuse original Fracture landscape, transit and core art for expedition prep. Primary curated launch before long archive/oath panels; mastery and technical seed/prototype tools in disclosures, practice state explicit. Existing 12/14/16 selector, core/protocol, research balance, oath controls and legacy test path retained; no save or balance changes. Browser tests adjusted to real disclosure interaction, first-viewport CTA gate. New render/CI pending.

@@ -780,3 +780,41 @@
     .rx-app .rx-finale{grid-template-columns:38px minmax(0,1fr)}
     .rx-app .rx-finale-aspect{padding-top:2px}
 }
+
+/* M7c.2 — Expedition preparation as a game screen, not an engineering form. */
+.rx-app .rx-preflight{padding:0;gap:0;overflow:hidden;text-align:left;margin-top:8px;background:#0d1822;border-color:#536979}
+.rx-app .rx-preflight-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:end;gap:8px;isolation:isolate;min-height:145px;padding:17px 14px 15px;border-bottom:1px solid #7db2bc77;overflow:hidden}
+.rx-app .rx-preflight-landscape{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;z-index:-2}
+.rx-app .rx-preflight-hero::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#08111beb,#111c2a77 65%,#0a142d22),linear-gradient(0deg,#0d1822e8,transparent 90%);z-index:-1}
+.rx-app .rx-preflight-hero-copy{display:grid;gap:6px;min-width:0}
+.rx-app .rx-preflight-hero-copy>small{font-size:10px;font-weight:750;letter-spacing:.16em;color:#9ce2e0}
+.rx-app .rx-preflight-hero h2{margin:0;font-size:clamp(23px,6.6vw,34px);line-height:1.04;letter-spacing:.01em;color:#f5f2e7}
+.rx-app .rx-preflight-hero p{font-size:11px;line-height:1.3;color:#d4e0e5}
+.rx-app .rx-preflight-emblem{width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 0 11px #8dd4e566)}
+.rx-app .rx-preflight>.rx-profile-preparation{padding:11px;gap:10px;border:none;border-radius:0;background:linear-gradient(145deg,#172e3c88,transparent 35%),#101c29}
+.rx-app .rx-preflight-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rx-app .rx-preflight-heading span{font-size:9px;font-weight:700;letter-spacing:.07em;color:#9ce1ce}
+.rx-app .rx-preflight-heading [data-rx-run-type=practice]{color:#e5c285}
+.rx-app .rx-preflight .rx-campaign-choice{padding:7px;gap:5px;margin:0}
+.rx-app .rx-preflight .rx-campaign-options button{min-height:47px}
+.rx-app .rx-preflight-loadout{display:grid;gap:6px;padding:9px;border:1px solid #58717d66;border-radius:5px 12px 5px 5px;background:#0d1b27}
+.rx-app .rx-preflight-loadout label{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#bad7dc}
+.rx-app .rx-preflight-loadout .rx-profile-core>svg,.rx-app .rx-preflight-loadout .rx-profile-core>img,.rx-app .rx-preflight-loadout .rx-profile-core>.qdrop-entity-art{width:48px;height:48px}
+.rx-app .rx-preflight-loadout .rx-profile-core strong{color:#e8e4d7}
+.rx-app .rx-preflight-loadout select{min-height:37px}
+.rx-app .rx-preflight-loadout .rx-preparation-choice{margin:0;padding:6px;gap:4px}
+.rx-app .rx-preflight-actions{display:grid;gap:4px}
+.rx-app .rx-preflight-actions>small{font-size:10px;text-align:center;line-height:1.2}
+.rx-app .rx-preflight-launch.qdrop-button{min-height:46px;color:#22180e;background:linear-gradient(135deg,#fbd9a3,#dca45e);border-color:#f6cb90;font-size:14px;font-weight:800;box-shadow:0 3px 0 #805b37}
+.rx-app .rx-preflight-progression{display:grid;gap:6px;padding:8px;border:1px solid #526b7866;border-radius:6px;background:#142631}
+.rx-app .rx-preflight-disclosure{min-width:0;border:1px solid #53657680;border-radius:6px;background:#101b28}
+.rx-app .rx-preflight-disclosure>summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 10px;list-style:none;color:#c5dce1;cursor:pointer;font-size:12px}
+.rx-app .rx-preflight-disclosure>summary::-webkit-details-marker{display:none}
+.rx-app .rx-preflight-disclosure>summary span{flex:1}
+.rx-app .rx-preflight-disclosure[open]>summary svg{transform:rotate(180deg)}
+.rx-app .rx-preflight-disclosure>div{display:grid;gap:8px;padding:8px}
+.rx-app .rx-preflight-disclosure input{width:100%}
+.rx-app .rx-preflight .rx-test-launch{font-size:11px;background:#192a37;color:#c7dce5;border-color:#4c6575}
+.rx-app .rx-preflight>[data-rx-resume],.rx-app .rx-preflight>button{margin:0 11px 8px}
+@media(min-width:700px){.rx-app .rx-preflight-hero{min-height:174px;padding:20px;grid-template-columns:minmax(0,1fr) 105px}.rx-app .rx-preflight-emblem{width:105px;height:105px}.rx-app .rx-preflight>.rx-profile-preparation{padding:16px;gap:12px}}
+@media(max-height:650px) and (orientation:portrait){.rx-app .rx-preflight-hero{min-height:110px;padding:10px;grid-template-columns:minmax(0,1fr) 55px}.rx-app .rx-preflight-emblem{width:55px;height:55px}.rx-app .rx-preflight>.rx-profile-preparation{gap:7px;padding:8px}.rx-app .rx-preflight-loadout{padding:6px;gap:4px}.rx-app .rx-preflight-loadout .rx-profile-core>svg,.rx-app .rx-preflight-loadout .rx-profile-core>img,.rx-app .rx-preflight-loadout .rx-profile-core>.qdrop-entity-art{width:32px;height:32px}}

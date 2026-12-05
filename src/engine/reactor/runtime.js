@@ -10,7 +10,7 @@ import {atlasCampaignId} from './atlas.js';
 import {readReactorProgress} from './progressionReceipts.js';
 import {projectEndgame,oathFor} from './endgame.js';
 
-export function createReactorRuntime(storage){
+export function createReactorRuntime(storage,{onResolutionError}={}){
     let current=null,feedback=null;
     const publish=result=>{
         if(result.ok){current={raw:result.raw,snapshot:structuredClone(result.snapshot)};feedback=result.feedback?structuredClone(result.feedback):null;}
@@ -19,7 +19,7 @@ export function createReactorRuntime(storage){
     };
     const settle=()=>{
         if(!current?.snapshot.pending)return {ok:false,error:'no-pending-command'};
-        return publish(commitDraft(storage,{expectedRaw:current.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry,resolveReserve}));
+        return publish(commitDraft(storage,{expectedRaw:current.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry,resolveReserve,onResolutionError}));
     };
     return Object.freeze({
         read:()=>current?structuredClone(current.snapshot):null,

@@ -144,3 +144,10 @@ describe('Paired late-campaign balance experiment',()=>{
         for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
     },1200000);
 });
+
+describe('Exact Caliber holdout P9 regression',()=>{
+    it('replays the discovered resolution block and reports its underlying guard',()=>{
+        const row=runNaturalStudy({seed:'signature-holdout-v1-0',configurationId:'core_caliber:mandrel',policy:'visible-tactical',profile:'prepared',atlasMode:P14_BALANCE_ATLAS,comparison:true});
+        expect(['lost','victory'],JSON.stringify({phase:row.phase,error:row.error,detail:row.resolutionDetail,lastCommand:row.lastCommand})).toContain(row.status);
+    },90000);
+});

@@ -244,7 +244,7 @@ export function chooseDraftRotation(storage,{expectedRaw,direction}){
 // Resolver contract is restricted to this draft's supported actions. It must
 // be deterministic and side-effect free. The actual hook is NOT yet such a
 // resolver. Administrative shield/extraction use real pure domain logic.
-export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveReserve}){
+export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveReserve,onResolutionError}){
     const r=readDraft(storage);if(!r.ok)return r;
     if(r.raw!==expectedRaw)return fail('stale-draft');
     const s=r.snapshot,p=s.pending;
@@ -433,5 +433,5 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             launchId:events.find(e=>e.type==='launch')?.id??null,
             rareEffects:[...new Set(events.flatMap(e=>['blast','supernova','big_bang','stasis_start','stasis_end','sacrifice','paradox_boost'].includes(e.type)?[e.type]:e.type==='exchange'&&e.values?.relic==='wormhole'?['wormhole']:[]))],
             motion:structuredClone(motion),navigationEvents:events.filter(e=>e.type==='beacon'||e.type==='breach'||e.type==='thaw'||e.type==='freeze'&&e.values?.source==='parallax').map(e=>e.type),terrainContacts:events.filter(e=>['hotzone','mutation','corrode','erode','absorb','refract','repulse','emission','exchange','freeze'].includes(e.type)).map(e=>e.type),singularity:events.some(e=>e.type==='singularity')}};
-    }catch{return fail('resolution-error');}
+    }catch(error){try{onResolutionError?.(String(error?.message??error));}catch{/* diagnostics cannot affect a transaction */}return fail('resolution-error');}
 }

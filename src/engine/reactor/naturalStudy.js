@@ -115,7 +115,8 @@ function chooseRoute(s,p,policy){
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
     if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
-    const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db);
+    let resolutionDetail=null;
+    const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db,{onResolutionError:detail=>{resolutionDetail=detail;}});
     const unlocks=profile!=='starter'?RELICS_DB.filter(r=>r.isUnlockable&&MARKET_NORMAL_IDS.includes(r.id)).map(r=>r.id):[];
     // Career runs must use the same rights/ownership bridge as the preview.
     // Never grant the synthetic fully researched profile in a career.
@@ -128,7 +129,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
         const cleared=s?s.history.length+Number(['shop','victory'].includes(e.status)):0;
-        return {seed,configurationId,policy,profile,status,error,cleared,phase:e?.contract.phase??0,actions,
+        return {seed,configurationId,policy,profile,status,error,...(status==='blocked'&&resolutionDetail?{resolutionDetail}:{}),cleared,phase:e?.contract.phase??0,actions,
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
             counts,phaseActions,routeChoices,purchases,finalRelics:s?.relics??[],lastCommand:command,
@@ -295,5 +296,5 @@ export function summarizeBalanceStudy(rows){
     }
     return {version:'reactor-p14-balance-b-study-v1',n:rows.length,pairs:pairs.size,validPairs:valid.length,cells,
         meanDelta:mean(valid,p=>p.get(modes[1]).cleared-p.get(modes[0]).cleared),
-        blocked:rows.filter(r=>r.status==='blocked').map(r=>({seed:r.seed,configurationId:r.configurationId,policy:r.policy,profile:r.profile,mode:r.atlasMode,phase:r.phase,error:r.error,lastCommand:r.lastCommand}))};
+        blocked:rows.filter(r=>r.status==='blocked').map(r=>({seed:r.seed,configurationId:r.configurationId,policy:r.policy,profile:r.profile,mode:r.atlasMode,phase:r.phase,error:r.error,resolutionDetail:r.resolutionDetail,lastCommand:r.lastCommand}))};
 }

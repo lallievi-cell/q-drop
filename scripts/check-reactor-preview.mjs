@@ -8,6 +8,7 @@ const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','41
 const key='qdrop_reactor_v5_draft_m1';
 await mkdir('reactor-screenshots',{recursive:true});
 let browser;
+async function openPractice(page){const panel=page.locator('[data-rx-practice-disclosure]');if(await panel.count()&&await panel.getAttribute('open')===null)await panel.locator('summary').click();}
 try{
     for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{/* startup */}await new Promise(r=>setTimeout(r,250));}
     browser=await chromium.launch();
@@ -57,8 +58,12 @@ try{
     }
     await page.goto(url);await app.waitFor();
     assert.equal(await screen(),'start');await layout('start');
-    await page.locator('#rx-seed').fill('expedition-1');
-    await page.locator('[data-rx-start]').click();
+    assert.equal(await page.locator('[data-rx-practice-disclosure]').getAttribute('open'),null);
+    assert.equal(await page.locator('[data-rx-mastery-disclosure]').getAttribute('open'),null);
+    const launchBounds=await page.locator('[data-rx-research-start]').boundingBox();assert.ok(launchBounds&&launchBounds.y>=0&&launchBounds.y+launchBounds.height<=844,JSON.stringify(launchBounds));
+    await page.locator('[data-rx-practice-disclosure] summary').click();await page.locator('#rx-seed').fill('practice-check');assert.equal(await page.locator('[data-rx-run-type]').getAttribute('data-rx-run-type'),'practice');await page.locator('#rx-seed').fill('');assert.equal(await page.locator('[data-rx-run-type]').getAttribute('data-rx-run-type'),'random');await page.locator('[data-rx-practice-disclosure] summary').click();
+    await openPractice(page);await page.locator('#rx-seed').fill('expedition-1');
+    await openPractice(page);await page.locator('[data-rx-start]').click();
     await page.locator('[data-rx-board]').waitFor();
     await layout('arena');
     // Actual user actions, not injected snapshots. Bot uses only visible
@@ -128,7 +133,7 @@ try{
     // failure between staging and settlement, then ordinary UI recovery.
     const faultContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const fault=await faultContext.newPage();
-    await fault.goto(url);await fault.locator('[data-rx-start]').click();
+    await fault.goto(url);await openPractice(fault);await fault.locator('[data-rx-start]').click();
     const beforeHold=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     await fault.locator('[data-rx-reserve]').click();
     const held=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
@@ -184,7 +189,7 @@ try{
     console.log('Reactor browser quota recovery and original field artwork fixture: exact stable reload, no duplicated feedback');
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
     const animated=await motionContext.newPage();const motionErrors=[];animated.on('pageerror',e=>motionErrors.push(e.message));
-    await animated.goto(url);await animated.locator('[data-rx-start]').click();
+    await animated.goto(url);await openPractice(animated);await animated.locator('[data-rx-start]').click();
     // A real direct board tap, not a lane rail shortcut.
     await animated.locator('[data-rx-cell="2"]').click();
     await animated.locator('[data-rx-motion-stage="launch"]').waitFor({state:'visible'});
@@ -216,7 +221,7 @@ try{
     // the DOM while the action runs rather than rely on a screenshot race.
     const contactContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
     const contact=await contactContext.newPage();const contactErrors=[];contact.on('pageerror',e=>contactErrors.push(e.message));
-    await contact.goto(url);await contact.locator('[data-rx-start]').click();
+    await contact.goto(url);await openPractice(contact);await contact.locator('[data-rx-start]').click();
     await contact.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.nextPiece=6;s.board.fields=[{type:'nebula',r:4,c:2}];localStorage.setItem(k,JSON.stringify(s));},key);
     await contact.reload();await contact.locator('[data-rx-resume]').click();
     await contact.evaluate(()=>{
@@ -233,7 +238,7 @@ try{
     assert.deepEqual(contactErrors,[]);await contactContext.close();
     console.log('Original nebula optical effect observed during committed contact animation');
     const navContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
-    const nav=await navContext.newPage();await nav.goto(url);await nav.locator('[data-rx-start]').click();
+    const nav=await navContext.newPage();await nav.goto(url);await openPractice(nav);await nav.locator('[data-rx-start]').click();
     const initial=await nav.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     for(const mode of ['gatekeeper','beacon']){
         const fixture=structuredClone(initial);fixture.board.navigationMode=mode;
@@ -258,7 +263,7 @@ try{
     // original fusion optics, durable sequence result and stable reload.
     const fusionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
     const fusionPage=await fusionContext.newPage(),fusionErrors=[];fusionPage.on('pageerror',e=>fusionErrors.push(e.message));
-    await fusionPage.goto(url);await fusionPage.locator('[data-rx-start]').click();
+    await fusionPage.goto(url);await openPractice(fusionPage);await fusionPage.locator('[data-rx-start]').click();
     await fusionPage.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.relics=[{id:'sequencer',level:1}];s.initialRelics=structuredClone(s.relics);s.board.nextPiece=3;s.board.maxBlock=3;s.board.blocks=[{id:'seq-a',r:4,c:0,val:1,isFrozen:false},{id:'seq-b',r:4,c:1,val:2,isFrozen:false}];localStorage.setItem(k,JSON.stringify(s));},key);
     await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();
     await fusionPage.evaluate(()=>{window.__fusionObserved=false;new MutationObserver(()=>{if(document.querySelector('.rx-motion-layer .qdrop-impact[data-effect="fusion"]'))window.__fusionObserved=true;}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-effect']});});
@@ -277,7 +282,7 @@ try{
     const rareContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const rare=await rareContext.newPage(),rareErrors=[];
     rare.on('pageerror',e=>rareErrors.push(e.message));
-    await rare.goto(url);await rare.locator('[data-rx-start]').click();
+    await rare.goto(url);await openPractice(rare);await rare.locator('[data-rx-start]').click();
     const blank=await rare.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     const allRare=['big_bang','supernova','time_stasis','unstable_core','wormhole'];
     const piece=(id,c,val)=>({id,r:4,c,val,isFrozen:false});
@@ -363,7 +368,7 @@ try{
     // DOM effects instead of guessing when a single screenshot will land.
     const fxContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
     const fx=await fxContext.newPage(),fxErrors=[];fx.on('pageerror',e=>fxErrors.push(e.message));
-    await fx.goto(url);await fx.locator('[data-rx-start]').click();
+    await fx.goto(url);await openPractice(fx);await fx.locator('[data-rx-start]').click();
     for(const id of ['big_bang','time_stasis','supernova','wormhole','unstable_core']){
         const fixture=structuredClone(blank);
         fixture.relics=[{id,level:1}];fixture.initialRelics=structuredClone(fixture.relics);fixture.gadgets.rareOwned=[id];
@@ -400,7 +405,7 @@ try{
     const researchContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const researchPage=await researchContext.newPage(),researchErrors=[];researchPage.on('pageerror',e=>researchErrors.push(e.message));
     const researchRaw=()=>researchPage.evaluate(k=>localStorage.getItem(k),key);
-    await researchPage.goto(url);await researchPage.locator('#rx-seed').fill('browser-research');await researchPage.locator('[data-rx-research-start]').click();
+    await researchPage.goto(url);await openPractice(researchPage);await researchPage.locator('#rx-seed').fill('browser-research');await researchPage.locator('[data-rx-research-start]').click();
     const researchFixture=JSON.parse(await researchRaw());assert.ok(researchFixture.research?.pool.length>0);assert.equal(researchFixture.atlasMode,'seeded-v5');
     researchFixture.board.blocks=[{id:'research-a',r:4,c:0,val:10,isFrozen:false},{id:'research-b',r:4,c:1,val:10,isFrozen:false}];
     researchFixture.board.nextPiece=10;researchFixture.board.maxBlock=10;researchFixture.encounter.wallet=500;
@@ -434,7 +439,7 @@ try{
     assert.equal(await profilePage.locator('[data-rx-configuration]').inputValue(),'core_heavy:titan');
     assert.equal(await profilePage.locator('option[value="core_chaotic:vortex"]').isDisabled(),true);
     await profilePage.screenshot({path:'reactor-screenshots/profile-preparation-390x844-it.png'});
-    await profilePage.locator('#rx-seed').fill('profile-bridge-browser');await profilePage.locator('[data-rx-research-start]').click();
+    await openPractice(profilePage);await profilePage.locator('#rx-seed').fill('profile-bridge-browser');await profilePage.locator('[data-rx-research-start]').click();
     const bridged=await profilePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     assert.equal(bridged.configurationId,'core_heavy:titan');assert.deepEqual(bridged.research.unlockedRelics,['recycler','thermal_core']);assert.equal(bridged.board.blocks.length,2);
     const bytes=()=>profilePage.evaluate(()=>[localStorage.getItem('qdrop_meta_save'),localStorage.getItem('qdrop_active_run')]);assert.deepEqual(await bytes(),[legacyRaw,activeRaw]);
@@ -461,7 +466,7 @@ try{
     await receiptPage.reload();await receiptPage.locator('[data-rx-resume]').click();assert.equal(await receiptPage.locator('[data-rx-claim-progress]').isDisabled(),true);assert.deepEqual(await stored(),claimed);
     await receiptPage.screenshot({path:'reactor-screenshots/progression-claimed-loss-390x844-it.png'});
     // Confirm real manual-seed path never receives a terminal receipt.
-    await receiptPage.evaluate(k=>localStorage.removeItem(k),key);await receiptPage.reload();await receiptPage.locator('#rx-seed').fill('practice-only');await receiptPage.locator('[data-rx-research-start]').click();
+    await receiptPage.evaluate(k=>localStorage.removeItem(k),key);await receiptPage.reload();await openPractice(receiptPage);await receiptPage.locator('#rx-seed').fill('practice-only');await receiptPage.locator('[data-rx-research-start]').click();
     const practice=await receiptPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(practice.progressionMode,'practice');
     assert.deepEqual(await stored(),claimed);assert.deepEqual(receiptErrors,[]);await receiptContext.close();
     console.log('V2 terminal receipt browser: eligible loss, quota failure, exact recovery, reload and manual seed exclusion');
@@ -480,7 +485,7 @@ try{
     await obs.locator('[data-rx-protocol-buy="prep_energy_1"]').click();await obs.locator('.rx-protocol-card[data-state="researched"]').waitFor();
     assert.equal(await obs.locator('[data-rx-research-balance]').innerText(),'6');
     await obs.screenshot({path:'reactor-screenshots/research-protocols-320x568-it.png',fullPage:true});
-    await obs.locator('[data-rx-research-close]').click();await obs.locator('[data-rx-preparation]').selectOption('prep_energy_1');await obs.locator('#rx-seed').fill('observatory-run');await obs.locator('[data-rx-research-start]').click();
+    await obs.locator('[data-rx-research-close]').click();await obs.locator('[data-rx-preparation]').selectOption('prep_energy_1');await openPractice(obs);await obs.locator('#rx-seed').fill('observatory-run');await obs.locator('[data-rx-research-start]').click();
     const researched=await obs.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.deepEqual(researched.research.unlockedRelics,['discount']);assert.equal(researched.preparation,'prep_energy_1');assert.equal(researched.encounter.energy.start,26);
     assert.equal(await obs.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_meta_save')).quantumFragments),99);assert.deepEqual(obsErrors,[]);await obsContext.close();
     console.log('Quantum Observatory browser: real Web Locks research purchase, balance, reload and frozen next run unlock');
@@ -494,16 +499,16 @@ try{
     await masteryPage.locator('[data-rx-research-open]').click();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'25');await masteryPage.locator('[data-rx-protocol-buy="prep_supply"]').click();
     await masteryPage.locator('.rx-protocol-card[data-state="researched"]').waitFor();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'22');
     await masteryPage.reload();await masteryPage.locator('[data-rx-research-open]').click();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'22');await masteryPage.locator('[data-rx-research-close]').click();
-    await masteryPage.locator('[data-rx-configuration]').selectOption('core_standard:synthesis');await masteryPage.locator('[data-rx-preparation]').selectOption('prep_supply');await masteryPage.locator('#rx-seed').fill('mastery-browser');await masteryPage.locator('[data-rx-research-start]').click();
+    await masteryPage.locator('[data-rx-configuration]').selectOption('core_standard:synthesis');await masteryPage.locator('[data-rx-preparation]').selectOption('prep_supply');await openPractice(masteryPage);await masteryPage.locator('#rx-seed').fill('mastery-browser');await masteryPage.locator('[data-rx-research-start]').click();
     const masteryRun=await masteryPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(masteryRun.configurationId,'core_standard:synthesis');assert.equal(masteryRun.preparation,'prep_supply');assert.equal(masteryRun.encounter.wallet,10);assert.equal(await masteryPage.evaluate(()=>localStorage.getItem('qdrop_meta_save')),null);await masteryContext.close();
     console.log('Mastery browser: prepared terminal receipt, derived rank currency, actual research and earned specialization start');
     const trialContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),trialPage=await trialContext.newPage();
     await trialPage.goto(url);await trialPage.evaluate(()=>localStorage.setItem('qdrop_reactor_receipt_v1:trial-earned',JSON.stringify({version:1,runId:'trial-earned',seed:'trial',revision:90,configurationId:'core_standard:equilibrium',outcome:'checkpoint-clear',cleared:6,score:40000,paidLaunches:60,fragments:25,discoveries:[],mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0},proof:{gravityMask:7,purchases:[]}})));
     await trialPage.reload();assert.equal(await trialPage.locator('[data-rx-meta-fragments]').innerText(),'55 frammenti disponibili');
     assert.equal(await trialPage.locator('option[value="core_standard:resonance"]').isDisabled(),false);
-    await trialPage.locator('[data-rx-configuration]').selectOption('core_standard:resonance');await trialPage.locator('[data-rx-proof-earned=true]').waitFor();
+    await trialPage.locator('[data-rx-configuration]').selectOption('core_standard:resonance');await trialPage.locator('[data-rx-mastery-disclosure] summary').click();await trialPage.locator('[data-rx-proof-earned=true]').waitFor();
     await trialPage.screenshot({path:'reactor-screenshots/mastery-rank-iii-390x844-it.png',fullPage:true});
-    await trialPage.locator('#rx-seed').fill('rank-iii-browser');await trialPage.locator('[data-rx-research-start]').click();assert.equal((await trialPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).configurationId,'core_standard:resonance');await trialContext.close();
+    await openPractice(trialPage);await trialPage.locator('#rx-seed').fill('rank-iii-browser');await trialPage.locator('[data-rx-research-start]').click();assert.equal((await trialPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).configurationId,'core_standard:resonance');await trialContext.close();
     console.log('Rank III browser: prepared proof receipt, original master seal, currency and actual Resonance start');
     // Real expanded start, compact rail, original controls and durable reload.
     // No fabricated late state; deeper transitions covered by engine fixtures.
@@ -512,7 +517,7 @@ try{
         p.on('pageerror',e=>issues.push(e.message));
         await p.goto(url);await p.locator('[data-rx-campaign="'+length+'"]').click();
         assert.equal(await p.locator('[data-rx-campaign="'+length+'"]').getAttribute('aria-pressed'),'true');
-        await p.locator('#rx-seed').fill('expanded-browser-'+length);
+        await openPractice(p);await p.locator('#rx-seed').fill('expanded-browser-'+length);
         await p.screenshot({path:'reactor-screenshots/campaign-selector-'+length+'-320x568-it.png',fullPage:true});
         await p.locator('[data-rx-research-start]').click();await p.locator('[data-rx-board]').waitFor();
         const app=p.locator('.rx-app'),rail=p.locator('[data-rx-progress-phase]');
