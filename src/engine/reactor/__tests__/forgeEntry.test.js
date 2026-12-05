@@ -16,6 +16,7 @@ import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
 import {captureEchoHandoff,readEchoHandoff,ECHO_HANDOFF_KEY} from '../echoHandoff.js';
+import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,ECHO_RUN_KEY} from '../echoRuntime.js';
 import {readMarket} from '../market.js';
 import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -373,6 +374,26 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(captured.plan.stages.map(q=>q.target)).toEqual([110,125,145].map(p=>Math.ceil(layout.phases[13].target*p/100)));
             expect(captureEchoHandoff(db,request)).toEqual({...captured,replayed:true});
             expect(readEchoHandoff(db).plan).toEqual(captured.plan);
+            expect(readDraft(db).raw).toBe(sourceRaw);
+            expect(readReactorProgress(db)).toEqual(progress);
+            const echo=startEchoRun(db);
+            expect(echo.ok,JSON.stringify(echo)).toBe(true);
+            expect(echo.draft).toMatchObject({progressionMode:'practice',atlasMode:'echo-forge-v1',relics:s.relics,initialRelics:s.relics,seed:s.seed,configurationId,research:s.research,preparation:s.preparation});
+            expect(echo.draft.encounter.contract.target).toBe(captured.plan.stages[0].target);
+            expect(echo.draft.board.reservedPiece).toBe(s.board.reservedPiece);
+            expect(terminalReceipt(echo.draft)).toBeNull();
+            expect(startEchoRun(db).error).toBe('echo-run-exists');
+            expect(advanceEchoRun(db,echo.raw).error).toBe('echo-stage-not-cleared');
+            const echoRuntime=createEchoRuntime(db),restored=echoRuntime.restore();
+            expect(restored.ok).toBe(true);
+            if(restored.snapshot.encounter.status==='playing'){
+                const lane=[0,1,2,3,4].find(l=>legalReactorLane(restored.snapshot.board,restored.snapshot.seed,1,l,restored.snapshot.relics));
+                const shot=echoRuntime.dispatch({kind:'launch',lane,rotation:null},restored.snapshot.revision);
+                expect(shot.ok||shot.error==='rotation-required',JSON.stringify(shot)).toBe(true);
+                if(shot.ok)expect(createEchoRuntime(db).restore().snapshot).toEqual(shot.snapshot);
+            }
+            expect(readEchoRun(db).ok).toBe(true);
+            expect(db.getItem(ECHO_RUN_KEY)).not.toBeNull();
             expect(readDraft(db).raw).toBe(sourceRaw);
             expect(readReactorProgress(db)).toEqual(progress);
             const detached=storage();detached.setItem(ECHO_HANDOFF_KEY,captured.raw);

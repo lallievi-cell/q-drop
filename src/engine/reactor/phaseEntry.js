@@ -10,7 +10,7 @@ import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
 import {atlasLimit,atlasQuarryPhase,atlasCampaignId,PROBABILITY_ATLAS,FULL_ATLAS} from './atlas.js';
-import {campaignDifficultyPhase} from './campaignLayout.js';
+import {campaignDifficultyPhase,echoCampaign,P14_ASCENT_CAMPAIGN_ID} from './campaignLayout.js';
 import {drawWallValue} from '../turnRules';
 import {nextEncounter} from './encounter.js';
 import {legalReactorLane} from './navigation.js';
@@ -32,6 +32,16 @@ export function resolvePhaseTwoEntry(s,command,next){
     requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase<atlasLimit(s.atlasMode)&&next.contract.phase===s.encounter.contract.phase+1&&next.contract.campaignId===s.encounter.contract.campaignId&&
         next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
     return planPhaseOpening(s,command,next);
+}
+// Echo uses the same canonical opening, but does not mutate or append to
+// the previous campaign. Re-key carried blocks because stage action IDs
+// restart at p1; coordinates, values and flags are preserved until cleanup.
+export function resolveEchoOpening(source,next,gadgets){
+    requireThat(validDraft(source)&&source.encounter.status==='victory'&&
+        (source.encounter.contract.campaignId===P14_ASCENT_CAMPAIGN_ID||echoCampaign(source.encounter.contract.campaignId))&&
+        echoCampaign(next.contract.campaignId)&&next.contract.phase===1&&next.contract.type==='transit','Invalid Echo source');
+    const board={...source.board,blocks:source.board.blocks.map((b,i)=>({...b,id:'echo-carried-'+i})),supernovaPhase:gadgets.supernovaUsed?1:0};
+    return planPhaseOpening({...source,board,gadgets}, {kind:'enter',type:'transit',maintenance:[]},next);
 }
 // Pure preview and real entry share exactly the same cleanup, RNG, wall
 // placement and opening cascades. Preview does not expose positions or draws.

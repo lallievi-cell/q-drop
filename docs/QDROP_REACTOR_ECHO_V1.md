@@ -14,3 +14,6 @@ Three encounters; target = ceil(canonical Ascent E P14 target * 1.10/1.25/1.45).
 3. Three actual encounters with bounded deterministic replay; own score/record and terminal state; no extra currency.
 4. Natural matched studies from authentically won campaigns; calibrated targets/energy and real Chromium handoff, play, reload, completion and return.
 5. Expose continuation CTA only when playable and verified. Preserve previous save schemas and current live V1.
+
+## M9.6b internal runtime
+Each Echo encounter is a distinct immutable one-phase practice contract, 40/42/44 base energy (existing equipped battery +0/1/2), existing canonical cleanup and wall placement, re-keyed inherited blocks to prevent action-ID collisions, stage-specific signature pulse on rotation. No shop or rare draft; carry wallet/relics/board/RNG/reserve, reset per-encounter counters and gadget charges, keep consumed shield and Supernova. Stage journal stored under separate Echo key; completed stages and current draft bound to original handoff. Advance only after extraction, three encounters max, no normal receipt. No UI yet; target and energy provisional. Source remains unchanged. Browser and full three-stage traversals still needed.

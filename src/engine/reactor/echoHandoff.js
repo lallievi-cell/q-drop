@@ -1,14 +1,9 @@
 // Experimental post-victory handoff. No Echo combat is resolved here.
 import {readDraft,validDraft,DRAFT_KEY} from './saveDraft.js';
 import {terminalReceipt,readReactorProgress,receiptClaimState} from './progressionReceipts.js';
-import {P14_ASCENT_CAMPAIGN_ID,campaignPhase} from './campaignLayout.js';
+import {P14_ASCENT_CAMPAIGN_ID,campaignPhase,ECHO_STAGES} from './campaignLayout.js';
 export const ECHO_HANDOFF_KEY='qdrop_reactor_echo_handoff_v1';
 export const ECHO_RULES_VERSION='reactor-echo-v1';
-const stages=Object.freeze([
-    Object.freeze({id:'aftershock',it:'Eco della Forgia',en:'Forge echo',targetPercent:110,ecology:'thermal'}),
-    Object.freeze({id:'refraction',it:'Eco della Probabilità',en:'Probability echo',targetPercent:125,ecology:'prismatic'}),
-    Object.freeze({id:'collapse',it:'Eco dell’Entropia',en:'Entropy echo',targetPercent:145,ecology:'gravitational'})
-]);
 const fail=error=>({ok:false,error});
 function eligibleSource(snapshot){
     if(!validDraft(snapshot)||snapshot.pending||snapshot.encounter.contract.campaignId!==P14_ASCENT_CAMPAIGN_ID||snapshot.encounter.status!=='victory')return null;
@@ -20,7 +15,7 @@ function eligibleSource(snapshot){
 function project(snapshot,receipt){
     const base=campaignPhase(14,P14_ASCENT_CAMPAIGN_ID);
     return {rules:ECHO_RULES_VERSION,source:{runId:receipt.runId,revision:receipt.revision,campaignId:receipt.campaignId,configurationId:receipt.configurationId},
-        stages:stages.map((s,i)=>({...s,index:i+1,target:Math.ceil(base.target*s.targetPercent/100)})),
+        stages:ECHO_STAGES.map((s,i)=>({...s,index:i+1,target:Math.ceil(base.target*s.targetPercent/100)})),
         build:{relics:structuredClone(snapshot.relics),board:structuredClone(snapshot.board),gadgets:structuredClone(snapshot.gadgets),research:structuredClone(snapshot.research),preparation:snapshot.preparation,wallet:snapshot.encounter.wallet},
         campaignScore:receipt.score,campaignFragments:receipt.fragments};
 }

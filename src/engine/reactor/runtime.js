@@ -6,7 +6,7 @@ import {resolvePhaseTwoEntry} from './phaseEntry.js';
 import {readDraft,initializeDraft,stageDraft,chooseDraftRotation,commitDraft} from './saveDraft.js';
 import {readMarket} from './market.js';
 import {projectReactorRun} from './runProjection.js';
-import {atlasCampaignId} from './atlas.js';
+import {atlasCampaignId,ECHO_ATLAS_MODES} from './atlas.js';
 import {readReactorProgress} from './progressionReceipts.js';
 import {projectEndgame,oathFor} from './endgame.js';
 import {readMetaUnlocks} from './metaResearch.js';
@@ -29,6 +29,7 @@ export function createReactorRuntime(storage,{onResolutionError}={}){
         project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
             try{
+                if(ECHO_ATLAS_MODES.includes(options.atlasMode))return {ok:false,error:'echo-handoff-required'};
                 // New logistics tiers must be backed by the earned purchase journal.
                 if(['prep_supply_2','prep_supply_3','prep_control_1','prep_control_2'].includes(options.preparation)){
                     const rights=readMetaUnlocks(storage);
