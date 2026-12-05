@@ -4,7 +4,7 @@
 // Every original catalog ID must be listed; absence is a test failure.
 export const RELIC_COVERAGE=Object.freeze({
     survey_coil:'fixture',survey_tracker:'fixture',counterweight:'fixture',precision_chuck:'fixture',
-    multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'fixture',scavenger:'missing',
+    multiplier:'restricted',golden_contract:'fixture',bulldozer:'fixture',discount:'fixture',scavenger:'fixture',
     twin_drop:'fixture',recycler:'restricted',permafrost:'fixture',condensatore:'missing',metronomo:'missing',
     dimensional_pocket:'fixture',thermal_core:'missing',gravity_bounce:'restricted',architect:'missing',
     critical_mass:'fixture',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',

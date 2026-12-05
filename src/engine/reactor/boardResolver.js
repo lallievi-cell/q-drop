@@ -10,6 +10,7 @@ import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,ass
 import {drawNextPiece,resolveStreak} from '../turnRules';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
+import {scavengerRoll,bulldozerReward} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
@@ -107,17 +108,29 @@ function resolveBoard(s,command,actionId){
     };
     const emit=(type,values)=>events.push({type,...values});
     const addGold=n=>{eventGold=add(eventGold,n);};
-    let catalystWallAwards=0;
+    let catalystWallAwards=0,wallSpawnIndex=0;
+    const rewardWall=(wall,source,destroyed)=>{
+        const reward=bulldozerReward(level(s,'bulldozer'),b.bulldozerGold,destroyed,source,{opening:command.kind==='opening'});
+        if(reward.gold){b.bulldozerGold+=reward.gold;addGold(reward.gold);emit('relic-gold',{r:wall.r,c:wall.c,values:{count:reward.gold,relic:'bulldozer'}});}
+        if(reward.spawn){
+            // ID is stable, independent of RNG and never copied from the wall.
+            let id;do{id=actionId+'-bulldozer-'+wallSpawnIndex++;}while(b.blocks.some(x=>x.id===id));
+            const value=rng()>.5?2:1;
+            b.blocks.push({id,r:wall.r,c:wall.c,val:value,isFrozen:false});
+            emit('wall-spawn',{id,r:wall.r,c:wall.c,values:{value,relic:'bulldozer'}});
+        }
+    };
     const removeWall=(wall,source,fragment=true)=>{
         if(wall.isDestroyed||wall.val>=0)return;
         wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
         if(level(s,'multiplier')===3&&['fusion','breach_bit'].includes(source)&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;}
         if(fragment)eventFragments=add(eventFragments,1);
+        rewardWall(wall,source,true);
     };
     const strikeWall=(wall,source)=>{
         if(!wall||wall.isDestroyed||wall.val>=0)return;
         if(wall.val===-1)removeWall(wall,source);
-        else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});}
+        else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});rewardWall(wall,source,false);}
     };
     const resolveWaves=(dir,rotation)=>{
         settlePhysical(dir);
@@ -157,6 +170,9 @@ function resolveBoard(s,command,actionId){
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
                 if(n>=6&&!f.isAssimilation&&!f.isSequential)eventFragments=add(eventFragments,1);
+                const loot=scavengerRoll(level(s,'scavenger'),b.scavengerGold,rng,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal)});
+                if(loot.gold){b.scavengerGold+=loot.gold;addGold(loot.gold);emit('relic-gold',{r:center.r,c:center.c,values:{count:loot.gold,relic:'scavenger'}});}
+                if(loot.fragment)eventFragments=add(eventFragments,loot.fragment);
                 if(slingshot===3&&n>=4)propose('slingshot',1);
                 const recycler=level(s,'recycler');
                 if(recycler&&(center.r===0||center.r===4||center.c===0||center.c===4)&&rng()<[0,.25,.5,1][recycler])propose('recycler',1);

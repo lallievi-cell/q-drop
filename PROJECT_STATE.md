@@ -219,3 +219,7 @@ Parent 1009a2c CI 47517364015 lint/test/build and six legacy traces succeeded at
 
 ### M3.1d validation repair (2026-12-05)
 CI 47517753003 verify failed at ESLint: unused `block` helper in fusionMatrix.test.js. npm test/build skipped, so 1788-case matrix not certified. Removed unused helper; added explicit final mixed-value range guard to candidate selection. Do not start new reward implementation until validation is green. No release.
+
+
+### M3.2a — Bounded economy relics (2026-12-05)
+Parent be559ef CI 47517993707 all 10 applicable jobs SUCCESS, including 1788-case fusion matrix, Chromium, build and legacy traces. Candidate admits Golden Contract, Scavenger and Bulldozer as fixtures (26/58 admitted). Actual extraction level, conditional seeded gold/fragments, phase caps, shared strike rewards and L3 material replacement, original feedback. Schema 15; old preview drafts fail closed. Six test groups added, new CI not certified. Next verify CI, then thermal core and economic multipliers/refunds; Heavy interactions, ordinary catalog and human visual review remain open. No main deploy.
