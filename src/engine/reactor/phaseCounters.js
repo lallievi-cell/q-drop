@@ -14,7 +14,7 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
 ]);
 export function phaseReset(relics,anomalyId,configurationId){
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),
-        navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:null,rotationHazard:null,
+        navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,
         rotationRemaining:rotationInterval(relics,anomalyId),
         fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0)};

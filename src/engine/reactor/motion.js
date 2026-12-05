@@ -19,7 +19,7 @@ export function originalImpactEvents(frame){
         }
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
         else if(event.type==='cascade-emission')impacts.push(projected(event,'emission',event.values));
-        else if(event.type==='tuner-ready')impacts.push(projected(event,'laser_ready',event.values));
+        else if((event.type==='tuner-ready'||event.type==='tracker-ready'))impacts.push(projected(event,'laser_ready',event.values));
         else if(event.type==='joker_ready'||event.type==='streak_shield')impacts.push(projected(event,event.type,event.values));
         else if(['corner','edge','resonance_gold'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='resonance-fragment')impacts.push(projected(event,'fragments',event.values));

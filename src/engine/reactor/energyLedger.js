@@ -1,3 +1,4 @@
+import {coreRefundLevel} from './coreLoadout.js';
 import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat,canonicalBudget,validateRoute} from './rules.js';
 
 // Each source has one identity and one ceiling. Eligibility is supplied by the
@@ -56,10 +57,10 @@ export function validEnergy(e){
         e.current===e.start-e.spent+e.used+e.shieldGranted;
 }
 // Save history must bind actual credits to the level owned during that encounter.
-export function validOwnedRefunds(e,relics){
+export function validOwnedRefunds(e,relics,configurationId){
     if(!validEnergy(e))return false;
     return Object.entries(e.refundBySource).every(([id,n])=>{
-        const level=relics.find(r=>r.id===id)?.level??0;
+        const level=configurationId!==undefined&&['geometer','pendulum'].includes(id)?coreRefundLevel(configurationId,id):relics.find(r=>r.id===id)?.level??0;
         return level>0&&n<=REFUND_SOURCES[id].caps[level-1];
     });
 }

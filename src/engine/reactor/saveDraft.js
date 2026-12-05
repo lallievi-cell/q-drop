@@ -13,7 +13,7 @@ import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCa
 import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
-import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel} from './coreLoadout.js';
 import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
@@ -111,16 +111,18 @@ export function validDraft(s){
             s.board.supernovaPhase&&!s.gadgets.rareOwned.includes('supernova')||s.gadgets.rareUses.supernova!==Number(s.board.supernovaPhase===s.encounter.contract.phase))return false;
         if(s.board.stasisLaunches&&!s.gadgets.rareUses.time_stasis)return false;
         const tuner=s.relics.find(r=>r.id==='phase_tuner')?.level??0;
-        const laserUses=s.gadgets.initial.disruptor+s.gadgets.recharges.tuner-s.gadgets.charges.disruptor;
+        const tracker=s.configurationId==='core_cartographer:tracker';
+        if(reactorCoreRules(s.configurationId).coreId==='core_cartographer'&&s.board.navigationMode!=='beacon')return false;
+        const laserUses=s.gadgets.initial.disruptor+s.gadgets.recharges.tuner+s.gadgets.recharges.tracker-s.gadgets.charges.disruptor;
         if(s.gadgets.phaseTunerLevel!==tuner||!count(laserUses)||s.gadgets.baseUsed.disruptor!==Math.min(s.gadgets.base.disruptor,laserUses)||
-            tuner!==3&&s.gadgets.tunerProgress!==0||s.gadgets.recharges.tracker!==0)return false;
+            tuner!==3&&s.gadgets.tunerProgress!==0||s.gadgets.recharges.tracker>(tracker?Math.min(2,Math.floor(s.board.navigation.captures/2)):0))return false;
         const condenser=s.relics.find(r=>r.id==='condensatore')?.level??0;
-        const jokerUses=1+s.gadgets.recharges.condensatore-s.gadgets.charges.dark_matter;
-        if(s.gadgets.condensatoreLevel!==condenser||jokerUses>s.board.launchCount||
-            s.gadgets.baseUsed.dark_matter!==Math.min(1,jokerUses)||s.gadgets.recharges.condensatore>s.board.launchCount)return false;
+        const jokerUses=s.gadgets.initial.dark_matter+s.gadgets.recharges.condensatore-s.gadgets.charges.dark_matter;
+        if(s.gadgets.condensatoreLevel!==condenser||!count(jokerUses)||jokerUses>s.board.launchCount||
+            s.gadgets.baseUsed.dark_matter!==Math.min(s.gadgets.base.dark_matter,jokerUses)||s.gadgets.recharges.condensatore>s.board.launchCount)return false;
         const phase=s.encounter.contract.phase;
         const twin=s.relics.find(r=>r.id==='twin_drop'),threshold=twin?(twin.level>=2?3:5):0;
-        if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId))return false;
+        if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
         const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
         const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears);
@@ -131,7 +133,7 @@ export function validDraft(s){
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
             const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears).relics;
-            if(!validOwnedRefunds(e.energy,phaseRelics))return false;
+            if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId))return false;
             // Golden Contract is fixture-only in this pilot: its level cannot
             // change in market history. Bind every receipt to actual ownership.
             if(e.reward&&e.reward.inputs.contractLevel!==(s.initialRelics.find(r=>r.id==='golden_contract')?.level??0))return false;
@@ -150,7 +152,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
-        encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
+        encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -279,8 +281,15 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
                 board.mirrorClones-s.board.mirrorClones===clones.length&&new Set(clones.map(e=>e.id)).size===clones.length&&clones.every(e=>!originalIds.has(e.id))&&
                 board.apocalypseEvents-s.board.apocalypseEvents===devastations.length,'Invalid destruction relic receipts');
             validateEconomyReceipts(s.board,board,s.relics,result,{kind:p.command.kind,overrun:Boolean(s.encounter.portal)});
-            const proposals=result.evidence.proposals??[];
-            for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
+            const beacons=actionEvents.filter(e=>e.type==='beacon'),plan=reactorLanePlan(s.board,s.seed,s.encounter.contract.phase,s.relics);
+            requireThat(beacons.length<=1&&board.navigation.captures===s.board.navigation.captures+beacons.length&&
+                board.navigation.lastBeacon===(beacons.length?plan.cycle:s.board.navigation.lastBeacon)&&board.navigationMode===s.board.navigationMode&&
+                (!beacons.length||p.command.kind==='launch'&&!p.command.joker&&!plan.claimed&&plan.beacon===p.command.lane&&primary?.id===beacons[0].id&&
+                    beacons[0].values.count===board.navigation.captures&&beacons[0].values.cycle===plan.cycle&&beacons[0].values.lane===plan.beacon),'Invalid beacon receipt');
+            const geometerDue=Boolean(beacons.length&&coreRefundLevel(s.configurationId,'geometer')&&board.navigation.captures%3===0);
+            const proposals=result.evidence.proposals??[],geometer=proposals.filter(q=>q.sourceId==='geometer');
+            requireThat(geometer.length===Number(geometerDue)&&geometer.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Geometer proposal');
+            for(const q of proposals)requireThat(coreRefundLevel(s.configurationId,q.sourceId)===q.level||s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             records=encounter.records;events=result.events??[];motion=result.motion??[];
@@ -295,7 +304,10 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const bigFusions=result.evidence.bigFusions??0;
             const expectedBig=p.command.kind==='launch'&&s.gadgets.phaseTunerLevel===3?events.filter(e=>e.type==='fusion'&&e.value>=4).length:0;
             requireThat(count(bigFusions)&&bigFusions===expectedBig,'Invalid tuner recharge evidence');
-            const recharged=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered,bigFusions});
+            const trackerEligible=s.configurationId==='core_cartographer:tracker',trackerTriggered=Boolean(beacons.length&&trackerEligible&&board.navigation.captures%2===0);
+            const recharged=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered,bigFusions,trackerEligible,trackerTriggered});
+            const trackerReceipts=events.filter(e=>e.type==='tracker-ready');
+            requireThat(trackerReceipts.length===recharged.credited.tracker&&trackerReceipts.every(e=>e.values.count===1&&e.values.core==='core_cartographer'),'Invalid Tracker recharge receipt');
             const tunerReceipts=events.filter(e=>e.type==='tuner-ready'&&e.values?.relic==='phase_tuner');
             requireThat(tunerReceipts.length===Number(recharged.credited.tuner>0)&&(!tunerReceipts.length||tunerReceipts[0].values.count===recharged.credited.tuner)&&recharged.credited.condensatore===Number(jokerTriggered),'Invalid recharge receipt');
             gadgets=recharged.ledger;
@@ -308,7 +320,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             scoreDelta:p.command.kind==='enter'?encounter.score:encounter.score-s.encounter.score,
             refunds:records.reduce((n,r)=>n+r.accepted,0),refundRecords:structuredClone(records),offeredGold,creditedGold,offeredFragments,creditedFragments,
             jokerRecharge:p.command.kind==='launch'?gadgets.recharges.condensatore-s.gadgets.recharges.condensatore:0,
-            laserRecharge:p.command.kind==='launch'?gadgets.recharges.tuner-s.gadgets.recharges.tuner:0,
+            laserRecharge:p.command.kind==='launch'?gadgets.recharges.tuner-s.gadgets.recharges.tuner+gadgets.recharges.tracker-s.gadgets.recharges.tracker:0,
             fusionCount:events.filter(e=>e.type==='fusion').length,
             waveCount:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.wave)),
             maxMerge:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.size)),

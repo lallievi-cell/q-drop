@@ -21,7 +21,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {STANDARD_CONFIGURATION,reactorCoreRules} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
@@ -64,7 +64,7 @@ export function createInitialReactorDraft({runId,seed,relics=[],configurationId=
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
     return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
-        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
+        board:{blocks:[],navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
@@ -119,7 +119,7 @@ function resolveBoard(s,command,actionId){
         if(level(s,'ballast')||level(s,'controlled_paradox'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
-    let precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
+    let trackerTriggered=false,precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
     const capital=capitalistBonus(level(s,'capitalist'),s.encounter.wallet);
     const breath=lastBreathFactor(level(s,'last_breath'),s.encounter.energy.current,{launching,overrun:Boolean(s.encounter.portal)});
     const condenser=level(s,'condensatore'),metronome=level(s,'metronomo'),amplifier=level(s,'cascade_amp');
@@ -137,7 +137,7 @@ function resolveBoard(s,command,actionId){
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
-        proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
+        proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:coreRefundLevel(s.configurationId,sourceId)||level(s,sourceId)});
     };
     const emit=(type,values)=>events.push({type,...values});
     const addGold=(source,n)=>{if(n){eventGold=add(eventGold,n);emit('gold-offer',{source,amount:n});}};
@@ -435,7 +435,9 @@ function resolveBoard(s,command,actionId){
             }
             if(index===0){
                 const stop=b.blocks.find(x=>x.id===shot.stopId);
-                const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop);
+                const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop,s.configurationId);
+                trackerTriggered=signal.trackerTriggered;
+                if(signal.captured&&coreRefundLevel(s.configurationId,'geometer')&&b.navigation.captures%3===0)propose('geometer',1);
                 addGold('survey_tracker',signal.gold);events.push(...signal.events);
                 if(signal.wallHit){strikeWall(stop,'breach_bit');emit('breach',{r:stop.r,c:stop.c,values:{relic:'breach_bit'},id:stop.id});}
                 b.maxBlock=Math.max(b.maxBlock,piece.val);
@@ -620,9 +622,13 @@ function resolveBoard(s,command,actionId){
     }
     // Count real high-value groups, not group size or amplified combo.
     const bigFusions=launching&&level(s,'phase_tuner')===3?events.filter(e=>e.type==='fusion'&&e.value>=4).length:0;
-    if(bigFusions){
-        const refill=rechargeGadgets(s.gadgets,{kind:'launch',bigFusions}).credited.tuner;
-        if(refill){const before=capture(),start=events.length;emit('tuner-ready',{r:2,c:2,values:{count:refill,relic:'phase_tuner'}});frame('settle',before,{effects:events.slice(start)});}
+    if(bigFusions||trackerTriggered){
+        const credits=rechargeGadgets(s.gadgets,{kind:'launch',bigFusions,trackerTriggered,trackerEligible:s.configurationId==='core_cartographer:tracker'}).credited;
+        if(credits.tuner||credits.tracker){const before=capture(),start=events.length;
+            if(credits.tuner)emit('tuner-ready',{r:2,c:2,values:{count:credits.tuner,relic:'phase_tuner'}});
+            if(credits.tracker)emit('tracker-ready',{r:2,c:2,values:{count:credits.tracker,core:'core_cartographer'}});
+            frame('settle',before,{effects:events.slice(start)});
+        }
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
     return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,jokerTriggered,bigFusions,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
