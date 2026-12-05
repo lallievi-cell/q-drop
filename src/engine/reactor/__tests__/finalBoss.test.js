@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID} from '../campaignLayout.js';
 import {createEncounter,settleEncounter,settleReserve,extractEncounter,nextActionId,validEncounter} from '../encounter.js';
-import {projectFinalBoss,finalStagePulse} from '../finalBoss.js';
+import {projectFinalBoss,finalStagePulse,finalBossFeedback} from '../finalBoss.js';
 import {planSignaturePulse} from '../signatureEncounters.js';
 const start=(campaignId=P14_FINALE_CAMPAIGN_ID,anomalyId='kinetic')=>createEncounter({phase:14,type:'boss',campaignId,anomalyId});
 const resolve=(e,kind,score,hasLegalEntry=true)=>settleEncounter(e,{expectedRevision:e.revision,actionId:nextActionId(e),kind,score,hasLegalEntry}).encounter;
@@ -46,5 +46,22 @@ describe('Three stage Entropy Core',()=>{
             expect(pulse.fields.map(x=>x.type)).toEqual(pattern);
             e=resolve(e,'launch',e.contract.target*2);
         }
+    });
+});
+
+describe('Finale feedback is a committed-state projection',()=>{
+    it('reports discarded damage and distinct breaks, not reserve or reload events',()=>{
+        let e=resolve(start(),'opening',0),next=resolve(e,'gadget',200000);
+        expect(finalBossFeedback(e,next,'gadget',200000)).toEqual({broken:0,barrierBroken:false,complete:false,discarded:88736});
+        e=next;next=resolve(e,'launch',200000);
+        expect(finalBossFeedback(e,next,'launch',200000)).toEqual({broken:1,barrierBroken:true,complete:false,discarded:88735});
+        expect(finalBossFeedback(next,next,'reserve',200000)).toBeNull();
+        e=next;next=resolve(e,'launch',300000);
+        expect(finalBossFeedback(e,next,'launch',300000)).toMatchObject({broken:2,barrierBroken:true,discarded:77470});
+        e=next;next=resolve(e,'launch',400000);
+        expect(finalBossFeedback(e,next,'launch',400000)).toEqual({broken:3,barrierBroken:true,complete:true,discarded:0});
+        expect(finalBossFeedback(next,next,'extract',400000)).toBeNull();
+        const old=resolve(start(P14_SIGNATURE_CAMPAIGN_ID),'opening',0);
+        expect(finalBossFeedback(old,old,'launch',400000)).toBeNull();
     });
 });

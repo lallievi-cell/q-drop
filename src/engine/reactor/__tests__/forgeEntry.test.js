@@ -1,4 +1,6 @@
 import {describe,it,expect} from 'vitest';
+import process from 'node:process';
+import {writeFileSync} from 'node:fs';
 import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
@@ -272,6 +274,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             // Every launch, extraction, purchase, rare and entry below is
             // processed by the real staged resolver and durable journal.
             if(atlasMode===P14_FINALE_ATLAS&&phase===14){
+                const browserFixtures=[];
                 for(let stageIndex=0;stageIndex<3;stageIndex++){
                     const final=projectFinalBoss(current.snapshot.encounter);
                     expect(final.broken).toBe(stageIndex);expect(final.complete).toBe(false);
@@ -280,12 +283,16 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
                     const finalLane=[0,1,3,4].find(l=>legalReactorLane(prepared.board,prepared.seed,phase,l,prepared.relics));
                     expect(finalLane).toBeDefined();prepared.board.blocks=[cube('final-x',4,finalLane,10),cube('final-y',3,finalLane,10)];
                     db.removeItem(DRAFT_KEY);const readyFinal=initializeDraft(db,prepared);expect(readyFinal.ok,readyFinal.error).toBe(true);
+                    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')browserFixtures.push({snapshot:structuredClone(readyFinal.snapshot),lane:finalLane});
                     current=act(db,readyFinal,{...shot,lane:finalLane});
                     expect(projectFinalBoss(current.snapshot.encounter).broken).toBe(stageIndex+1);
+                    expect(current.feedback.finaleEvent).toMatchObject({broken:stageIndex+1,barrierBroken:true,complete:stageIndex===2});
+                    expect(Object.hasOwn(current.snapshot,'finaleEvent')).toBe(false);
                     expect(Boolean(current.snapshot.encounter.portal)).toBe(stageIndex===2);
                     expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
                     if(stageIndex<2){expect(stage(db,current,{kind:'extract'}).ok).toBe(false);expect(current.snapshot.encounter.score).toBe(final.stage.threshold);}
                 }
+                if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')writeFileSync('reactor-finale-fixtures.json',JSON.stringify(browserFixtures));
                 current=act(db,current,{kind:'extract'});
             }else{
             const t=structuredClone(current.snapshot);t.board.angle=0;t.board.blocks=[];t.board.nextPiece=10;t.board.maxBlock=10;t.encounter.score=t.encounter.contract.target-1;

@@ -44,3 +44,12 @@ export function projectFinalBoss(e){
     const broken=e.finalBreaks.length,index=Math.min(2,broken),lower=index?preview.stages[index-1].threshold:0,upper=preview.stages[index].threshold;
     return {...preview,broken,index,stage:preview.stages[index],stageScore:Math.min(upper-lower,e.score-lower),stageTarget:upper-lower,complete:broken===3};
 }
+
+ // Presentation only; derived from the two durable encounter states and the
+ // resolver's offered damage, after successful commit. Never replay on reload.
+export function finalBossFeedback(before,after,kind,offeredScore){
+    if(!isFinalBoss(before.contract)||!isFinalBoss(after.contract)||!['launch','gadget'].includes(kind))return null;
+    const broken=after.finalBreaks.length,changed=broken===before.finalBreaks.length+1;
+    const discarded=count(offeredScore)?Math.max(0,offeredScore-after.score):0;
+    return changed||discarded?{broken,barrierBroken:changed,complete:broken===3,discarded}:null;
+}

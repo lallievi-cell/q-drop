@@ -25,6 +25,7 @@ import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,wormholePair} from './rareRelics.js';
 import {phoenixCap} from './destructionRelics.js';
 import {encounterMission,advanceBossProgress} from './bossMissions.js';
+import {finalBossFeedback} from './finalBoss.js';
 import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery,advanceGravityMask,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
@@ -250,7 +251,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
     if(!p)return fail('no-pending-command');
     try{
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
-        let events=[],records=[],motion=[],offeredGold=0,creditedGold=0,offeredFragments=0,creditedFragments=0;
+        let events=[],records=[],motion=[],offeredGold=0,creditedGold=0,offeredFragments=0,creditedFragments=0,offeredScore=null;
         const localRevision=s.encounter.revision;
         if(p.command.kind==='reserve'){
             requireThat(typeof resolveReserve==='function','Missing reserve resolver');
@@ -386,7 +387,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             encounter=settleEncounter(s.encounter,{...result.evidence,markedWalls,mission,bossProgress,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             records=encounter.records;events=result.events??[];motion=result.motion??[];
-            offeredGold=result.evidence.eventGold??0;offeredFragments=result.evidence.eventFragments??0;
+            offeredGold=result.evidence.eventGold??0;offeredFragments=result.evidence.eventFragments??0;offeredScore=result.evidence.score;
             creditedGold=encounter.creditedGold;creditedFragments=encounter.creditedFragments;encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
@@ -415,7 +416,8 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,mastery,masteryGravityMask,masteryCheckpoint,pending:null});
         if(!committed.ok)return committed;
         // Presentation output only. Never serialized, never a gameplay input.
-        return {...committed,feedback:{revision:committed.snapshot.revision,kind:p.command.kind,
+        const finaleEvent=finalBossFeedback(s.encounter,encounter,p.command.kind,offeredScore);
+        return {...committed,feedback:{revision:committed.snapshot.revision,kind:p.command.kind,...(finaleEvent?{finaleEvent}:{}),
             scoreDelta:p.command.kind==='enter'?encounter.score:encounter.score-s.encounter.score,
             refunds:records.reduce((n,r)=>n+r.accepted,0),refundRecords:structuredClone(records),offeredGold,creditedGold,offeredFragments,creditedFragments,
             jokerRecharge:p.command.kind==='launch'?gadgets.recharges.condensatore-s.gadgets.recharges.condensatore:0,

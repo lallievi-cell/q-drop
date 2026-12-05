@@ -413,3 +413,6 @@ Signature A only, neutral transit at P5/P9/P13. Actual rotation replaces random 
 
 ### M7b.1 — Entropy Core
 Finale A P14 only, original selected anomaly remains aspect. Three paid barrier breaks at 35/70/100% target; opening and gadget cannot break, excess damage discarded at first two, last preserves overrun. Durable break revision list, no new phase/recharge/shop/relic reward between stages, final rare and terminal claim unchanged. Existing three deterministic terrain patterns on actual rotations, stage at start of action; stage transform visually next rotation. Atlas/HUD name and three bars. New art/audio/transition polish and natural P14 validation outstanding. Old IDs unchanged. Tests pending.
+
+### M7b.2 — final boss presentation and committed feedback
+Original SVG core forms with breakable armor and stage-specific colors/geometry, Atlas and seal artwork, accessible segment progress, localized actual break/discarded damage text and bounded audio. No persistent state or mechanics changed, no replay on silent restore. Prepared journal fixtures exported only by opt-in test, browser three-stage actions and responsive screenshots pending CI. Human visual review and natural late-sector viability remain outstanding.

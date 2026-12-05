@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const base='/'+(process.env.VITE_BASE_PATH||'/q-drop/').replace(/^\/+|\/+$/g,'')+'/';
 const url='http://127.0.0.1:4189'+base+'?reactor=preview';
@@ -540,4 +540,49 @@ try{
         await ctx.close();
     }
     console.log('Expanded P14/P16 preview: actual start, rail, responsive IT/EN, reserve, one paid launch and schema36 restore');
+    // The exported snapshots come from a full real engine journal traversal
+    // with deliberately prepared boards. These are stage-specific browser
+    // fixtures, not a claim that a natural playthrough reached the boss.
+    const finaleFixtures=JSON.parse(await readFile('reactor-finale-fixtures.json','utf8'));
+    assert.equal(finaleFixtures.length,3);
+    const finaleContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),fp=await finaleContext.newPage(),finaleErrors=[];
+    fp.on('pageerror',e=>finaleErrors.push(e.message));
+    const finaleRaw=()=>fp.evaluate(k=>localStorage.getItem(k),key);
+    for(const [index,fixture] of finaleFixtures.entries()){
+        await fp.goto(url);
+        await fp.evaluate(({key,snapshot})=>localStorage.setItem(key,JSON.stringify(snapshot)),{key,snapshot:fixture.snapshot});
+        await fp.reload();await fp.locator('[data-rx-resume]').click();
+        const app=fp.locator('.rx-app'),panel=fp.locator('.rx-finale');
+        assert.equal(await panel.getAttribute('data-rx-finale-stage'),String(index+1));
+        assert.equal(await panel.locator('[data-rx-core-form]').getAttribute('data-rx-core-form'),String(index+1));
+        assert.equal(await panel.getByRole('progressbar').count(),3);
+        assert.equal(await fp.locator('[data-rx-finale-announcement]').count(),0);
+        for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800]]){
+            await fp.setViewportSize({width,height});
+            for(const lang of ['it','en']){
+                if(await app.getAttribute('lang')!==lang)await fp.getByRole('button',{name:'Language',exact:true}).click();
+                const metrics=await app.evaluate(a=>{const b=a.querySelector('[data-rx-board]'),p=a.querySelector('.rx-finale'),r=b.getBoundingClientRect();return {app:a.scrollWidth-a.clientWidth,body:document.documentElement.scrollWidth-innerWidth,board:[r.width,r.height],panel:p.scrollWidth-p.clientWidth};});
+                assert.ok(metrics.app<=1&&metrics.body<=1&&metrics.panel<=1&&Math.abs(metrics.board[0]-metrics.board[1])<1,JSON.stringify({index,width,height,lang,metrics}));
+                await fp.screenshot({path:'reactor-screenshots/finale-stage-'+(index+1)+'-'+width+'x'+height+'-'+lang+'.png'});
+            }
+        }
+        await fp.setViewportSize({width:390,height:844});
+        await fp.locator('[data-rx-lane="'+fixture.lane+'"]').click();
+        const saved=await finaleRaw(),draft=JSON.parse(saved);
+        assert.equal(draft.encounter.finalBreaks.length,index+1);
+        assert.equal(Object.hasOwn(draft,'finaleEvent'),false);
+        if(index<2){
+            assert.equal(await panel.getAttribute('data-rx-finale-break'),String(index+1));
+            assert.equal(await fp.locator('[data-rx-finale-announcement]').count(),1);
+            assert.equal(await panel.getAttribute('data-rx-finale-stage'),String(index+2));
+            assert.equal(await fp.locator('[data-rx-extract]').count(),0);
+        }else assert.ok(draft.encounter.portal,'Final portal must open');
+        await fp.screenshot({path:'reactor-screenshots/finale-break-'+(index+1)+'-390x844.png'});
+        await fp.reload();await fp.locator('[data-rx-resume]').click();
+        assert.equal(await finaleRaw(),saved);
+        assert.equal(await fp.locator('[data-rx-finale-announcement]').count(),0);
+        assert.equal(await fp.locator('[data-rx-finale-break]').count(),0);
+    }
+    assert.deepEqual(finaleErrors,[]);await finaleContext.close();
+    console.log('Entropy Core: all 3 real committed barrier actions on prepared snapshots, 24 responsive IT/EN stage screenshots, no transition replay on restore');
 }finally{await browser?.close();server.kill();}

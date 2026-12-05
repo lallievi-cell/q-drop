@@ -125,3 +125,15 @@ describe('Rare audiovisual projection',()=>{
         expect(reactorCue({kind:'gadget',rareEffects:cases.map(x=>x[0]),fusionCount:3,waveCount:8,portalOpened:true}).length).toBeLessThanOrEqual(10);
     });
 });
+
+describe('Finale barrier cues',()=>{
+    it('keeps three distinct bounded cues ahead of other collision and cascade sounds',()=>{
+        for(const broken of [1,2,3]){
+            const cue=reactorCue({kind:'launch',finaleEvent:{broken,barrierBroken:true,complete:broken===3},fusionCount:3,waveCount:8,portalOpened:broken===3,terrainContacts:['absorb','hotzone','refract']});
+            expect(cue[0].freq).toBe([0,196,294,392][broken]);
+            expect(cue.length).toBeLessThanOrEqual(10);
+            expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+        }
+        expect(reactorCue({kind:'gadget',finaleEvent:{broken:0,barrierBroken:false,discarded:100}})[0].freq).toBe(95);
+    });
+});

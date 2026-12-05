@@ -100,6 +100,14 @@ export function reactorCue(f){
     if(!f)return [];
     const tones=[];
     const note=(freq,to,duration,offset,volume,type='sine')=>tones.push({freq,to,duration,offset,volume,type});
+    // Reserve room in the bounded cue for the actual committed barrier break.
+    // Rising stage-specific pitch, then a short low impact; final cadence
+    // remains distinct even when a large cascade fills the other tone slots.
+    if(f.finaleEvent?.barrierBroken){
+        const stage=f.finaleEvent.broken,root=[0,196,294,392][stage];
+        if(root){note(root,root*2,.24,0,.085,'triangle');note(85,32,.32,.045,.08,'sawtooth');note(root*1.5,root*2,.22,.21,.065,'sine');}
+        if(f.finaleEvent.complete)note(784,1176,.28,.40,.075,'sine');
+    }
     if(f.kind==='launch')note(170,65,.14,0,.10,'triangle');
     const rare=new Set(f.rareEffects??[]);
     const mergeTone=combo=>{const freq=Math.min(3000,300*Math.pow(1.05946,combo*4));note(freq,freq*1.06,.28,0,.10);note(freq*1.5,freq*1.5,.25,0,.09,'triangle');if(combo>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.22,.055,.07);};
