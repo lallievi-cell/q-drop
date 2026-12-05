@@ -2,7 +2,7 @@
 // It deliberately uses its own key and schema. Full relic/core/anomaly,
 // shop, route graph and meta receipts must be added before enabling in App.
 import {count,requireThat} from './rules.js';
-import {validEncounter,nextActionId,settleEncounter,settleShield,extractEncounter,nextEncounter} from './encounter.js';
+import {validEncounter,nextActionId,settleEncounter,settleShield,settleReserve,extractEncounter,nextEncounter} from './encounter.js';
 import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger} from './gadgets.js';
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
@@ -56,6 +56,7 @@ function validCommand(c,s){
         ['kinetic','photonic'].includes(c.anomalyId)&&validMaintenance(b.blocks,c.type,c.maintenance));
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
+    if(c.kind==='reserve')return exact(c,['kind'])&&e.openingResolved&&['playing','portal'].includes(e.status);
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
     if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&!isEntryBlocked(b.blocks,b.angle,c.lane)&&
         [null,'down','right','up','left'].includes(c.rotation)&&
@@ -144,7 +145,7 @@ export function chooseDraftRotation(storage,{expectedRaw,direction}){
 // Resolver contract is restricted to this draft's supported actions. It must
 // be deterministic and side-effect free. The actual hook is NOT yet such a
 // resolver. Administrative shield/extraction use real pure domain logic.
-export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
+export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveReserve}){
     const r=readDraft(storage);if(!r.ok)return r;
     if(r.raw!==expectedRaw)return fail('stale-draft');
     const s=r.snapshot,p=s.pending;
@@ -153,7 +154,16 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
         let events=[],records=[];
         const localRevision=s.encounter.revision;
-        if(p.command.kind==='claim-rare'){
+        if(p.command.kind==='reserve'){
+            requireThat(typeof resolveReserve==='function','Missing reserve resolver');
+            board=resolveReserve(structuredClone(s));
+            requireThat(validBoard(board),'Invalid reserve resolution');
+            const {nextPiece,reservedPiece,rngState,...rest}=board;
+            const {nextPiece:oldNext,reservedPiece:oldReserve,rngState:oldRng,...oldRest}=s.board;
+            requireThat(JSON.stringify(rest)===JSON.stringify(oldRest)&&reservedPiece===oldNext&&
+                (oldReserve===null||nextPiece===oldReserve&&rngState===oldRng),'Invalid reserve transition');
+            encounter=settleReserve(s.encounter,{expectedRevision:localRevision});
+        }else if(p.command.kind==='claim-rare'){
             ({market,relics}=planRareClaim(s,p.command));
         }else if(p.command.kind==='buy'||p.command.kind==='reroll'){
             ({market,relics}=planMarketAction(s,p.command));
