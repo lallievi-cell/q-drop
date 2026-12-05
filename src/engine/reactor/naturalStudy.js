@@ -126,7 +126,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
             counts,phaseActions,routeChoices,purchases,finalRelics:s?.relics??[],lastCommand:command,
-            ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0):0}:{})};
+            ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?(terminalReceipt(s)?.fragments??[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0)):0}:{})};
     };
     try{
         if(!result.ok)return row('blocked',result.error);

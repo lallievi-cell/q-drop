@@ -317,9 +317,15 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const precisionEvents=actionEvents.filter(e=>e.type==='precision'),precisionFusions=actionEvents.filter(e=>e.type==='fusion'&&e.precision===true);
             const primary=actionEvents.find(e=>e.type==='launch');
             const precision=primary&&p.command.kind==='launch'?precisionCandidate(s,primary.id,p.command.joker===true):null;
+            // Precision reduces the effective ordinary minimum by one, not
+            // necessarily to a pair. Critical Mass alone permits a triple;
+            // Micro-Gravity can lower the effective minimum again.
+            const precisionSize=value=>Math.max(2,(s.relics.some(r=>r.id==='discount'&&value<=r.level)?2:3)+Number(s.relics.some(r=>r.id==='critical_mass'))-1);
             requireThat(precisionEvents.length===precisionFusions.length&&precisionEvents.length<=1&&
                 board.navigation.lastPrecision===(precisionEvents.length?s.board.launchCount:s.board.navigation.lastPrecision)&&
-                (!precisionEvents.length||precision&&precisionFusions[0].wave===1&&precisionFusions[0].size===2&&precisionFusions[0].rotation===false&&
+                (!precisionEvents.length||precision&&precisionFusions[0].wave===1&&precisionFusions[0].size===precisionSize(precisionFusions[0].value)&&precisionFusions[0].ids.length===precisionFusions[0].size&&new Set(precisionFusions[0].ids).size===precisionFusions[0].size&&precisionFusions[0].rotation===false&&
+                    // A discounted ordinary pair is not a precision event.
+                    !(precisionSize(precisionFusions[0].value)===2&&!s.relics.some(r=>r.id==='critical_mass')&&s.relics.some(r=>r.id==='discount'&&precisionFusions[0].value<=r.level))&&
                     precisionFusions[0].ids.includes(primary.id)&&precisionFusions[0].ids.includes(precisionEvents[0].id)&&precisionFusions[0].value<=precision.limit&&precisionFusions[0].value===precisionEvents[0].values.value),'Invalid precision receipt');
             const rotationEvents=actionEvents.filter(e=>e.type==='rotation');
             const due=p.command.kind==='launch'&&s.board.stasisLaunches===0&&s.board.rotationRemaining===1;

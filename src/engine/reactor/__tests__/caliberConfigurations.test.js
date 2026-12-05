@@ -74,3 +74,29 @@ describe('Caliber configuration-aware precision, gadgets and journal',()=>{
         expect(commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard}).ok).toBe(true);
     });
 });
+
+describe('Natural-study Caliber precision and Critical Mass interaction',()=>{
+    it.each(configs)('commits a recalled triple with Critical Mass for %s, preserving the cooldown',(name,base,cooldown)=>{
+        for(const discount of [false,true]){
+            const value=discount?1:Math.min(base,3),relics=[{id:'critical_mass',level:1},...(discount?[{id:'discount',level:1}]:[])];
+            const s=fresh(name,relics);s.board.nextPiece=value;s.board.reservedPiece=value;s.board.reserveRecalled=true;
+            s.board.blocks=discount?[cube('a',4,1,value)]:[cube('a',4,0,value),cube('b',4,1,value)];
+            const db=storage(),init=initializeDraft(db,s);expect(init.ok).toBe(true);
+            const staged=stageDraft(db,{expectedRaw:init.raw,expectedRevision:init.snapshot.revision,command:shot(2)});expect(staged.ok).toBe(true);
+            const resolved=resolveReactorBoard(staged.snapshot,shot(2)),fusion=resolved.events.find(e=>e.type==='fusion'&&e.precision);
+            expect(fusion).toMatchObject({size:discount?2:3,value,wave:1,rotation:false});
+            const bad=commitDraft(db,{expectedRaw:staged.raw,resolve:(snapshot,command)=>{
+                const r=resolveReactorBoard(snapshot,command);
+                r.events.find(e=>e.type==='fusion'&&e.precision).size=discount?3:2;
+                return r;
+            }});
+            expect(bad.ok).toBe(false);expect(readDraft(db).raw).toBe(staged.raw);
+            const done=commitDraft(db,{expectedRaw:staged.raw,resolve:resolveReactorBoard});
+            expect(done.ok,done.error).toBe(true);expect(done.snapshot.board.navigation.lastPrecision).toBe(0);
+            expect(done.snapshot.encounter.energy.spent).toBe(1);expect(done.snapshot.board.blocks).toHaveLength(1);
+            expect(validDraft(done.snapshot)).toBe(true);
+            expect(createReactorRuntime(db).restore().snapshot).toEqual(done.snapshot);
+            expect(reactorPrecisionRules(done.snapshot).cooldown).toBe(cooldown);
+        }
+    });
+});

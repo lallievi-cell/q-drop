@@ -61,3 +61,18 @@ describe('M6b7 paired natural campaign diagnostic',()=>{
         expect(rows.every(r=>['lost','victory','blocked'].includes(r.status))).toBe(true);
     },1200000);
 });
+
+describe('M6b7b previously blocked natural Caliber cases',()=>{
+    // First matched report: nine resolution errors. Re-run precisely these
+    // cases, not an easier replacement seed. All must terminate naturally.
+    const cases=[
+        ['mandrel',12,'visible-tactical',1],['mandrel',14,'visible-tactical',1],['mandrel',16,'visible-tactical',1],
+        ['frequency',12,'visible-greedy',0],['frequency',12,'visible-greedy',1],['frequency',14,'visible-greedy',1],
+        ['frequency',12,'visible-tactical',1],['frequency',14,'visible-tactical',1],['frequency',16,'visible-tactical',1]
+    ];
+    it.each(cases)('replays %s P%i %s seed %i without a blocked engine state',(name,length,policy,index)=>{
+        const row=runNaturalStudy({seed:'length-tune-v1-'+index,configurationId:'core_caliber:'+name,length,policy,profile:'starter',atlasMode:COMPARISON_MODES[[12,14,16].indexOf(length)],comparison:true});
+        expect(row.length).toBe(length);
+        expect(['lost','victory'],JSON.stringify({name,length,policy,index,phase:row.phase,error:row.error,command:row.lastCommand})).toContain(row.status);
+    },90000);
+});
