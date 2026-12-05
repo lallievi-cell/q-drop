@@ -497,4 +497,12 @@ try{
     await masteryPage.locator('[data-rx-configuration]').selectOption('core_standard:synthesis');await masteryPage.locator('[data-rx-preparation]').selectOption('prep_supply');await masteryPage.locator('#rx-seed').fill('mastery-browser');await masteryPage.locator('[data-rx-research-start]').click();
     const masteryRun=await masteryPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(masteryRun.configurationId,'core_standard:synthesis');assert.equal(masteryRun.preparation,'prep_supply');assert.equal(masteryRun.encounter.wallet,10);assert.equal(await masteryPage.evaluate(()=>localStorage.getItem('qdrop_meta_save')),null);await masteryContext.close();
     console.log('Mastery browser: prepared terminal receipt, derived rank currency, actual research and earned specialization start');
+    const trialContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),trialPage=await trialContext.newPage();
+    await trialPage.goto(url);await trialPage.evaluate(()=>localStorage.setItem('qdrop_reactor_receipt_v1:trial-earned',JSON.stringify({version:1,runId:'trial-earned',seed:'trial',revision:90,configurationId:'core_standard:equilibrium',outcome:'checkpoint-clear',cleared:6,score:40000,paidLaunches:60,fragments:25,discoveries:[],mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0},proof:{gravityMask:7,purchases:[]}})));
+    await trialPage.reload();assert.equal(await trialPage.locator('[data-rx-meta-fragments]').innerText(),'55 frammenti disponibili');
+    assert.equal(await trialPage.locator('option[value="core_standard:resonance"]').isDisabled(),false);
+    await trialPage.locator('[data-rx-configuration]').selectOption('core_standard:resonance');await trialPage.locator('[data-rx-proof-earned=true]').waitFor();
+    await trialPage.screenshot({path:'reactor-screenshots/mastery-rank-iii-390x844-it.png',fullPage:true});
+    await trialPage.locator('#rx-seed').fill('rank-iii-browser');await trialPage.locator('[data-rx-research-start]').click();assert.equal((await trialPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).configurationId,'core_standard:resonance');await trialContext.close();
+    console.log('Rank III browser: prepared proof receipt, original master seal, currency and actual Resonance start');
 }finally{await browser?.close();server.kill();}

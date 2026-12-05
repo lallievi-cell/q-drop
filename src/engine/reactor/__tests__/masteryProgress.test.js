@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards} from '../masteryProgress.js';
+import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards,advanceGravityMask,validProofEvidence,rankThreeProof} from '../masteryProgress.js';
 import {readReactorProfile,prepareProfileRun} from '../profileBridge.js';
-import {RECEIPT_PREFIX} from '../progressionReceipts.js';
+import {MASTERY_RULES} from '../../mastery';
+import {RECEIPT_PREFIX,validTerminalReceipt} from '../progressionReceipts.js';
 const receipt=(runId,configurationId,mastery,cleared=3)=>({version:1,runId,seed:runId,revision:60,configurationId,outcome:cleared===3?'sector-clear':'lost',cleared,score:4000,paidLaunches:35,fragments:cleared===3?10:1,discoveries:[],...(mastery?{mastery}:{})});
 describe('Reactor mastery candidate',()=>{
     it('counts characteristic real events and paid acquisition identities, excludes cleanup, shield, practice callers and overrun',()=>{
@@ -50,5 +51,48 @@ describe('One-time V2 rank reward entitlements',()=>{
         expect(projectMasteryArchive([old,loss]).records.core_standard).toMatchObject({rank:2,rewardRank:0});
         expect(previewMasteryRewards([old,loss],clear).map(r=>r.fragments)).toEqual([5,10]);
         expect(projectMasteryArchive([old,loss,clear]).rewardFragments).toBe(15);
+    });
+});
+
+describe('Rank III original same-expedition proof',()=>{
+    const configs={core_standard:'equilibrium',core_caliber:'mandrel',core_cartographer:'tracker',core_heavy:'demolisher',core_chaotic:'vortex',core_greedy:'merchant'};
+    const keys=['discount:1','recycler:1','condensatore:1','permafrost:1','discount:2'];
+    function evidence(coreId,{cleared=6,metric,mask=0,purchases=[]}={}){
+        const rule=MASTERY_RULES[coreId],totals={...emptyReactorMastery(),[rule.metric]:metric??rule.proof};
+        if(coreId==='core_caliber')totals.fusions=totals.precisionFusions;
+        if(coreId==='core_greedy')totals.validPurchases=purchases.length;
+        return {...receipt(coreId+'-trial',coreId+':'+configs[coreId],totals,cleared),outcome:cleared===6?'checkpoint-clear':'sector-clear',fragments:cleared===6?25:10,proof:{gravityMask:mask,purchases}};
+    }
+    it('counts ordered preportal fusions in their real directions, not just rotation or cleanup',()=>{
+        const events=[{type:'fusion'},{type:'rotation',angle:90},{type:'fusion'},{type:'rotation',angle:180}];
+        expect(advanceGravityMask(0,{kind:'launch',angle:0,events})).toBe(3);
+        expect(advanceGravityMask(3,{kind:'gadget',angle:180,events:[{type:'fusion'}]})).toBe(7);
+        expect(advanceGravityMask(3,{kind:'launch',overrun:true,events})).toBe(3);
+        expect(advanceGravityMask(0,{kind:'enter',events})).toBe(0);
+    });
+    it('preserves all six original same-run proof requirements and forbids partial checkpoint',()=>{
+        for(const [id,rule] of Object.entries(MASTERY_RULES)){
+            const opts=id==='core_standard'?{mask:7}:id==='core_greedy'?{purchases:keys}:{};
+            const good=evidence(id,opts);expect(validTerminalReceipt(good),id).toBe(true);expect(rankThreeProof(good),id).toBe(true);
+            expect(rankThreeProof(evidence(id,{...opts,cleared:3})),id).toBe(false);
+            if(id!=='core_greedy')expect(rankThreeProof(evidence(id,{...opts,metric:rule.proof-1})),id).toBe(false);
+        }
+        expect(rankThreeProof(evidence('core_standard',{mask:3}))).toBe(false);
+        expect(rankThreeProof(evidence('core_greedy',{purchases:keys.slice(0,4)}))).toBe(false);
+        expect(rankThreeProof(evidence('core_greedy',{purchases:['discount:1','discount:2','discount:3','recycler:1','recycler:2']}))).toBe(false);
+        const invalid=evidence('core_greedy',{purchases:[...keys,keys[0]]});
+        expect(validProofEvidence(invalid.proof,invalid.mastery)).toBe(false);expect(validTerminalReceipt(invalid)).toBe(false);
+    });
+    it('requires lifetime rank II as well, grants +15 once, does not infer a proof from older receipts',()=>{
+        const a=evidence('core_standard',{mask:7,metric:30});
+        const later=receipt('later','core_standard:equilibrium',{...emptyReactorMastery(),fusions:80},0);
+        expect(projectMasteryArchive([a]).records.core_standard).toMatchObject({rank:1,proofEarned:true});
+        expect(previewMasteryRewards([a],later).map(r=>r.fragments)).toEqual([10,15]);
+        expect(projectMasteryArchive([a,later,a]).rewardFragments).toBe(30);
+        const old={...a,mastery:{...a.mastery,fusions:110}};delete old.proof;
+        expect(projectMasteryArchive([old]).records.core_standard.rank).toBe(2);
+        const full=evidence('core_standard',{mask:7,metric:110});
+        const m=new Map([[RECEIPT_PREFIX+full.runId,JSON.stringify(full)]]),db={get length(){return m.size;},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null};
+        expect(prepareProfileRun(db,{seed:'rank-iii',configurationId:'core_standard:resonance'}).ok).toBe(true);
     });
 });

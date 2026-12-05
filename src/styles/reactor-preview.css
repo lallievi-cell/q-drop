@@ -660,3 +660,9 @@
 
 /* Forge second boss shares the compact boss HUD budget with the first. */
 @media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="6"] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 375px)))}.rx-app[data-rx-phase="6"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(150px,calc(100dvh - 445px)))}}
+
+/* Master trial: original rank III seal, one clear proof, no generic badge art. */
+.rx-app .rx-mastery-proof{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #8b75b280;border-radius:6px 15px 6px 6px;background:radial-gradient(ellipse at 15% 50%,#72529533,transparent 70%),#172334}
+.rx-app .rx-mastery-proof[data-rx-proof-earned=true]{border-color:#b69ce8;background:radial-gradient(ellipse at 15% 50%,#9f7bd344,transparent 70%),#172334}
+.rx-app .rx-mastery-proof .qdrop-mastery-badge{width:50px;height:50px;flex-shrink:0;object-fit:contain;filter:drop-shadow(0 0 8px #9a7dd955)}
+.rx-app .rx-mastery-proof>div{display:grid;gap:5px;min-width:0}.rx-app .rx-mastery-proof strong{font-size:13px;color:#e3d4ff}.rx-app .rx-mastery-proof small{font-size:11px;line-height:1.35;color:#c3c4db}.rx-app .rx-mastery-proof b{font-size:11px;color:#bc9de9}

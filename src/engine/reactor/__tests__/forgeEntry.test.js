@@ -138,6 +138,7 @@ describe('Complete Forge checkpoint P1–P6',()=>{
         const final=act(db,end,{kind:'claim-rare',id:rare}),r=terminalReceipt(final.snapshot);
         expect(final.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6]);
         expect(r).toMatchObject({outcome:'checkpoint-clear',cleared:6});
+        expect(r.proof.gravityMask&1).toBe(1);expect(r.mastery.fusions).toBeGreaterThanOrEqual(6);expect(r.proof.purchases).toEqual([]);
         expect(r.fragments).toBeGreaterThanOrEqual(25);expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
         expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:2,bestPhase:6});
     });

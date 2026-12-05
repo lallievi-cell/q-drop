@@ -44,3 +44,6 @@ V2 rank I requires P3 clear; rank II uses the unchanged six original lifetime ta
 
 ### M3.8d2 mastery credit
 Original +5/+10 rank I/II rewards derive from new-format V2 clear receipts and cumulative actual metric totals; one entitlement per core/rank, independently of receipt replay and research purchases. Older no-metrics phase records remain recognized but need a new verified clear for credit. No V1 balance copied; III proof and +15 deferred until P6. Rank credits are spendable in the same V2 journal; no additional mutable currency ledger. Calibration pending.
+
+### M5b1 Master trial
+Original rank III proof evaluated on a single P6-completed receipt with actual committed V2 gravity mask and distinct paid purchases. Lifetime rank II still required, +15 derived once. Existing V1 rank III inherited, older V2 receipts without proof do not grant III. Before expanding beyond P6 freeze proof at an actual qualifying phase clear. Candidate proof feasibility still needs natural P6 data.

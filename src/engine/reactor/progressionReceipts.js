@@ -6,14 +6,15 @@ import {projectReactorRun} from './runProjection.js';
 import {MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {validReactorConfiguration} from './coreLoadout.js';
 import {count} from './rules.js';
-import {validMasteryTotals,projectMasteryArchive} from './masteryProgress.js';
+import {replayMarket} from './market.js';
+import {validMasteryTotals,projectMasteryArchive,validProofEvidence} from './masteryProgress.js';
 export const RECEIPT_PREFIX='qdrop_reactor_receipt_v1:';
 const catalog=new Set([...MARKET_NORMAL_IDS,...MARKET_RARE_IDS]);
 const canonical=ids=>[...new Set(ids)].sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const runIdOk=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 export function validTerminalReceipt(r){
-    return Boolean(r&&Object.keys(r).length===(Object.hasOwn(r,'mastery')?12:11)&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
+    return Boolean(r&&Object.keys(r).length===11+Number(Object.hasOwn(r,'mastery'))+Number(Object.hasOwn(r,'proof'))&&(!Object.hasOwn(r,'proof')||validProofEvidence(r.proof,r.mastery))&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
         count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=6&&
         (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6].includes(r.cleared):r.cleared<6)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=300&&
         count(r.fragments)&&(r.cleared>=3?r.fragments>=10+5*(r.cleared-3)&&r.fragments<=10+5*(r.cleared-3)+2*r.cleared+Number(r.outcome==='lost'):r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
@@ -28,8 +29,9 @@ export function terminalReceipt(s){
     // paid preportal launches, and a committed game-over (not discard).
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])],s.configurationId,s.research);
     const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
-        outcome:lost?'lost':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery)};
+        outcome:lost?'lost':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery),proof:{gravityMask:s.masteryGravityMask,purchases:[...market.acquisitions].sort()}};
     return validTerminalReceipt(receipt)?receipt:null;
 }
 // Compare values rather than insertion order, including all receipt fields.

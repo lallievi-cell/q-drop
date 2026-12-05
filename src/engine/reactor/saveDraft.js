@@ -26,11 +26,11 @@ import {phoenixCap} from './destructionRelics.js';
 import {bossMission,advanceBossProgress} from './bossMissions.js';
 import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
-import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery} from './masteryProgress.js';
+import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery,advanceGravityMask,validProofEvidence} from './masteryProgress.js';
 import {routeMissionEvidence} from './routeIdentity.js';
 import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
 import {validQuarryBoard,quarrySurvivors,quarryDestruction} from './quarry.js';
-export const DRAFT_SCHEMA='reactor-v5-draft-33';
+export const DRAFT_SCHEMA='reactor-v5-draft-34';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -42,7 +42,7 @@ const safeId=x=>token(x)&&!['__proto__','prototype','constructor'].includes(x);
 const fail=error=>({ok:false,error});
 const blockKeys=['id','r','c','val','isFrozen'];
 const boardKeys=['blocks','fields','rotationHazard','navigationMode','navigation','surveyGold','coreWallGold','intervalIndex','diagonalGold','scavengerGold','bulldozerGold','thermalGold','resonanceGold','crusherWalls','mirrorClones','phoenixRespawns','supernovaPhase','stasisLaunches','apocalypseEvents','overdriveTurns','superconductorTurns','superconductorUsed','metronomeUsed','twinDropCounter','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls','productiveRotations','driftUsed','reserveRecalled','reservePromoted','nextPromoted','pocketGoldEvents'];
-const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','research','progressionMode','preparation','atlasMode','mastery','market','history','pending'];
+const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','research','progressionMode','preparation','atlasMode','mastery','masteryGravityMask','market','history','pending'];
 function validBoard(b,relics=[]){
     if(!exact(b,boardKeys)||!validTerrain(b.fields)||![null,'portal','ice'].includes(b.rotationHazard)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
         !validNavigation(b)||!count(b.intervalIndex)||b.intervalIndex>Math.floor(b.launchCount/2)||!count(b.coreWallGold)||b.coreWallGold>36||b.coreWallGold%12!==0||!count(b.stasisLaunches)||b.stasisLaunches>5||!count(b.supernovaPhase)||b.supernovaPhase>6||!count(b.phoenixRespawns)||b.phoenixRespawns>4||!count(b.apocalypseEvents)||b.apocalypseEvents>2||!count(b.mirrorClones)||b.mirrorClones>3||!count(b.crusherWalls)||b.crusherWalls>30||!count(b.overdriveTurns)||b.overdriveTurns>5||!count(b.superconductorTurns)||b.superconductorTurns>3||!bool(b.superconductorUsed)||b.superconductorUsed&&b.superconductorTurns!==0||!count(b.resonanceGold)||b.resonanceGold>50||!bool(b.metronomeUsed)||!count(b.thermalGold)||b.thermalGold>70||!count(b.scavengerGold)||b.scavengerGold>45||!count(b.bulldozerGold)||b.bulldozerGold>75||!count(b.diagonalGold)||b.diagonalGold>20||!count(b.twinDropCounter)||b.twinDropCounter>4||!uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
@@ -131,7 +131,7 @@ export function validDraft(s){
             if(researchRareDraft({seed:s.seed,phase:3,anomalyId:prior.contract.anomalyId,relics:owned}).length)return false;
         }
         if(s.market.some(a=>a.phase>=atlasLimit(s.atlasMode)&&a.kind!=='claim-rare'))return false;
-        if(!validMasteryTotals(s.mastery,s.revision)||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
+        if(!validMasteryTotals(s.mastery,s.revision)||!validProofEvidence({gravityMask:s.masteryGravityMask,purchases:s.progressionMode==='random'?ledger.acquisitions:[]},s.mastery)||s.progressionMode==='practice'&&s.masteryGravityMask!==0||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
         const phaseLoadout=s.encounter.status==='shop'?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research).relics:s.relics;
         if(!validBoard(s.board,phaseLoadout)||!validQuarryBoard(s)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
         if(s.gadgets.supernovaUsed!==Boolean(s.board.supernovaPhase)||s.board.supernovaPhase>s.encounter.contract.phase||
@@ -182,7 +182,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice',preparation='none',atlasMode=OPEN_ATLAS}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
-        encounter,board:{fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,encounter.contract.anomalyId),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,driftUsed:false,...board},gadgets,relics,initialRelics:structuredClone(relics),research,progressionMode,preparation,atlasMode,mastery:emptyReactorMastery(),market:[],history:[],pending:null};
+        encounter,board:{fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,encounter.contract.anomalyId),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,driftUsed:false,...board},gadgets,relics,initialRelics:structuredClone(relics),research,progressionMode,preparation,atlasMode,mastery:emptyReactorMastery(),masteryGravityMask:0,market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -388,7 +388,8 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         }
         const acquisitions=p.command.kind==='buy'?replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research).acquisitions:[];
         const mastery=s.progressionMode==='random'?advanceReactorMastery(s.mastery,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,acquisitions}):s.mastery;
-        const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,mastery,pending:null});
+        const masteryGravityMask=s.progressionMode==='random'?advanceGravityMask(s.masteryGravityMask,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,angle:s.board.angle}):s.masteryGravityMask;
+        const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,mastery,masteryGravityMask,pending:null});
         if(!committed.ok)return committed;
         // Presentation output only. Never serialized, never a gameplay input.
         return {...committed,feedback:{revision:committed.snapshot.revision,kind:p.command.kind,

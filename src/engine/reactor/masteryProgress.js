@@ -1,8 +1,9 @@
 // V2 terminal mastery candidates. V1 thresholds and ownership remain intact.
 // No profile writes, no V1 event inference, no postportal/cleanup farming.
-import {MASTERY_RULES,MASTERY_METRICS,MASTERY_REWARDS} from '../mastery';
+import {MASTERY_RULES,MASTERY_METRICS,MASTERY_REWARDS,masteryProof,gravityCount} from '../mastery';
 import {count} from './rules.js';
 import {wallDestructionPolicy} from './economyRelics.js';
+import {MARKET_NORMAL_IDS} from './marketResearch.js';
 export const emptyReactorMastery=()=>Object.fromEntries(MASTERY_METRICS.map(k=>[k,0]));
 export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=48);
 export function advanceReactorMastery(previous,{kind,overrun=false,events=[],acquisitions=[]}){
@@ -19,12 +20,39 @@ export function advanceReactorMastery(previous,{kind,overrun=false,events=[],acq
     next.productiveRotations+=Number(kind==='launch'&&events.some(e=>e.type==='rotation'&&e.delta%360!==0)&&fusions.some(e=>e.rotation===true));
     return next;
 }
-// Old V2 receipts have phase records, but no event totals. Never infer them.
+// Event order follows the physical resolver: the validated rotation event
+// changes the direction for subsequent fusions, not preceding fusions.
+export function advanceGravityMask(mask,{kind,overrun=false,events=[],angle=0}){
+    if(overrun||!['launch','gadget'].includes(kind))return mask;
+    for(const e of events){
+        if(e.type==='rotation')angle=e.angle;
+        if(e.type==='fusion')mask|=1<<((((angle%360)+360)%360)/90);
+    }
+    return mask;
+}
+export function validProofEvidence(proof,totals){
+    if(!proof||Object.keys(proof).length!==2||!count(proof.gravityMask)||proof.gravityMask>15||!Array.isArray(proof.purchases)||!totals)return false;
+    return gravityCount(proof.gravityMask)<=totals.fusions&&proof.purchases.length===totals.validPurchases&&new Set(proof.purchases).size===proof.purchases.length&&proof.purchases.every(key=>{
+        if(typeof key!=='string')return false;
+        const [id,level,...rest]=key.split(':');return !rest.length&&MARKET_NORMAL_IDS.includes(id)&&['1','2','3'].includes(level)&&!(id==='giroscopio'&&level==='2');
+    });
+}
+export function rankThreeProof(receipt){
+    if(!receipt?.mastery||!validProofEvidence(receipt.proof,receipt.mastery))return false;
+    return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:receipt.cleared,totals:receipt.mastery,gravityMask:receipt.proof.gravityMask,purchases:receipt.proof.purchases});
+}
+export function projectRunProof(s,purchases=[]){
+    const coreId=s.configurationId.split(':')[0],rule=MASTERY_RULES[coreId],cleared=s.history.length+Number(s.encounter.status==='shop'||s.encounter.status==='victory');
+    const totals=s.mastery,proof={gravityMask:s.masteryGravityMask,purchases};
+    return {metric:rule.metric,target:rule.proof,current:coreId==='core_greedy'?new Set(purchases.map(k=>k.split(':')[0])).size:totals[rule.metric],
+        gravity:coreId==='core_standard'?gravityCount(proof.gravityMask):null,acquisitions:coreId==='core_greedy'?purchases.length:null,cleared,complete:rankThreeProof({configurationId:s.configurationId,mastery:totals,proof,cleared})};
+}
+// Old V2 receipts have phase records, but no proof evidence. Never infer it.
 // Unlock candidate: one/two/three distinct core families clear the sector.
 // Rank III requires P6 and same-run proof; never grant it from P3 metrics.
 export const CORE_CLEAR_REQUIREMENTS=Object.freeze({core_heavy:1,core_chaotic:2,core_greedy:3});
 export function projectMasteryArchive(receipts=[]){
-    const records=Object.fromEntries(Object.entries(MASTERY_RULES).map(([id,r])=>[id,{rank:0,bestPhase:0,lifetime:0,metric:r.metric,target:r.target}]));
+    const records=Object.fromEntries(Object.entries(MASTERY_RULES).map(([id,r])=>[id,{rank:0,bestPhase:0,lifetime:0,metric:r.metric,target:r.target,proofTarget:r.proof,proofEarned:false}]));
     const cleared=new Set(),verifiedClears=new Set(),seen=new Set();
     for(const r of receipts){
         if(seen.has(r.runId))continue;seen.add(r.runId);
@@ -33,12 +61,13 @@ export function projectMasteryArchive(receipts=[]){
         if(r.mastery&&validMasteryTotals(r.mastery,r.revision)){
             c.lifetime=Math.min(Number.MAX_SAFE_INTEGER,c.lifetime+r.mastery[c.metric]);
             if(r.cleared>=3)verifiedClears.add(id);
+            if(rankThreeProof(r))c.proofEarned=true;
         }
         if(r.cleared>=3)cleared.add(id);
     }
     const rewards=[];
     for(const [coreId,c] of Object.entries(records)){
-        c.rank=c.bestPhase<3?0:c.lifetime<c.target?1:2;
+        c.rank=c.bestPhase<3?0:c.lifetime<c.target?1:c.proofEarned?3:2;
         // Pre-mastery receipts still grant their historical phase rights, but
         // only a clear with a real V2 metric receipt unlocks currency rewards.
         c.rewardRank=verifiedClears.has(coreId)?c.rank:0;
