@@ -72,3 +72,24 @@ export function projectConquests(progress,campaignId=P14_FINALE_CAMPAIGN_ID){
     });
     return {available:endgame.available,unlocked:endgame.unlocked,columns,rows,families,earned:families.reduce((n,f)=>n+f.earned,0),total:rows.length*columns.length,completeConfigurations:rows.filter(r=>r.complete).length,completeFamilies:families.filter(f=>f.complete).length};
 }
+
+// Recap preview compares the archive without this receipt to the archive
+// including it. Once claimed, it remains a durable historical delta on reload.
+export function projectConquestRecap(progress,receipt,state){
+    if(progress?.ok!==true||receipt?.version!==2||receipt.outcome!=='victory'||receipt.cleared!==14||!['pending','claimed'].includes(state))return null;
+    const campaignId=receipt.campaignId,base=oathBase(campaignId);
+    if(campaignId!==base&&!oathTrialsFor(base).some(o=>o.campaignId===campaignId))return null;
+    const prior=progress.receipts.filter(r=>r.runId!==receipt.runId);
+    if(state==='claimed'&&!progress.receipts.some(r=>r.runId===receipt.runId&&r.campaignId===campaignId&&r.configurationId===receipt.configurationId&&r.outcome==='victory'&&r.cleared===14))return null;
+    const before=projectConquests({ok:true,receipts:prior},base),after=projectConquests({ok:true,receipts:[...prior,receipt]},base);
+    const row=after.rows.find(r=>r.configurationId===receipt.configurationId),previous=before.rows.find(r=>r.configurationId===receipt.configurationId);
+    if(!row||!previous||!after.unlocked)return null;
+    const markId=after.columns.find(c=>c.campaignId===campaignId)?.id;
+    const mark=row.marks.find(m=>m.id===markId);
+    if(!mark?.earned)return null;
+    const next=row.marks.find(m=>!m.earned);
+    return {base,markId,claimed:state==='claimed',newMark:!previous.marks.find(m=>m.id===markId).earned,
+        firstUnlock:!before.unlocked&&after.unlocked,earned:after.earned,total:after.total,
+        configurationEarned:row.marks.filter(m=>m.earned).length,configurationTotal:row.marks.length,
+        configurationComplete:row.complete,nextMark:next?.id??null};
+}

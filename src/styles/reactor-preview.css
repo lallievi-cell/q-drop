@@ -1152,3 +1152,16 @@
 .rx-app .rx-conquest-row>span:first-child{overflow-wrap:anywhere}
 .rx-app .rx-conquest-mark{display:grid;place-items:center;min-height:23px;border:1px solid #806c9a55;border-radius:4px;color:#a49ab7;background:#1a2030}
 .rx-app .rx-conquest-mark[data-earned=true]{color:#a7e9d1;border-color:#79c9ad;background:#25433e}
+
+.rx-app .rx-conquest-recap{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid #806c9a88;border-radius:8px;background:linear-gradient(125deg,#302138,#142332);color:#e4d7ed}
+.rx-app .rx-conquest-recap-head{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:7px}
+.rx-app .rx-conquest-recap-head>div{display:grid;gap:3px;min-width:0}
+.rx-app .rx-conquest-recap-head small,.rx-app .rx-conquest-next small{font-size:9px;color:#bfa8d4;letter-spacing:.04em}
+.rx-app .rx-conquest-recap-head strong,.rx-app .rx-conquest-next strong{font-size:13px;color:#edccfc}
+.rx-app .rx-conquest-recap-head span,.rx-app .rx-conquest-next span,.rx-app .rx-conquest-recap p{font-size:11px;line-height:1.35;color:#cbd2e0}
+.rx-app .rx-conquest-recap-head b{font-size:15px;white-space:nowrap;color:#e5c4fa}
+.rx-app .rx-conquest-recap-meter{display:flex;gap:4px}
+.rx-app .rx-conquest-recap-meter i{flex:1;height:6px;border-radius:3px;background:#4b425c}
+.rx-app .rx-conquest-recap-meter i[data-earned=true]{background:#a78bc9}
+.rx-app .rx-conquest-recap[data-rx-conquest-recap=earned] .rx-conquest-recap-meter i[data-earned=true]{background:#9cdcc6}
+.rx-app .rx-conquest-next{display:grid;gap:4px;border-top:1px solid #806c9a55;padding-top:7px}

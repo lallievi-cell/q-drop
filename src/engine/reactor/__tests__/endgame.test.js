@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,P14_ASCENT_COMPRESSION_CAMPAIGN_ID,campaignForId,campaignBaseSlots,batteryRechargeBonus,complementaryMarketCampaign} from '../campaignLayout.js';
 import {createContract,extractionReward} from '../contract.js';
 import {campaignExitCarry} from '../energyLedger.js';
-import {projectEndgame,projectConquests,oathFor,oathConditions,oathCampaignFor,toggleOathCampaign} from '../endgame.js';
+import {projectEndgame,projectConquests,projectConquestRecap,oathFor,oathConditions,oathCampaignFor,toggleOathCampaign} from '../endgame.js';
 import {createEncounter} from '../encounter.js';
 import {projectFinalBoss} from '../finalBoss.js';
 const id=P14_VOID_CAMPAIGN_ID;
@@ -130,5 +130,24 @@ describe('Standalone Compression oath',()=>{
         }
         expect(projectEndgame({ok:true,receipts:[victory(base),victory(id)]},id).records['compression-oath'].seal).toBe(true);
         expect(projectEndgame({ok:true,receipts:[victory(id)]},id).unlocked).toBe(false);
+    });
+});
+
+describe('Conquest victory recap',()=>{
+    const base=P14_ASCENT_CAMPAIGN_ID,first={...victory(base),runId:'first'},compression={...victory(P14_ASCENT_COMPRESSION_CAMPAIGN_ID),runId:'compression'};
+    it('previews the first mark and unlock, then reconstructs the same earned result on reload',()=>{
+        const pending=projectConquestRecap({ok:true,receipts:[]},first,'pending');
+        expect(pending).toMatchObject({claimed:false,newMark:true,firstUnlock:true,earned:1,total:90,configurationEarned:1,nextMark:'void-oath'});
+        expect(projectConquestRecap({ok:true,receipts:[first]},first,'claimed')).toEqual({...pending,claimed:true});
+        expect(projectConquestRecap({ok:true,receipts:[]},first,'claimed')).toBeNull();
+        expect(projectConquestRecap({ok:true,receipts:[]},first,'conflict')).toBeNull();
+        expect(projectConquestRecap({ok:false},first,'pending')).toBeNull();
+        expect(projectConquestRecap({ok:true,receipts:[]},victory(P14_SIGNATURE_CAMPAIGN_ID),'pending')).toBeNull();
+    });
+    it('does not award repeated marks, or allow orphaned oath wins to unlock endgame',()=>{
+        expect(projectConquestRecap({ok:true,receipts:[]},compression,'pending')).toBeNull();
+        expect(projectConquestRecap({ok:true,receipts:[first]},compression,'pending')).toMatchObject({newMark:true,firstUnlock:false,earned:2,markId:'compression-oath'});
+        const repeat={...first,runId:'repeat'};
+        expect(projectConquestRecap({ok:true,receipts:[first,repeat]},repeat,'claimed')).toMatchObject({newMark:false,firstUnlock:false,earned:1});
     });
 });
