@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
-import {reactorFusions,wrappedCell,fusionWalls,diagonalBonus,singularityArea,fusionGroupFactor,assimilationPrey} from '../fusionRules.js';
+import {reactorFusions,wrappedCell,fusionWalls,diagonalBonus,singularityArea,fusionGroupFactor,assimilationPrey,scoreFusion} from '../fusionRules.js';
 import {buildGrid} from '../../grid';
 import {motionPlan} from '../motion.js';
 const fresh=relics=>createInitialReactorDraft({runId:'fusion-rules',seed:'fusion-rules',relics});
@@ -198,5 +198,42 @@ describe('Reactor fusion-rule family C: assimilation and sequences',()=>{
         const {fusions,targetedBlockIds}=reactorFusions(blocks,'down',relics,[],null);
         expect(fusions).toHaveLength(1);expect(fusions[0]).toMatchObject({isSequential:true,length:5});
         expect(targetedBlockIds.size).toBe(5);expect(fusionGroupFactor(fusions[0])).toBe(5);
+    });
+});
+
+
+describe('Authoritative fusion priority and provenance',()=>{
+    it('prefers the genuinely higher-scoring hotzone match over an overlapping cold sequence',()=>{
+        const relics=[{id:'sequencer',level:2}];
+        const blocks=[cube('a',4,0,1),cube('b',4,1,2),cube('c',4,2,3),cube('d',4,3,4),
+            cube('e',3,3,4),cube('f',2,3,4)];
+        expect(reactorFusions(blocks,'down',relics,[],null).fusions[0]).toMatchObject({isSequential:true,length:4});
+        const fields=[{type:'hotzone',r:3,c:3},{type:'hotzone',r:2,c:3}];
+        const best=reactorFusions(blocks,'down',relics,fields,null).fusions[0];
+        expect(best.group.map(b=>b.val)).toEqual([4,4,4]);
+        expect(best.isSequential).toBeUndefined();
+        expect(scoreFusion(best,relics,fields).points).toBe(4050);
+    });
+    it('does not mutate even a frozen input array when detecting a paradox group',()=>{
+        const blocks=Object.freeze([cube('a',4,0,1),cube('b',4,4,1),cube('c',4,3,1)].map(Object.freeze));
+        const before=JSON.stringify(blocks);
+        const result=reactorFusions(blocks,'down',[{id:'mobius_strip',level:3}],[],null);
+        expect(result.fusions[0].isParadox).toBe(true);
+        expect(JSON.stringify(blocks)).toBe(before);
+    });
+    it('uses the same exact group score under all local factors and common wave multipliers',()=>{
+        const group=[cube('a',4,0,1,true),cube('b',3,1,1),cube('c',2,2,1),cube('d',2,3,1)];
+        const f={group,val:1,center:group[0],isDiagonal:true,isParadox:true};
+        const relics=[{id:'critical_mass',level:3},{id:'permafrost',level:2},{id:'diagonal',level:2},{id:'mobius_strip',level:3}];
+        const result=scoreFusion(f,relics,[{type:'hotzone',r:4,c:0}],{combo:2,multiplier:1.5,rotationFactor:3});
+        expect(result.rules.factor).toBe(36);expect(result.rules.promotion).toBe(2);
+        expect(result.points).toBe(243000);
+    });
+    it('does not award large-match fragments for impure assimilation',()=>{
+        const s=fresh([{id:'assimilation',level:2}]);s.board.nextPiece=6;
+        s.board.blocks=[cube('a',4,0,5),cube('b',4,1,6),cube('c',4,2,6),cube('d',4,3,6),cube('e',4,4,6)];
+        const db=storage(),p=stage(db,s,0),r=resolveReactorBoard(p.snapshot,p.snapshot.pending.command);
+        expect(r.events.find(e=>e.type==='fusion').size).toBe(6);
+        expect(r.evidence.eventFragments).toBe(0);
     });
 });

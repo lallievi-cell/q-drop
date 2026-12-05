@@ -6,16 +6,15 @@ import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
-import {reactorFusions,fusionModifiers,fusionWalls,singularityArea,diagonalBonus,fusionGroupFactor,assimilationPrey} from './fusionRules.js';
+import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
 import {drawNextPiece,resolveStreak} from '../turnRules';
-import {getBlockBaseValuePoints} from '../scoring';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {thermalFusion,cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed} from './terrain.js';
+import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
@@ -126,10 +125,12 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null);
+            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
+            const slingshot=rotation?level(s,'slingshot'):0;
+            const scoring={combo:combo+1,multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1};
+            const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
-            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
             b.streak++;
             const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
             let refreezeRequested=false;
@@ -139,9 +140,7 @@ function resolveBoard(s,command,actionId){
                 // already destroyed pieces a second time.
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
-                const slingshot=rotation?level(s,'slingshot'):0;
-                const heat=thermalFusion(f.group,b.fields),rules=fusionModifiers(f,s.relics);
-                const points=Math.floor(getBlockBaseValuePoints(val)*n*fusionGroupFactor(f)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier*rules.factor)*heat.factor;
+                const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
                 for(const cube of rules.thawed){cube.isFrozen=false;delete cube.parallaxFrost;}
                 if(rules.thawed.length&&level(s,'permafrost')>=2)emit('double_frost',{r:center.r,c:center.c,values:{relic:'permafrost',count:rules.thawed.length}});
                 if(rules.refreeze)refreezeRequested=true;
@@ -157,7 +156,7 @@ function resolveBoard(s,command,actionId){
                 score=add(score,points);
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
-                if(n>=6)eventFragments=add(eventFragments,1);
+                if(n>=6&&!f.isAssimilation&&!f.isSequential)eventFragments=add(eventFragments,1);
                 if(slingshot===3&&n>=4)propose('slingshot',1);
                 const recycler=level(s,'recycler');
                 if(recycler&&(center.r===0||center.r===4||center.c===0||center.c===4)&&rng()<[0,.25,.5,1][recycler])propose('recycler',1);

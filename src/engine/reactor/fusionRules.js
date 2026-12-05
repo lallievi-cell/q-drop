@@ -5,15 +5,18 @@ import {findFusions,findSequentialFusions} from '../fusions';
 import {selectNonOverlappingFusions} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
 import {buildGrid} from '../grid';
+import {thermalFusion} from './terrain.js';
 const level=(relics,id)=>relics.find(r=>r.id===id)?.level??0;
 const allowed=new Set(['discount','critical_mass','permafrost','diagonal','mobius_strip','assimilation','sequencer']);
-export function reactorFusions(blocks,dir,relics,fields,precision){
+export function reactorFusions(blocks,dir,relics,fields,precision,context={}){
     const active=relics.filter(r=>allowed.has(r.id));
-    const candidates=[...findFusions(blocks,dir,active,fields,precision,{strictAssimilation:true}),
+    const candidates=[...findFusions(blocks,dir,active,fields,precision,{strictAssimilation:true,annotateParadox:false}),
         ...findSequentialFusions(blocks,active,fields,{allCandidates:true})];
-    // Same stable nonoverlap selector as V1; priority now uses the actual
-    // V2 group factors instead of the obsolete cumulative sequence bonus.
-    return selectNonOverlappingFusions(candidates,f=>getBlockBaseValuePoints(f.val)*f.group.length*fusionGroupFactor(f));
+    // Deterministic greedy priority, not an optimal global packing search.
+    // Use the exact same group-local score as the resolver, including heat,
+    // frost, diagonal and paradox. Stable ties retain canonical candidate order.
+    const scores=new Map(candidates.map(f=>[f,scoreFusion(f,relics,fields,context).points]));
+    return selectNonOverlappingFusions(candidates,f=>scores.get(f));
 }
 export function fusionGroupFactor(f){
     if(f.isSequential)return {3:1.5,4:3,5:5}[f.length];
@@ -37,6 +40,14 @@ export function fusionModifiers(f,relics){
         promotion:critical===3?2:1,thawed,sources,refreeze:frost===3&&thawed.length>0};
 }
 
+
+// One authoritative group score. The wave multiplier and combo are fixed
+// before candidate selection; later side effects cannot alter priority.
+export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor=1}={}){
+    const rules=fusionModifiers(f,relics),heat=thermalFusion(f.group,fields);
+    const points=Math.floor(getBlockBaseValuePoints(f.val)*f.group.length*fusionGroupFactor(f)*combo*rotationFactor*multiplier*rules.factor)*heat.factor;
+    return {points,rules,heat};
+}
 
 // Axes are board-space, exactly as V1; one wrapped cell appears only once.
 export function wrappedCell(r,c,mobius){

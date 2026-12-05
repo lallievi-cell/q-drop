@@ -50,7 +50,7 @@ function pickDeepestCenter(group, dir, gridHazards) {
 /**
  * Finds all valid match fusions (and assimilation/paradox/diagonal variants) on the board.
  */
-export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards = [], precision = null, { strictAssimilation = false } = {}) {
+export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards = [], precision = null, { strictAssimilation = false, annotateParadox = true } = {}) {
     const grid = buildFusionGrid(currentBlocks, activeRelics, gridHazards);
     const globalVisited = new Set();
     const fusions = [];
@@ -134,7 +134,7 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
                     queue.push(neighbor);
                     if (wrapped) {
                         isParadoxGroup = true;
-                        neighbor.isParadoxPart = true;
+                        if (annotateParadox) neighbor.isParadoxPart = true;
                     }
                 }
             });

@@ -254,4 +254,22 @@ try{
         }
     }
     await navContext.close();
+    // Owned relic fixture through the real browser command path. Validate
+    // original fusion optics, durable sequence result and stable reload.
+    const fusionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
+    const fusionPage=await fusionContext.newPage(),fusionErrors=[];fusionPage.on('pageerror',e=>fusionErrors.push(e.message));
+    await fusionPage.goto(url);await fusionPage.locator('[data-rx-start]').click();
+    await fusionPage.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.relics=[{id:'sequencer',level:1}];s.initialRelics=structuredClone(s.relics);s.board.nextPiece=3;s.board.maxBlock=3;s.board.blocks=[{id:'seq-a',r:4,c:0,val:1,isFrozen:false},{id:'seq-b',r:4,c:1,val:2,isFrozen:false}];localStorage.setItem(k,JSON.stringify(s));},key);
+    await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();
+    await fusionPage.evaluate(()=>{window.__fusionObserved=false;new MutationObserver(()=>{if(document.querySelector('.rx-motion-layer .qdrop-impact[data-effect="fusion"]'))window.__fusionObserved=true;}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-effect']});});
+    await fusionPage.locator('[data-rx-lane="2"]').click();
+    await fusionPage.waitForFunction(()=>window.__fusionObserved);
+    await fusionPage.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+    const fusionRaw=await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionResult=JSON.parse(fusionRaw);
+    assert.equal(fusionResult.encounter.score,337);assert.equal(fusionResult.board.blocks.length,1);assert.equal(fusionResult.board.blocks[0].val,4);
+    await fusionPage.screenshot({path:'reactor-screenshots/sequencer-committed-fixture-390x844-it.png'});
+    await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();assert.equal(await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionRaw);
+    assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.deepEqual(fusionErrors,[]);
+    await fusionContext.close();
+    console.log('Reactor Sequencer fixture: original fusion optics, exact durable score and no replay after reload');
 }finally{await browser?.close();server.kill();}
