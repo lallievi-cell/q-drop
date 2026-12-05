@@ -63,7 +63,9 @@ export function readReactorProgress(storage){
         // not expose a silently partial balance as authoritative.
         if(!same(keys,receiptKeys(storage))||[...observed].some(([key,raw])=>storage.getItem(key)!==raw))return {ok:false,error:'archive-changed'};
         receipts.sort((a,b)=>a.runId.localeCompare(b.runId));
-        return {ok:true,fragments,discoveries:canonical([...discoveries]),records,receipts,mastery:projectMasteryArchive(receipts)};
+        const mastery=projectMasteryArchive(receipts),earnedFragments=fragments+mastery.rewardFragments;
+        if(!count(earnedFragments))return {ok:false,error:'invalid-receipt'};
+        return {ok:true,fragments,earnedFragments,discoveries:canonical([...discoveries]),records,receipts,mastery};
     }catch{return {ok:false,error:'progress-unavailable'};}
 }
 export function claimTerminalReceipt(storage,{runId,revision}){

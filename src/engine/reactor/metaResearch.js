@@ -43,9 +43,9 @@ export function readMetaResearch(storage){
     try{
         const raw=storage.getItem(RESEARCH_JOURNAL_KEY),parsed=parseJournal(raw),inherited=readLegacyRights(storage),progress=readReactorProgress(storage);
         if(!progress.ok)return {ok:false,error:progress.error};
-        if(parsed.spent>progress.fragments)return {ok:false,error:'research-overspent'};
+        if(parsed.spent>progress.earnedFragments)return {ok:false,error:'research-overspent'};
         if(storage.getItem(RESEARCH_JOURNAL_KEY)!==raw)return {ok:false,error:'research-changed'};
-        return {ok:true,...parsed,inherited,owned:canonical([...inherited,...parsed.purchased]),earned:progress.fragments,balance:progress.fragments-parsed.spent,raw};
+        return {ok:true,...parsed,inherited,owned:canonical([...inherited,...parsed.purchased]),earned:progress.earnedFragments,masteryEarned:progress.mastery.rewardFragments,balance:progress.earnedFragments-parsed.spent,raw};
     }catch{return {ok:false,error:'research-invalid'};}
 }
 // A run without a V2 research journal does not require an archive scan.

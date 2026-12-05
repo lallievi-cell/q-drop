@@ -604,3 +604,17 @@
 .rx-app .rx-mastery-track i{grid-column:1/-1;height:5px;border-radius:5px;background:#283f4c;overflow:hidden}.rx-app .rx-mastery-track i:after{content:'';display:block;width:var(--mastery-progress);height:100%;background:linear-gradient(90deg,#4c9eac,#a4e7d9)}
 .rx-app .rx-mastery-cores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.rx-app .rx-mastery-cores>span{grid-column:1/-1;font-size:11px;color:#b9c9d4}.rx-app .rx-mastery-cores>div{display:grid;justify-items:center;gap:3px;padding:6px 3px;border:1px solid #53657680;border-radius:5px;text-align:center}.rx-app .rx-mastery-cores>div[data-owned=true]{border-color:#7fd9b6}.rx-app .rx-mastery-cores img,.rx-app .rx-mastery-cores svg{width:34px;height:34px;object-fit:contain}.rx-app .rx-mastery-cores b{font-size:10px;color:#e5c285}
 .rx-app .rx-receipt-mastery{display:grid;gap:4px;border-top:1px solid #53657680;padding-top:8px}.rx-app .rx-receipt-mastery span{display:flex;justify-content:space-between;font-size:11px}.rx-app .rx-receipt-mastery b{color:#8fddc2}
+
+/* Mastery rank emblems: original WebP assets, no substitute icon set. */
+.rx-app .rx-mastery-ranks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rx-app .rx-mastery-ranks>div{display:grid;justify-items:center;gap:4px;padding:7px 3px;border:1px solid #53657680;border-radius:6px;background:#10202c;text-align:center}
+.rx-app .rx-mastery-ranks>div[data-earned=true]{border-color:#bba272;background:radial-gradient(ellipse at 50% 25%,#8c744233,transparent 70%),#10202c}
+.rx-app .rx-mastery-ranks .qdrop-mastery-badge{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 0 7px #d6bd8533)}
+.rx-app .rx-mastery-ranks>div[data-earned=false] .qdrop-mastery-badge{opacity:.42;filter:grayscale(.8)}
+.rx-app .rx-mastery-ranks b{font-size:12px;color:#e5c285}.rx-app .rx-mastery-ranks small{font-size:9px;line-height:1.2;color:#b1c5d0}
+.rx-app .rx-rank-celebration{display:grid;gap:6px;padding:8px;border:1px solid #c7a86c88;border-radius:6px 12px 6px 6px;background:linear-gradient(110deg,#5a483122,#10202c)}
+.rx-app .rx-rank-celebration>div{display:flex;align-items:center;gap:8px}.rx-app .rx-rank-celebration .qdrop-mastery-badge{width:42px;height:42px;object-fit:contain}
+.rx-app .rx-rank-celebration span{display:grid;gap:3px;flex:1}.rx-app .rx-rank-celebration span strong{font-size:13px;color:#f0d7a8}.rx-app .rx-rank-celebration small{font-size:10px;color:#bdcbd3}.rx-app .rx-rank-celebration b{color:#e5c285;font-size:16px}
+.rx-app .rx-rank-celebration[data-rx-rank-rewards=earned] .qdrop-mastery-badge{animation:rx-research-unlock .6s ease-out}
+.rx-app .rx-observatory-source{display:flex;justify-content:space-between;gap:8px;margin:0 12px;padding:8px 10px;border-bottom:1px solid #53657680;color:#b9c9d4;font-size:12px}.rx-app .rx-observatory-source strong{color:#e5c285}
+@media(prefers-reduced-motion:reduce){.rx-app .rx-rank-celebration[data-rx-rank-rewards=earned] .qdrop-mastery-badge{animation:none}}

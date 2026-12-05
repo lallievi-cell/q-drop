@@ -74,3 +74,18 @@ describe('Bounded permanent starting preparation',()=>{
         expect(()=>createContract({phase:1,type:'transit',modifiers:{initialBoost:3}})).toThrow();
     });
 });
+
+describe('Mastery-funded permanent research',()=>{
+    it('credits V2 rank entitlements only once, funds actual purchases and never draws from legacy currency',async()=>{
+        const s=db(10),locks=serialized(),key=RECEIPT_PREFIX+'earned',old=JSON.parse(s.getItem(key));
+        s.setItem(key,JSON.stringify({...old,mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0}}));
+        expect(readMetaResearch(s)).toMatchObject({earned:25,balance:25,masteryEarned:15});
+        expect((await purchaseMetaResearch(s,locks,'prep_energy_1')).ok).toBe(true);
+        expect((await purchaseMetaResearch(s,locks,'prep_energy_2')).ok).toBe(true);
+        expect(readMetaResearch(s)).toMatchObject({earned:25,balance:18,masteryEarned:15});
+        expect((await purchaseMetaResearch(s,locks,'prep_energy_2')).replayed).toBe(true);
+        expect(readMetaResearch(s).balance).toBe(18);
+        s.setItem(RECEIPT_PREFIX+'second',JSON.stringify({...old,runId:'second',mastery:{fusions:5,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0}}));
+        expect(readMetaResearch(s)).toMatchObject({earned:35,balance:28,masteryEarned:15});
+    });
+});

@@ -41,3 +41,6 @@ One equipped starting protocol only: Battery I (+1 E on P1, 2 fragments), Batter
 
 ### M3.8d1 mastery candidate
 V2 rank I requires P3 clear; rank II uses the unchanged six original lifetime targets on new committed V2-only events. Rank III V2 remains P6-gated; inherited V1 rank III stays available. Advanced core candidate unlocks after one/two/three distinct core families finish P3. Terminal archive only; no abandon or postportal credit, no automatic fragment rank rewards yet. New unlock timings require full campaign balance. V1 ownership is never replaced.
+
+### M3.8d2 mastery credit
+Original +5/+10 rank I/II rewards derive from new-format V2 clear receipts and cumulative actual metric totals; one entitlement per core/rank, independently of receipt replay and research purchases. Older no-metrics phase records remain recognized but need a new verified clear for credit. No V1 balance copied; III proof and +15 deferred until P6. Rank credits are spendable in the same V2 journal; no additional mutable currency ledger. Calibration pending.

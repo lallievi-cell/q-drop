@@ -478,4 +478,17 @@ try{
     const researched=await obs.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.deepEqual(researched.research.unlockedRelics,['discount']);assert.equal(researched.preparation,'prep_energy_1');assert.equal(researched.encounter.energy.start,26);
     assert.equal(await obs.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_meta_save')).quantumFragments),99);assert.deepEqual(obsErrors,[]);await obsContext.close();
     console.log('Quantum Observatory browser: real Web Locks research purchase, balance, reload and frozen next run unlock');
+    // Prepared valid V2 terminal archive, then actual selection of newly
+    // earned specialization and protocol. No V1 profile mutation.
+    const masteryContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),masteryPage=await masteryContext.newPage();
+    await masteryPage.goto(url);await masteryPage.evaluate(()=>localStorage.setItem('qdrop_reactor_receipt_v1:mastery-earned',JSON.stringify({version:1,runId:'mastery-earned',seed:'mastery',revision:60,configurationId:'core_standard:equilibrium',outcome:'sector-clear',cleared:3,score:6000,paidLaunches:35,fragments:10,discoveries:[],mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0}})));
+    await masteryPage.reload();assert.equal(await masteryPage.locator('[data-rx-meta-fragments]').innerText(),'25 frammenti disponibili');
+    assert.equal(await masteryPage.locator('option[value="core_standard:synthesis"]').isDisabled(),false);assert.equal(await masteryPage.locator('option[value="core_standard:resonance"]').isDisabled(),true);assert.equal(await masteryPage.locator('option[value="core_heavy:demolisher"]').isDisabled(),false);
+    await masteryPage.screenshot({path:'reactor-screenshots/mastery-ranks-preparation-390x844-it.png',fullPage:true});
+    await masteryPage.locator('[data-rx-research-open]').click();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'25');await masteryPage.locator('[data-rx-protocol-buy="prep_supply"]').click();
+    await masteryPage.locator('.rx-protocol-card[data-state="researched"]').waitFor();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'22');
+    await masteryPage.reload();await masteryPage.locator('[data-rx-research-open]').click();assert.equal(await masteryPage.locator('[data-rx-research-balance]').innerText(),'22');await masteryPage.locator('[data-rx-research-close]').click();
+    await masteryPage.locator('[data-rx-configuration]').selectOption('core_standard:synthesis');await masteryPage.locator('[data-rx-preparation]').selectOption('prep_supply');await masteryPage.locator('#rx-seed').fill('mastery-browser');await masteryPage.locator('[data-rx-research-start]').click();
+    const masteryRun=await masteryPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(masteryRun.configurationId,'core_standard:synthesis');assert.equal(masteryRun.preparation,'prep_supply');assert.equal(masteryRun.encounter.wallet,10);assert.equal(await masteryPage.evaluate(()=>localStorage.getItem('qdrop_meta_save')),null);await masteryContext.close();
+    console.log('Mastery browser: prepared terminal receipt, derived rank currency, actual research and earned specialization start');
 }finally{await browser?.close();server.kill();}
