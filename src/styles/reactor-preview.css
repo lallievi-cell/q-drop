@@ -1096,3 +1096,18 @@
 .rx-app[data-vfx=off] .rx-portal-ring i,.rx-app[data-vfx=off] .rx-portal-ring b,.rx-app[data-vfx=off] .rx-portal-console[data-opened=true],.rx-app[data-rx-motion=turbo] .rx-portal-ring i,.rx-app[data-rx-motion=turbo] .rx-portal-ring b,.rx-app[data-rx-motion=turbo] .rx-portal-console[data-opened=true]{animation:none}
 @keyframes rx-portal-wave{0%{opacity:.85;transform:scale(.75)}100%{opacity:0;transform:scale(1.7)}}
 @keyframes rx-portal-gold{0%,100%{box-shadow:0 0 18px #3bcab42a}40%{box-shadow:0 0 25px #e7c56e88,inset 0 0 18px #e7c56e33}}
+
+/* M7d.8 — a committed physical overlay owns cube motion. HUD outcome
+   pulses wait for it; interrupted or quiet actions never replay later. */
+.rx-app[data-rx-motion-active=true] .rx-portal-console[data-opened=true],
+.rx-app[data-rx-motion-active=true] .rx-portal-console[data-rx-portal-event=bonus],
+.rx-app[data-rx-motion-active=true] .rx-portal-wave,
+.rx-app[data-rx-motion-active=true] .rx-loadout [data-rx-relic-triggered=true],
+.rx-app[data-rx-motion-active=true] .rx-action-pulse{animation:none!important}
+.rx-app[data-rx-quiet=true] .rx-portal-console[data-opened=true],
+.rx-app[data-rx-quiet=true] .rx-portal-console[data-rx-portal-event=bonus],
+.rx-app[data-rx-quiet=true] .rx-portal-wave,
+.rx-app[data-rx-quiet=true] .rx-loadout [data-rx-relic-triggered=true],
+.rx-app[data-rx-quiet=true] .rx-action-pulse,
+.rx-app[data-rx-quiet=true] .rx-event-strip,
+.rx-app[data-rx-quiet=true] .rx-cell[data-impact] .rx-piece-wrap{animation:none!important}

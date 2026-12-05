@@ -206,6 +206,7 @@ try{
     assert.equal(await animated.locator('[data-rx-lane]:not(:disabled)').count(),0);
     await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
     assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),committed);
+    assert.equal(await animated.locator('[data-rx-cell][data-impact]').count(),0,'No duplicate final-board launch pulse');
     await animated.keyboard.press('2');
     await animated.locator('[data-rx-motion-stage]').waitFor({state:'visible'});
     await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
@@ -219,6 +220,13 @@ try{
     assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),stableMotion);
     await animated.locator('[data-rx-lane="3"]').click();
     assert.equal(await animated.locator('[data-rx-motion-stage]').count(),0);
+    const quietRaw=await animated.evaluate(k=>localStorage.getItem(k),key);
+    await animated.locator('[data-rx-motion-mode]').click();
+    assert.equal(await animated.locator('.rx-app').getAttribute('data-rx-motion'),'standard');
+    assert.equal(await animated.locator('.rx-app').getAttribute('data-rx-quiet'),'true');
+    assert.equal(await animated.locator('[data-rx-motion-stage],[data-rx-cell][data-impact]').count(),0);
+    assert.equal(await animated.locator('.rx-action-pulse').evaluate(e=>getComputedStyle(e).animationName),'none');
+    assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),quietRaw);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
     assert.equal(await animated.locator('[data-rx-motion-stage]').count(),0);
     assert.equal(await animated.locator('[data-rx-sound]').getAttribute('aria-pressed'),'false');
@@ -297,8 +305,12 @@ try{
     const fusionRaw=await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionResult=JSON.parse(fusionRaw);
     assert.equal(fusionResult.encounter.score,337);assert.equal(fusionResult.board.blocks.length,1);assert.equal(fusionResult.board.blocks[0].val,4);
     const accents=await fusionPage.evaluate(()=>window.__fusionAccents);assert.ok(accents.some(a=>a.result===4&&a.size===3&&a.wave>=1),JSON.stringify(accents));
+    assert.equal(await fusionPage.locator('[data-rx-cell][data-impact]').count(),0,'No duplicate static fusion animation');
     const activated=fusionPage.locator('[data-rx-owned-relic="sequencer"]');assert.equal(await activated.getAttribute('data-rx-relic-triggered'),'true');assert.ok((await activated.getAttribute('data-rx-relic-reasons')).split(',').includes('fusion'));assert.equal(await fusionPage.locator('[data-rx-relic-ledger]').count(),1);assert.equal(Object.hasOwn(fusionResult,'relicActivations'),false);
     await fusionPage.screenshot({path:'reactor-screenshots/sequencer-committed-fixture-390x844-it.png'});
+    await fusionPage.emulateMedia({reducedMotion:'reduce'});await fusionPage.waitForFunction(()=>document.querySelector('.rx-app').dataset.rxQuiet==='true');
+    await fusionPage.emulateMedia({reducedMotion:'no-preference'});assert.equal(await activated.evaluate(e=>getComputedStyle(e).animationName),'none');
+    assert.equal(await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionRaw);
     await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();assert.equal(await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionRaw);
     assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.equal(await fusionPage.locator('[data-rx-fusion-accent]').count(),0);assert.equal(await fusionPage.locator('[data-rx-relic-triggered=true]').count(),0);assert.deepEqual(fusionErrors,[]);
     await fusionContext.close();
