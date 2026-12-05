@@ -368,6 +368,8 @@ export const GameProvider = ({ children, sfx, expeditionEnabled=false }) => {
         const result=expeditionRuntime.settle({...makeRunSnapshot(checkpoint),gameOverReason});
         if(result.ok&&!result.pending&&!result.unchanged){
             masteryRunRef.current=checkpoint;
+            // Synchronous projection of a durable external-store commit, before input is enabled.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setMasteryRun(checkpoint);
         }
     },[expeditionEnabled,expeditionRuntime,isTutorialActive,isChoosingRotation,isAnimating,gameState,score,makeRunSnapshot,gameOverReason]);
