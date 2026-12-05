@@ -711,3 +711,6 @@
 .rx-app .rx-progress[data-rx-long-progress=true] span[data-state=current]{color:#fff}
 .rx-app .rx-progress[data-rx-long-progress=true] span[data-state=current] i{background:#eaffff;box-shadow:0 0 7px var(--rx-sector-mark)}
 .rx-app .rx-progress[data-rx-long-progress=true] span:last-child{border-right:0}
+
+/* Signature chambers use the existing sector palette and terrain art. */
+.rx-app .rx-signature-preview{border-left:2px solid currentColor;padding:5px 8px;color:#c6dce8;background:#10273288;font-size:12px;line-height:1.35}.rx-app .rx-signature-title{color:#e5c285;font-weight:700}.rx-app[data-sector-theme=probability] .rx-signature-title{color:#c6b1f5}.rx-app[data-sector-theme=entropy] .rx-signature-title{color:#f2a4aa}

@@ -1,13 +1,13 @@
 // Optional sector signature contracts, only on neutral transit. Two
 // different paid launches before portal opening; never gate normal extraction.
-import {campaignPhase,P14_MISSION_CAMPAIGN_ID} from './campaignLayout.js';
+import {campaignPhase,sectorMissionCampaign} from './campaignLayout.js';
 const definitions=Object.freeze({
     forge:Object.freeze({id:'forge-anneal',target:2,gold:20,it:'Lanci con fusione termica',en:'Launches with thermal fusion',atExtraction:false}),
     probability:Object.freeze({id:'probability-interference',target:2,gold:25,it:'Lanci con scambio o scissione',en:'Launches with exchange or split',atExtraction:false}),
     entropy:Object.freeze({id:'entropy-distortion',target:2,gold:30,it:'Lanci con distorsione gravitazionale',en:'Launches with gravitational distortion',atExtraction:false})
 });
 export function sectorMission(type,phase,campaignId){
-    if(campaignId!==P14_MISSION_CAMPAIGN_ID||type!=='transit')return null;
+    if(!sectorMissionCampaign(campaignId)||type!=='transit')return null;
     const row=campaignPhase(phase,campaignId);
     return row.boss?null:definitions[row.sector]??null;
 }

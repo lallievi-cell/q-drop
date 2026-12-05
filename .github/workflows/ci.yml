@@ -429,6 +429,16 @@ jobs:
           QDROP_REACTOR_NATURAL: '1'
           QDROP_REACTOR_SEEDS: '3'
         run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js --reporter=verbose --silent=false
+      - name: Current P14 natural signature diagnostic (72 runs)
+        env:
+          QDROP_REACTOR_SIGNATURE: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "runs current P14 candidate" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-signature-study
+          path: reactor-signature-study.json
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:

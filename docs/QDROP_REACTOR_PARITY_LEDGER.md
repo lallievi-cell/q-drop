@@ -407,3 +407,6 @@ Fracture P1–3 and all boss encounters retain canonical terrain schedule. Forge
 
 ### M7a.2 — optional sector transit objectives
 Mission A inherits Sector A, no reinterpretation of older campaign IDs. Two separate paid actions before score portal: Forge thermal fusion +20G, Probability exchange/refraction +25G, Entropy gravitational absorption/deflection/emission +30G. Transit only; other routes, bosses and Fracture unchanged. Existing journal action tokens and frozen progress, no extra reward for opening/gadget/overrun or repeated event within one launch. Pay once upon extraction, incomplete goal never blocks exit. Domain tests plus actual prepared Forge journal and full P14 prepared traversal; pending CI, no natural late-sector claim.
+
+### M7a.3 — signature chambers
+Signature A only, neutral transit at P5/P9/P13. Actual rotation replaces random terrain with a predictable relative pattern (Crucible: two heat + corrosion; Interference: prism + heat + portal exchange; Tidal Well: black/white pair + heat). Existing collision, white-hole emission, RNG for actual exchange, assets and scoring reused. Deterministic interior free-cell fallback, permanent fields retained, atomic paired holes, no additional reward or clock. Atlas previews rule, HUD name. Prepared full-run and natural current-candidate diagnostics added; not yet validated. No production change.

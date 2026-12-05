@@ -532,7 +532,7 @@ try{
         }
         await p.locator('[data-rx-lane]:not(:disabled)').first().click();
         const saved=await p.evaluate(k=>localStorage.getItem(k),key),draft=JSON.parse(saved);
-        assert.equal(draft.schema,'reactor-v5-draft-36');assert.equal(draft.encounter.contract.campaignId,length===14?'reactor-p14-mission-a-v1':'reactor-p16-v1');
+        assert.equal(draft.schema,'reactor-v5-draft-36');assert.equal(draft.encounter.contract.campaignId,length===14?'reactor-p14-signature-a-v1':'reactor-p16-v1');
         assert.equal(draft.encounter.energy.spent,1);
         await p.reload();await p.locator('[data-rx-resume]').click();assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),saved);
         assert.equal(await app.getAttribute('data-rx-campaign-length'),String(length));assert.deepEqual(issues,[]);

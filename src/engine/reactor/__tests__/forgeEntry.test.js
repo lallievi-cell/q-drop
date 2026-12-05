@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,atlasCampaignId} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY,EXPANDED_DRAFT_SCHEMA} from '../saveDraft.js';
@@ -238,7 +238,7 @@ describe('Complete P12 Entropy campaign and terminal victory',()=>{
 });
 
 describe('M6b5 expanded campaigns via actual journal actions on prepared boards',()=>{
-    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
+    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
         const campaignId=atlasCampaignId(atlasMode),layout=campaignForId(campaignId),seed='expanded-prepared-v1',db=storage();
         const research=buildResearchSnapshot({seed,configurationId});
         const initial=createInitialReactorDraft({runId:'expanded-'+layout.length,seed,configurationId,research,atlasMode,progressionMode:'random'});
@@ -256,6 +256,16 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(current.snapshot.encounter.contract).toMatchObject({phase,campaignId,target:row.target});
             expect(validDraft(current.snapshot)).toBe(true);
             expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+            if(atlasMode===P14_SIGNATURE_ATLAS&&[5,9,13].includes(phase)){
+                expect(projectReactorRun(current.snapshot).signatureEncounter).toBeTruthy();
+                const pulse=structuredClone(current.snapshot);pulse.board.angle=0;pulse.board.rotationRemaining=1;pulse.board.nextRotationDelta=90;
+                pulse.board.blocks=[cube('pulse-existing',4,0,3)];pulse.board.nextPiece=1;
+                db.removeItem(DRAFT_KEY);const readyPulse=initializeDraft(db,pulse);expect(readyPulse.ok,readyPulse.error).toBe(true);
+                current=act(db,readyPulse,shot);
+                expect(current.snapshot.board.fields.map(q=>q.type)).toEqual(expect.arrayContaining(phase===5?['hotzone','corrosive']:phase===9?['prism','hotzone']:['blackhole','whitehole','hotzone']));
+                if(phase===9)expect(current.feedback.terrainContacts).toContain('exchange');
+                expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+            }
             // Controlled near-clear boundary, not a natural gameplay win.
             // Every launch, extraction, purchase, rare and entry below is
             // processed by the real staged resolver and durable journal.
