@@ -6,7 +6,9 @@ import {openPortal,advancePortal,validPortal,portalActionAllowed,shouldAutoExtra
 // This is the encounter domain, not the board simulator. Evidence is produced
 // by the future deterministic resolver after ALL cascades, including rotation.
 // Never call it with evidence supplied directly by a UI or a loaded save.
-const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?
+    '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+const equal=(a,b)=>canonical(a)===canonical(b);
 export function createEncounter({phase=1,type='transit',anomalyId=null,carryIn=0,modifiers={},shieldUsed=false,wallet=0}={}){
     requireThat(typeof shieldUsed==='boolean'&&count(wallet),'Invalid initial encounter');
     const contract=createContract({phase,type,anomalyId,carryIn,modifiers});
@@ -26,7 +28,9 @@ export function validEncounter(s){
         if(won?!validPortal(s.portal,c.target,s.score):s.portal!==null)return false;
         if(s.portal&&s.portal.energyAtOpen>s.energy.start)return false;
         if(!won&&s.score>=c.target)return false;
+        if(s.status==='playing'&&s.energy.current===0)return false;
         if(s.status==='shield'&&!s.shieldUsed)return false;
+        if(s.status==='portal'&&(s.energy.current===0||s.portal.launchesUsed>=REACTOR_RULES.extraLaunches||s.portal.gadgetsUsed>=REACTOR_RULES.extraGadgets))return false;
         if(s.status==='gameover'?!['energy','grid','shield-failed'].includes(s.reason):s.reason!==null)return false;
         if(!s.openingResolved&&(s.revision!==0||s.score!==0||s.energy.spent!==0||s.status!=='playing'))return false;
         if(['shop','victory'].includes(s.status)){
@@ -95,4 +99,14 @@ export function extractEncounter(s,{expectedRevision,contractLevel=0,investor=fa
     const breakdown=extractionReward(s.contract,{...inputs,energy:s.energy.current,portal:s.portal,mission:s.mission,markedWalls:s.markedWalls,wallet:s.wallet});
     return finish({...s,revision:add(s.revision,1),status:s.contract.phase===REACTOR_RULES.finalPhase?'victory':'shop',
         reward:{walletBefore:s.wallet,inputs,breakdown},wallet:add(s.wallet,breakdown.gold)});
+}
+
+// Pure no-purchase handoff for M1 tests. The future shop/Atlas adapter must
+// settle purchases and select an available canonical node before constructing
+// this encounter; this helper does not implement that authority.
+export function nextEncounter(s,{expectedRevision,type,anomalyId=null,modifiers=s.contract.modifiers}){
+    checkRevision(s,expectedRevision);
+    requireThat(s.status==='shop','Previous encounter not extracted');
+    return createEncounter({phase:s.contract.phase+1,type,anomalyId,carryIn:s.reward.breakdown.carry,
+        modifiers,shieldUsed:s.shieldUsed,wallet:s.wallet});
 }
