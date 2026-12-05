@@ -1,4 +1,4 @@
-import {readMarket,replayMarket} from './market.js';
+import {readMarket,replayMarket,readRareDraft} from './market.js';
 import {validDraft} from './saveDraft.js';
 import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
@@ -23,5 +23,5 @@ export function projectReactorRun(s){
     return {phase:p,status:e.status,sliceComplete:p===3&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent,spentGold:totalSpent,
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
-        portal:e.portal?structuredClone(e.portal):null,shop,routeOffers};
+        portal:e.portal?structuredClone(e.portal):null,shop,routeOffers,rareDraft:readRareDraft(s)};
 }
