@@ -39,6 +39,19 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0}});
 }
 
+export function resolveReserve(s){
+    requireThat(validDraft(s)&&s.pending?.command.kind==='reserve','Invalid reserve intent');
+    const board=structuredClone(s.board);
+    const previous=board.reservedPiece;
+    board.reservedPiece=board.nextPiece;
+    if(previous===null){
+        const rng=createSeededRng(board.rngState);
+        board.nextPiece=drawNextPiece(Math.max(1,...board.blocks.map(x=>x.val)),[],rng);
+        board.rngState=rng.getState();
+    }else board.nextPiece=previous;
+    return board;
+}
+
 export function resolveReactorBoard(s,command){
     requireThat(validDraft(s)&&s.pending&&JSON.stringify(command)===JSON.stringify(s.pending.command)&&
         ['launch','gadget','opening'].includes(command.kind),'Unsupported board command');
