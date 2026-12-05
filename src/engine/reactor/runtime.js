@@ -8,9 +8,10 @@ import {readMarket} from './market.js';
 import {projectReactorRun} from './runProjection.js';
 
 export function createReactorRuntime(storage){
-    let current=null;
+    let current=null,feedback=null;
     const publish=result=>{
-        if(result.ok)current={raw:result.raw,snapshot:structuredClone(result.snapshot)};
+        if(result.ok){current={raw:result.raw,snapshot:structuredClone(result.snapshot)};feedback=result.feedback?structuredClone(result.feedback):null;}
+        else feedback=null;
         return result.ok?{ok:true,snapshot:structuredClone(current.snapshot)}:result;
     };
     const settle=()=>{
@@ -19,6 +20,7 @@ export function createReactorRuntime(storage){
     };
     return Object.freeze({
         read:()=>current?structuredClone(current.snapshot):null,
+        readFeedback:()=>feedback?structuredClone(feedback):null,
         readMarket:()=>current?readMarket(current.snapshot):null,
         project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
@@ -26,17 +28,20 @@ export function createReactorRuntime(storage){
             catch{return {ok:false,error:'invalid-initial'};}
         },
         restore(){
+            feedback=null;
             const r=readDraft(storage);if(!r.ok)return r;
             publish(r);
             return current.snapshot.pending?settle():{ok:true,snapshot:structuredClone(current.snapshot)};
         },
         dispatch(command,expectedRevision){
+            feedback=null;
             if(!current)return {ok:false,error:'not-initialized'};
             const staged=stageDraft(storage,{expectedRaw:current.raw,expectedRevision,command});
             if(!staged.ok)return staged;
             publish(staged);return settle();
         },
         chooseRotation(direction,expectedRevision){
+            feedback=null;
             if(!current||current.snapshot.revision!==expectedRevision)return {ok:false,error:'stale-draft'};
             const chosen=chooseDraftRotation(storage,{expectedRaw:current.raw,direction});
             if(!chosen.ok)return chosen;
