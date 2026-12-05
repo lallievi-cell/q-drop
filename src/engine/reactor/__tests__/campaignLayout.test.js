@@ -1,7 +1,11 @@
 import {describe,it,expect} from 'vitest';
-import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
+import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_TARGET_PERCENT} from '../campaignLayout.js';
 import {TARGETS,canonicalBudget,baseGold,pct,ROUTES} from '../rules.js';
 import {createContract} from '../contract.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,atlasDestinations} from '../atlas.js';
+import {buildResearchSnapshot} from '../marketResearch.js';
+import {createInitialReactorDraft} from '../boardResolver.js';
+import {validDraft} from '../saveDraft.js';
 import {createEncounter,validEncounter,settleEncounter,extractEncounter,nextEncounter,nextActionId} from '../encounter.js';
 describe('Versioned comparison schedules',()=>{
     it('preserves every existing P12 target, boss, budget and gold anchor',()=>{
@@ -84,5 +88,32 @@ describe('M6b1 schedule-aware isolated encounter domain',()=>{
             }
         }
         expect(fragments).toBe(10+5*(layout.length-layout.bossPhases[0]));
+    });
+});
+
+describe('Immutable P14 target-only experiment',()=>{
+    it('changes only the late target curve, preserving initial challenge, budgets, gold and anchors',()=>{
+        const base=campaignForId(P14_CAMPAIGN_ID),candidate=campaignForId(P14_TARGET_CAMPAIGN_ID);
+        expect(candidate.bossPhases).toEqual(base.bossPhases);
+        for(const [i,row] of candidate.phases.entries()){
+            expect({...row,target:base.phases[i].target}).toEqual(base.phases[i]);
+            expect(row.target).toBe(Math.round(base.phases[i].target*P14_TARGET_PERCENT[i]/100));
+            if(i<4)expect(row).toEqual(base.phases[i]);
+            if(i)expect(row.target).toBeGreaterThan(candidate.phases[i-1].target);
+            const args={phase:row.phase,type:row.boss?'boss':'transit',anomalyId:row.boss?'photonic':null};
+            const a=createContract({...args,campaignId:P14_CAMPAIGN_ID}),b=createContract({...args,campaignId:P14_TARGET_CAMPAIGN_ID});
+            expect({...b,target:a.target,campaignId:a.campaignId}).toEqual(a);
+        }
+        expect(Object.isFrozen(candidate.phases)).toBe(true);
+    });
+    it('preserves matched route draws and binds old and candidate saves to different identities',()=>{
+        const seed='target-a',configurationId='core_standard:equilibrium',research=buildResearchSnapshot({seed,configurationId});
+        const strip=routes=>routes.map(({type,anomalyId,lane})=>({type,anomalyId,lane}));
+        for(let phase=2;phase<=14;phase++)expect(strip(atlasDestinations(seed,phase,{mode:P14_TARGET_ATLAS,research}))).toEqual(strip(atlasDestinations(seed,phase,{mode:P14_ATLAS,research})));
+        const opts={runId:'target-a',seed,configurationId,research,progressionMode:'random'};
+        const a=createInitialReactorDraft({...opts,atlasMode:P14_ATLAS}),b=createInitialReactorDraft({...opts,atlasMode:P14_TARGET_ATLAS});
+        expect(validDraft(a)).toBe(true);expect(validDraft(b)).toBe(true);
+        expect(a.encounter.contract.campaignId).toBe(P14_CAMPAIGN_ID);expect(b.encounter.contract.campaignId).toBe(P14_TARGET_CAMPAIGN_ID);
+        expect(validDraft({...a,atlasMode:P14_TARGET_ATLAS})).toBe(false);expect(validDraft({...b,atlasMode:P14_ATLAS})).toBe(false);
     });
 });

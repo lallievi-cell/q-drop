@@ -2,7 +2,7 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
-import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId} from './atlas.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
@@ -18,6 +18,8 @@ export const STUDY_POLICIES=Object.freeze(['random-legal','visible-greedy']);
 export const STUDY_PROFILES=Object.freeze(['starter','researched']);
 export const COMPARISON_VERSION='reactor-length-comparison-v1';
 export const COMPARISON_MODES=Object.freeze([FULL_ATLAS,P14_ATLAS,P16_ATLAS]);
+export const TARGET_STUDY_MODES=Object.freeze([P14_ATLAS,P14_TARGET_ATLAS]);
+export const GROWTH_PROFILES=Object.freeze(['starter','researched','prepared']);
 export const COMPARISON_POLICIES=Object.freeze([...STUDY_POLICIES,'visible-tactical']);
 function memoryStorage(){
     const map=new Map();
@@ -110,12 +112,12 @@ function chooseRoute(s,p,policy){
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false}){
-    if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!STUDY_PROFILES.includes(profile)||!COMPARISON_MODES.includes(atlasMode)||!comparison&&atlasMode!==FULL_ATLAS)throw Error('Invalid study cell');
+    if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=memoryStorage(),rt=createReactorRuntime(db);
-    const unlocks=profile==='researched'?RELICS_DB.filter(r=>r.isUnlockable&&MARKET_NORMAL_IDS.includes(r.id)).map(r=>r.id):[];
+    const unlocks=profile!=='starter'?RELICS_DB.filter(r=>r.isUnlockable&&MARKET_NORMAL_IDS.includes(r.id)).map(r=>r.id):[];
     const research=buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
-    const options={runId:'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random'};
+    const options={runId:'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(profile==='prepared'?{preparation:'prep_energy_2'}:{})};
     let result=rt.initialize(options),actions=0,lastReserve=null,command=null;
     const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={};
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
@@ -221,4 +223,47 @@ export function summarizeLengthComparison(rows){
             deltaPurchases:mean(valid,p=>p.get(length).purchases.length-p.get(12).purchases.length)});
     }
     return {version:COMPARISON_VERSION,n:rows.length,pairs:pairs.size,cells,contrasts,blocked:rows.filter(r=>r.status==='blocked')};
+}
+
+ // Same length, same policy/seed/research/preparation; only target curve differs.
+ // Report permanent preparation contrasts independently, never confound them
+ // with the target treatment. Profiles are proxies, not actual career history.
+export function summarizeTargetStudy(rows){
+    const pairs=new Map(),mean=(a,f)=>a.length?a.reduce((n,x)=>n+f(x),0)/a.length:null;
+    for(const row of rows){
+        if(row.length!==14||!TARGET_STUDY_MODES.includes(row.atlasMode)||!GROWTH_PROFILES.includes(row.profile))throw Error('Invalid target study row');
+        const key=JSON.stringify([row.seed,row.configurationId,row.policy,row.profile]),p=pairs.get(key)??new Map();
+        if(p.has(row.atlasMode))throw Error('Duplicate target arm');
+        p.set(row.atlasMode,row);pairs.set(key,p);
+    }
+    if([...pairs.values()].some(p=>p.size!==2))throw Error('Missing target arm');
+    const cells=[],contrasts=[],growth=[];
+    for(const policy of COMPARISON_POLICIES)for(const profile of GROWTH_PROFILES){
+        const matched=[...pairs.values()].filter(p=>{const r=p.get(P14_ATLAS);return r.policy===policy&&r.profile===profile;});
+        if(!matched.length)continue;
+        for(const mode of TARGET_STUDY_MODES){
+            const all=matched.map(p=>p.get(mode)),ok=all.filter(r=>r.status!=='blocked');
+            cells.push({mode,policy,profile,n:all.length,blocked:all.length-ok.length,victories:ok.filter(r=>r.status==='victory').length,losses:ok.filter(r=>r.status==='lost').length,
+                clears:Array.from({length:14},(_,i)=>ok.filter(r=>r.cleared>=i+1).length),
+                sectors:[3,6,10,14].map(p=>ok.filter(r=>r.cleared>=p).length),
+                meanFragments:mean(ok,r=>r.fragments),meanPaid:mean(ok,r=>r.paidLaunches),meanPurchases:mean(ok,r=>r.purchases.length)});
+        }
+        const ok=matched.filter(p=>TARGET_STUDY_MODES.every(m=>p.get(m).status!=='blocked'));
+        const delta=fn=>mean(ok,p=>fn(p.get(P14_TARGET_ATLAS))-fn(p.get(P14_ATLAS)));
+        contrasts.push({policy,profile,matched:matched.length,valid:ok.length,deltaClears:delta(r=>r.cleared),deltaSectors:delta(r=>r.sectorClears),deltaFragments:delta(r=>r.fragments),deltaPaid:delta(r=>r.paidLaunches)});
+    }
+    // Same mode, seed, configuration and policy; compare research alone and
+    // research + the existing battery II against their immediate predecessor.
+    for(const mode of TARGET_STUDY_MODES)for(const policy of COMPARISON_POLICIES){
+        const group=new Map();
+        for(const row of rows.filter(r=>r.atlasMode===mode&&r.policy===policy)){
+            const key=JSON.stringify([row.seed,row.configurationId]),p=group.get(key)??new Map();
+            p.set(row.profile,row);group.set(key,p);
+        }
+        for(const [from,to] of [['starter','researched'],['researched','prepared']]){
+            const matched=[...group.values()].filter(p=>p.has(from)&&p.has(to)),ok=matched.filter(p=>p.get(from).status!=='blocked'&&p.get(to).status!=='blocked');
+            if(matched.length)growth.push({mode,policy,from,to,matched:matched.length,valid:ok.length,deltaClears:mean(ok,p=>p.get(to).cleared-p.get(from).cleared),deltaFragments:mean(ok,p=>p.get(to).fragments-p.get(from).fragments)});
+        }
+    }
+    return {version:'reactor-p14-target-a-study-v1',n:rows.length,pairs:pairs.size,cells,contrasts,growth,blocked:rows.filter(r=>r.status==='blocked')};
 }

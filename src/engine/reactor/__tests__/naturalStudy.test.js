@@ -2,7 +2,7 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison} from '../naturalStudy.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy} from '../naturalStudy.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -75,4 +75,31 @@ describe('M6b7b previously blocked natural Caliber cases',()=>{
         expect(row.length).toBe(length);
         expect(['lost','victory'],JSON.stringify({name,length,policy,index,phase:row.phase,error:row.error,command:row.lastCommand})).toContain(row.status);
     },90000);
+});
+
+describe('M6b7c paired target curve and permanent preparation',()=>{
+    it('runs both immutable P14 arms and requires complete matched pairs',()=>{
+        const opts={seed:'target-smoke-v1',configurationId:'core_standard:equilibrium',policy:'visible-greedy',comparison:true};
+        const rows=GROWTH_PROFILES.flatMap(profile=>TARGET_STUDY_MODES.map(atlasMode=>runNaturalStudy({...opts,profile,atlasMode})));
+        expect(rows.every(r=>['lost','victory'].includes(r.status))).toBe(true);
+        const summary=summarizeTargetStudy(rows);
+        expect(summary).toMatchObject({n:6,pairs:3,blocked:[]});
+        expect(summary.growth).toHaveLength(4);expect(summary.contrasts).toHaveLength(3);
+        expect(()=>summarizeTargetStudy(rows.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_TARGET==='1')('runs matched P14 target and preparation study',()=>{
+        const core=process.env.QDROP_REACTOR_COMPARE_CORE;
+        const configs=CORE_CONFIGURATIONS.filter(c=>!core||c.coreId===core);
+        const seeds=Math.max(1,Math.min(20,Number(process.env.QDROP_REACTOR_COMPARE_SEEDS)||2)),rows=[];
+        const stage=process.env.QDROP_REACTOR_COMPARE_STAGE??'tune';
+        expect(['tune','holdout']).toContain(stage);expect(configs.length).toBeGreaterThan(0);
+        // Keep the original tune seed pair; compare stronger visible policies.
+        for(const c of configs)for(const policy of ['visible-greedy','visible-tactical'])for(const profile of GROWTH_PROFILES)for(let i=0;i<seeds;i++)
+            for(const atlasMode of TARGET_STUDY_MODES)rows.push(runNaturalStudy({seed:'length-'+stage+'-v1-'+i,configurationId:c.id,policy,profile,atlasMode,comparison:true}));
+        const report=summarizeTargetStudy(rows);
+        expect(rows).toHaveLength(configs.length*2*GROWTH_PROFILES.length*seeds*2);
+        expect(report.pairs*2).toBe(rows.length);
+        writeFileSync('reactor-target-study.json',JSON.stringify({stage,core:core??'all',report,rows},null,2));
+        console.log('REACTOR_TARGET_REPORT',JSON.stringify({...report,blocked:report.blocked.map(r=>({seed:r.seed,configurationId:r.configurationId,atlasMode:r.atlasMode,policy:r.policy,profile:r.profile,phase:r.phase,error:r.error,lastCommand:r.lastCommand}))}));
+    },1200000);
 });
