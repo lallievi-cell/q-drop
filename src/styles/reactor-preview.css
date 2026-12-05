@@ -164,3 +164,58 @@
 @media(max-height:750px) and (orientation:portrait){.rx-board-wrap{width:min(100%,max(208px,calc(100dvh - 365px)),390px)}.rx-instruments span{font-size:10px}.rx-action-readout{min-height:23px;padding:2px}}
 @media(orientation:landscape) and (max-height:550px){.rx-action-readout{grid-column:2}}
 @media(prefers-reduced-motion:reduce){.rx-app *, .rx-app *::before,.rx-app *::after{animation:none!important;transition:none!important}}
+
+/* Short-screen acceptance: preserve complete board and direct extraction.
+   Inventory and informational footer may scroll, primary controls must not. */
+@media(max-height:750px) and (orientation:portrait){
+    .rx-shell{gap:5px}
+    .rx-header{padding:2px 3px;gap:6px;min-height:37px}
+    .rx-header .rx-brand{width:37px;height:29px}
+    .rx-header-actions{flex-direction:row;gap:3px}
+    .rx-header-actions button,.rx-header-actions a{font-size:9px;min-height:28px;padding:4px}
+    .rx-header h1{font-size:17px}
+    .rx-header p{font-size:8px;letter-spacing:0}
+    .rx-metric{gap:2px;padding:5px 7px}
+    .rx-metric strong{font-size:17px}
+    .rx-metric-detail{min-height:12px}
+    .rx-app .rx-meter{margin:2px 0 0}
+    .rx-instruments{padding:3px 6px}
+    .rx-arena{gap:5px}
+    .rx-board-wrap{width:min(100%,max(204px,calc(100dvh - 328px)),390px)}
+    .rx-app[data-rx-status=portal] .rx-board-wrap{width:min(100%,max(186px,calc(100dvh - 396px)),390px)}
+    .rx-action-readout{min-height:20px;font-size:10px;padding:1px 3px}
+    .rx-action-pulse strong{font-size:12px}
+    .rx-app .rx-lane{height:30px;min-height:30px}
+    .rx-dock button{min-height:34px;padding:4px}
+    .rx-portal{padding:5px 6px;gap:5px}
+    .rx-portal h2{font-size:13px}
+    .rx-portal p,.rx-portal small{font-size:9px}
+    .rx-portal .rx-primary{min-height:34px;padding:5px 8px}
+    .rx-portal-ring{width:29px;height:29px}
+    .rx-event-strip{padding:4px 8px;font-size:10px}
+}
+@media(max-width:350px) and (orientation:portrait){
+    .rx-header .rx-brand{display:none}
+    .rx-portal-ring{display:none}
+    .rx-instruments{gap:5px}
+    .rx-instruments span{font-size:9px}
+    .rx-anomaly img,.rx-anomaly svg{width:18px;height:18px}
+}
+@media(orientation:landscape) and (max-height:550px){
+    .rx-shell{gap:5px}
+    .rx-header{padding:1px 3px}
+    .rx-header h1{font-size:18px}
+    .rx-progress span i{height:3px}
+    .rx-metric{padding:4px 9px;gap:1px}
+    .rx-metric strong{font-size:18px}
+    .rx-metric-detail{min-height:12px}
+    .rx-arena{grid-template-columns: minmax(0,1fr) minmax(0,1fr);gap:5px 10px}
+    .rx-board-wrap{width:min(100%,max(160px,calc(100dvh - 178px)));grid-row:1 / span 6}
+    .rx-app .rx-lane{height:28px;min-height:28px;padding:3px}
+    .rx-bezel{padding:6px}
+    .rx-dock button{min-height:34px;padding:4px}
+    .rx-action-readout{min-height:22px}
+    .rx-portal{padding:5px}
+    .rx-portal-ring{width:30px;height:30px}
+    .rx-event-strip{padding:4px 8px}
+}
