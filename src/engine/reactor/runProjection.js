@@ -1,0 +1,27 @@
+import {readMarket,replayMarket} from './market.js';
+import {validDraft} from './saveDraft.js';
+import {requireThat,add} from './rules.js';
+import {createContract} from './contract.js';
+
+// Read-only projection for the future UI. A P3 extraction ends the vertical
+// slice, not the full P12 expedition. Fragments are run-local accounting only.
+export function projectReactorRun(s){
+    requireThat(validDraft(s),'Invalid Reactor projection');
+    const e=s.encounter,p=e.contract.phase;
+    const encounters=[...s.history,e];
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])]);
+    const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
+    const routes=e.status!=='shop'?[]:p===1?['transit','shelter','overload'].map(type=>({type,anomalyId:null})):
+        p===2?['kinetic','photonic'].map(anomalyId=>({type:'boss',anomalyId})):[];
+    const routeOffers=routes.map(({type,anomalyId})=>{
+        const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry});
+        return {type,anomalyId,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed};
+    });
+    const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
+    const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
+    const totalSpent=market.spent.reduce(add,0);
+    return {phase:p,status:e.status,sliceComplete:p===3&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
+        totalScore,fragments,wallet,grossGold:wallet+totalSpent,spentGold:totalSpent,
+        energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
+        portal:e.portal?structuredClone(e.portal):null,shop,routeOffers};
+}
