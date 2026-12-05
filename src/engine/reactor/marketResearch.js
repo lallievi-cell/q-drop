@@ -12,11 +12,13 @@ const rare=new Map(RARE_RELICS_DB.map(r=>[r.id,r]));
 export const RESEARCH_VERSION='reactor-research-candidate-1';
 export const MARKET_NORMAL_IDS=Object.freeze([...ordinary.keys()]);
 export const MARKET_RARE_IDS=Object.freeze([...rare.keys()]);
+export const researchTier=id=>ordinary.get(id)?.tier??1;
+export const researchBasePrice=id=>ordinary.get(id)?.cost??0;
 const canonical=ids=>[...new Set(ids)].sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const normalCount=relics=>relics.filter(r=>ordinary.has(r.id)).length;
-const normalLimit=relics=>Math.min(10,4+[0,2,3,4][relics.find(r=>r.id==='modular_interface')?.level??0]);
-const canFit=(relics,id)=>relics.some(r=>r.id===id)||normalCount([...relics,{id,level:1}])<=normalLimit([...relics,{id,level:1}]);
+export const researchNormalCount=relics=>relics.filter(r=>ordinary.has(r.id)).length;
+export const researchNormalLimit=relics=>Math.min(10,4+[0,2,3,4][relics.find(r=>r.id==='modular_interface')?.level??0]);
+export const researchCanFit=(relics,id)=>relics.some(r=>r.id===id)||researchNormalCount([...relics,{id,level:1}])<=researchNormalLimit([...relics,{id,level:1}]);
 export function buildResearchSnapshot({seed,configurationId,unlockedRelics=[]}){
     requireThat(typeof seed==='string'&&seed.length>0&&Array.isArray(unlockedRelics)&&unlockedRelics.every(id=>typeof id==='string'),'Invalid research input');
     const core=reactorCoreRules(configurationId),unlocks=canonical(unlockedRelics.filter(id=>ordinary.get(id)?.isUnlockable));
@@ -43,7 +45,7 @@ export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0
         const offset=item.tier===1?[0,0,2,5][level]:(level-1)*3;
         if(nextPhase<(item.minPhase??1)+offset)return [];
         const price=researchPrice(id,level,configurationId);
-        return [{id,level,price,available:wallet>=price&&canFit(relics,id)}];
+        return [{id,level,price,available:wallet>=price&&researchCanFit(relics,id)}];
     });
     return shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,nextPhase,rerolls]))).slice(0,3);
 }

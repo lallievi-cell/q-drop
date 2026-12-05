@@ -24,8 +24,8 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function validPhaseBoundary(before,after,relics,anomalyId,events=[],configurationId){
     const reset=phaseReset(relics,anomalyId,configurationId);
     if(!Object.entries(reset).every(([key,value])=>same(after[key],value)))return false;
-    const kept=['angle','nextPiece','reservedPiece','reservePromoted','nextRotationDelta','crusherWalls','supernovaPhase'];
-    if(!kept.every(key=>same(before[key],after[key])))return false;
+    const kept=['angle','nextPiece','reservedPiece','reservePromoted','nextRotationDelta','supernovaPhase'];
+    if(!kept.every(key=>same(before[key],after[key]))||after.crusherWalls!==(relics.some(r=>r.id==='sbriciolatore')?before.crusherWalls:0))return false;
     const singularities=events.filter(e=>e.type==='singularity').length;
     return after.runMultiplier===Math.min(6,before.runMultiplier+singularities)&&after.maxBlock>=before.maxBlock;
 }

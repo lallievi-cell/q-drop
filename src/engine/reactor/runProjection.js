@@ -11,7 +11,7 @@ export function projectReactorRun(s){
     requireThat(validDraft(s),'Invalid Reactor projection');
     const e=s.encounter,p=e.contract.phase;
     const encounters=[...s.history,e];
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId,s.research);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
     const routes=e.status!=='shop'?[]:p===1?['transit','shelter','overload'].map(type=>({type,anomalyId:null})):
         p===2?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):[];

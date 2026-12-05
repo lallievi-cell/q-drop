@@ -508,3 +508,10 @@
     .rx-app[data-rx-phase="3"] .rx-boss-info{gap:1px}
     .rx-app[data-rx-phase="3"] .rx-boss-mission{gap:0;line-height:1.05}
 }
+
+/* Boss instrument needs a stable extra row on intermediate phones too. */
+@media (min-height:651px) and (max-height:750px) and (orientation:portrait){
+    .rx-app[data-rx-phase="3"] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(185px,calc(100dvh - 375px)))}
+    .rx-app[data-rx-phase="3"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(170px,calc(100dvh - 445px)))}
+    .rx-app[data-rx-phase="3"] .rx-boss-mission{gap:0;line-height:1.05}
+}

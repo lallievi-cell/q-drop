@@ -27,13 +27,13 @@ export function resolvePhaseTwoEntry(s,command,next){
         requireThat(++passes<=25,'Entry gravity safety limit');
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
-    const blocks=prepared.blocks.map(block=>cleanTerrainBlock({...block,parallaxFrost:undefined}));
+    const blocks=prepared.blocks.map(block=>{const cleaned=cleanTerrainBlock({...block,parallaxFrost:undefined});if(!s.relics.some(r=>r.id==='sniper'&&r.level===3))delete cleaned.isSniperPromoted;return cleaned;});
     const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
     const eligibleWalls=prepared.wallCells.filter(c=>next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2);
     if(count&&eligibleWalls.length){
         const cells=shuffleArray(eligibleWalls,rng).slice(0,count);
         for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
-    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,shieldUsed:next.shieldUsed};
+    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});
 }

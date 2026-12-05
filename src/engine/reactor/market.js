@@ -7,6 +7,7 @@ import {admittedRelicIds} from './coverage.js';
 import {canFitNormalPurchase} from './utilityRelics.js';
 import {RARE_IDS} from './rareRelics.js';
 import {reactorEconomy} from './coreLoadout.js';
+import {MARKET_NORMAL_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot} from './marketResearch.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
     recycler:Object.freeze({cost:50,max:3}),
@@ -40,7 +41,16 @@ export function marketOffer(seed,phase,rerolls){
 }
 // Recompute all purchases from the starting build and frozen extracted
 // wallets. Never trust a client-supplied price, level, slot or offer.
-export function replayMarket(seed,initialRelics,actions,clears,configurationId){
+export function replayMarket(seed,initialRelics,actions,clears,configurationId,research=null){
+    requireThat(research===null||validResearchSnapshot(research,seed,configurationId),'Invalid run research');
+    const normal=id=>research?MARKET_NORMAL_IDS.includes(id):Object.hasOwn(SHOP_CATALOG,id);
+    const fit=(relics,id)=>research?researchCanFit(relics,id):canFitNormalPurchase(relics,id);
+    const batches=new Map();
+    const batch=(phase,rerolls,relics,wallet)=>{
+        const key=phase+':'+rerolls;
+        if(!batches.has(key))batches.set(key,researchOffer({seed,configurationId,research,nextPhase:phase+1,rerolls,relics,wallet}));
+        return batches.get(key);
+    };
     requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
     let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null;
     const spent=[0,0,0,0],sales=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set(),paid=new Map();
@@ -53,34 +63,47 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId){
             rareChoice=a.id;relics=[...relics,{id:a.id,level:1}];
             continue;
         }
+        if(research)batch(p,rerolls[p],relics,wallet-spent[p]+sales[p]);
         if(a.kind==='reroll'){
             requireThat(Object.keys(a).length===2&&rerolls[p]<2,'Invalid reroll');
             spent[p]+=10*2**rerolls[p];rerolls[p]++;
         }else if(a.kind==='sell'){
-            requireThat(Object.keys(a).length===3&&Object.hasOwn(SHOP_CATALOG,a.id)&&relics.some(r=>r.id===a.id),'Unavailable resale');
-            sales[p]+=resalePrice(a.id,paid.get(a.id)??0);
+            requireThat(Object.keys(a).length===3&&normal(a.id)&&relics.some(r=>r.id===a.id),'Unavailable resale');
+            const remaining=relics.filter(r=>r.id!==a.id);
+            requireThat(!research||a.id!=='modular_interface'||researchNormalCount(remaining)<=researchNormalLimit(remaining),'Cannot remove occupied capacity');
+            sales[p]+=research?Math.min(Math.floor(researchBasePrice(a.id)/2),Math.floor((paid.get(a.id)??0)/2)):resalePrice(a.id,paid.get(a.id)??0);
             paid.delete(a.id);relics=relics.filter(r=>r.id!==a.id);
         }else{
-            requireThat(a.kind==='buy'&&Object.keys(a).length===3&&marketOffer(seed,p,rerolls[p]).includes(a.id),'Invalid purchase offer');
+            const offer=research?batch(p,rerolls[p],relics,wallet-spent[p]+sales[p]).find(o=>o.id===a.id):null;
+            requireThat(a.kind==='buy'&&Object.keys(a).length===3&&(research?Boolean(offer):marketOffer(seed,p,rerolls[p]).includes(a.id)),'Invalid purchase offer');
             const key=[p,rerolls[p],a.id].join(':');
             requireThat(!bought.has(key),'Offer already purchased');
-            const old=relics.find(r=>r.id===a.id),next=(old?.level??0)+1;
-            requireThat(next<=3&&canFitNormalPurchase(relics,a.id),'Relic capacity');
-            const price=shopPrice(a.id,next,configurationId);
+            const old=relics.find(r=>r.id===a.id),next=research&&a.id==='giroscopio'&&old?.level===1?3:(old?.level??0)+1;
+            requireThat(next<=3&&fit(relics,a.id)&&(!research||offer.level===next),'Relic capacity or stale offer');
+            const price=research?offer.price:shopPrice(a.id,next,configurationId);
             spent[p]+=price;paid.set(a.id,price);bought.add(key);
             relics=old?relics.map(r=>r.id===a.id?{id:a.id,level:next}:r):[...relics,{id:a.id,level:1}];
         }
         requireThat(spent[p]<=wallet+sales[p],'Insufficient gold');
     }
-    return {relics,spent,sales,paid,rerolls,bought,rareChoice};
+    return {relics,spent,sales,paid,rerolls,bought,rareChoice,batches};
 }
 export function readMarket(s){
     const phase=s.encounter.contract.phase;
     const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
-    const state=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId);
+    const state=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId,s.research);
     requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
     if(s.encounter.status!=='shop'||phase>=3)return null;
     const rerolls=state.rerolls[phase],wallet=s.encounter.wallet-state.spent[phase]+state.sales[phase];
+    if(s.research){
+        const batch=state.batches.get(phase+':'+rerolls)??researchOffer({seed:s.seed,configurationId:s.configurationId,research:s.research,nextPhase:phase+1,rerolls,relics:s.relics,wallet});
+        const offers=batch.filter(o=>!state.bought.has([phase,rerolls,o.id].join(':'))).map(o=>{
+            const old=s.relics.find(r=>r.id===o.id)?.level??0,next=o.id==='giroscopio'&&old===1?3:old+1;
+            return {...o,available:next===o.level&&wallet>=o.price&&researchCanFit(s.relics,o.id)};
+        });
+        const saleOffers=s.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:Math.min(Math.floor(researchBasePrice(r.id)/2),Math.floor((state.paid.get(r.id)??0)/2)),available:r.id!=='modular_interface'||researchNormalCount(s.relics.filter(x=>x.id!==r.id))<=4}));
+        return {wallet,spent:state.spent[phase],sales:state.sales[phase],saleOffers,rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,offers};
+    }
     return {wallet,spent:state.spent[phase],sales:state.sales[phase],saleOffers:s.relics.filter(r=>Object.hasOwn(SHOP_CATALOG,r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:resalePrice(r.id,state.paid.get(r.id)??0)})),rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,
         offers:marketOffer(s.seed,phase,rerolls).flatMap(id=>{
             const old=s.relics.find(r=>r.id===id),level=(old?.level??0)+1;
@@ -94,19 +117,19 @@ export function planMarketAction(s,command){
     const phase=s.encounter.contract.phase;
     requireThat(['buy','sell','reroll'].includes(command.kind),'Invalid market action');
     const action=command.kind==='reroll'?{kind:'reroll',phase}:{kind:command.kind,phase,id:command.id};
-    const market=[...s.market,action],state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId);
+    const market=[...s.market,action],state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research);
     return {market,relics:state.relics};
 }
 
 export function readRareDraft(s){
     if(s.encounter.contract.phase!==3||s.encounter.status!=='shop')return null;
-    const state=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId);
+    const state=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId,s.research);
     requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
     return {selected:state.rareChoice,offers:state.rareChoice?[]:rareOffer(s.seed,state.relics)};
 }
 export function planRareClaim(s,command){
     requireThat(s.encounter.contract.phase===3&&s.encounter.status==='shop'&&command.kind==='claim-rare','Rare draft unavailable');
     const market=[...s.market,{kind:'claim-rare',phase:3,id:command.id}];
-    const state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId);
+    const state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research);
     return {market,relics:state.relics};
 }
