@@ -59,7 +59,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
             <div className="qdrop-atlas-body">
                 <section className="atlas-chart" aria-label={t('atlas.map')}>
                     <div className="atlas-chart-heading"><div><p>{t('atlas.destination')}</p><h2>{t(view.sector>4?'atlas.sector.deep':'atlas.sector.'+view.theme)}</h2></div><span className="atlas-sector-index">{String(view.sector).padStart(2,'0')}</span></div>
-                    <div className="atlas-map" role="group" aria-label={t('atlas.map')}>
+                    <div className="atlas-map" data-rows={view.rows.length} role="group" aria-label={t('atlas.map')}>
                         <div className="atlas-coordinate-grid" aria-hidden="true"/>
                         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="atlas-connections" aria-hidden="true">
                             {view.edges.map(e=>{
