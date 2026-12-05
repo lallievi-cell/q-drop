@@ -3,7 +3,7 @@
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
-import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors} from './rareRelics.js';
+import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
 import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
@@ -88,7 +88,7 @@ export function resolveOpeningBoard(s){
     return resolveBoard(s,{kind:'opening'},nextActionId(s.encounter));
 }
 function resolveBoard(s,command,actionId){
-    const launching=command.kind==='launch',manual=launching&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
+    const launching=command.kind==='launch',manual=launching&&s.board.stasisLaunches===0&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
     const proposals=[],events=[],motion=[];
@@ -430,7 +430,11 @@ function resolveBoard(s,command,actionId){
             frame('settle',beforeDigest,{effects:events.slice(start)});
         }
         resolveWaves(getGravityDir(b.angle),false);
-        b.launchCount++;b.rotationRemaining--;
+        b.launchCount++;
+        if(b.stasisLaunches>0){
+            b.stasisLaunches--;
+            if(!b.stasisLaunches){const before=capture(),start=events.length;emit('stasis_end',{r:2,c:2,values:{relic:'time_stasis'}});frame('settle',before,{effects:events.slice(start)});}
+        }else b.rotationRemaining--;
         if(b.rotationRemaining===0){
             let delta;
             if(manual){
@@ -551,7 +555,17 @@ function resolveBoard(s,command,actionId){
         }
     }else if(command.kind==='gadget'){
         const beforeLaser=capture(),effectStart=events.length;
-        if(command.id==='supernova'){
+        if(command.id==='time_stasis'){
+            requireThat(!b.stasisLaunches,'Stasis already active');
+            b.stasisLaunches=5;emit('stasis_start',{r:2,c:2,values:{relic:'time_stasis',count:5}});
+        }else if(command.id==='wormhole'){
+            const event=swapWormhole(b.blocks,b.fields,command.first,command.second);
+            requireThat(event,'Invalid Wormhole pair');events.push(event);
+        }else if(command.id==='big_bang'){
+            requireThat(b.blocks.length>=2,'Empty shuffle');
+            const ids=shuffleOccupied(b.blocks,b.fields,rng);
+            emit('big_bang',{r:2,c:2,ids,values:{relic:'big_bang'}});
+        }else if(command.id==='supernova'){
             const targets=supernovaTargets(b.blocks);
             requireThat(!s.gadgets.supernovaUsed&&targets.length>0,'Evolution unavailable');
             b.supernovaPhase=s.encounter.contract.phase;
@@ -576,8 +590,8 @@ function resolveBoard(s,command,actionId){
             else target.isDestroyed=true;
             emit('laser',{id:target.id,r:target.r,c:target.c});
         }
-        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame(command.id==='supernova'?'settle':'laser',beforeLaser,{effects:events.slice(effectStart)});
-        resolveWaves(getGravityDir(b.angle),false);
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame(['disruptor','unstable_core'].includes(command.id)?'laser':'settle',beforeLaser,{effects:events.slice(effectStart)});
+        if(command.id!=='time_stasis')resolveWaves(getGravityDir(b.angle),false);
     }else{
         resolveWaves(getGravityDir(b.angle),false);
         eventFragments=0;

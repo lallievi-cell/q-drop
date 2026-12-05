@@ -275,3 +275,7 @@ Parent 6c6d114 CI 47523454635 lint/test/build and six legacy trace jobs succeede
 
 ### M3.4a2 — Evolver and Ritual Sacrifice (2026-12-05)
 Parent 15a58d0 CI 47523853140 lint/test/build and six legacy trace jobs succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Evolver and Ritual Sacrifice (55/58), global +1 once/run with persistent phase receipt and real rotation minimum sacrifice/adjacent promotion. Original art/upgrade/sacrifice feedback. Schema23, six test groups added, new CI not certified. Next verify CI then Wormhole, Big Bang and Time Stasis; rare dock browser fixtures, economy, all nuclei/anomalies and comparative audiovisual QA still open. No public deploy.
+
+
+### M3.4b — Final rare actives (2026-12-05)
+Parent 31a8348 CI 47524190046 unit tests/build and six legacy traces succeeded at initial check; remaining lint/browser/provider pending. Candidate admits Wormhole, Big Bang, Time Stasis (58/58 candidate coverage), atomic two-ID swap, safe seeded occupied permutation, exact five-launch rotation pause, original rare art and targeting/teleport effects. Schema24; six targeted test groups added, new CI not certified. Optional Wormhole special placement not enabled in Standard pilot, core-specific audit open. Next verify CI, M3.4 integrated rare browser fixtures and interaction audit, then core/config/anomaly expansion and full economy. No public deploy or parity certification.

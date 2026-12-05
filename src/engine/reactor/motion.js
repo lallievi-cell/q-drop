@@ -33,7 +33,7 @@ export function originalImpactEvents(frame){
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
-        else if(['blast','paradox_boost','supernova','sacrifice'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(['blast','paradox_boost','supernova','sacrifice','big_bang','stasis_start','stasis_end'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='rare-upgrade')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
         else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
@@ -70,7 +70,7 @@ export function motionPlan(frames,mode='standard'){
             routes.set(route.id,[...previous,...points].filter((c,i,all)=>i===0||!equal(c,all[i-1])));
         }
         const emitted=new Map((f.effects??[]).filter(e=>['emission','duplicate'].includes(e.type)&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
-        const teleporting=new Set((f.effects??[]).filter(e=>e.type==='exchange').flatMap(e=>e.ids??[]));
+        const teleporting=new Set((f.effects??[]).filter(e=>['exchange','big_bang'].includes(e.type)).flatMap(e=>e.ids??[]));
         const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
             const a=old.get(id),b=next.get(id),m=merging.get(id);
             const route=routes.get(id)??[];
