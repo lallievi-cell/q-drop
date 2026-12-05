@@ -1111,3 +1111,9 @@
 .rx-app[data-rx-quiet=true] .rx-action-pulse,
 .rx-app[data-rx-quiet=true] .rx-event-strip,
 .rx-app[data-rx-quiet=true] .rx-cell[data-impact] .rx-piece-wrap{animation:none!important}
+
+/* Explicit internal variants share the original preparation panel. */
+.rx-app .rx-variant-picker{display:grid;gap:4px;min-width:0;padding:7px;border:1px solid #53657680;border-radius:6px;background:#142332}
+.rx-app .rx-variant-picker label{font-size:11px;color:#a6dedb}
+.rx-app .rx-variant-picker select{width:100%;min-width:0;max-width:100%;color:#e5edf0;background:#101d2a;border:1px solid #526c7c;border-radius:5px;padding:7px;font:inherit}
+.rx-app .rx-variant-picker small,.rx-app [data-rx-preparation-detail]{overflow-wrap:anywhere;line-height:1.35}

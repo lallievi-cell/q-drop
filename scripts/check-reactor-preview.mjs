@@ -660,6 +660,29 @@ try{
         await ctx.close();
     }
     console.log('Expanded P14/P16 preview: actual start, rail, responsive IT/EN, reserve, one paid launch and schema36 restore');
+    for(const variant of ['balance-b','power-c','synergy-d']){
+        const ctx=await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce'}),p=await ctx.newPage(),issues=[];
+        p.on('pageerror',e=>issues.push(e.message));await p.goto(url);await p.locator('[data-rx-campaign="14"]').click();
+        const mode='seeded-p14-'+variant+'-v1';
+        await p.locator('[data-rx-campaign-variant]').selectOption(mode);
+        assert.equal(await p.locator('[data-rx-campaign="14"]').getAttribute('aria-pressed'),'true');
+        assert.equal(await p.locator('.rx-app').getAttribute('data-rx-campaign-mode'),mode);
+        for(const lang of ['it','en']){
+            if(await p.locator('.rx-app').getAttribute('lang')!==lang)await p.getByRole('button',{name:'Language',exact:true}).click();
+            const overflow=await p.locator('.rx-app').evaluate(a=>({app:a.scrollWidth-a.clientWidth,body:document.documentElement.scrollWidth-innerWidth}));
+            assert.ok(overflow.app<=1&&overflow.body<=1,JSON.stringify({variant,lang,overflow}));
+            await p.screenshot({path:'reactor-screenshots/variant-'+variant+'-320x568-'+lang+'.png',fullPage:true});
+        }
+        await openPractice(p);await p.locator('#rx-seed').fill('variant-browser-'+variant);await p.locator('[data-rx-research-start]').click();
+        await p.locator('[data-rx-board]').waitFor();assert.equal(await p.locator('[data-rx-progress-phase]').count(),14);
+        await p.locator('[data-rx-lane]:not(:disabled)').first().click();
+        const raw=await p.evaluate(k=>localStorage.getItem(k),key),draft=JSON.parse(raw);
+        assert.equal(draft.atlasMode,mode);assert.equal(draft.encounter.contract.campaignId,'reactor-p14-'+variant+'-v1');
+        assert.equal(draft.encounter.energy.spent,1);await p.reload();await p.locator('[data-rx-resume]').click();
+        assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),raw);assert.equal(await p.locator('.rx-app').getAttribute('data-rx-campaign-mode'),mode);assert.deepEqual(issues,[]);
+        await ctx.close();
+    }
+    console.log('Experimental variants: explicit selector, IT/EN compact layout, actual start, paid launch and exact restore');
     // The exported snapshots come from a full real engine journal traversal
     // with deliberately prepared boards. These are stage-specific browser
     // fixtures, not a claim that a natural playthrough reached the boss.
