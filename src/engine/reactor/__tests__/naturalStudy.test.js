@@ -2,8 +2,8 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy} from '../naturalStudy.js';
-import {P14_FINALE_ATLAS} from '../atlas.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy} from '../naturalStudy.js';
+import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -116,4 +116,31 @@ describe('Natural P14 signature candidate',()=>{
         console.log('REACTOR_SIGNATURE_REPORT',JSON.stringify(report));
         expect(report.blocked).toEqual([]);
     },600000);
+});
+
+describe('Paired late-campaign balance experiment',()=>{
+    it('replays a complete pair on a real runtime and rejects incomplete or duplicate reports',()=>{
+        const opts={seed:'signature-tune-v1-0',configurationId:'core_standard:equilibrium',policy:'visible-tactical',profile:'prepared',comparison:true};
+        const rows=[P14_FINALE_ATLAS,P14_BALANCE_ATLAS].map(atlasMode=>runNaturalStudy({...opts,atlasMode}));
+        const report=summarizeBalanceStudy(rows);expect(report).toMatchObject({n:2,pairs:1,validPairs:1,blocked:[]});
+        for(let p=1;p<=5;p++)expect(rows[0].phaseOutcomes[p]).toEqual(rows[1].phaseOutcomes[p]);
+        expect(()=>summarizeBalanceStudy(rows.slice(1))).toThrow();
+        expect(()=>summarizeBalanceStudy([...rows,rows[0]])).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_LATE_BALANCE==='1')('compares late curve B on tuning and holdout seeds',()=>{
+        const core=process.env.QDROP_REACTOR_COMPARE_CORE;
+        const configs=CORE_CONFIGURATIONS.filter(c=>c.original&&(!core||c.coreId===core));
+        expect(configs.length).toBeGreaterThan(0);
+        const reports={},all=[];
+        for(const stage of ['tune','holdout']){
+            const rows=[];
+            for(const c of configs)for(const policy of ['visible-greedy','visible-tactical'])for(const profile of GROWTH_PROFILES)for(let i=0;i<2;i++)
+                for(const atlasMode of [P14_FINALE_ATLAS,P14_BALANCE_ATLAS])rows.push(runNaturalStudy({seed:'signature-'+stage+'-v1-'+i,configurationId:c.id,policy,profile,atlasMode,comparison:true}));
+            const report=summarizeBalanceStudy(rows);expect(report.n).toBe(configs.length*24);
+            reports[stage]=report;all.push(...rows);
+            console.log('REACTOR_LATE_BALANCE_REPORT',JSON.stringify({stage,...report}));
+        }
+        writeFileSync('reactor-late-balance.json',JSON.stringify({reports,rows:all},null,2));
+        for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
+    },1200000);
 });

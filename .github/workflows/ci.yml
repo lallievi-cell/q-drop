@@ -563,3 +563,30 @@ jobs:
           name: reactor-growth-${{ matrix.core }}
           path: reactor-growth-study.json
           retention-days: 30
+
+  reactor-late-balance:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Matched late curve diagnostic, tune and holdout (48 runs per family)
+        env:
+          QDROP_REACTOR_LATE_BALANCE: '1'
+          QDROP_REACTOR_COMPARE_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares late curve B" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-late-balance-${{ matrix.core }}
+          path: reactor-late-balance.json
+          retention-days: 30

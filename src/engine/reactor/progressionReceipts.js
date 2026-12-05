@@ -6,7 +6,7 @@ import {projectReactorRun} from './runProjection.js';
 import {MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {validReactorConfiguration} from './coreLoadout.js';
 import {count} from './rules.js';
-import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
+import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
 import {replayMarket} from './market.js';
 import {validMasteryTotals,projectMasteryArchive,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
 export const RECEIPT_PREFIX='qdrop_reactor_receipt_v1:';
@@ -20,7 +20,7 @@ export function validTerminalReceipt(r){
     try{
         if(!r||typeof r!=='object'||Array.isArray(r))return false;
         const expanded=r.version===2;
-        if(expanded?![P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID].includes(r.campaignId):r.version!==1||Object.hasOwn(r,'campaignId'))return false;
+        if(expanded?![P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID].includes(r.campaignId):r.version!==1||Object.hasOwn(r,'campaignId'))return false;
         const layout=campaignForId(r.campaignId),first=layout.bossPhases[0],checkpoint=layout.masteryCheckpoint;
         const keys=['version','runId','seed','revision','configurationId','outcome','cleared','score','paidLaunches','fragments','discoveries',...(expanded?['campaignId']:[])];
         for(const key of ['mastery','proof','masteryCheckpoint'])if(Object.hasOwn(r,key))keys.push(key);

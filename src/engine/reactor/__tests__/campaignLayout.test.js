@@ -1,8 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_TARGET_PERCENT} from '../campaignLayout.js';
+import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_TARGET_PERCENT,P14_FINALE_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,P14_BALANCE_PERCENT} from '../campaignLayout.js';
 import {TARGETS,canonicalBudget,baseGold,pct,ROUTES} from '../rules.js';
 import {createContract} from '../contract.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,atlasDestinations} from '../atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,atlasDestinations} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft} from '../boardResolver.js';
 import {validDraft} from '../saveDraft.js';
@@ -143,5 +143,29 @@ describe('Immutable sustained battery contract experiment',()=>{
         expect(validDraft({...old,atlasMode:P14_GROWTH_ATLAS})).toBe(false);
         expect(validDraft({...candidate,atlasMode:P14_TARGET_ATLAS})).toBe(false);
         expect(candidate.encounter.energy.start).toBe(27);
+    });
+});
+
+describe('Late curve B: isolated target-only adjustment',()=>{
+    it('keeps the first five encounters identical, preserves all non-target mechanics and has a strictly increasing curve',()=>{
+        const base=campaignForId(P14_FINALE_CAMPAIGN_ID),candidate=campaignForId(P14_BALANCE_CAMPAIGN_ID);
+        expect(candidate.bossPhases).toEqual([3,6,10,14]);expect(candidate.masteryCheckpoint).toBe(6);
+        expect(candidate.phases.map(row=>row.target)).toEqual([1000,2000,3000,4000,6750,10710,17680,30938,38955,45500,68250,108900,120093,143055]);
+        for(const row of candidate.phases){
+            const old=base.phases[row.phase-1];expect({...row,target:old.target}).toEqual(old);
+            expect(row.target).toBe(Math.round(old.target*P14_BALANCE_PERCENT[row.phase-1]/100));
+            if(row.phase>1)expect(row.target).toBeGreaterThan(candidate.phases[row.phase-2].target);
+            for(const type of row.boss?['boss']:row.phase===1?['transit']:['transit','shelter','overload','drift'])for(const anomalyId of row.boss?['kinetic','photonic']:[null]){
+                const args={phase:row.phase,type,anomalyId,modifiers:{initialBoost:2}};
+                const a=createContract({...args,campaignId:P14_FINALE_CAMPAIGN_ID}),b=createContract({...args,campaignId:P14_BALANCE_CAMPAIGN_ID});
+                expect({...b,target:a.target,campaignId:a.campaignId}).toEqual(a);
+                if(row.phase<=5)expect(b.target).toBe(a.target);
+            }
+        }
+        const seed='balance-smoke',configurationId='core_standard:equilibrium',research=buildResearchSnapshot({seed,configurationId});
+        const opts={runId:'balance-smoke',seed,configurationId,research,progressionMode:'random'};
+        const a=createInitialReactorDraft({...opts,atlasMode:P14_FINALE_ATLAS}),b=createInitialReactorDraft({...opts,atlasMode:P14_BALANCE_ATLAS});
+        expect(validDraft(a)).toBe(true);expect(validDraft(b)).toBe(true);
+        expect(validDraft({...b,atlasMode:P14_FINALE_ATLAS})).toBe(false);
     });
 });

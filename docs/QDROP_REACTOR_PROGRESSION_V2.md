@@ -83,3 +83,6 @@ A registered Finale A victory unlocks optional P14 Void trial, separate immutabl
 
 ### M8.2 — combinable oaths
 Scarcity: P4+ floor(75% of already route-adjusted extraction base gold); all bonus sources and targets unchanged. Dual: Void + Scarcity, no extra handicap. Each identity has separate exact-combination records/seal, intensity 1 or 2; no automatic individual seal from a combined clear. Normal archived Finale A victory required. Existing Void and ordinary saves unchanged. Prepared traversal/contract/browser checks pending CI, no public deployment.
+
+### M8.3 — late campaign tuning B
+Natural Finale A bottleneck: 72 runs, 33 clear P6, 11 P8, 4 P9, none P10+. Preserve P1–5 targets; new isolated Balance B reduces subsequent Finale A targets to 90/85/75/70/65/60/55/50/45%. All non-target mechanics frozen. Compare 72 matched tune +72 matched holdout pairs, separate reports; prepared traversal only confirms structural terminal path. Not selectable or an oath unlock source until promotion decision. CI pending, no production change.
