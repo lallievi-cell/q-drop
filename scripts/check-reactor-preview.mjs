@@ -39,7 +39,7 @@ try{
                         visibleAtlas:Boolean(a.querySelector('.atlas-map')?.getBoundingClientRect().width),
                         visibleWorkshop:Boolean(a.querySelector('.qdrop-showcase-stage')?.getBoundingClientRect().width),
 
-                        essential:[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-laser],[data-rx-joker],[data-rx-extract]')].map(x=>({name:x.className,top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom})),
+                        essential:[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-laser],[data-rx-joker],[data-rx-reserve],[data-rx-extract]')].map(x=>({name:x.className,top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom})),
                         clipped:controls.filter(x=>{const r=x.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||r.width<1||r.height<1;}).map(x=>x.textContent)};
                 });
                 assert.ok(metrics.overflow<=1&&metrics.bodyOverflow<=1,JSON.stringify({name,width,height,lang,metrics}));
@@ -129,6 +129,19 @@ try{
     const faultContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const fault=await faultContext.newPage();
     await fault.goto(url);await fault.locator('[data-rx-start]').click();
+    const beforeHold=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    await fault.locator('[data-rx-reserve]').click();
+    const held=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(held.board.reservedPiece,beforeHold.board.nextPiece);
+    assert.deepEqual(held.encounter.energy,beforeHold.encounter.energy);
+    await fault.reload();await fault.locator('[data-rx-resume]').click();
+    assert.equal(await fault.locator('[data-rx-reserve]').getAttribute('data-rx-reserve'),String(held.board.reservedPiece));
+    await fault.keyboard.press('r');
+    const swapped=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(swapped.board.nextPiece,held.board.reservedPiece);
+    assert.equal(swapped.board.rngState,held.board.rngState);
+    assert.deepEqual(swapped.encounter.energy,beforeHold.encounter.energy);
+
     await fault.locator('[data-rx-lane="2"]').click();
     const beforeFault=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     await fault.evaluate(k=>{
