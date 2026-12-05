@@ -124,7 +124,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         <Gem aria-hidden="true" />
                         <span><small>{t('archive.balance')}</small><strong className="qdrop-number">{quantumFragments}</strong></span>
                     </span>
-                    <div className="qdrop-home-call-sign"><i aria-hidden="true" /> Q-LAB <span className="qdrop-build-id">/{(import.meta.env.VITE_BUILD_ID || 'dev').slice(0,7)}</span></div>
+                    <div className="qdrop-home-call-sign"><i aria-hidden="true" /> {expeditionEnabled?'EXP · BETA':'Q-LAB'} <span className="qdrop-build-id">/{(import.meta.env.VITE_BUILD_ID || 'dev').slice(0,7)}</span></div>
                     <button type="button" ref={settingsButtonRef} onClick={() => setShowSettings(true)} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
                         data-update-ready={updateStatus==='waiting'} aria-label={t('settings.title')+(updateStatus==='waiting'?' · '+t('pwa.waiting'):'')} title={updateStatus==='waiting'?t('pwa.waiting'):t('settings.title')}>
                         <Settings size={20} aria-hidden="true" />
