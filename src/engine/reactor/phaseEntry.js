@@ -31,7 +31,7 @@ export function resolvePhaseTwoEntry(s,command,next){
         const cell=shuffleArray(prepared.wallCells,rng)[0];
         blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
-    const board={...s.board,blocks,fields:permanentThermal(s.relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,twinDropCounter:0,rngState:rng.getState(),launchCount:0,rotationRemaining:next.contract.anomalyId==='kinetic'?2:5,streak:0,
+    const board={...s.board,blocks,fields:permanentThermal(s.relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,metronomeUsed:false,twinDropCounter:0,rngState:rng.getState(),launchCount:0,rotationRemaining:next.contract.anomalyId==='kinetic'?2:5,streak:0,
         bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,nextPromoted:false,pocketGoldEvents:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});
 }

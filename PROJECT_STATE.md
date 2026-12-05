@@ -227,3 +227,7 @@ Parent be559ef CI 47517993707 all 10 applicable jobs SUCCESS, including 1788-cas
 
 ### M3.2b1 — Permanent thermal and density-based economy (2026-12-05)
 Parent b397ffd CI 47518935711 lint, unit suite, build, Reactor browser, provider/PWA and six legacy traces success; verify home browser running at initial check. Candidate admits Thermal Core and Extreme Pressure fixture ownership (28/58), permanent center/corners across rotation and phase entry, gold cap and provenance, additive density multiplier and bounded shared refund. Schema16. Added planner/score/gold/rotation/refund tests; new CI not certified. Next check CI, then Condensatore gadget recharge, Metronomo productive-launch streak and Cascade Amp bounded emission. No shop expansion or main deploy; comparative human QA open.
+
+
+### M3.2b2 — Charges, productive streak and amplified cascade (2026-12-05)
+Parent 8eb7bf6 CI 47519566581 lint/test/build, Reactor browser, provider/PWA and six legacy trace jobs passed; verify home browser running at initial check. Candidate admits Condensatore, Metronomo, Cascade Amp as fixtures (31/58), shared charge ledger with atomic consume/refill, productive-launch streak and one shield/phase, real combo steps and bounded wave5 emission. Schema17; older preview drafts retained fail closed. Six test groups; CI not certified, long-cascade actual wave5 browser coverage pending. Next verify CI then Resonance, remaining scoring/economic modifiers and deeper physical family. No public deploy, comparative human QA open.

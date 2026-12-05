@@ -5,11 +5,11 @@
 export const RELIC_COVERAGE=Object.freeze({
     survey_coil:'fixture',survey_tracker:'fixture',counterweight:'fixture',precision_chuck:'fixture',
     multiplier:'restricted',golden_contract:'fixture',bulldozer:'fixture',discount:'fixture',scavenger:'fixture',
-    twin_drop:'fixture',recycler:'restricted',permafrost:'fixture',condensatore:'missing',metronomo:'missing',
+    twin_drop:'fixture',recycler:'restricted',permafrost:'fixture',condensatore:'fixture',metronomo:'fixture',
     dimensional_pocket:'fixture',thermal_core:'fixture',gravity_bounce:'restricted',architect:'missing',
     critical_mass:'fixture',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
     time_warp:'missing',capitalist:'missing',giroscopio:'fixture',slingshot:'fixture',sniper:'missing',magnet:'missing',
-    mirror:'missing',phase_tuner:'missing',cascade_amp:'missing',modular_interface:'missing',resonance:'missing',
+    mirror:'missing',phase_tuner:'missing',cascade_amp:'fixture',modular_interface:'missing',resonance:'missing',
     quantum_infuser:'missing',sequencer:'fixture',sbriciolatore:'missing',mobius_strip:'fixture',assimilation:'fixture',
     extreme_pressure:'fixture',diagonal:'fixture',phoenix:'missing',overdrive:'missing',eclipse:'missing',
     apocalypse:'missing',entanglement:'missing',superconduttore:'missing',

@@ -10,11 +10,13 @@ const equal=(a,b)=>a.r===b.r&&a.c===b.c;
 export function originalImpactEvents(frame){
     const angle=frame.after.angle;
     const projected=(cell,key,values)=>({...pos(cell,angle),key,values});
-    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.wave??1,...(merge.relics?.length?{relics:merge.relics}:{})}));
+    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.combo??frame.wave??1,...(merge.relics?.length?{relics:merge.relics}:{})}));
     for(const event of frame.effects??[]){
         if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
         if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
+        else if(event.type==='cascade-emission')impacts.push(projected(event,'emission',event.values));
+        else if(event.type==='joker_ready'||event.type==='streak_shield')impacts.push(projected(event,event.type,event.values));
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
