@@ -48,6 +48,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
         return expeditionEnabled&&status.status==='expedition'?status.snapshot:loadActiveRun();
     }, [expeditionEnabled]);
 
+    const profileLocked=savedRun?.runRoute?.mode==='expedition';
     const [showStats, setShowStats] = useState(false);
     const [showArchive, setShowArchive] = useState(false);
     const [showMastery, setShowMastery] = useState(false);
@@ -214,7 +215,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                         {isSelected ? (
                             <p className="qdrop-core-status"><ShieldCheck size={16} aria-hidden="true" />{t('main.core_equipped')}</p>
                         ) : (
-                            <button type="button" onClick={handleCoreAction} disabled={!isUnlocked && quantumFragments < currentCore.unlockCost}
+                            <button type="button" onClick={handleCoreAction} disabled={profileLocked||(!isUnlocked && quantumFragments < currentCore.unlockCost)}
                                 className="qdrop-button qdrop-core-action">
                                 {isUnlocked ? t('main.core_equip') : (
                                     <>
@@ -226,7 +227,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                                 )}
                             </button>
                         )}
-                        <button ref={masteryButtonRef} type="button" className="qdrop-button qdrop-core-mastery-action" aria-haspopup="dialog" onClick={() => setShowMastery(true)}>
+                        <button ref={masteryButtonRef} type="button" className="qdrop-button qdrop-core-mastery-action" aria-haspopup="dialog" disabled={profileLocked} onClick={() => setShowMastery(true)}>
                             <MasteryBadge level={rank}/><span>{t('mastery.title')} <b>{['0','I','II','III'][rank]}</b></span>
                             {pendingMastery > 0 && <span className="qdrop-mastery-ready">{pendingMastery}</span>}<ChevronRight size={17}/>
                         </button>
@@ -238,13 +239,13 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     <div className="qdrop-home-section-title"><span>{t('main.home_progression')}</span><i /></div>
                     <div className="qdrop-home-nav-grid qdrop-home-nav-progression">
                         <button type="button" onClick={() => setIsAlmanacOpen(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('almanac')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.almanac')}</span></button>
-                        <button type="button" ref={archiveButtonRef} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-home-tile qdrop-archive-link" data-ready={readyDiscoveries > 0} aria-haspopup="dialog"><span className="qdrop-home-tile-icon"><img src={menuArt('archive')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
-                        <button type="button" ref={terminalButtonRef} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('shop')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.shop')}</span></button>
+                        <button type="button" ref={archiveButtonRef} disabled={profileLocked} onClick={() => setShowArchive(true)} className="qdrop-button qdrop-home-tile qdrop-archive-link" data-ready={readyDiscoveries > 0} aria-haspopup="dialog"><span className="qdrop-home-tile-icon"><img src={menuArt('archive')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('archive.nav')}</span>{readyDiscoveries > 0 && <span className="qdrop-archive-count" aria-label={t('archive.ready_count', { count: readyDiscoveries })}>{readyDiscoveries}</span>}</button>
+                        <button type="button" ref={terminalButtonRef} disabled={profileLocked} onClick={() => setShowMetaShop(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('shop')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.shop')}</span></button>
                     </div>
                     <div className="qdrop-home-nav-grid qdrop-home-nav-secondary">
                         <button type="button" onClick={onShowRules} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('rules')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.rules')}</span></button>
                         <button type="button" ref={recordsButtonRef} onClick={() => setShowStats(true)} className="qdrop-button qdrop-home-tile"><span className="qdrop-home-tile-icon"><img src={menuArt('records')} alt="" draggable={false} /></span><span className="qdrop-home-tile-label">{t('main.records')}</span></button>
-                        <button type="button" className="qdrop-button qdrop-home-tile" onClick={() => {
+                        <button type="button" className="qdrop-button qdrop-home-tile" disabled={profileLocked} onClick={() => {
                             setRunLoadout(null);
                             setHasSeenTutorial(false);
                             setGameState('playing');
