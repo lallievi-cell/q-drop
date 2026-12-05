@@ -37,3 +37,19 @@ background:linear-gradient(90deg,#090e171f,#090e1780 50%,#090e171f),linear-gradi
 @media(min-width:1050px){.atlas-hud-location strong{display:inline;}}
 @media(max-width:779px){.atlas-target-label{flex-wrap:nowrap;}.atlas-hud-location span{font-size:.58rem;}.atlas-hud-location{white-space:nowrap;}}
 
+
+/* Final beta art pass: distinct observatory lighting and engraved rails.
+   Only paint changes; the 5x5 layout, target states, hit areas and piece palette stay intact. */
+.qdrop-app[data-sector-theme][data-scene=playing] .qdrop-room,
+.qdrop-app[data-sector-theme][data-scene=gameover] .qdrop-room {
+    background:linear-gradient(90deg,#090e1729,#090e1766 50%,#090e1729),linear-gradient(0deg,#060d1760,transparent 58%),var(--sector-art) center/cover;
+}
+@media(orientation:portrait){
+.qdrop-app[data-sector-theme][data-scene=playing] .qdrop-room,
+.qdrop-app[data-sector-theme][data-scene=gameover] .qdrop-room {
+    background:linear-gradient(90deg,#090e171f,#090e1759 50%,#090e171f),linear-gradient(0deg,#060d1750,transparent 64%),var(--sector-portrait) center/cover;
+}}
+.qdrop-app[data-sector-theme] .qdrop-board-bezel {box-shadow:0 2px #05080a,0 13px 30px #04070cdb,0 0 24px color-mix(in srgb,var(--sector-ink) 24%,transparent);}
+.qdrop-app[data-sector-theme] .qdrop-board-window {background-color:color-mix(in srgb,var(--sector-dark) 38%,#080d15);}
+.qdrop-app[data-sector-theme] .qdrop-well:not([data-field]) {background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 58%,transparent),#10192333),url('../assets/art/board/socket.webp') center / 100% 100%;}
+.qdrop-app[data-sector-theme] .atlas-hud-location {text-shadow:0 1px 5px #02070c,0 0 9px color-mix(in srgb,var(--sector-ink) 26%,transparent);}
