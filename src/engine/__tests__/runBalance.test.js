@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import process from 'node:process';
 import { writeFileSync } from 'node:fs';
 import { createElement } from 'react';
@@ -40,7 +41,7 @@ vi.mock('react', async importOriginal => {
 const silent = () => {};
 const sound = new Proxy({}, { get: () => silent });
 
-function createSession(core, seed, configurationId, profileMode='starter',routePolicy=null,captureTrace=false) {
+function createSession(core, seed, configurationId, profileMode='starter',routePolicy=null,captureTrace=false,turnEffectObserver=undefined,readPilot=()=>undefined) {
     // Capture real provider defaults once, so the harness follows new state fields.
     let defaults;
     function Capture() {
@@ -82,7 +83,7 @@ function createSession(core, seed, configurationId, profileMode='starter',routeP
         }
     }
     const spy = vi.spyOn(context, 'useGame').mockImplementation(() => ({
-        ...state, ...setters, expeditionBridge, sfx: sound, emitBoardEvent: silent, clearBoardEvents: silent,
+        ...state, ...setters, expeditionBridge, turnEffectObserver, reactorActionPilot:readPilot(), sfx: sound, emitBoardEvent: silent, clearBoardEvents: silent,
         clearSavedRunState: silent,
         beginMasteryRun: (id) => { state.masteryRun = createMasteryRun(id, 'sim-' + seed, true); },
         recordMastery: event => { state.masteryRun = recordMasteryEvent(state.masteryRun, event); },
@@ -455,3 +456,126 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
     expect(records.length).toBe((selected?3:18)*shotPolicies.length*profiles.length*routePolicies.length);
     expect(incomplete,JSON.stringify(incomplete.slice(0,10))).toEqual([]);
 },1800000);
+
+const reactorLegacy=process.env.QDROP_REACTOR_LEGACY;
+it.skipIf(!reactorLegacy)('exports frozen legacy semantic traces for Reactor regression',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const core=process.env.QDROP_REACTOR_CORE;
+    expect(Object.hasOwn(catalog,core)).toBe(true);
+    const rows=[];
+    for(const name of catalog[core])for(const policy of ['beginner','intermediate','specialist'])
+        for(const profile of ['starter','advanced'])for(let i=1;i<=3;i++)for(const mode of ['classic','expedition']){
+            const configurationId=core+':'+name,seed='reactor-legacy-'+i;
+            const result=await simulateRun(seed,core,6,policy,configurationId,profile,mode==='classic'?null:'transit',true);
+            expect(result.endState==='gameover'||result.cleared>=6).toBe(true);
+            expect(result.trace.length).toBeGreaterThan(0);
+            const hash=createHash('sha256').update(JSON.stringify({trace:result.trace,cleared:result.cleared,endState:result.endState,shots:result.shots})).digest('hex');
+            rows.push({configurationId,policy,profile,seed,mode,hash,cleared:result.cleared,shots:result.shots});
+        }
+    expect(rows.length).toBe(108);
+    writeFileSync(process.env.QDROP_REACTOR_LEGACY,JSON.stringify(rows,null,2));
+    console.info('Reactor frozen legacy trace exports',JSON.stringify({core,rows:rows.length}));
+},900000);
+
+it('feeds real fusion and launch events to the isolated Reactor energy ledger without changing legacy state',async()=>{
+    const {shadowEnergy}=await import('../reactor/shadowEnergy.js');
+    const {createEnergy,settleEnergy}=await import('../reactor/energyLedger.js');
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const report=[];
+    for(const mode of ['ordinary','manual','wormhole','gadget']){
+        const events=[],session=createSession('core_standard','reactor-real-effects-'+mode,'core_standard:equilibrium','starter',null,false,e=>events.push(structuredClone(e)));
+        const {state,render,settle}=session;
+        try{
+            render().startRun({seed:'reactor-real-effects-'+mode});
+            const ids=['gravity_bounce','temporal_echo','recycler','combustion_engine',...(mode==='manual'?['giroscopio']:[])];
+            Object.assign(state,{blocks:[{id:'one-a',r:4,c:0,val:1},{id:'one-b',r:4,c:1,val:1}],nextPiece:1,
+                boardAngle:0,movesLeft:24,baseMoves:25,moveCounter:3,movesToGravityShift:mode==='manual'?1:5,
+                activeRelics:ids.map(id=>({id,level:3})),activeAnomaly:null,gridHazards:[],score:0,targetScore:1000000000,
+                reservedPiece:null,hasExchangedThisTurn:false,wormholeAvailable:true,gadgets:['disruptor'],activeGadget:null});
+            events.length=0;
+            let actions=render();
+            if(mode==='gadget'){
+                // Remove the blocker above a genuine connected three-piece group.
+                state.blocks.push({id:'one-c',r:4,c:2,val:1},{id:'laser-target',r:0,c:4,val:2});
+                actions.activateDisruptor();actions=render();
+                await settle(actions.triggerDisruptorOnTarget(0,4));
+            }else if(mode==='wormhole')await settle(actions.triggerWormholeDrop(4,2));
+            else{
+                actions=await settle(actions.handleDrop(2));
+                if(mode==='manual'){
+                    expect(state.isChoosingRotation).toBe(true);
+                    expect(events.some(e=>e.type==='boundary')).toBe(false);
+                    await settle(actions.setManualGravity('down'));
+                }
+            }
+            const before=settleEnergy(createEnergy(25),{kind:'launch',actionId:'before'}).energy;
+            const result=shadowEnergy(before,{kind:mode==='gadget'?'gadget':'launch',actionId:'p1:a2',events});
+            expect(result.boundary.phase).toBe(1);
+            expect(result.proposals.some(p=>p.sourceId==='combustion_engine'&&p.eligible)).toBe(true);
+            expect(result.proposals.some(p=>p.sourceId==='recycler')).toBe(true);
+            if(mode==='gadget'){
+                expect(result.energy).toEqual(before);
+                expect(result.records.every(x=>x.reason==='no-launch')).toBe(true);
+            }else{
+                expect(result.proposals.some(p=>p.sourceId==='temporal_echo')).toBe(true);
+                if(mode!=='wormhole')expect(result.proposals.some(p=>p.sourceId==='gravity_bounce')).toBe(true);
+                expect(result.energy.spent).toBe(2);expect(result.energy.used).toBe(2);
+                expect(result.records.filter(x=>x.accepted>0).map(x=>x.sourceId)).toEqual(['temporal_echo','recycler']);
+            }
+            report.push({mode,observations:events.length,proposals:result.proposals.length,paid:result.energy.used,legacyRemaining:result.boundary.legacyRemaining,v2Remaining:result.energy.current});
+        }finally{session.dispose();}
+    }
+    console.info('Reactor real engine shadow evidence',JSON.stringify(report));
+},60000);
+
+it('uses authoritative V2 energy and portal on real hook launches and laser without legacy rewards',async()=>{
+    const {createActionPilot}=await import('../reactor/actionPilot.js');
+    const {createEncounter,settleEncounter,nextActionId}=await import('../reactor/encounter.js');
+    const {createGadgetLedger}=await import('../reactor/gadgets.js');
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    for(const mode of ['ordinary','manual','laser','overrun']){
+        let pilot;
+        const session=createSession('core_standard','reactor-authority-'+mode,'core_standard:equilibrium','starter',null,false,undefined,()=>pilot);
+        const {state,render,settle}=session;
+        try{
+            render().startRun({seed:'reactor-authority-'+mode});
+            let domain=createEncounter();
+            domain=settleEncounter(domain,{expectedRevision:0,actionId:nextActionId(domain),kind:'opening',score:990,hasLegalEntry:true}).encounter;
+            if(mode==='overrun')domain=settleEncounter(domain,{expectedRevision:domain.revision,actionId:nextActionId(domain),kind:'launch',score:1000,hasLegalEntry:true}).encounter;
+            pilot=createActionPilot(domain,createGadgetLedger({coreId:'core_standard'}));
+            Object.assign(state,{blocks:[{id:'one-a',r:4,c:0,val:1},{id:'one-b',r:4,c:1,val:1}],nextPiece:1,
+                boardAngle:0,movesLeft:domain.energy.current,baseMoves:domain.energy.start,moveCounter:3,
+                movesToGravityShift:mode==='manual'?1:5,
+                activeRelics:['gravity_bounce','temporal_echo','recycler','combustion_engine',...(mode==='manual'?['giroscopio']:[])].map(id=>({id,level:3})),
+                activeAnomaly:null,gridHazards:[],score:domain.score,targetScore:1000,gold:domain.wallet,
+                reservedPiece:null,hasExchangedThisTurn:false,gadgets:['disruptor'],activeGadget:null});
+            let actions=render();
+            if(mode==='laser'){
+                state.blocks.push({id:'one-c',r:4,c:2,val:1},{id:'laser-target',r:0,c:4,val:2});
+                actions.activateDisruptor();actions=render();await settle(actions.triggerDisruptorOnTarget(0,4));
+                expect(pilot.readGadgets().charges.disruptor).toBe(0);
+                expect(pilot.read().energy).toEqual(domain.energy);
+            }else{
+                actions=await settle(actions.handleDrop(2));
+                if(mode==='manual'){
+                    expect(pilot.isPending()).toBe(true);
+                    expect(pilot.read().revision).toBe(domain.revision);
+                    expect(state.movesLeft).toBe(domain.energy.current);
+                    await settle(actions.setManualGravity('down'));
+                }
+                expect(pilot.read().energy.spent).toBe(domain.energy.spent+1);
+                expect(pilot.read().energy.used-domain.energy.used).toBeLessThanOrEqual(2);
+            }
+            const result=pilot.read();
+            expect(pilot.isPending()).toBe(false);expect(result.status).toBe('portal');
+            expect(state.movesLeft).toBe(result.energy.current);expect(state.gold).toBe(result.wallet);
+            expect(state.gameState).toBe('playing');expect(result.reward).toBeNull();
+            expect(state.shopOffer).toEqual([]);
+            const preExtract=state.gold;
+            expect(render().extractReactorPilot()).toBe(true);
+            expect(state.gameState).toBe('shop');expect(pilot.read().status).toBe('shop');
+            expect(state.gold-preExtract).toBe(pilot.read().reward.breakdown.gold);
+            expect(()=>render().extractReactorPilot()).toThrow();
+        }finally{session.dispose();}
+    }
+},60000);

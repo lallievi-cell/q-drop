@@ -10,9 +10,20 @@ on:
         type: choice
         options: [none, tune, holdout]
         default: none
+      reactor_history:
+        description: 'Replay historical Reactor candidate comparison matrices'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# A newer candidate supersedes an unfinished check on the same PR.
+# Manual studies remain independent. Current regressions and active candidate
+# studies run on every PR update; historical comparison matrices are opt-in.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -223,7 +234,7 @@ jobs:
           retention-days: 30
 
   expedition-provider:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -253,7 +264,7 @@ jobs:
           retention-days: 7
 
   expedition-pwa:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -285,7 +296,7 @@ jobs:
           retention-days: 7
 
   atlas-smoke:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition' && contains(github.event.pull_request.title, '[atlas-smoke]')
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations') && contains(github.event.pull_request.title, '[atlas-smoke]')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -336,4 +347,545 @@ jobs:
         with:
           name: atlas-smoke-report
           path: atlas-smoke-report.*
+          retention-days: 30
+
+  reactor-legacy-traces:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare semantic traces to published frozen V1
+        shell: bash
+        env:
+          QDROP_REACTOR_CORE: ${{ matrix.core }}
+        run: |
+          git fetch --depth=1 origin 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          git worktree add --detach "$RUNNER_TEMP/qdrop-v1" 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          cp src/engine/__tests__/runBalance.test.js "$RUNNER_TEMP/qdrop-v1/src/engine/__tests__/runBalance.test.js"
+          cp -R src/engine/reactor "$RUNNER_TEMP/qdrop-v1/src/engine/reactor"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/qdrop-v1/node_modules"
+          (cd "$RUNNER_TEMP/qdrop-v1" && QDROP_REACTOR_LEGACY="$RUNNER_TEMP/before.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces")
+          QDROP_REACTOR_LEGACY="$RUNNER_TEMP/after.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8")));assert.equal(a.length,108);assert.deepEqual(a,b);console.log("108 exact frozen legacy trace matches");' "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-legacy-${{ matrix.core }}
+          path: |
+            ${{ runner.temp }}/before.json
+            ${{ runner.temp }}/after.json
+          retention-days: 30
+
+  reactor-preview-browser:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_QDROP_REACTOR_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Generate prepared finale fixtures through the real journal
+        env:
+          QDROP_REACTOR_FINALE_FIXTURE: '1'
+        run: npm test -- src/engine/reactor/__tests__/forgeEntry.test.js -t "crosses all four boss gates and claims one durable victory in seeded-p14-(finale-a|ascent-e)-v1"
+      - name: Play a real Reactor sector in Chromium
+        run: node scripts/check-reactor-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-preview-screenshots
+          path: reactor-screenshots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reactor-preview-test-build
+          path: dist
+          retention-days: 7
+
+  reactor-natural-baseline:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural P12 diagnostic (72 paired runs, no prepared boards)
+        env:
+          QDROP_REACTOR_NATURAL: '1'
+          QDROP_REACTOR_SEEDS: '3'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js --reporter=verbose --silent=false
+      - name: Current P14 natural signature diagnostic (72 runs)
+        env:
+          QDROP_REACTOR_SIGNATURE: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "runs current P14 candidate" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-signature-study
+          path: reactor-signature-study.json
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-natural-baseline
+          path: reactor-natural-study.json
+          retention-days: 30
+
+  reactor-length-comparison:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Matched natural campaign diagnostic (108 runs per family)
+        env:
+          QDROP_REACTOR_COMPARE: '1'
+          QDROP_REACTOR_COMPARE_CORE: ${{ matrix.core }}
+          QDROP_REACTOR_COMPARE_SEEDS: '2'
+          QDROP_REACTOR_COMPARE_STAGE: tune
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "runs paired P12/P14/P16" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-length-${{ matrix.core }}
+          path: reactor-length-comparison.json
+          retention-days: 30
+
+  reactor-target-study:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired P14 target and existing progression profiles (72 runs per family)
+        env:
+          QDROP_REACTOR_TARGET: '1'
+          QDROP_REACTOR_COMPARE_CORE: ${{ matrix.core }}
+          QDROP_REACTOR_COMPARE_SEEDS: '2'
+          QDROP_REACTOR_COMPARE_STAGE: tune
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "runs matched P14 target and preparation study" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-target-${{ matrix.core }}
+          path: reactor-target-study.json
+          retention-days: 30
+
+  reactor-career-study:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural persistent career diagnostic (216 runs per family)
+        env:
+          QDROP_REACTOR_CAREER: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares career spending policies" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-career-${{ matrix.core }}
+          path: reactor-career-study.json
+          retention-days: 30
+
+  reactor-growth-study:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural sustained battery career diagnostic (216 runs per family)
+        env:
+          QDROP_REACTOR_GROWTH: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares sustained battery careers" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-growth-${{ matrix.core }}
+          path: reactor-growth-study.json
+          retention-days: 30
+
+  reactor-late-balance:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Matched late curve diagnostic, tune and holdout (48 runs per family)
+        env:
+          QDROP_REACTOR_LATE_BALANCE: '1'
+          QDROP_REACTOR_COMPARE_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares late curve B" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-late-balance-${{ matrix.core }}
+          path: reactor-late-balance.json
+          retention-days: 30
+
+  reactor-late-career:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Current P14 career growth isolation (240 runs per family)
+        env:
+          QDROP_REACTOR_LATE_CAREER: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares isolated late career progression arms" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-late-career-${{ matrix.core }}
+          path: reactor-late-career.json
+          retention-days: 30
+
+  reactor-power-career:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Power C matched persistent career diagnostic (240 runs per family)
+        env:
+          QDROP_REACTOR_POWER_CAREER: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares power C earned growth" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-power-career-${{ matrix.core }}
+          path: reactor-power-career.json
+          retention-days: 30
+
+  reactor-logistics-career:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare earned logistics and battery strategies (96 runs per family)
+        env:
+          QDROP_REACTOR_LOGISTICS_CAREER: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares logistics career arms" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-logistics-career-${{ matrix.core }}
+          path: reactor-logistics-career.json
+          retention-days: 30
+
+  reactor-strategy-career:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Matched energy logistics and control careers (168 runs per family)
+        env:
+          QDROP_REACTOR_STRATEGIES: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares three permanent preparation branches" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-strategy-career-${{ matrix.core }}
+          path: reactor-strategy-career.json
+          retention-days: 30
+
+  reactor-synergy-market:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Synergy D matched natural stock diagnostic (144 runs)
+        env:
+          QDROP_REACTOR_SYNERGY: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares synergy stock against power C" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-synergy-study
+          path: reactor-synergy-study.json
+          retention-days: 30
+
+  reactor-visible-pilot:
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Visible first-wave pilot diagnostic (72 matched runs)
+        env:
+          QDROP_REACTOR_VISIBLE_PILOT: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares visible first wave pilot to tactical baseline" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-visible-pilot
+          path: reactor-visible-pilot.json
+          retention-days: 30
+
+  reactor-ascent-capacity:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ascent E capacity comparison (144 matched runs)
+        env:
+          QDROP_REACTOR_ASCENT: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares earned encounter capacity against synergy D" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-ascent-study
+          path: reactor-ascent-study.json
+          retention-days: 30
+
+  reactor-investment-study:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Visible investment matched diagnostic (72 runs)
+        env:
+          QDROP_REACTOR_INVESTMENT: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares deliberate investment against first wave pilot" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-investment-study
+          path: reactor-investment-study.json
+          retention-days: 30
+
+  reactor-ascent-career:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ascent earned career comparison (48 runs per family)
+        env:
+          QDROP_REACTOR_ASCENT_CAREER: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares earned Ascent careers with deliberate investment" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-ascent-career-${{ matrix.core }}
+          path: reactor-ascent-career.json
+          retention-days: 30
+
+  reactor-earned-oaths:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Earned oath comparison (30 career runs and 50 trials)
+        env:
+          QDROP_REACTOR_EARNED_OATHS: '1'
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares all five campaigns from naturally victorious careers" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-earned-oaths
+          path: reactor-earned-oaths.json
+          retention-days: 30
+
+  reactor-earned-echo:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural Echo continuation from five earned victories
+        env:
+          QDROP_REACTOR_EARNED_ECHO: '1'
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "continues genuine Ascent victories through Echo" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-earned-echo
+          path: reactor-earned-echo.json
+          retention-days: 30
+
+  reactor-echo-holdout:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Independent Echo sources (48 campaign runs per family)
+        env:
+          QDROP_REACTOR_ECHO_HOLDOUT: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares Echo on independent unselected earned careers" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-echo-holdout-${{ matrix.core }}
+          path: reactor-echo-holdout.json
           retention-days: 30

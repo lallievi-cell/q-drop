@@ -30,7 +30,7 @@ export function mutateInNebula(block, protectedByParadox, rng) {
 /**
  * Applies one gravity settling pass on currentBlocks in place and returns { moved, events }.
  */
-export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random } = {}) {
+export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null, inheritPrismGuard = false } = {}) {
     const grid = buildGrid(currentBlocks);
     let moved = false;
     const newFragments = [];
@@ -50,6 +50,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         let currR = r;
         let currC = c;
         let fellIntoBlackhole = false;
+        const route = recordMotion ? [{r,c}] : null;
 
         while (true) {
             const nextR = currR + dr;
@@ -62,13 +63,14 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     if (bLvl === 3 && target.val === 1) {
                         target.isDestroyed = true;
                         movingBlock.val = Math.min(10, movingBlock.val + 1);
-                        events.push({ c: target.c, r: target.r, key: 'crush' });
+                        events.push({ c: target.c, r: target.r, key: 'crush', ...(recordMotion?{values:{relic:'ballast',value:movingBlock.val}}:{}) });
                         grid[nextR][nextC] = null;
                         currR = nextR;
                         currC = nextC;
                         moved = true;
                         continue;
                     }
+                    if(recordMotion)recordMotion({id:target.id,points:[{r:target.r,c:target.c},{r:currR,c:currC}]});
                     target.r = currR;
                     target.c = currC;
                     grid[currR][currC] = target;
@@ -98,6 +100,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     const lr = nextR + ldr;
                     const lc = nextC + ldc;
                     if (lr >= 0 && lr < GRID_SIZE && lc >= 0 && lc < GRID_SIZE && !grid[lr][lc]) {
+                        if(route)route.push({r:nextR,c:nextC},{r:lr,c:lc});
                         currR = lr;
                         currC = lc;
                         events.push({ c: nextC, r: nextR, key: 'repulse', values: { dx: ldc, dy: ldr } });
@@ -116,10 +119,14 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
             currC = nextC;
         }
 
+        if(route&&(currR!==r||currC!==c||fellIntoBlackhole)){
+            route.push({r:currR,c:currC});
+            recordMotion({id:movingBlock.id,points:route});
+        }
         if (fellIntoBlackhole) {
             movingBlock.isDestroyed = true;
             movingBlock.isBlackholed = true;
-            events.push({ c: currC, r: currR, key: 'absorb', values: { value: movingBlock.val } });
+            events.push({ c: currC, r: currR, key: 'absorb', values: { value: movingBlock.val }, ...(recordMotion&&movingBlock.val<0?{wallId:movingBlock.id}:{}) });
             if (grid[r][c] === movingBlock) grid[r][c] = null;
             moved = true;
         } else if (currR !== r || currC !== c) {
@@ -149,7 +156,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 if (landed.val <= 0) landed.isDestroyed = true;
             } else if (landed.val < 0) {
                 landed.val += 1;
-                events.push({ c: currC, r: currR, key: 'erode', values: { before: 1 - landed.val, after: Math.abs(landed.val) } });
+                events.push({ c: currC, r: currR, key: 'erode', values: { before: 1 - landed.val, after: Math.abs(landed.val) }, ...(recordMotion?{wallId:landed.id}:{}) });
                 if (landed.val === 0) landed.isDestroyed = true;
             }
             landed.isCorroded = true;
@@ -176,9 +183,13 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     r: fragmentCell.r,
                     c: fragmentCell.c,
                     isNew: true,
+                    // Reactor's split descendants share the existing contact guard.
+                    // The Classic caller retains its original default behavior.
+                    ...(inheritPrismGuard ? { isPrismed: true } : {}),
                 };
                 grid[fragmentCell.r][fragmentCell.c] = fragment;
                 newFragments.push(fragment);
+                if(recordMotion)recordMotion({id:fragment.id,points:[{r:currR,c:currC},{...fragmentCell}]});
                 events.push({ c: currC, r: currR, key: 'refract', values: {
                     to: fragmentCell, before: splitVal + 1, after: splitVal, fragment: fragment.val,
                 } });
