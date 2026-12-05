@@ -29,7 +29,7 @@ export function marketOffer(seed,phase,rerolls){
 // Recompute all purchases from the starting build and frozen extracted
 // wallets. Never trust a client-supplied price, level, slot or offer.
 export function replayMarket(seed,initialRelics,actions,clears){
-    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=16&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
+    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
     let relics=structuredClone(initialRelics),lastPhase=0;
     const spent=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set();
     for(const a of actions){
