@@ -987,5 +987,19 @@
   "atlas.confirm": "Confirm jump",
   "atlas.jumping": "Jump in progress",
   "atlas.loading": "Loading Atlas…",
-  "atlas.history": "Expedition path"
+  "atlas.history": "Expedition path",
+  "pwa.title": "Game updates",
+  "pwa.waiting": "Update ready",
+  "pwa.close_all": "Finish the current action, then close every Q-DROP tab and app window. Reopen the game to install the new version. Completed save checkpoints are preserved.",
+  "pwa.safe_desc": "Updates never interrupt a run or force an open game window to reload.",
+  "pwa.unsupported_desc": "The game remains playable; offline updates are not available in this environment.",
+  "pwa.check": "Check for updates",
+  "pwa.idle": "Initializing",
+  "pwa.ready": "Version ready",
+  "pwa.checking": "Checking…",
+  "pwa.installing": "Preparing offline mode…",
+  "pwa.downloading": "Downloading update…",
+  "pwa.offline": "Cannot check while offline",
+  "pwa.error": "Updates unavailable",
+  "pwa.unsupported": "Web mode"
 }
