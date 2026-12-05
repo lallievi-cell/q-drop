@@ -177,3 +177,25 @@ describe('Durable two-phase entry',()=>{
         console.info('Reactor natural P1 to P2 entry',JSON.stringify({carry:cleared.encounter.reward.breakdown.carry,score:cleared.encounter.score,contracts:results}));
     },60000);
 });
+
+describe('Original special-piece and wall effects from the real resolver',()=>{
+    it('laser removes the real three-layer wall, emitting its actual position without fragment farming',()=>{
+        const s=initial('armour-laser');
+        s.board.blocks=[{id:'wall',r:4,c:4,val:-3,isFrozen:false}];
+        const db=storage(),done=act(db,initializeDraft(db,s),{kind:'gadget',id:'disruptor',r:4,c:4});
+        expect(done.snapshot.board.blocks).toHaveLength(0);
+        const frame=done.feedback.motion.find(f=>f.kind==='laser');
+        expect(frame.effects).toContainEqual({type:'laser',id:'wall',r:4,c:4});
+        expect(frame.effects).toContainEqual({type:'wall-destroyed',id:'wall',source:'laser',r:4,c:4});
+    });
+    it('emits a real singularity center from a ten-cube fusion',()=>{
+        const s=initial('singularity-real');
+        s.board.blocks=[{id:'a',r:4,c:0,val:10,isFrozen:false},{id:'b',r:4,c:1,val:10,isFrozen:false}];
+        s.board.nextPiece=10;s.board.maxBlock=10;
+        const db=storage(),done=act(db,initializeDraft(db,s),launch(2));
+        expect(done.feedback.singularity).toBe(true);
+        const frame=done.feedback.motion.find(f=>f.effects?.some(e=>e.type==='singularity'));
+        expect(frame.effects.find(e=>e.type==='singularity')).toMatchObject({r:4,c:1});
+        expect(done.snapshot.board.runMultiplier).toBe(2);
+    });
+});

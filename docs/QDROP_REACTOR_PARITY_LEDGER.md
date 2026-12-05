@@ -95,3 +95,27 @@ States: missing = not admitted in Reactor; fixture = isolated/seeded resolver on
 2. Group original relics by shared mechanics: reserve/precision/draw and basic economy → score/streak/walls → geometry/neighbor effects → hazards and beacon → active rare/gadget charges. Implement vertical clusters with real cross-effect tests, not catalog stubs. Preserve existing V1 engine and golden traces.
 3. All 6 cores/18 configs, 9 anomalies and full Atlas/rare/shop economy. Real P1–P6, then P12. Extend deterministic save and receipt reconciliation before any profile grants.
 4. Match original art fidelity, improve dedicated Reactor portal/energy and environments, audio/animation, accessibility and performance. Simulate full build/route space and actual human playtests; only then decide release. 
+
+## M2.1 — Original board modifiers and audiovisual inventory (2026-12-05)
+Do not lose any original special piece, field, board modifier or optical effect. All original art remains in V1. This list distinguishes actual gameplay from asset reuse. The runtime has no general hazard state yet; do NOT draw decorative fields that imply active mechanics. `FIELD_COVERAGE` must match the canonical V1 `fieldTitleKeys`; explicit portal endpoints and special pieces are separately tracked.
+
+| Original field / piece | Reactor status | Required migration |
+|---|---|---|
+| Hotzone / thermal cell | missing | original ×5 fusion behavior, thermal core permanent center/corners, overlap, actual transfer effect |
+| Nebula | missing | mutation once per contact/eligible piece, controlled paradox protection, persistent flags/RNG |
+| Black hole | missing | direct/settled absorption, paradox exception, wall handling, true legal entry, Event Horizon |
+| White hole | missing | actual original emission timing, eligible cells, seeded generation and no duplicated emitted piece |
+| Portal A/B | missing | linked endpoints, teleport/contact guards, blocked exit, transit animation, separate from Reactor extraction portal |
+| Corrosive | missing | one erosion per eligible piece, wall layers, removal and score/fragment policy |
+| Stasis | missing | fusion exclusion and original braking/contact behavior, clear lifetime semantics |
+| Prism | missing | seeded fragment generation, legal adjacent cell, one-contact split guard, original prism transfer |
+| Repulsor | missing | deflection order, obstruction, bounded physical settle and original repulse impact |
+| Ice / frozen pieces | fixture | frozen movement/fusion restriction and thaw on actual rotation already present; real sources, Permafrost and original ice visual not fully integrated |
+| Joker | restricted | original zero-value material + actual joker launch, full gadget/recharge interactions outstanding |
+| Stone / armour / obsidian walls | restricted / fixture / fixture | actual damage and destruction already present, full tier spawning, Petrifying, Breach, thermal/corrosive interactions outstanding |
+| Singularity | restricted | real max-block fusion, localized removal, bounded multiplier, original lens reused; all original effects/scoring interactions outstanding |
+| Beacon / gate shutter | missing | shared navigation plan, genuine lane effects/entry legality, Parallax/Gatekeeper/Cartographer, original floor pad/shutter |
+| Twin / precision | missing | actual twin trajectory and precision pair, recall/cooldown and original effects |
+| Other relic / anomaly effects | partial | complete 58-relic / 9-anomaly parity ledger, original effects tied to actual triggers only |
+
+First M2.1 slice: use original `BoardImpacts`, shared original `SingularityLens`, launch trace/aim/target, ambient particle component on active boss when effects enabled. Explicit adapter maps actual fusion/wall/laser events at real frame angle; no scoring, RNG or save changes. Original V1 wrapper still consumes legacy context. Original optical effects for unimplemented mechanics remain in source but are not claimed active in Reactor. Need full actual animation/video comparison, original jump choreography, music/settings, comprehensive visual QA and performance. Next mechanical cluster: persistent terrain/contact state and deterministic field generation; define legality, phase cleanup, no duplicate contact, typed events, cap/budget/reward interactions, tests per field and combination before normal availability. No new terrain spawned in this commit.

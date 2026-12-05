@@ -35,3 +35,16 @@ export const ANOMALY_COVERAGE=Object.freeze({
 });
 export const GADGET_COVERAGE=Object.freeze({disruptor:'restricted',dark_matter:'restricted'});
 export const admittedRelicIds=Object.freeze(Object.keys(RELIC_COVERAGE).filter(id=>RELIC_COVERAGE[id]!=='missing'));
+
+// Original special board material and floor-field inventory. These are
+// independent of RELIC_COVERAGE: having a WebP is not a working effect.
+export const FIELD_COVERAGE=Object.freeze({
+    hotzone:'missing',nebula:'missing',blackhole:'missing',portal:'missing',
+    whitehole:'missing',corrosive:'missing',stasis:'missing',prism:'missing',
+    repulsor:'missing',ice:'fixture',
+});
+export const BOARD_SPECIAL_COVERAGE=Object.freeze({
+    joker:'restricted',wall_stone:'restricted',wall_armour:'fixture',wall_obsidian:'fixture',
+    frozen_piece:'fixture',singularity:'restricted',beacon:'missing',gate_shutter:'missing',
+    portal_a:'missing',portal_b:'missing',twin_drop:'missing',precision_pair:'missing',
+});

@@ -4,6 +4,21 @@ import {mapBoardToVisualCoords} from '../grid';
 const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130};
 const pos=(block,angle)=>mapBoardToVisualCoords(block.r,block.c,angle);
 const equal=(a,b)=>a.r===b.r&&a.c===b.c;
+
+// Translate actual Reactor events into the original BoardFeedback contract.
+// Never invent an impact at a surviving cube's eventual position.
+export function originalImpactEvents(frame){
+    const angle=frame.after.angle;
+    const projected=(cell,key,values)=>({...pos(cell,angle),key,values});
+    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.wave??1}));
+    for(const event of frame.effects??[]){
+        if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
+        if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
+        else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
+        else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
+    }
+    return impacts;
+}
 export function motionPlan(frames,mode='standard'){
     if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
     const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
@@ -20,7 +35,8 @@ export function motionPlan(frames,mode='standard'){
                 removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
-            delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points}))};
+            delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
+            originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
 // Cancellable WebAudio phrases use the existing original sound engine's

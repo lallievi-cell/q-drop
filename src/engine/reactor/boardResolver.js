@@ -93,7 +93,7 @@ function resolveBoard(s,command,actionId){
     const addGold=n=>{eventGold=add(eventGold,n);};
     const removeWall=(wall,source,fragment=true)=>{
         if(wall.isDestroyed||wall.val>=0)return;
-        wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source});
+        wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
         if(level(s,'multiplier')===3&&source==='fusion')score=add(score,500);
         if(fragment)eventFragments=add(eventFragments,1);
     };
@@ -108,7 +108,7 @@ function resolveBoard(s,command,actionId){
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
             const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
             b.streak++;
-            const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[];
+            const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
@@ -159,15 +159,15 @@ function resolveBoard(s,command,actionId){
                         }
                     }
                     if(!s.encounter.portal)b.runMultiplier=Math.min(6,b.runMultiplier+1);
-                    emit('singularity',{id:center.id});
+                    emit('singularity',{id:center.id,r:center.r,c:center.c});
                 }
                 for(const wall of walls){
                     if(wall.isDestroyed)continue;
                     if(wall.val===-1)removeWall(wall,'fusion');
-                    else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val});}
+                    else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});}
                 }
             }
-            frame('fusion',beforeWave,{merges,wave:waves});
+            frame('fusion',beforeWave,{merges,wave:waves,effects:events.slice(effectStart)});
             b.blocks=b.blocks.filter(x=>!x.isDestroyed);settlePhysical(dir);
         }
     };
@@ -215,11 +215,11 @@ function resolveBoard(s,command,actionId){
     }else if(command.kind==='gadget'){
         const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
         requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
-        const beforeLaser=capture();
+        const beforeLaser=capture(),effectStart=events.length;
         if(target.val<0)removeWall(target,'laser',false);
         else target.isDestroyed=true;
-        emit('laser',{id:target.id});
-        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{id:target.id});
+        emit('laser',{id:target.id,r:target.r,c:target.c});
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{id:target.id,effects:events.slice(effectStart)});
         resolveWaves(getGravityDir(b.angle),false);
     }else{
         resolveWaves(getGravityDir(b.angle),false);

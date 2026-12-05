@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {motionPlan,reactorCue} from '../motion.js';
+import {motionPlan,reactorCue,originalImpactEvents} from '../motion.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -25,5 +25,23 @@ describe('Pure motion and audio projection',()=>{
         const cue=reactorCue({kind:'launch',refunds:2,fusionCount:2,waveCount:3,rotation:90,portalOpened:true,extracted:true,singularity:true,shield:true});
         expect(cue.length).toBeLessThanOrEqual(10);
         expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+    });
+});
+
+describe('Original optical effect adapter',()=>{
+    it('uses spatially correct fusion, fracture, laser and singularity effects at the frame angle',()=>{
+        const frame={kind:'fusion',wave:2,before:{angle:90,blocks:[p]},after:{angle:90,blocks:[]},
+            merges:[{ids:['a'],centerId:'a',r:4,c:1,value:10,points:500}],
+            effects:[{type:'wall-damaged',r:3,c:1,value:-2},{type:'wall-destroyed',r:4,c:3,source:'combustion_engine'},
+                {type:'laser',r:0,c:0},{type:'singularity',r:4,c:1},{type:'reserve-growth',value:3}]};
+        const raw=JSON.stringify(frame);
+        expect(originalImpactEvents(frame)).toEqual([
+            {r:1,c:0,key:'fusion',values:{value:10,points:500,combo:2}},
+            {r:1,c:1,key:'fracture',values:{value:-2}},
+            {r:3,c:0,key:'combustion',values:{relic:'combustion_engine'}},
+            {r:0,c:4,key:'laser',values:{}},
+        ]);
+        expect(motionPlan([frame])[0].singularity).toEqual([{r:1,c:0}]);
+        expect(JSON.stringify(frame)).toBe(raw);
     });
 });

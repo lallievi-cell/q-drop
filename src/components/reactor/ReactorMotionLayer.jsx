@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {BLOCK_GLOW} from '../../utils/constants';
+import {BoardImpacts} from '../effects/BoardFeedback';
+import SingularityLens from '../effects/SingularityLens';
 import BlockVisual from '../game/BlockVisual';
 
 // Authoritative final board is already persisted. This is a disposable
@@ -22,7 +23,9 @@ export default function ReactorMotionLayer({steps,onFinish}){
                 style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
                 <BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/>
             </span>)}
-            {step.impacts.map((m,i)=><span key={i} className="qdrop-impact rx-motion-impact" data-effect="fusion" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%','--fusion-color':BLOCK_GLOW[m.value]}}><i className="qdrop-fusion-wave"/><b>+{m.points}</b></span>)}
+            <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={[]} relics={[]}/>
+            {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}
+            {step.singularity.map((cell,i)=><SingularityLens key={i} cell={cell}/>)}
         </div>
     </div>;
 }

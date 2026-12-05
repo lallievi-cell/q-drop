@@ -1,4 +1,5 @@
-import {useState,useRef,useEffect,useCallback} from 'react';
+import {useState,useRef,useEffect,useCallback,lazy,Suspense} from 'react';
+import {useReducedMotion} from 'framer-motion';
 import ReactorMotionLayer from './ReactorMotionLayer';
 import {motionPlan,reactorCue} from '../../engine/reactor/motion.js';
 import {sfx} from '../../utils/soundEngine';
@@ -16,6 +17,8 @@ import transitArt from '../../assets/art/expedition-rendered/route-transit-192.w
 import shelterArt from '../../assets/art/expedition-rendered/route-shelter-192.webp';
 import overloadArt from '../../assets/art/expedition-rendered/route-overload-192.webp';
 import '../../styles/reactor-preview.css';
+
+const AmbientParticles=lazy(()=>import('../effects/ParticleEffects'));
 
 const strings={
     it:{title:'Reactor Expedition',prototype:'PROTOTIPO INTERNO · P1–P3',home:'Gioco classico',start:'Inizia spedizione',resume:'Riprendi spedizione',seed:'Seed della spedizione (facoltativo)',intro:'Tre incontri. Una riserva di energia. Scegli quando estrarre e quale rotta affrontare.',isolated:'Salvataggio separato. Nessun premio al profilo principale.',energy:'Energia',score:'Punteggio',gold:'Oro',refunds:'Rimborsi',rotation:'Rotazione tra',next:'Prossimo',reserve:'Riserva',swap:'Scambia il pezzo in riserva',laser:'Laser',joker:'Joker',portal:'Portale aperto',extract:'Estrai',overrun:'Oltrelimite',carry:'Energia trasferibile',bonus:'Bonus',actions:'Lanci / gadget residui',shop:'Officina orbitale',route:'Seleziona rotta',enter:'Conferma salto',reroll:'Rigenera offerte',owned:'Equipaggiamento',empty:'Nessuna reliquia',buy:'Acquista',upgrade:'Potenzia',maintenance:'Manutenzione opzionale: fino a 2 cubi [1–2] oppure uno strato di muro.',complete:'Settore completato',lost:'Spedizione terminata',recap:'Riepilogo',total:'Punteggio totale',fragments:'Frammenti locali',spent:'Oro speso',gross:'Oro ottenuto',newRun:'Nuova spedizione',discard:'Eliminare il salvataggio sperimentale? Il profilo principale non sarà modificato.',recover:'Riprova il recupero',export:'Esporta salvataggio',error:'Azione non completata. Nessun nuovo comando finché il recupero non è riuscito.',manual:'Scegli gravità',up:'Su',down:'Giù',left:'Sinistra',right:'Destra',shield:'Recupero di emergenza',auto:'Estrazione obbligatoria',clearReward:'Premio estrazione',skip:'Nessun acquisto obbligatorio.',limit:'Limite prototipo: il boss conclude il settore; le ricompense restano locali.',lane:'Corsia',wall:'Muro',cell:'Cella',selectLaser:'Seleziona un blocco da distruggere',cancel:'Annulla',select:'Seleziona',transit:'Transito',shelter:'Rifugio',overload:'Sovraccarico',kinetic:'Cinetica',photonic:'Fotonica',routeDetail:'Obiettivo / energia / oro base'},
@@ -54,7 +57,7 @@ function Meter({value,max}){
 }
 function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionEnd}){
     const b=snapshot.board;
-    const [aim,setAim]=useState(null);
+    const [aim,setAim]=useState(null),[target,setTarget]=useState(null);
     const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim):null;
     const landing=hit?mapBoardToVisualCoords(hit.r,hit.c,b.angle):null;
     const displayed=new Map(b.blocks.map(x=>{const p=mapBoardToVisualCoords(x.r,x.c,b.angle);return [p.r*5+p.c,x];}));
@@ -62,8 +65,8 @@ function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionE
         <div className="rx-lanes qdrop-launch-rail">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane qdrop-launch-key" data-aimed={aim===i} data-blocked={isEntryBlocked(b.blocks,b.angle,i)} data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onPointerEnter={()=>setAim(i)} onPointerLeave={()=>setAim(null)} onFocus={()=>setAim(i)} onBlur={()=>setAim(null)} onClick={()=>{setAim(null);onLane(i);}} aria-label={t.lane+' '+(i+1)}><span className="qdrop-launch-mark"><span>{i+1}</span>{isEntryBlocked(b.blocks,b.angle,i)?<LockKeyhole size={12}/>:<ChevronDown size={15}/>}</span></button>)}</div>
         <div className="rx-bezel qdrop-board-bezel" data-imminent={b.rotationRemaining<=1} data-anomaly={snapshot.encounter.contract.anomalyId??undefined} data-targeting={mode==="laser"}><div className="qdrop-board-window"><div className="rx-grid qdrop-wells" data-rx-board data-angle={b.angle} data-motion-active={Boolean(motion)||undefined}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
-            return <button key={i} type="button" className="rx-cell qdrop-well" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode!=='laser')setAim(i%5);}} onPointerLeave={()=>setAim(null)} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
-        })}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
+            return <button key={i} type="button" className="rx-cell qdrop-well" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode==='laser')setTarget(i);else setAim(i%5);}} onPointerLeave={()=>{setAim(null);setTarget(null);}} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:null}</button>;
+        })}{!motion&&!disabled&&<div className="rx-original-aim qdrop-board-input" data-joker={mode==='joker'} data-targeting={mode==='laser'} aria-hidden="true">{landing&&<><div className="qdrop-launch-trace" style={{'--aim-col':landing.c,'--aim-row':landing.r}}/><div className="qdrop-landing-cell" style={{'--aim-col':landing.c,'--aim-row':landing.r}}><span className="qdrop-aim-frame"><b>{mode==='joker'?'◇':b.nextPiece}</b></span></div></>}{mode==='laser'&&target!==null&&<div className="qdrop-target-cell" style={{'--aim-col':target%5,'--aim-row':Math.floor(target/5)}}/>}</div>}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
     </div>;
 }
 export default function ReactorPreview(){
@@ -74,6 +77,9 @@ export default function ReactorPreview(){
     const [feedback,setFeedback]=useState(null);
     const [motion,setMotion]=useState(null),[motionMode,setMotionMode]=useState('standard'),[sound,setSound]=useState(false);
     const endMotion=useCallback(()=>setMotion(null),[]);
+    const reducedMotion=useReducedMotion();
+    const [pageHidden,setPageHidden]=useState(()=>document.hidden);
+    const showEffects=motionMode!=='off'&&!reducedMotion&&!pageHidden;
     const [exhibit,setExhibit]=useState(null);
     const [atlasOpen,setAtlasOpen]=useState(false);
     const guard=useRef(false);
@@ -162,12 +168,12 @@ export default function ReactorPreview(){
         return ()=>window.removeEventListener('keydown',keydown);
     },[]);
     useEffect(()=>{
-        const stop=()=>{if(document.hidden){sfx.stopAtlasCue();endMotion();}};
+        const stop=()=>{setPageHidden(document.hidden);if(document.hidden){sfx.stopAtlasCue();endMotion();}};
         document.addEventListener('visibilitychange',stop);
         return ()=>{document.removeEventListener('visibilitychange',stop);sfx.stopAtlasCue();};
     },[endMotion]);
-    return <main className="rx-app qdrop-app" data-rx-motion={motionMode} data-sector-theme="fracture" data-scene={snapshot&& !terminal&&!shop?"playing":undefined} data-vfx={motionMode==="off"?"off":"on"} lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-theme={e?.contract.anomalyId??e?.contract.type??"transit"} data-rx-screen={!snapshot?'start':choosingRare?'draft':terminal?'recap':shop?(atlasOpen?'atlas':'shop'):'playing'}>
-        <div className="qdrop-room" aria-hidden="true"/><div className="rx-shell">
+    return <main className="rx-app qdrop-app" data-rx-motion={motionMode} data-sector-theme="fracture" data-scene={snapshot&& !terminal&&!shop?"playing":undefined} data-vfx={showEffects?"on":"off"} data-page-hidden={pageHidden} lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-theme={e?.contract.anomalyId??e?.contract.type??"transit"} data-rx-screen={!snapshot?'start':choosingRare?'draft':terminal?'recap':shop?(atlasOpen?'atlas':'shop'):'playing'}>
+        <div className="qdrop-room" aria-hidden="true"/>{showEffects&&snapshot&&!terminal&&!shop&&e.contract.anomalyId&&<Suspense fallback={null}><AmbientParticles/></Suspense>}<div className="rx-shell">
             <header className="rx-header"><GameBrand className="rx-brand"/><div><h1>{t.title}</h1><p>{t.prototype}</p></div><div className="rx-header-actions"><button onClick={()=>setLang(lang==='it'?'en':'it')} aria-label="Language">{lang.toUpperCase()}</button><a href={home}>{t.home}</a></div></header>
             {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore(),true)}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
             {!snapshot?<section className="rx-panel rx-start">

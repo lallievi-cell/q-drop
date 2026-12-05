@@ -440,3 +440,13 @@
 .rx-app[data-rx-motion=off] *, .rx-app[data-rx-motion=off] *::before,.rx-app[data-rx-motion=off] *::after{animation:none!important;transition:none!important}
 .rx-app[data-rx-motion=turbo] .rx-piece-wrap{animation-duration:120ms}
 @media(prefers-reduced-motion:reduce){.rx-motion-layer{display:none}}
+
+/* Reuse the original aiming and optical-impact components. No new artwork.
+   Decorative layers cannot receive pointer input or move layout. */
+.rx-app .rx-original-aim.qdrop-board-input{position:absolute;inset:0;pointer-events:none;z-index:2;--aim-color:var(--qdrop-accent,#9fe6e2)}
+.rx-app .rx-original-aim[data-joker=true]{--aim-color:#e9a5fd}
+.rx-motion-tray>.qdrop-impact-layer{position:absolute;inset:0;pointer-events:none}
+.rx-motion-tray .qdrop-impact,.rx-motion-tray .qdrop-fusion-wave,.rx-motion-tray .qdrop-singularity,.rx-motion-tray .qdrop-singularity-lens{animation-duration:var(--rx-ms)!important}
+.rx-motion-score{position:absolute;transform:translate(-50%,-115%);z-index:5;pointer-events:none;white-space:nowrap;color:#fff4d8;font:800 clamp(10px,3vw,16px)/1 var(--qdrop-display,system-ui);text-shadow:0 1px 5px #000}
+.rx-app .rx-motion-cube[data-merging=true] .qdrop-piece-face.glossy-block{animation:qdrop-merge-impact var(--rx-ms) var(--qdrop-ease,ease-out)}
+.rx-app .rx-shell{z-index:2}

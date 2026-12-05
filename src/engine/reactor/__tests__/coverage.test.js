@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {RELICS_DB,RARE_RELICS_DB,CORES_DB,ANOMALIES_DB,GADGETS_DB} from '../../../utils/constants';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {RELIC_COVERAGE,CORE_COVERAGE,CONFIG_COVERAGE,ANOMALY_COVERAGE,GADGET_COVERAGE,admittedRelicIds} from '../coverage.js';
+import {RELIC_COVERAGE,CORE_COVERAGE,CONFIG_COVERAGE,ANOMALY_COVERAGE,GADGET_COVERAGE,FIELD_COVERAGE,BOARD_SPECIAL_COVERAGE,admittedRelicIds} from '../coverage.js';
+import {fieldTitleKeys,fieldType} from '../../../utils/floorFields';
 import {validPilotRelics,SHOP_CATALOG,PILOT_RARES} from '../market.js';
 const ids=list=>list.map(x=>x.id).sort();
 describe('Legacy feature parity inventory (not a parity claim)',()=>{
@@ -22,5 +23,16 @@ describe('Legacy feature parity inventory (not a parity claim)',()=>{
         }
         expect(admittedRelicIds).toHaveLength(10);
         expect(validPilotRelics([{id:'giroscopio',level:2}])).toBe(false);
+    });
+});
+
+describe('Original board field and special piece inventory',()=>{
+    it('tracks every actual V1 floor-field type, including portal aliases, without claiming art is gameplay',()=>{
+        expect(Object.keys(FIELD_COVERAGE).sort()).toEqual(Object.keys(fieldTitleKeys).sort());
+        expect(Object.keys(FIELD_COVERAGE)).toHaveLength(10);
+        expect(fieldType('portal_a')).toBe('portal');expect(fieldType('portal_b')).toBe('portal');
+        expect(BOARD_SPECIAL_COVERAGE.portal_a).toBe('missing');expect(BOARD_SPECIAL_COVERAGE.portal_b).toBe('missing');
+        expect(BOARD_SPECIAL_COVERAGE.beacon).toBe('missing');expect(BOARD_SPECIAL_COVERAGE.gate_shutter).toBe('missing');
+        expect(Object.values(FIELD_COVERAGE).filter(x=>x==='missing')).toHaveLength(9);
     });
 });
