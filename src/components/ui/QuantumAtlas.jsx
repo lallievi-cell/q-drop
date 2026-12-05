@@ -4,6 +4,10 @@ import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { buildAtlasView } from '../../engine/atlasView';
 import { computePhaseSpec } from '../../engine/routeRules';
+import { routePressure } from '../../engine/routePressure';
+import SectorSeal from './SectorSeal';
+import {describeBoardCondition} from '../../engine/boardCondition';
+import AtlasBoardCondition from './AtlasBoardCondition';
 import { ANOMALIES_DB } from '../../utils/constants';
 import { EntityVisual } from './EntitySvgArtwork';
 import AnomalyEffect from './AnomalyEffect';
@@ -31,7 +35,8 @@ function RouteArt({node,className}){
 }
 export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const {t,lang}=useTranslation();
-    const {sfx}=useGame();
+    const {sfx,blocks,boardAngle}=useGame();
+    const condition=useMemo(()=>describeBoardCondition(blocks,boardAngle),[blocks,boardAngle]);
     const title=useRef(null),lock=useRef(false);
     const [selectedId,setSelectedId]=useState(null);
     const [error,setError]=useState(false);
@@ -40,9 +45,12 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const options=view?.nodes.filter(n=>n.status==='available')||[];
     const selected=options.find(n=>n.id===selectedId)||options.find(n=>n.type==='transit')||options[0];
     const spec=selected?computePhaseSpec({p:selected.p,type:selected.type,anomalyId:selected.anomalyId??null}):null;
+    const pressure=spec?routePressure(spec):null;
     const anomaly=selected?.anomalyId?ANOMALIES_DB.find(a=>a.id===selected.anomalyId):null;
     const number=new Intl.NumberFormat(lang);
     const formatDelta=n=>n===0?'—':n>0?'+'+number.format(n):number.format(n);
+    const percent=new Intl.NumberFormat(lang,{maximumFractionDigits:1,signDisplay:'exceptZero'});
+    const percentText=n=>n===0?'—':percent.format(n)+'%';
     const preview=selected?actions.previewRoute?.(selected.id):null;
     const disabled=busy||committing||!selected||preview?.ok===false;
     useEffect(()=>{title.current?.focus({preventScroll:true});},[]);
@@ -67,7 +75,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
             </header>
             <div className="qdrop-atlas-body">
                 <section className="atlas-chart" aria-label={t('atlas.map')}>
-                    <div className="atlas-chart-heading"><div><p>{t('atlas.destination')}</p><h2>{t(view.sector>4?'atlas.sector.deep':'atlas.sector.'+view.theme)}</h2></div><span className="atlas-sector-index">{String(view.sector).padStart(2,'0')}</span></div>
+                    <div className="atlas-chart-heading"><div><p>{t('atlas.destination')}</p><h2>{t(view.sector>4?'atlas.sector.deep':'atlas.sector.'+view.theme)}</h2></div><SectorSeal theme={view.theme} sector={view.sector}/></div>
                     <div className="atlas-map" data-rows={view.rows.length} role="group" aria-label={t('atlas.map')}>
                         <div className="atlas-coordinate-grid" aria-hidden="true"/>
                         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="atlas-connections" aria-hidden="true">
@@ -93,14 +101,19 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                     </div>
                     <div className="atlas-legend"><span data-legend="visited">{t('atlas.status.visited')}</span><span data-legend="available">{t('atlas.status.available')}</span><span data-legend="future">{t('atlas.status.future')}</span></div>
                 </section>
-                <section className="atlas-inspector" aria-live="polite">
+                <section className="atlas-inspector" data-contract-type={selected?.type} aria-live="polite">
+                    <AtlasBoardCondition condition={condition} t={t}/>
                     {selected&&spec?<><header className="atlas-inspector-heading"><div className="atlas-inspector-art"><RouteArt node={selected} className="atlas-inspector-image"/></div>
                         <div><p className="atlas-eyebrow">{t('atlas.next_phase',{phase:spec.p})}</p><h2>{nodeName(selected,t)}</h2><p>{anomaly?<AnomalyEffect anomaly={anomaly} phase={spec.p} relics={relics}/>:t('atlas.route.'+selected.type+'.desc')}</p></div></header>
                         <dl className="atlas-metrics">
-                            <div><dt><Crosshair size={13}/>{t('ui.target')}</dt><dd>{number.format(spec.target)}</dd><small>{formatDelta(spec.target-spec.canonicalTarget)}</small></div>
-                            <div><dt><Hourglass size={13}/>{t('ui.moves')}</dt><dd>{number.format(spec.moves)}</dd><small>{formatDelta(spec.moves-spec.canonicalMoves)}</small></div>
-                            <div><dt><Coins size={13}/>{t('atlas.gold_delta')}</dt><dd data-delta={spec.routeGold<0?'negative':spec.routeGold>0?'positive':'neutral'}>{spec.routeGold===0?'0':formatDelta(spec.routeGold)}</dd><small>{t('atlas.on_clear')}</small></div>
+                            <div><dt><Crosshair size={13}/>{t('ui.target')}</dt><dd>{number.format(spec.target)}</dd><small data-change={pressure.targetPercent<0?'benefit':pressure.targetPercent>0?'cost':'neutral'}>{percentText(pressure.targetPercent)}</small></div>
+                            <div><dt><Hourglass size={13}/>{t('ui.moves')}</dt><dd>{number.format(spec.moves)}</dd><small data-change={pressure.movesPercent>0?'benefit':pressure.movesPercent<0?'cost':'neutral'}>{percentText(pressure.movesPercent)}</small></div>
+                            <div><dt><Coins size={13}/>{t('atlas.gold_change')}</dt><dd data-delta={spec.routeGold<0?'negative':spec.routeGold>0?'positive':'neutral'}>{spec.routeGold===0?'0':formatDelta(spec.routeGold)}</dd><small>{t('atlas.on_clear')}</small></div>
                         </dl>
+                        <div className="atlas-pressure" data-pressure={pressure.pressurePercent>0?'high':pressure.pressurePercent<0?'low':'neutral'} aria-label={t('atlas.pressure_help')} title={t('atlas.pressure_help')}>
+                            <div><span>{t('atlas.pressure')}</span><strong>{number.format(pressure.pointsPerMove)} <small>{t('atlas.points_move')}</small></strong></div>
+                            <div className="atlas-pressure-change"><span>{t('atlas.vs_standard')}</span><strong>{pressure.pressurePercent===0?'0%':percentText(pressure.pressurePercent)}</strong></div>
+                        </div>
                         {spec.extraWalls>0&&<p className="atlas-hint">{t('atlas.extra_walls',{count:spec.extraWalls})}</p>}
                         {preview?.ok===false&&<p role="alert" className="atlas-hint">{t('atlas.unavailable')}</p>}
                     </>:<p>{t('atlas.unavailable')}</p>}

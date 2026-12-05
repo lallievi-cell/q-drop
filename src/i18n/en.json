@@ -1001,5 +1001,15 @@
   "pwa.downloading": "Downloading update…",
   "pwa.offline": "Cannot check while offline",
   "pwa.error": "Updates unavailable",
-  "pwa.unsupported": "Web mode"
+  "pwa.unsupported": "Web mode",
+  "atlas.gold_change": "Gold change",
+  "atlas.pressure": "Required pace",
+  "atlas.points_move": "pts/move",
+  "atlas.vs_standard": "Vs. base",
+  "atlas.pressure_help": "Points per available move, rounded up. Compared with the phase or anomaly's base target and moves. Excludes walls, effects, bonuses and refunds.",
+  "atlas.condition": "Inherited board",
+  "atlas.occupied": "Occupied",
+  "atlas.open_lanes": "Open entries",
+  "atlas.condition_note": "Before next-phase cleanup and preparation.",
+  "atlas.condition_help": "Current board condition, not a prediction. Pieces partly carry over; the next phase performs cleanup and may add walls."
 }

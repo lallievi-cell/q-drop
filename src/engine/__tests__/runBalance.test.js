@@ -14,6 +14,18 @@ import { createMasteryRun, recordMasteryEvent, MASTERY_RULES, gravityCount } fro
 import { createExpeditionRoute,clearExpeditionPhase,bindNextBoss,commitRouteIntent } from '../routeProgress';
 import { availableNodes } from '../atlasGraph';
 import { planRouteEntry } from '../phaseJournal';
+import { describeBoardCondition } from '../boardCondition';
+
+// A simulation-only calibration override. Neither the shipped catalog nor
+// active V1 save interpretation changes. Candidate is explicit in every output.
+vi.mock('../atlasCatalog',async importOriginal=>{
+    const actual=await importOriginal();
+    const variant=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
+    if(variant==='v1')return actual;
+    if(variant!=='drift90')throw new Error('Unknown Atlas experiment '+variant);
+    return {...actual,ROUTE_CATALOG:Object.freeze({...actual.ROUTE_CATALOG,
+        drift:Object.freeze({...actual.ROUTE_CATALOG.drift,movesPercent:90})})};
+});
 
 // A lightweight hook adapter for the real engine, not a second implementation
 // of its rules. Refs survive renders; effects run after each synthetic render.
@@ -123,6 +135,10 @@ function createSession(core, seed, configurationId, profileMode='starter',routeP
     }
     return {
         state, render,trace,readCorePhaseState:()=>corePhaseState,getRngState:()=>rng.getState(),
+        // Exact deterministic replay checkpoint: every JSON-valued context field,
+        // engine RNG, run counters, core phase state and route; exclude only
+        // functions and the intentionally silent audio facade.
+        probeSnapshot:()=>JSON.parse(JSON.stringify({...state,sfx:undefined,runRoute,rngState:rng.getState(),runCounters:counters,corePhaseState})),
         readRoute:()=>runRoute,previewRoute:nodeId=>expeditionBridge?.stageEntry({nodeId,expectedRevision:runRoute.revision}),
         async settle(promise) {
             // nextPhase installs new rules before its deferred opening cascade.
@@ -155,7 +171,7 @@ function buyAvailable(session, actions, policy='intermediate') {
     return purchases;
 }
 
-async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', configurationId,profileMode='starter',routePolicy=null,captureTrace=false) {
+async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', configurationId,profileMode='starter',routePolicy=null,captureTrace=false,probe=null) {
     const policyRandom = createSeededRng('policy-' + seed);
     const routeRandom=createSeededRng('atlas-policy-'+seed);
     const routeDecisions=[];
@@ -166,7 +182,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
     const accumulateConfigEvents=()=>{const snapshot=recordConfigEvents();for(const key of Object.keys(telemetry))telemetry[key]+=snapshot[key];};
     const result = { cleared: 0, purchases: 0, bossRewards: 0, transitions: 0, shots: 0, phases: [] };
     const telemetry={scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0};
-    let stopped=null;
+    let stopped=null,probeBefore=null,endGoldBeforeShop=null;
     try {
         render().startRun({ seed,expedition:Boolean(routePolicy) });
         let actions = render();
@@ -176,6 +192,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
             if (state.gameState === 'gameover') break;
             if (state.gameState === 'shop') {
                 result.cleared = state.phase;
+                if(state.phase===phaseCap)endGoldBeforeShop=state.gold;
                 if (state.phase === 6) result.proofAtClear = state.masteryRun;
                 result.phases.push({ phase: state.phase, score: state.score, turns: state.moveCounter,...(configurationId?{gold:state.gold,coreState:session.readCorePhaseState()}: {}) });
                 if (state.pendingRareDraft?.choices?.length) {
@@ -198,7 +215,16 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                     });
                     const context={previousScore:state.score,previousShots:state.moveCounter,shotPolicy:policy};
                     const beforeRng=session.getRngState();
-                    const chosen=chooseStudyRoute(candidates,routePolicy,context,routeRandom);
+                    const probeNow=probe&&probe.phase===state.phase+1;
+                    if(probeNow){
+                        probeBefore={snapshot:session.probeSnapshot(),policyRng:policyRandom.getState(),routeRng:routeRandom.getState(),
+                            candidates:candidates.map(n=>({id:n.id,type:n.type,available:n.available,spec:n.spec})),gold:state.gold,
+                            earned:state.sessionStats.totalGoldEarned,shots:result.shots};
+                        // The comparison endpoint is the requested phase. Do
+                        // not substitute transit when the experiment is infeasible.
+                        if(!candidates.some(n=>n.available&&n.type===probe.type))break;
+                    }
+                    const chosen=chooseStudyRoute(candidates,probeNow?'force:'+probe.type:probe?'transit':routePolicy,context,routeRandom);
                     const planned=session.previewRoute(chosen.id);
                     expect(planned.ok).toBe(true);
                     expect(session.getRngState()).toBe(beforeRng);
@@ -266,6 +292,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
             mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
             ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached,stopped}:{}),
             ...(routePolicy?{route:session.readRoute(),routeDecisions}:{}),
+            ...(probe?{probeBefore,endGoldBeforeShop:endGoldBeforeShop??state.gold}:{}),
             ...(process.env.QDROP_BASELINE_TRACE||captureTrace?{trace:session.trace}:{}) };
     } finally {
         session.dispose();
@@ -427,6 +454,7 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
     expect(Number.isInteger(seeds)&&seeds>=1&&seeds<=1000).toBe(true);
     expect(['smoke','tune','holdout','stress','probe'].includes(stage)).toBe(true);
     const records=[],incomplete=[];
+    const experiment=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
     for(const [core,names] of Object.entries(catalog)){
         if(selected&&selected!==core)continue;
         for(const name of names)for(const policy of shotPolicies)for(const profile of profiles)for(const routePolicy of routePolicies){
@@ -444,7 +472,7 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
                     totalScore:result.totalScore,goldEarned:result.goldEarned,fragments:result.fragments,purchases:result.purchases,
                     proofAtClear:Boolean(result.proofAtClear?.tier3),phases:result.phases,decisions:result.routeDecisions,stopped:result.stopped});
             }
-            records.push({core,configurationId,policy,profile,routePolicy,stage,phaseCap,results});
+            records.push({core,configurationId,policy,profile,routePolicy,stage,phaseCap,experiment,economyMetric:'gross-income-v2',results});
             console.info('QDROP Atlas study',JSON.stringify({configurationId,policy,profile,routePolicy,stage,seeds,
                 reached:[1,3,6,9,12].map(p=>results.filter(r=>r.cleared>=p).length),
                 meanGold:results.reduce((a,r)=>a+r.goldEarned,0)/seeds,
@@ -455,3 +483,66 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
     expect(records.length).toBe((selected?3:18)*shotPolicies.length*profiles.length*routePolicies.length);
     expect(incomplete,JSON.stringify(incomplete.slice(0,10))).toEqual([]);
 },1800000);
+
+const probeStudy=process.env.QDROP_ATLAS_PROBE;
+it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-shop states',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const selected=process.env.QDROP_ATLAS_CORE;
+    const seeds=Number(process.env.QDROP_ATLAS_PROBE_SEEDS||12);
+    const policy=process.env.QDROP_ATLAS_PROBE_POLICY||'specialist';
+    const experiment=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
+    const rows=[],coverage={unreached:0,unavailable:0,paired:0};
+    for(const [core,names] of Object.entries(catalog)){
+        if(selected&&selected!==core)continue;
+        for(const name of names)for(const profile of ['starter','advanced'])for(const phase of [2,4,5,7]){
+            for(let i=1;i<=seeds;i++){
+                const seed='atlas-probe-'+i,configurationId=core+':'+name;
+                const base=await simulateRun(seed,core,phase,policy,configurationId,profile,'transit',false,{phase,type:'transit'});
+                if(!base.probeBefore){coverage.unreached++;continue;}
+                const candidates=base.probeBefore.candidates.filter(n=>n.type!=='transit');
+                const outcome=r=>({cleared:r.cleared>=phase,earned:r.goldEarned-r.probeBefore.earned,
+                    walletDelta:r.endGoldBeforeShop-r.probeBefore.gold,
+                    shots:r.shots-r.probeBefore.shots,score:r.phases.find(p=>p.phase===phase)?.score??r.finalScore,
+                    endState:r.endState});
+                expect(base.endState==='gameover'||base.cleared>=phase).toBe(true);
+                for(const node of candidates){
+                    if(!node.available){coverage.unavailable++;continue;}
+                    const trial=await simulateRun(seed,core,phase,policy,configurationId,profile,'transit',false,{phase,type:node.type});
+                    expect(trial.probeBefore,'paired prefix not reached').toEqual(base.probeBefore);
+                    expect(trial.routeDecisions.at(-1)?.chosenId).toBe(node.id);
+                    expect(trial.endState==='gameover'||trial.cleared>=phase).toBe(true);
+                    // No purchases or sales occur between this boundary and the next shop opening.
+                    // Independently verify the gross-income counter against actual wallet changes.
+                    expect(outcome(base).earned).toBe(outcome(base).walletDelta);
+                    expect(outcome(trial).earned).toBe(outcome(trial).walletDelta);
+                    coverage.paired++;
+                    rows.push({seed,configurationId,profile,policy,phase,type:node.type,base:outcome(base),trial:outcome(trial),
+                        beforeGold:base.probeBefore.gold,spec:node.spec,
+                        condition:describeBoardCondition(base.probeBefore.snapshot.blocks,base.probeBefore.snapshot.boardAngle),
+                        previousMoves:base.probeBefore.snapshot.movesLeft,previousBaseMoves:base.probeBefore.snapshot.baseMoves});
+                }
+            }
+        }
+    }
+    expect(rows.length).toBeGreaterThan(0);
+    if(process.env.QDROP_ATLAS_PROBE_OUTPUT)writeFileSync(process.env.QDROP_ATLAS_PROBE_OUTPUT,JSON.stringify({rows,coverage,experiment,economyMetric:'gross-income-v2'}));
+    console.info('QDROP matched shop probes',JSON.stringify({selected,policy,seeds,coverage}));
+},1800000);
+
+it('replays an identical pre-route shop and actually intervenes on one feasible alternative',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    let paired=0;
+    for(let i=1;i<=5&&!paired;i++){
+        const seed='atlas-probe-'+i,core='core_standard',config=core+':equilibrium',phase=2;
+        const base=await simulateRun(seed,core,phase,'specialist',config,'starter','transit',false,{phase,type:'transit'});
+        if(!base.probeBefore)continue;
+        const alternative=base.probeBefore.candidates.find(n=>n.available&&n.type!=='transit');
+        if(!alternative)continue;
+        const trial=await simulateRun(seed,core,phase,'specialist',config,'starter','transit',false,{phase,type:alternative.type});
+        expect(trial.probeBefore).toEqual(base.probeBefore);
+        expect(trial.routeDecisions.at(-1)?.chosenId).toBe(alternative.id);
+        expect(trial.endState==='gameover'||trial.cleared>=phase).toBe(true);
+        paired++;
+    }
+    expect(paired).toBe(1);
+},60000);
