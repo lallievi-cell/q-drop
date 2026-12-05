@@ -41,11 +41,20 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
 
 export function resolveReactorBoard(s,command){
     requireThat(validDraft(s)&&s.pending&&JSON.stringify(command)===JSON.stringify(s.pending.command)&&
-        ['launch','gadget'].includes(command.kind),'Unsupported board command');
+        ['launch','gadget','opening'].includes(command.kind),'Unsupported board command');
+    return resolveBoard(s,command,s.pending.actionId);
+}
+
+// Called only by the pure phase-entry planner with a canonical new encounter.
+export function resolveOpeningBoard(s){
+    requireThat(!s.encounter.openingResolved,'Opening already resolved');
+    return resolveBoard(s,{kind:'opening'},nextActionId(s.encounter));
+}
+function resolveBoard(s,command,actionId){
     const launching=command.kind==='launch',manual=launching&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
-    const proposals=[],events=[],actionId=s.pending.actionId;
+    const proposals=[],events=[];
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
@@ -150,7 +159,7 @@ export function resolveReactorBoard(s,command){
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
         b.streak=resolveStreak({streak:b.streak,fusionOccurred:fused,activeRelics:[],shieldActive:false,capTurns:0}).streak;
-    }else{
+    }else if(command.kind==='gadget'){
         const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
         requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
         if(target.val<0)removeWall(target,'laser',false);
@@ -158,6 +167,9 @@ export function resolveReactorBoard(s,command){
         emit('laser',{id:target.id});
         b.blocks=b.blocks.filter(x=>!x.isDestroyed);
         resolveWaves(getGravityDir(b.angle),false);
+    }else{
+        resolveWaves(getGravityDir(b.angle),false);
+        eventFragments=0;
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
     return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals},events};
