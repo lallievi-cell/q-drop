@@ -170,7 +170,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
     const accumulateConfigEvents=()=>{const snapshot=recordConfigEvents();for(const key of Object.keys(telemetry))telemetry[key]+=snapshot[key];};
     const result = { cleared: 0, purchases: 0, bossRewards: 0, transitions: 0, shots: 0, phases: [] };
     const telemetry={scoreBonus:0,scorePenalty:0,boostedGroups:0,penalizedGroups:0,configEvents:0};
-    let stopped=null,probeBefore=null;
+    let stopped=null,probeBefore=null,endGoldBeforeShop=null;
     try {
         render().startRun({ seed,expedition:Boolean(routePolicy) });
         let actions = render();
@@ -180,6 +180,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
             if (state.gameState === 'gameover') break;
             if (state.gameState === 'shop') {
                 result.cleared = state.phase;
+                if(state.phase===phaseCap)endGoldBeforeShop=state.gold;
                 if (state.phase === 6) result.proofAtClear = state.masteryRun;
                 result.phases.push({ phase: state.phase, score: state.score, turns: state.moveCounter,...(configurationId?{gold:state.gold,coreState:session.readCorePhaseState()}: {}) });
                 if (state.pendingRareDraft?.choices?.length) {
@@ -279,7 +280,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
             mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
             ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached,stopped}:{}),
             ...(routePolicy?{route:session.readRoute(),routeDecisions}:{}),
-            ...(probe?{probeBefore}:{}),
+            ...(probe?{probeBefore,endGoldBeforeShop:endGoldBeforeShop??state.gold}:{}),
             ...(process.env.QDROP_BASELINE_TRACE||captureTrace?{trace:session.trace}:{}) };
     } finally {
         session.dispose();
@@ -486,6 +487,7 @@ it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-sho
                 if(!base.probeBefore){coverage.unreached++;continue;}
                 const candidates=base.probeBefore.candidates.filter(n=>n.type!=='transit');
                 const outcome=r=>({cleared:r.cleared>=phase,earned:r.goldEarned-r.probeBefore.earned,
+                    walletDelta:r.endGoldBeforeShop-r.probeBefore.gold,
                     shots:r.shots-r.probeBefore.shots,score:r.phases.find(p=>p.phase===phase)?.score??r.finalScore,
                     endState:r.endState});
                 expect(base.endState==='gameover'||base.cleared>=phase).toBe(true);
@@ -495,6 +497,10 @@ it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-sho
                     expect(trial.probeBefore,'paired prefix not reached').toEqual(base.probeBefore);
                     expect(trial.routeDecisions.at(-1)?.chosenId).toBe(node.id);
                     expect(trial.endState==='gameover'||trial.cleared>=phase).toBe(true);
+                    // No purchases or sales occur between this boundary and the next shop opening.
+                    // Independently verify the gross-income counter against actual wallet changes.
+                    expect(outcome(base).earned).toBe(outcome(base).walletDelta);
+                    expect(outcome(trial).earned).toBe(outcome(trial).walletDelta);
                     coverage.paired++;
                     rows.push({seed,configurationId,profile,policy,phase,type:node.type,base:outcome(base),trial:outcome(trial),
                         beforeGold:base.probeBefore.gold,spec:node.spec});
