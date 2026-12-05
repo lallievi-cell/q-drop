@@ -44,7 +44,7 @@ function validBoard(b,relics=[]){
         !b.blocks.some(x=>(!hasControlledParadox(relics)||x.val<0)&&b.fields.some(f=>f.type==='blackhole'&&f.r===x.r&&f.c===x.c))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
-const pendingId=(s,c)=>['buy','reroll','enter','claim-rare'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
+const pendingId=(s,c)=>['buy','sell','reroll','enter','claim-rare'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
 const hasEntry=(b,seed,phase,relics)=>[0,1,2,3,4].some(l=>legalReactorLane(b,seed,phase,l,relics));
 export function validMaintenance(blocks,type,ids){
     if(!Array.isArray(ids)||ids.length>2||new Set(ids).size!==ids.length||!ids.every(safeId))return false;
@@ -59,8 +59,8 @@ function validCommand(c,s){
         if(!exact(c,['kind','id']))return false;
         try{planRareClaim(s,c);return true;}catch{return false;}
     }
-    if(c.kind==='buy'||c.kind==='reroll'){
-        if(!exact(c,c.kind==='buy'?['kind','id']:['kind']))return false;
+    if(['buy','sell','reroll'].includes(c.kind)){
+        if(!exact(c,c.kind==='reroll'?['kind']:['kind','id']))return false;
         try{planMarketAction(s,c);return true;}catch{return false;}
     }
     if(c.kind==='enter')return e.status==='shop'&&(e.contract.phase===1&&exact(c,['kind','type','maintenance'])&&
@@ -140,7 +140,7 @@ export function validDraft(s){
             // change in market history. Bind every receipt to actual ownership.
             if(e.reward&&e.reward.inputs.contractLevel!==(s.initialRelics.find(r=>r.id==='golden_contract')?.level??0))return false;
             if(prior&&(prior.reward.breakdown.carry!==e.contract.energy.carryIn||
-                prior.wallet-ledger.spent[i]>e.wallet||prior.shieldUsed&&!e.shieldUsed))return false;
+                prior.wallet-ledger.spent[i]+ledger.sales[i]>e.wallet||prior.shieldUsed&&!e.shieldUsed))return false;
             totalRevision+=e.revision;prior=e;
         }
         if(s.revision!==totalRevision+s.market.length)return false;
@@ -226,13 +226,13 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             encounter=settleReserve(s.encounter,{expectedRevision:localRevision});
         }else if(p.command.kind==='claim-rare'){
             ({market,relics}=planRareClaim(s,p.command));
-        }else if(p.command.kind==='buy'||p.command.kind==='reroll'){
+        }else if(['buy','sell','reroll'].includes(p.command.kind)){
             ({market,relics}=planMarketAction(s,p.command));
         }else if(p.command.kind==='enter'){
             requireThat(typeof resolveEntry==='function','Missing phase-entry resolver');
             const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId);
             const next=nextEncounter(s.encounter,{expectedRevision:localRevision,type:p.command.type,anomalyId:p.command.anomalyId??null});
-            next.wallet-=ledger.spent[s.encounter.contract.phase];
+            next.wallet+=ledger.sales[s.encounter.contract.phase]-ledger.spent[s.encounter.contract.phase];
             const result=resolveEntry(structuredClone(s),structuredClone(p.command),structuredClone(next));
             requireThat(plain(result)&&validBoard(result.board,s.relics)&&plain(result.evidence)&&result.board.launchCount===0&&result.board.supernovaPhase===s.board.supernovaPhase&&result.board.stasisLaunches===0&&
                 result.board.shieldUsed===next.shieldUsed,'Invalid phase preparation');

@@ -73,3 +73,35 @@ describe('Greedy V2 economy and real shop receipts',()=>{
         expect(validDraft(forged)).toBe(false);
     });
 });
+
+describe('Restricted resale provenance and wallet reconciliation',()=>{
+    it('sells only a real owned normal shop relic, free acquisition yields zero',()=>{
+        const id='multiplier',s=fresh('transmuter',[{id,level:3},{id:'precision_chuck',level:1}]);
+        const {db,shop}=clear(s,100),before=readMarket(shop.snapshot);
+        expect(before.saleOffers).toContainEqual({id,level:3,paid:0,price:0});
+        for(const command of [{kind:'sell',id:'precision_chuck'},{kind:'sell',id:'temporal_echo'},{kind:'sell',id,price:1000}]){
+            expect(stageDraft(db,{expectedRaw:shop.raw,expectedRevision:shop.snapshot.revision,command}).ok).toBe(false);
+        }
+        const sold=act(db,shop,{kind:'sell',id});
+        expect(sold.snapshot.relics.some(r=>r.id===id)).toBe(false);
+        expect(readMarket(sold.snapshot).wallet).toBe(before.wallet);
+        expect(stageDraft(db,{expectedRaw:sold.raw,expectedRevision:sold.snapshot.revision,command:{kind:'sell',id}}).ok).toBe(false);
+    });
+    it('binds paid prices to actual purchases and separates gross gameplay gold, spend and sale across entry',()=>{
+        for(const name of ['merchant','investor','transmuter'])for(const level of [0,1,2]){
+            const seed='sale-test',id=marketOffer(seed,1,0)[0],s=fresh(name,level?[{id,level}]:[],seed);
+            const {db,shop}=clear(s,500),before=readMarket(shop.snapshot),price=shopPrice(id,level+1,config(name));
+            const bought=act(db,shop,{kind:'buy',id}),offer=readMarket(bought.snapshot).saleOffers.find(x=>x.id===id);
+            expect(offer.paid).toBe(price);expect(offer.price).toBe(Math.min(Math.floor(SHOP_CATALOG[id].cost/2),Math.floor(price/2)));
+            const sold=act(db,bought,{kind:'sell',id}),p=projectReactorRun(sold.snapshot);
+            expect(p.wallet).toBe(before.wallet-price+offer.price);expect(p.grossGold).toBe(before.wallet);expect(p.spentGold).toBe(price);expect(p.salesGold).toBe(offer.price);
+            expect(sold.snapshot.encounter.reward).toEqual(shop.snapshot.encounter.reward);
+            expect(stageDraft(db,{expectedRaw:sold.raw,expectedRevision:sold.snapshot.revision,command:{kind:'buy',id}}).ok).toBe(false);
+            expect(readDraft(db).snapshot).toEqual(sold.snapshot);
+            const entered=act(db,sold,{kind:'enter',type:'transit',maintenance:[]}),q=projectReactorRun(entered.snapshot);
+            expect(entered.snapshot.encounter.wallet).toBe(p.wallet);
+            expect(q.grossGold).toBe(p.grossGold);expect(q.salesGold).toBe(p.salesGold);
+            expect(validDraft(entered.snapshot)).toBe(true);
+        }
+    });
+});
