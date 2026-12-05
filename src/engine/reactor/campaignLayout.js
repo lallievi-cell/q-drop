@@ -1,5 +1,5 @@
-// Explicit candidate schedules. The P12 reference is playable; P14/P16
-// are comparison plans until contract/save/market migrations are complete.
+// Explicit candidate schedules. P14/P16 are admitted only by the internal
+// schema36 runtime; playable remains the preview release eligibility flag.
 // Preserve the original difficulty anchors, inserting a geometric midpoint
 // before each moved boss. Do not silently multiply late difficulty by length.
 import {TARGETS,canonicalBudget,baseGold,requireThat,count,validateRoute,ROUTES,ANOMALIES} from './rules.js';
@@ -34,7 +34,7 @@ function makeLayout(length){
 const layouts=Object.freeze(Object.fromEntries(CAMPAIGN_LENGTHS.map(n=>[n,makeLayout(n)])));
 export function campaignLayout(length=12){requireThat(Number.isInteger(length)&&Object.hasOwn(layouts,length),'Unknown campaign length');return layouts[length];}
 // Absence is the canonical legacy P12 identity. Explicit new IDs are immutable
-// domain candidates; active runtime admission remains gated until migration.
+// domain candidates, admitted only via explicitly selected schema36 modes.
 export function campaignForId(id=REFERENCE_CAMPAIGN_ID){
     requireThat(typeof id==='string'&&Object.hasOwn(campaignIds,id),'Unknown campaign identity');
     return campaignLayout(campaignIds[id]);

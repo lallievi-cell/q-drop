@@ -14,7 +14,8 @@ export const FORGE_ATLAS='seeded-v2';
 export const FORGE_COMPLETE_ATLAS='seeded-v3';
 export const PROBABILITY_ATLAS='seeded-v4';
 export const FULL_ATLAS='seeded-v5';
-// New comparison graph modes are NOT admitted by schema35 or live start.
+// Expanded graph modes require schema36 and explicit runtime selection;
+// the public/preview start remains unchanged until UI integration.
 export const P14_ATLAS='seeded-p14-v1';
 export const P16_ATLAS='seeded-p16-v1';
 export const atlasCampaignId=mode=>mode===P14_ATLAS?P14_CAMPAIGN_ID:mode===P16_ATLAS?P16_CAMPAIGN_ID:undefined;

@@ -20,6 +20,7 @@ import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCe
 import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {campaignPhase,campaignDifficultyPhase} from './campaignLayout.js';
+import {atlasCampaignId} from './atlas.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
@@ -64,7 +65,7 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
 
 export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice',preparation='none',atlasMode='open'}){
     const protocol=preparationFor(preparation);requireThat(protocol&&(research||preparation==='none'),'Invalid preparation');
-    let encounter=createEncounter({wallet:protocol.gold,modifiers:{...reactorContractModifiers(configurationId),...(protocol.energy?{initialBoost:protocol.energy}:{})}});
+    let encounter=createEncounter({campaignId:atlasCampaignId(atlasMode),wallet:protocol.gold,modifiers:{...reactorContractModifiers(configurationId),...(protocol.energy?{initialBoost:protocol.energy}:{})}});
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
     relics=reactorStarterRelics(configurationId,relics);

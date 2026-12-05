@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {createReactorRuntime} from '../runtime.js';
-import {DRAFT_KEY} from '../saveDraft.js';
+import {DRAFT_KEY,DRAFT_SCHEMA,EXPANDED_DRAFT_SCHEMA,validDraft} from '../saveDraft.js';
+import {P14_ATLAS,P16_ATLAS,FULL_ATLAS,atlasCampaignId} from '../atlas.js';
+import {buildResearchSnapshot} from '../marketResearch.js';
 function storage(){
     const m=new Map();let writes=0,failAt=-1;
     return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{writes++;if(writes===failAt)throw Error('quota');m.set(k,v);},
@@ -108,5 +110,30 @@ describe('Committed physical motion frames',()=>{
             expect(JSON.parse(db.getItem(DRAFT_KEY)).motion).toBeUndefined();
         }
         expect(seen.has('launch')).toBe(true);expect(seen.has('rotation')).toBe(true);
+    });
+});
+
+describe('Explicit expanded schema and replay authority',()=>{
+    const configurationId='core_standard:equilibrium';
+    it.each([P14_ATLAS,P16_ATLAS])('initializes only explicit %s, replays a pending action and rejects cross-schema reinterpretation',atlasMode=>{
+        const opts={...options,configurationId,atlasMode,research:buildResearchSnapshot({seed:options.seed,configurationId}),progressionMode:'random'};
+        const a=storage(),b=storage(),ra=createReactorRuntime(a),rb=createReactorRuntime(b);
+        expect(ra.initialize(opts).ok).toBe(true);expect(rb.initialize(opts).ok).toBe(true);
+        const initial=ra.read(),campaignId=atlasCampaignId(atlasMode);
+        expect(initial.schema).toBe(EXPANDED_DRAFT_SCHEMA);expect(initial.encounter.contract.campaignId).toBe(campaignId);
+        expect(validDraft({...initial,schema:DRAFT_SCHEMA})).toBe(false);
+        expect(validDraft({...initial,atlasMode:FULL_ATLAS})).toBe(false);
+        expect(validDraft({...initial,atlasMode:atlasMode===P14_ATLAS?P16_ATLAS:P14_ATLAS})).toBe(false);
+        expect(validDraft({...initial,encounter:{...initial.encounter,contract:{...initial.encounter.contract,campaignId:undefined}}})).toBe(false);
+        b.failNextCommit();
+        const expected=ra.dispatch(launch(2),ra.read().revision);expect(expected.ok).toBe(true);
+        expect(rb.dispatch(launch(2),rb.read().revision).error).toBe('storage-write');
+        expect(createReactorRuntime(b).restore()).toEqual(expected);
+        expect(a.getItem(DRAFT_KEY)).toBe(b.getItem(DRAFT_KEY));
+        const legacy=createReactorRuntime(storage());
+        expect(legacy.initialize({...opts,atlasMode:FULL_ATLAS}).ok).toBe(true);
+        expect(legacy.read().schema).toBe(DRAFT_SCHEMA);
+        expect(validDraft({...legacy.read(),schema:EXPANDED_DRAFT_SCHEMA,atlasMode})).toBe(false);
+        expect(createReactorRuntime(storage()).initialize({...opts,research:null}).ok).toBe(false);
     });
 });

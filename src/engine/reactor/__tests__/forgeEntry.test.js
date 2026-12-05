@@ -1,14 +1,17 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
-import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
+import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY,EXPANDED_DRAFT_SCHEMA} from '../saveDraft.js';
 import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {projectReactorRun} from '../runProjection.js';
 import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress,validTerminalReceipt} from '../progressionReceipts.js';
 import {legalReactorLane} from '../navigation.js';
 import {rankThreeProof} from '../masteryProgress.js';
+import {campaignForId} from '../campaignLayout.js';
+import {readMarket} from '../market.js';
+import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
 import {quarrySurvivors,quarryDestruction,QUARRY_IDS} from '../quarry.js';
 const configurationId='core_standard:equilibrium';
@@ -232,4 +235,73 @@ describe('Complete P12 Entropy campaign and terminal victory',()=>{
         expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,victories:1,sectorClears:4,bestPhase:12});
         expect(readDraft(db).snapshot).toEqual(current.snapshot);
     });
+});
+
+describe('M6b5 expanded campaigns via actual journal actions on prepared boards',()=>{
+    it.each([P14_ATLAS,P16_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
+        const campaignId=atlasCampaignId(atlasMode),layout=campaignForId(campaignId),seed='expanded-prepared-v1',db=storage();
+        const research=buildResearchSnapshot({seed,configurationId});
+        const initial=createInitialReactorDraft({runId:'expanded-'+layout.length,seed,configurationId,research,atlasMode,progressionMode:'random'});
+        let current=initializeDraft(db,initial),checkpoint=null;
+        expect(current.ok).toBe(true);
+        for(const row of layout.phases){
+            const phase=row.phase;
+            if(phase>1){
+                const routes=projectReactorRun(current.snapshot).routeOffers;
+                const choice=row.boss?routes.find(r=>!['gatekeeper','event_horizon'].includes(r.anomalyId))??routes[0]:routes.find(r=>r.type==='transit');
+                expect(choice).toBeTruthy();
+                current=act(db,current,{kind:'enter',type:choice.type,maintenance:[],...(choice.anomalyId?{anomalyId:choice.anomalyId}:{})});
+            }
+            expect(current.snapshot.schema).toBe(EXPANDED_DRAFT_SCHEMA);
+            expect(current.snapshot.encounter.contract).toMatchObject({phase,campaignId,target:row.target});
+            expect(validDraft(current.snapshot)).toBe(true);
+            expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+            // Controlled near-clear boundary, not a natural gameplay win.
+            // Every launch, extraction, purchase, rare and entry below is
+            // processed by the real staged resolver and durable journal.
+            const t=structuredClone(current.snapshot);t.board.angle=0;t.board.blocks=[];t.board.nextPiece=10;t.board.maxBlock=10;t.encounter.score=t.encounter.contract.target-1;
+            const lane=[0,1,3,4].find(l=>legalReactorLane(t.board,t.seed,phase,l,t.relics));
+            expect(lane).toBeDefined();
+            t.board.blocks=[cube('x',4,lane,10),cube('y',3,lane,10)];
+            db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,JSON.stringify({phase,error:ready.error})).toBe(true);
+            current=act(db,act(db,ready,{...shot,lane}),{kind:'extract'});
+            expect(current.snapshot.encounter.status).toBe(phase===layout.length?'victory':'shop');
+            if(phase===layout.masteryCheckpoint){
+                checkpoint=structuredClone(current.snapshot.masteryCheckpoint);expect(checkpoint.phase).toBe(phase);
+            }
+            if(phase>=layout.masteryCheckpoint)expect(current.snapshot.masteryCheckpoint).toEqual(checkpoint);
+            if(row.boss){
+                expect(readMarket(current.snapshot)).toBeNull();
+                const offers=readRareDraft(current.snapshot).offers;expect(offers.length).toBeGreaterThan(0);
+                expect(terminalReceipt(current.snapshot)).toBeNull();
+                expect(stage(db,current,{kind:'enter',type:'transit',maintenance:[]}).ok).toBe(false);
+                current=act(db,current,{kind:'claim-rare',id:offers[0]});
+            }else{
+                expect(readRareDraft(current.snapshot)).toBeNull();
+                const shop=readMarket(current.snapshot);expect(shop).not.toBeNull();
+                if(row.inserted){
+                    const offer=shop.offers.find(o=>o.available);
+                    expect(offer).toBeDefined();
+                    const old=current.snapshot.encounter;
+                    current=act(db,current,{kind:'buy',id:offer.id});
+                    expect(current.snapshot.encounter).toEqual(old);
+                }
+            }
+            if(phase<layout.length)expect(terminalReceipt(current.snapshot)).toBeNull();
+        }
+        const s=current.snapshot,r=terminalReceipt(s),p=projectReactorRun(s);
+        expect(p).toMatchObject({campaignId,phaseCount:layout.length,bossPhases:layout.bossPhases,victory:true,sliceComplete:true,cleared:layout.length,routeOffers:[],shop:null});
+        expect(r).toMatchObject({version:2,campaignId,outcome:'victory',cleared:layout.length,masteryCheckpoint:checkpoint});
+        expect(r.fragments).toBeGreaterThanOrEqual(10+5*(layout.length-layout.bossPhases[0]));
+        expect(s.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual(layout.bossPhases);
+        expect(s.market.filter(a=>a.kind==='buy').map(a=>a.phase)).toEqual(layout.phases.filter(q=>q.inserted).map(q=>q.phase));
+        expect(rankThreeProof(r)).toBe(false);
+        for(const c of [{kind:'enter',type:'transit',maintenance:[]},{kind:'reroll'},shot,{kind:'extract'},{kind:'claim-rare',id:'time_stasis'}])expect(stage(db,current,c).ok).toBe(false);
+        expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
+        expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).replayed).toBe(true);
+        expect(readReactorProgress(db).campaignRecords[campaignId][configurationId]).toMatchObject({runs:1,victories:1,sectorClears:4,bestPhase:layout.length});
+        expect(readDraft(db).snapshot).toEqual(s);
+        const forged=structuredClone(s);forged.history[0].contract.campaignId=undefined;expect(validDraft(forged)).toBe(false);
+        const missing=structuredClone(s);missing.market=missing.market.filter(a=>!(a.kind==='claim-rare'&&a.phase===layout.bossPhases[0]));expect(validDraft(missing)).toBe(false);
+    },60000);
 });

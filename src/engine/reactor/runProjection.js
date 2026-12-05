@@ -5,6 +5,7 @@ import {createContract} from './contract.js';
 import {projectBossMission} from './bossMissions.js';
 import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
 import {availableAtlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
+import {campaignForId,campaignPhase} from './campaignLayout.js';
 
 // Read-only projection. Earlier modes end at their own checkpoint; the
 // full campaign has a distinct P12 victory. Fragments remain run-local.
@@ -24,7 +25,8 @@ export function projectReactorRun(s){
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
     const totalSpent=market.spent.reduce(add,0),totalSales=market.sales.reduce(add,0);
-    return {phase:p,status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
+    const campaignId=e.contract.campaignId,layout=campaignForId(campaignId);
+    return {phase:p,...(campaignId?{campaignId,phaseCount:layout.length,bossPhases:[...layout.bossPhases],sector:campaignPhase(p,campaignId).sector,masteryCheckpointPhase:layout.masteryCheckpoint}:{}),status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
         portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlas?{atlas}:{}),shop,routeOffers,rareDraft};
