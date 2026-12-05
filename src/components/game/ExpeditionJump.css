@@ -1,0 +1,25 @@
+.expedition-jump {
+    position:fixed;inset:0;z-index:90;isolation:isolate;display:grid;place-items:center;
+    overflow:hidden;background:#080f19;color:#eff8fa;pointer-events:auto;
+    padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));
+}
+.expedition-jump[data-animated=true] {animation:jump-veil var(--jump-duration) linear both;}
+.expedition-jump-field {position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#09101acd,#0a1217a0 50%,#09101acd),var(--sector-art) center/cover;}
+.expedition-jump[data-animated=true] .expedition-jump-field {animation:jump-scene var(--jump-duration) cubic-bezier(.16,.66,.29,1) both;}
+.expedition-jump-gate {position:absolute;left:50%;top:50%;width:min(78vw,72vh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:-1;}
+.expedition-jump-gate>div {position:absolute;inset:0;border:1px solid var(--sector-ink);border-radius:50%;box-shadow:0 0 28px color-mix(in srgb,var(--sector-ink) 25%,transparent),inset 0 0 20px color-mix(in srgb,var(--sector-ink) 20%,transparent);animation:jump-ring var(--jump-duration) cubic-bezier(.16,.66,.29,1) both;}
+.expedition-jump-gate>div:nth-child(2) {inset:12%;border-width:3px;border-style:dashed;opacity:.65;}
+.expedition-jump-gate>div:nth-child(3) {inset:24%;border-color:#e5f7f6;opacity:.42;}
+.expedition-jump-title {position:relative;display:grid;justify-items:center;gap:7px;text-align:center;padding:18px 24px;border-top:1px solid var(--sector-ink);border-bottom:1px solid var(--sector-ink);background:linear-gradient(90deg,transparent,#0b1420ed 18%,#0b1420ed 82%,transparent);max-width:100%;}
+.expedition-jump-title p {font:600 clamp(.66rem,1.8vw,.9rem)/1.2 var(--qdrop-mono);text-transform:uppercase;letter-spacing:.11em;color:var(--sector-ink);}
+.expedition-jump-title h2 {font:700 clamp(2.2rem,7vw,5.6rem)/.98 var(--qdrop-display);text-transform:uppercase;letter-spacing:.035em;text-shadow:0 3px 14px #000;overflow-wrap:anywhere;}
+.expedition-jump-title span {font:600 .85rem/1.2 var(--qdrop-mono);color:#c6d6df;}
+.expedition-jump-anomaly {width:clamp(44px,9vw,86px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 7px #000);}
+.expedition-jump[data-animated=true] .expedition-jump-title {animation:jump-title var(--jump-duration) cubic-bezier(.16,.66,.29,1) both;}
+@keyframes jump-veil {0%{opacity:0;}12%,79%{opacity:1;}100%{opacity:0;}}
+@keyframes jump-scene {0%{transform:scale(1.11);opacity:.5;}80%,100%{transform:scale(1);opacity:1;}}
+@keyframes jump-ring {0%{transform:scale(.62) rotate(-8deg);opacity:0;}24%{opacity:.74;}85%,100%{transform:scale(1.14) rotate(6deg);opacity:.08;}}
+@keyframes jump-title {0%{transform:translateY(7px);opacity:0;}21%,79%{transform:translateY(0);opacity:1;}100%{transform:translateY(-3px);opacity:0;}}
+@media (orientation:portrait){.expedition-jump-field {background:linear-gradient(90deg,#09101a9c,#0a1217c0 50%,#09101a9c),var(--sector-portrait) center/cover;}}
+@media (prefers-reduced-motion:reduce){.expedition-jump,.expedition-jump *{animation:none!important;}.expedition-jump-gate{display:none;}}
+.qdrop-app[data-page-hidden=true] .expedition-jump *,.qdrop-app[data-page-hidden=true] .atlas-connections [data-selected=true] {animation-play-state:paused;}
