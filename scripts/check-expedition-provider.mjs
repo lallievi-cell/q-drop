@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir,writeFile,readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 const base='/q-drop/',url='http://127.0.0.1:4174'+base;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4174','--strictPort'],{stdio:'inherit',env:{...process.env,VITE_BASE_PATH:base}});
 let browser;
@@ -30,6 +32,22 @@ try{
         await new Promise(resolve=>setTimeout(resolve,250));
     }
     await mkdir('expedition-screenshots',{recursive:true});
+    const manifest=JSON.parse(await readFile('docs/ATLAS_ART_MANIFEST.json','utf8'));
+    let artBytes=0;
+    for(const a of manifest.assets){
+        const bytes=await readFile(a.path);artBytes+=bytes.length;
+        assert.equal(bytes.length,a.bytes,a.path+' byte count');
+        assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),a.gitBlobSha,a.path+' git blob integrity');
+        const info=await sharp(bytes).metadata();
+        assert.equal(info.width,a.width);assert.equal(info.height,a.height);
+        if(a.kind==='route'){
+            const {data}=await sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+            assert.equal(data[3],0,a.path+' transparent corner');
+            let visible=0;for(let i=3;i<data.length;i+=4)if(data[i]>=200)visible++;
+            assert.ok(visible>1000,a.path+' visible artwork');
+        }
+    }
+    assert.equal(artBytes,manifest.totalBytes);assert.ok(artBytes<=1572864);
     browser=await chromium.launch();
     const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
