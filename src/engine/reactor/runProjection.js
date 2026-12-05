@@ -3,6 +3,7 @@ import {validDraft} from './saveDraft.js';
 import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
 import {projectBossMission} from './bossMissions.js';
+import {ordinaryPilotRoutes,ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
 import {PILOT_BOSS_ANOMALIES} from './anomalyLoadout.js';
 
 // Read-only projection for the future UI. A P3 extraction ends the vertical
@@ -13,11 +14,11 @@ export function projectReactorRun(s){
     const encounters=[...s.history,e];
     const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId,s.research);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
-    const routes=e.status!=='shop'?[]:p===1?['transit','shelter','overload'].map(type=>({type,anomalyId:null})):
+    const routes=e.status!=='shop'?[]:p===1?ordinaryPilotRoutes(s.research).map(type=>({type,anomalyId:null})):
         p===2?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):[];
     const routeOffers=routes.map(({type,anomalyId})=>{
         const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});
-        return {type,anomalyId,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed};
+        return {type,anomalyId,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed,...(s.research?{mission:ordinaryRouteMission(type,p+1),pointsPerEnergy:Math.ceil(contract.target/contract.energy.start)}:{})};
     });
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
@@ -25,5 +26,5 @@ export function projectReactorRun(s){
     return {phase:p,status:e.status,sliceComplete:p===3&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
-        portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),shop,routeOffers,rareDraft:readRareDraft(s)};
+        portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),shop,routeOffers,rareDraft:readRareDraft(s)};
 }

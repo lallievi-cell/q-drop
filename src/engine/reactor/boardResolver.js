@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,phoenixEligible,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
-import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
+import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,eclipseDue,eclipseTarget,rotationOptions} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
@@ -102,7 +102,7 @@ export function resolveOpeningBoard(s){
     return resolveBoard(s,{kind:'opening'},nextActionId(s.encounter));
 }
 function resolveBoard(s,command,actionId){
-    const launching=command.kind==='launch',manual=launching&&requiresManualRotation(s.board,s.relics);
+    const launching=command.kind==='launch',manual=launching&&rotationOptions(s).length>0;
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState),core=reactorCoreRules(s.configurationId);
     const proposals=[],events=[],motion=[];
@@ -478,6 +478,7 @@ function resolveBoard(s,command,actionId){
             if(manual){
                 delta=manualRotationDelta(b.angle,command.rotation);
             }else delta=core.rotationDelta??b.nextRotationDelta??rotations[Math.floor(rng()*3)];
+            if(s.encounter.contract.type==='drift')b.driftUsed=true;
             const beforeRotation=capture();
             rotated=delta%360!==0;
             if(advance)b.intervalIndex++;
@@ -665,5 +666,5 @@ function resolveBoard(s,command,actionId){
         }
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
-    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,jokerTriggered,bigFusions,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,jokerTriggered,bigFusions,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.type==='drift'&&b.productiveRotations>=2||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
 }

@@ -618,3 +618,9 @@
 .rx-app .rx-rank-celebration[data-rx-rank-rewards=earned] .qdrop-mastery-badge{animation:rx-research-unlock .6s ease-out}
 .rx-app .rx-observatory-source{display:flex;justify-content:space-between;gap:8px;margin:0 12px;padding:8px 10px;border-bottom:1px solid #53657680;color:#b9c9d4;font-size:12px}.rx-app .rx-observatory-source strong{color:#e5c285}
 @media(prefers-reduced-motion:reduce){.rx-app .rx-rank-celebration[data-rx-rank-rewards=earned] .qdrop-mastery-badge{animation:none}}
+
+/* M4 route objective ribbon, same orbital instrument language as boss HUD. */
+.rx-app .rx-route-objective{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;border:1px solid #5b778780;border-radius:4px;background:linear-gradient(90deg,#203e4a77,#11232e);font-size:11px;color:#c4d6e0;line-height:1.15}
+.rx-app .rx-route-objective b{color:#e5c285;white-space:nowrap;font-variant-numeric:tabular-nums}.rx-app .rx-route-objective[data-complete=true] b{color:#8fddc2}.rx-app .rx-route-objective[data-locked=true][data-complete=false]{opacity:.75}
+.rx-app .rx-route-efficiency{font-size:11px;color:#b1c6d3;line-height:1.35;margin:0}
+@media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="2"]:has(.rx-route-objective) .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 365px)))}.rx-app[data-rx-phase="2"][data-rx-status=portal]:has(.rx-route-objective) .rx-board-wrap.qdrop-board{width:min(100%,390px,max(155px,calc(100dvh - 445px)))}}

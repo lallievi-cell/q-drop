@@ -33,6 +33,20 @@ export function requiresManualRotation(board,relics){
     return board.stasisLaunches===0&&board.rotationRemaining===1&&relics.some(r=>r.id==='giroscopio'&&r.level===3);
 }
 
+// Drift is a single +/-90 choice at the first natural turn. Existing
+// Gyroscope III takes priority (all directions); forced inversion and
+// cadence overrides suppress the Drift prompt, not the mission.
+export function driftChoice(s){
+    const b=s.board;
+    return s.encounter.contract.type==='drift'&&!b.driftUsed&&!b.stasisLaunches&&b.rotationRemaining===1&&
+        reactorCoreRules(s.configurationId).rotationDelta==null&&
+        !rotationDescriptor(s.relics,s.encounter.contract.anomalyId,s.configurationId,b.intervalIndex).overridden&&
+        !requiresManualRotation(b,s.relics);
+}
+export function rotationOptions(s){
+    if(requiresManualRotation(s.board,s.relics))return ['up','left','down','right'];
+    return driftChoice(s)?['down','right','up','left'].filter(d=>Math.abs(manualRotationDelta(s.board.angle,d))===90):[];
+}
 // Absolute manual direction uses the shortest signed turn, with +180 tie.
 export function manualRotationDelta(angle,direction){
     const directions={down:0,right:90,up:180,left:270};

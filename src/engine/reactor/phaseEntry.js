@@ -10,7 +10,7 @@ import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
 
-// Restricted P2/P3 planner: three ordinary routes and two boss anomalies.
+// Restricted P2/P3 planner: ordinary routes and original boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
 // wall/fusion rewards. Opening cascades are real resolver events.
 export function resolvePhaseTwoEntry(s,command,next){
