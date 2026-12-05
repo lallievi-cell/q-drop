@@ -1,9 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {RELICS_DB,RARE_RELICS_DB} from '../../../utils/constants';
 import {admittedRelicIds} from '../coverage.js';
-import {buildResearchSnapshot,validResearchSnapshot,researchPrice,researchOffer,researchRareDraft,MARKET_NORMAL_IDS,MARKET_RARE_IDS,buildPartners,BUILD_PAIRS} from '../marketResearch.js';
-import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_POWER_CAMPAIGN_ID,P14_SYNERGY_CAMPAIGN_ID,batteryRechargeBonus} from '../campaignLayout.js';
-import {P14_ATLAS,P16_ATLAS,FULL_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
+import {buildResearchSnapshot,validResearchSnapshot,researchPrice,researchOffer,researchRareDraft,MARKET_NORMAL_IDS,MARKET_RARE_IDS,buildPartners,BUILD_PAIRS,researchNormalLimit,researchCanFit} from '../marketResearch.js';
+import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_POWER_CAMPAIGN_ID,P14_SYNERGY_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,batteryRechargeBonus} from '../campaignLayout.js';
+import {P14_ATLAS,P16_ATLAS,FULL_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS} from '../atlas.js';
 import {createContract} from '../contract.js';
 import {readMarket,readRareDraft,planMarketAction,planRareClaim,replayMarket} from '../market.js';
 const configurationId='core_standard:equilibrium',unlockedRelics=RELICS_DB.filter(r=>r.isUnlockable).map(r=>r.id);
@@ -84,7 +84,7 @@ describe('M6b3 schedule-aware acquisition and market ledger (isolated fixtures)'
         }
         expect(()=>researchOffer({seed:'x',configurationId,research:buildResearchSnapshot({seed:'x',configurationId}),nextPhase:layout.length+1,campaignId})).toThrow();
     });
-    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS],[P14_SYNERGY_CAMPAIGN_ID,P14_SYNERGY_ATLAS]])('replays all ordinary shops, four actual boss drafts, late purchases and terminal closure in %s',(campaignId,atlasMode)=>{
+    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS],[P14_SYNERGY_CAMPAIGN_ID,P14_SYNERGY_ATLAS],[P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_ATLAS]])('replays all ordinary shops, four actual boss drafts, late purchases and terminal closure in %s',(campaignId,atlasMode)=>{
         const seed='market-length-ledger',layout=campaignForId(campaignId),research=buildResearchSnapshot({seed,configurationId,unlockedRelics});
         const bosses=['parallax','gatekeeper','kinetic','photonic'];
         // Explicit economic fixtures: generated canonical contracts with
@@ -160,5 +160,17 @@ describe('Synergy D stock constraints',()=>{
             }
         }
         expect(changes).toBeGreaterThan(0);
+    });
+});
+
+describe('Ascent E earned sector capacity',()=>{
+    it('preserves old limits, grants slots only after boss phase and caps Modular Interface stacking',()=>{
+        const id=P14_ASCENT_CAMPAIGN_ID,base=[{id:'multiplier',level:1},{id:'metronomo',level:1},{id:'bulldozer',level:1},{id:'combustion_engine',level:1}];
+        expect(Array.from({length:14},(_,i)=>researchNormalLimit([],id,i+1))).toEqual([4,4,4,5,5,5,6,6,6,6,7,7,7,7]);
+        expect(researchCanFit(base,'magnet',id,3)).toBe(false);expect(researchCanFit(base,'magnet',id,4)).toBe(true);
+        expect(researchCanFit(base,'magnet',P14_SYNERGY_CAMPAIGN_ID,14)).toBe(false);
+        expect(researchNormalLimit([{id:'modular_interface',level:3}],id,14)).toBe(10);
+        expect(researchNormalLimit([{id:'modular_interface',level:3}],P14_SYNERGY_CAMPAIGN_ID,14)).toBe(8);
+        expect(researchNormalLimit([{id:'modular_interface',level:1}],id,7)).toBe(8);
     });
 });

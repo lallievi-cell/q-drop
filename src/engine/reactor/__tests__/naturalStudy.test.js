@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
 import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,summarizePilotStudy,diagnosePhaseFailures} from '../naturalStudy.js';
-import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
+import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -212,4 +212,26 @@ describe('Natural manual-rotation transaction regression',()=>{
         const row=runNaturalStudy({seed:'pilot-tune-v1-0',configurationId:'core_standard:equilibrium',profile:'starter',atlasMode:P14_SYNERGY_ATLAS,policy:PILOT_POLICY,comparison:true});
         expect(['lost','victory'],JSON.stringify({phase:row.phase,error:row.error,lastCommand:row.lastCommand})).toContain(row.status);
     },90000);
+});
+
+describe('Ascent E capacity growth comparison',()=>{
+    const modes=[P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS],summarize=rows=>summarizeBalanceStudy(rows,{modes,version:'reactor-p14-ascent-e-study-v1'});
+    it('terminates both candidates with unchanged first sector',()=>{
+        const opts={seed:'ascent-smoke-v1',configurationId:'core_standard:equilibrium',policy:PILOT_POLICY,profile:'starter',comparison:true};
+        const rows=modes.map(atlasMode=>runNaturalStudy({...opts,atlasMode}));
+        expect(summarize(rows)).toMatchObject({n:2,pairs:1,validPairs:1,blocked:[]});
+        for(const phase of [1,2,3])expect(rows[0].phaseOutcomes[phase]).toEqual(rows[1].phaseOutcomes[phase]);
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_ASCENT==='1')('compares earned encounter capacity against synergy D',()=>{
+        const configs=CORE_CONFIGURATIONS.filter(c=>c.original),reports={},all=[];
+        for(const stage of ['tune','holdout']){
+            const rows=[];
+            for(const c of configs)for(const policy of ['visible-tactical',PILOT_POLICY])for(const profile of GROWTH_PROFILES)for(const atlasMode of modes)
+                rows.push(runNaturalStudy({seed:'ascent-'+stage+'-v1-0',configurationId:c.id,policy,profile,atlasMode,comparison:true}));
+            reports[stage]=summarize(rows);expect(rows).toHaveLength(72);all.push(...rows);
+            console.log('REACTOR_ASCENT_REPORT',JSON.stringify({stage,...reports[stage]}));
+        }
+        writeFileSync('reactor-ascent-study.json',JSON.stringify({reports,rows:all},null,2));
+        for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
+    },1200000);
 });

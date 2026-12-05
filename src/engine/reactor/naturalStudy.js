@@ -2,7 +2,7 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
-import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,atlasCampaignId} from './atlas.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
@@ -115,7 +115,7 @@ function chooseRoute(s,p,policy){
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
-    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
+    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
     let resolutionDetail=null;
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db,{onResolutionError:detail=>{resolutionDetail=detail;}});
@@ -290,7 +290,7 @@ export function summarizeBalanceStudy(rows,{modes=[P14_FINALE_ATLAS,P14_BALANCE_
     const mean=(a,fn)=>a.length?a.reduce((n,r)=>n+fn(r),0)/a.length:null;
     const valid=[...pairs.values()].filter(p=>modes.every(mode=>p.get(mode).status!=='blocked'));
     const cells=[];
-    for(const mode of modes)for(const policy of ['visible-greedy','visible-tactical'])for(const profile of GROWTH_PROFILES){
+    for(const mode of modes)for(const policy of [...new Set(rows.map(r=>r.policy))])for(const profile of GROWTH_PROFILES){
         const all=rows.filter(r=>r.atlasMode===mode&&r.policy===policy&&r.profile===profile);if(!all.length)continue;
         const terminal=all.filter(r=>r.status!=='blocked');
         cells.push({mode,policy,profile,n:all.length,blocked:all.length-terminal.length,victories:terminal.filter(r=>r.status==='victory').length,

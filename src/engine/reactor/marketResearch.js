@@ -5,7 +5,7 @@ import {buildCuratedRelicPool,buildRareDraftChoices} from '../relics';
 import {createSeededRng,shuffleArray} from '../prng';
 import {reactorCoreRules,reactorEconomy} from './coreLoadout.js';
 import {count,pct,requireThat} from './rules.js';
-import {campaignPhase,P14_SYNERGY_CAMPAIGN_ID} from './campaignLayout.js';
+import {campaignPhase,complementaryMarketCampaign,campaignBaseSlots} from './campaignLayout.js';
 import {admittedRelicIds} from './coverage.js';
 const ordinary=new Map(RELICS_DB.map(r=>[r.id,r]));
 const rare=new Map(RARE_RELICS_DB.map(r=>[r.id,r]));
@@ -17,8 +17,8 @@ export const researchBasePrice=id=>ordinary.get(id)?.cost??0;
 const canonical=ids=>[...new Set(ids)].sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const researchNormalCount=relics=>relics.filter(r=>ordinary.has(r.id)).length;
-export const researchNormalLimit=relics=>Math.min(10,4+[0,2,3,4][relics.find(r=>r.id==='modular_interface')?.level??0]);
-export const researchCanFit=(relics,id)=>relics.some(r=>r.id===id)||researchNormalCount([...relics,{id,level:1}])<=researchNormalLimit([...relics,{id,level:1}]);
+export const researchNormalLimit=(relics,campaignId,phase=1)=>Math.min(10,campaignBaseSlots(campaignId,phase)+[0,2,3,4][relics.find(r=>r.id==='modular_interface')?.level??0]);
+export const researchCanFit=(relics,id,campaignId,phase=1)=>relics.some(r=>r.id===id)||researchNormalCount([...relics,{id,level:1}])<=researchNormalLimit([...relics,{id,level:1}],campaignId,phase);
 export function buildResearchSnapshot({seed,configurationId,unlockedRelics=[]}){
     requireThat(typeof seed==='string'&&seed.length>0&&Array.isArray(unlockedRelics)&&unlockedRelics.every(id=>typeof id==='string'),'Invalid research input');
     const core=reactorCoreRules(configurationId),unlocks=canonical(unlockedRelics.filter(id=>ordinary.get(id)?.isUnlockable));
@@ -60,15 +60,15 @@ export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0
         const offset=item.tier===1?[0,0,2,5][level]:(level-1)*3;
         if(eligibilityPhase<(item.minPhase??1)+offset)return [];
         const price=researchPrice(id,level,configurationId);
-        return [{id,level,price,available:wallet>=price&&researchCanFit(relics,id)}];
+        return [{id,level,price,available:wallet>=price&&researchCanFit(relics,id,campaignId,nextPhase)}];
     });
     const shuffled=shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,row.anchor,rerolls]))),offers=shuffled.slice(0,3);
-    if(campaignId!==P14_SYNERGY_CAMPAIGN_ID||!relics.length||offers.length<3)return offers;
+    if(!complementaryMarketCampaign(campaignId)||!relics.length||offers.length<3)return offers;
     // At most one replacement, using the same random order. Do not select
     // locked/out-of-pool/phase-ineligible items or promise a discount.
     // Affordability does not affect the draw; selling cannot reroll stock.
-    const complement=o=>o.level===1&&researchCanFit(relics,o.id)&&buildPartners(o.id,relics).length>0;
-    const upgrade=o=>o.level>1&&researchCanFit(relics,o.id);
+    const complement=o=>o.level===1&&researchCanFit(relics,o.id,campaignId,nextPhase)&&buildPartners(o.id,relics).length>0;
+    const upgrade=o=>o.level>1&&researchCanFit(relics,o.id,campaignId,nextPhase);
     const focus=shuffled.some(complement)?complement:upgrade;
     if(!offers.some(focus)){
         const candidate=shuffled.slice(3).find(focus);

@@ -8,7 +8,7 @@ import {canFitNormalPurchase} from './utilityRelics.js';
 import {RARE_IDS} from './rareRelics.js';
 import {reactorEconomy} from './coreLoadout.js';
 import {atlasLimit,atlasCampaignId} from './atlas.js';
-import {campaignForId,campaignPhase,REFERENCE_CAMPAIGN_ID,campaignRoute,P14_SYNERGY_CAMPAIGN_ID} from './campaignLayout.js';
+import {campaignForId,campaignPhase,REFERENCE_CAMPAIGN_ID,campaignRoute,complementaryMarketCampaign} from './campaignLayout.js';
 import {MARKET_NORMAL_IDS,MARKET_RARE_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot,researchRareDraft,buildPartners} from './marketResearch.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
@@ -51,7 +51,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
     requireThat(!expanded||research!==null,'Expanded market requires curated research');
     requireThat(research===null||validResearchSnapshot(research,seed,configurationId),'Invalid run research');
     const normal=id=>research?MARKET_NORMAL_IDS.includes(id):Object.hasOwn(SHOP_CATALOG,id);
-    const fit=(relics,id)=>research?researchCanFit(relics,id):canFitNormalPurchase(relics,id);
+    const fit=(relics,id,phase)=>research?researchCanFit(relics,id,campaignId,phase):canFitNormalPurchase(relics,id);
     const batches=new Map();
     const batch=(phase,rerolls,relics,wallet)=>{
         const key=phase+':'+rerolls;
@@ -83,7 +83,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
         }else if(a.kind==='sell'){
             requireThat(Object.keys(a).length===3&&normal(a.id)&&relics.some(r=>r.id===a.id),'Unavailable resale');
             const remaining=relics.filter(r=>r.id!==a.id);
-            requireThat(!research||a.id!=='modular_interface'||researchNormalCount(remaining)<=researchNormalLimit(remaining),'Cannot remove occupied capacity');
+            requireThat(!research||a.id!=='modular_interface'||researchNormalCount(remaining)<=researchNormalLimit(remaining,campaignId,p+1),'Cannot remove occupied capacity');
             sales[p]+=research?Math.min(Math.floor(researchBasePrice(a.id)/2),Math.floor((paid.get(a.id)??0)/2)):resalePrice(a.id,paid.get(a.id)??0);
             paid.delete(a.id);relics=relics.filter(r=>r.id!==a.id);
         }else{
@@ -92,7 +92,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
             const key=[p,rerolls[p],a.id].join(':');
             requireThat(!bought.has(key),'Offer already purchased');
             const old=relics.find(r=>r.id===a.id),next=research&&a.id==='giroscopio'&&old?.level===1?3:(old?.level??0)+1;
-            requireThat(next<=3&&fit(relics,a.id)&&(!research||offer.level===next),'Relic capacity or stale offer');
+            requireThat(next<=3&&fit(relics,a.id,p+1)&&(!research||offer.level===next),'Relic capacity or stale offer');
             const price=research?offer.price:shopPrice(a.id,next,configurationId);
             spent[p]+=price;paid.set(a.id,price);bought.add(key);if(price>0)acquisitions.add(a.id+':'+next);
             relics=old?relics.map(r=>r.id===a.id?{id:a.id,level:next}:r):[...relics,{id:a.id,level:1}];
@@ -118,9 +118,9 @@ export function readMarket(s){
         const batch=state.batches.get(phase+':'+rerolls)??researchOffer({seed:s.seed,configurationId:s.configurationId,research:s.research,nextPhase:phase+1,rerolls,relics:s.relics,wallet,campaignId});
         const offers=batch.filter(o=>!state.bought.has([phase,rerolls,o.id].join(':'))).map(o=>{
             const old=s.relics.find(r=>r.id===o.id)?.level??0,next=o.id==='giroscopio'&&old===1?3:old+1;
-            return {...o,...(campaignId===P14_SYNERGY_CAMPAIGN_ID?{partners:o.level===1?buildPartners(o.id,s.relics):[]}:{}),available:next===o.level&&wallet>=o.price&&researchCanFit(s.relics,o.id)};
+            return {...o,...(complementaryMarketCampaign(campaignId)?{partners:o.level===1?buildPartners(o.id,s.relics):[]}:{}),available:next===o.level&&wallet>=o.price&&researchCanFit(s.relics,o.id,campaignId,phase+1)};
         });
-        const saleOffers=s.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:Math.min(Math.floor(researchBasePrice(r.id)/2),Math.floor((state.paid.get(r.id)??0)/2)),available:r.id!=='modular_interface'||researchNormalCount(s.relics.filter(x=>x.id!==r.id))<=4}));
+        const saleOffers=s.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:Math.min(Math.floor(researchBasePrice(r.id)/2),Math.floor((state.paid.get(r.id)??0)/2)),available:r.id!=='modular_interface'||researchNormalCount(s.relics.filter(x=>x.id!==r.id))<=researchNormalLimit(s.relics.filter(x=>x.id!==r.id),campaignId,phase+1)}));
         return {wallet,spent:state.spent[phase],sales:state.sales[phase],saleOffers,rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,offers};
     }
     return {wallet,spent:state.spent[phase],sales:state.sales[phase],saleOffers:s.relics.filter(r=>Object.hasOwn(SHOP_CATALOG,r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:resalePrice(r.id,state.paid.get(r.id)??0)})),rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,
