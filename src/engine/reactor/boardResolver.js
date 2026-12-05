@@ -10,7 +10,7 @@ import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,ass
 import {drawNextPiece,resolveStreak} from '../turnRules';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
-import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission} from './cascadeRelics.js';
+import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
 import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
@@ -106,6 +106,10 @@ function resolveBoard(s,command,actionId){
     const capital=capitalistBonus(level(s,'capitalist'),s.encounter.wallet);
     const breath=lastBreathFactor(level(s,'last_breath'),s.encounter.energy.current,{launching,overrun:Boolean(s.encounter.portal)});
     const condenser=level(s,'condensatore'),metronome=level(s,'metronomo'),amplifier=level(s,'cascade_amp');
+    const superconductor=level(s,'superconduttore'),crusher=level(s,'sbriciolatore'),overdrive=level(s,'overdrive');
+    const activeStreak=s.relics.filter(r=>['metronomo','superconduttore'].includes(r.id));
+    const driveFactor=overdriveFactor(overdrive,b.overdriveTurns,launching);
+    let rotated=false,crusherAwards=0;
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -130,6 +134,10 @@ function resolveBoard(s,command,actionId){
         if(wall.isDestroyed||wall.val>=0)return;
         wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
         if(level(s,'multiplier')===3&&['fusion','breach_bit'].includes(source)&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;}
+        if(crusher&&command.kind!=='opening'&&!s.encounter.portal){
+            b.crusherWalls=Math.min(30,b.crusherWalls+1);
+            if(crusher===3&&crusherAwards<2){score=add(score,500);crusherAwards++;emit('crusher-bonus',{r:wall.r,c:wall.c,values:{points:500,relic:'sbriciolatore'}});}
+        }
         if(fragment)eventFragments=add(eventFragments,1);
         rewardWall(wall,source,true);
     };
@@ -145,13 +153,13 @@ function resolveBoard(s,command,actionId){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
-            const multiplier=calculateStreakMultiplier(b.streak,metronome?[{id:'metronomo',level:metronome}]:[])*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital)*breath*(s.encounter.contract.anomalyId==='photonic'?3:1);
+            const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
             const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo+=comboIncrement(amplifier);fused=true;
-            if(!metronome)b.streak++;
+            if(!metronome&&!superconductor)b.streak++;
             const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
             let refreezeRequested=false;
             for(const f of fusions){
@@ -162,6 +170,9 @@ function resolveBoard(s,command,actionId){
                 const n=f.group.length,val=f.val,center=f.center;
                 const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
                 if(amplifier)rules.sources.push('cascade_amp');
+                if(crusher&&b.crusherWalls)rules.sources.push('sbriciolatore');
+                if(superconductor&&calculateStreakMultiplier(b.streak,activeStreak)>3)rules.sources.push('superconduttore');
+                if(driveFactor>1){rules.sources.push('overdrive');emit('overdrive',{r:center.r,c:center.c,values:{relic:'overdrive',factor:driveFactor}});}
                 if(capital)rules.sources.push('capitalist');
                 if(breath>1)rules.sources.push('last_breath');
                 if(rules.position)emit(rules.position,{r:center.r,c:center.c,values:{relic:'architect',factor:rules.archFactor}});
@@ -324,6 +335,7 @@ function resolveBoard(s,command,actionId){
                 if(delta>180)delta-=360;if(delta<=-180)delta+=360;
             }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
             const beforeRotation=capture();
+            rotated=delta%360!==0;
             b.angle+=delta;b.rotationRemaining=s.encounter.contract.anomalyId==='kinetic'?2:5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
@@ -359,7 +371,7 @@ function resolveBoard(s,command,actionId){
             b.reservedPiece++;b.reservePromoted=true;emit('reserve-growth',{value:b.reservedPiece});
         }
         b.reserveRecalled=false;b.nextPromoted=false;
-        if(metronome){
+        if(metronome||superconductor){
             const series=metronomeEnd(b.streak,fused,metronome,b.metronomeUsed);
             b.streak=series.streak;b.metronomeUsed=series.used;
             if(series.shield){
@@ -369,6 +381,22 @@ function resolveBoard(s,command,actionId){
                 frame('settle',before,{effects:events.slice(start)});
             }
         }else b.streak=resolveStreak({streak:b.streak,fusionOccurred:fused,activeRelics:[],shieldActive:false,capTurns:0}).streak;
+        b.overdriveTurns=rotated?overdriveDuration(overdrive):Math.max(0,b.overdriveTurns-1);
+        // Charge only once from the completed paid action, never from the
+        // spawned cube's own cascades. A full board defers a ready charge.
+        b.superconductorTurns=superconductorCharge(superconductor,fused,calculateStreakMultiplier(b.streak,activeStreak),b.superconductorTurns,b.superconductorUsed,Boolean(s.encounter.portal));
+        if(b.superconductorTurns===3){
+            const cell=freeSpawnCell(b.blocks,b.fields,rng);
+            if(cell){
+                const before=capture(),start=events.length;
+                let id=actionId+'-superconductor';while(b.blocks.some(x=>x.id===id))id+='-x';
+                b.superconductorUsed=true;b.superconductorTurns=0;b.maxBlock=10;
+                b.blocks.push({id,...cell,val:10,isFrozen:false});
+                emit('overcharge',{id,...cell,values:{relic:'superconduttore',value:10}});
+                frame('settle',before,{effects:events.slice(start)});
+                resolveWaves(getGravityDir(b.angle),false);
+            }
+        }
     }else if(command.kind==='gadget'){
         const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
         requireThat(command.id==='disruptor'&&target,'Unsupported gadget');

@@ -235,3 +235,7 @@ Parent 8eb7bf6 CI 47519566581 lint/test/build, Reactor browser, provider/PWA and
 
 ### M3.2c1 — Snapshot scoring and resonance (2026-12-05)
 Parent c73599f CI 47520026423 all ten applicable jobs success. Candidate admits Capitalism, Last Breath, Architect, Resonance as fixture-owned (35/58); shared score priority includes positional factors, money/energy snapshot, real third-wave resonance with phase cap and shared fragments. Schema18. Architect L3 preserves original corner-only +3 total, nonstacking with Critical Mass; explicit design choice. Six test groups added, new CI not certified. Next verify CI then Superconductor plus remaining scoring/economy effects, then physical family; human comparative visual QA remains open. No shop/public release.
+
+
+### M3.2c2 — Bounded wall progression, overdrive, superconductor (2026-12-05)
+Parent c976dfb CI 47520758584 lint/test/build and six legacy traces passed at initial check; remaining browser/provider/PWA pending. Candidate admits Sbriciolatore, Overdrive, Superconductor (38/58 fixture/restricted/reward-only total), run wall count, future paid-launch window, productive streak at cap and one value10 reward per phase. Schema19. Seven targeted test groups added, new CI unconfirmed. Source exclusions, pre-wave snapshot and subsequent-launch Overdrive deliberate; human comparative review pending. Next verify CI then M3.3a Magnet/Mirror and remaining nonphysical effects. No public deploy.
