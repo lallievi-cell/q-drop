@@ -99,21 +99,29 @@ try{
     await fixture(page,{score:999,boardAngle:0,blocks:[{id:'qa-a',r:4,c:0,val:1},{id:'qa-b',r:4,c:1,val:1}],nextPiece:1,movesLeft:10});
     await page.locator('.qdrop-launch-key.drop-col-2').click();
     await waitStable(page,'shop');
+    // Use full motion for the deliberately interrupted cinematic case.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('qdrop_settings_save'));localStorage.setItem('qdrop_settings_save',JSON.stringify({...s,vfxEnabled:true,turboMode:false}));});
+    await resume(page);
     await page.locator('.qdrop-next-phase').click();
     await page.locator('[data-atlas-test=true]').waitFor();
     await page.screenshot({path:'expedition-screenshots/atlas-qa.png'});
     const node=page.locator('[data-route-type=transit]');
     await node.click();
     await page.locator('[data-confirm-route]').click();
-    // Interrupt during the real 600ms opening transition, when intent is durable.
+    // Interrupt during the real 560ms cinematic, after durable intent.
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_active_run'))?.runRoute?.pendingIntent,{},{timeout:10000});
     const pending=await read(page),beforeGold=pending.gold,beforeFragments=(await meta(page)).quantumFragments;
+    await page.locator('[data-expedition-jump]').waitFor();
+    assert.equal(await page.locator('[data-expedition-jump]').getAttribute('data-duration'),'560');
+    assert.ok(pending.runRoute.pendingIntent);
     await resume(page);
     await waitStable(page,'phase',2);
     const after=await read(page);
     assert.equal(after.runRoute.activeNode.type,'transit');assert.equal(after.targetScore,2000);
     assert.equal(after.baseMoves,24);assert.equal(after.runRoute.history.length,1);
     assert.ok(after.gold>=beforeGold);assert.ok((await meta(page)).quantumFragments>=beforeFragments);
+    assert.equal(await page.locator('[data-expedition-jump]').count(),0,'recovery must not replay cinematic');
     await page.screenshot({path:'expedition-screenshots/phase2-resumed.png'});
     out.push({case:'controlled clear and durable route reload',ok:true});
     // Fault injected only in active save, not in gameplay. Fail closed and
@@ -161,7 +169,11 @@ try{
     assert.equal(await page.locator('[data-route-type=boss]').count(),2);
     await page.locator('[data-route-type=boss]').nth(1).click();
     await page.locator('[data-confirm-route]').click();
+    await page.locator('[data-expedition-jump]').waitFor();
+    await page.waitForTimeout(170);
+    await page.screenshot({path:'expedition-screenshots/cinematic-boss-jump.png',animations:'allow'});
     await waitStable(page,'phase',3);
+    assert.equal(await page.locator('[data-expedition-jump]').count(),0);
     const boss=await read(page);
     assert.equal(boss.runRoute.activeNode.anomalyId,bossShop.runRoute.bossOffer.ids[1]);
     assert.equal(boss.activeAnomaly.id,boss.runRoute.activeNode.anomalyId);
