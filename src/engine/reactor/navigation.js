@@ -24,7 +24,7 @@ export function legalReactorLane(board,seed,phase,lane,relics=[]){
     return Number.isInteger(lane)&&lane>=0&&lane<5&&!isEntryBlocked(board.blocks,board.angle,lane)&&reactorLanePlan(board,seed,phase,relics).gate!==lane;
 }
 export const trackerCap=relics=>[0,12,20,28][relics.find(r=>r.id==='survey_tracker')?.level??0];
-export function primarySignal(board,piece,lane,plan,relics=[],stop=null,configurationId){
+export function primarySignal(board,piece,lane,plan,relics=[],stop=null,configurationId,allowReserve=true){
     const coreRules=reactorCoreRules(configurationId),originalValue=piece.val;
     const frozenBefore=new Set(board.blocks.filter(b=>b.isFrozen).map(b=>b.id));
     const result=resolveSignalLanding({piece,lane,plan,navigation:board.navigation,blocks:board.blocks,stop,
@@ -34,7 +34,7 @@ export function primarySignal(board,piece,lane,plan,relics=[],stop=null,configur
     const events=[];
     const gold=Math.min(result.gold,Math.max(0,trackerCap(relics)-board.surveyGold));
     board.surveyGold+=gold;
-    if(result.recall!==null){board.reservedPiece=result.recall;board.reservePromoted=false;}
+    if(result.recall!==null&&allowReserve){board.reservedPiece=result.recall;board.reservePromoted=false;}
     if(result.captured){
         const sources=[gold&&'survey_tracker',surveyValue(originalValue,relics)!==originalValue&&'survey_coil',result.recall!==null&&'parallax_recall'].filter(Boolean);
         events.push({type:'beacon',r:piece.r,c:piece.c,values:{count:board.navigation.captures,cycle:plan.cycle,lane,relics:sources,gold,...(result.configurationPromoted?{core:coreRules.configurationId,promoted:true}: {})},id:piece.id});

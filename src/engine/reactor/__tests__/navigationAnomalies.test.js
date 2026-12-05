@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
-import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
+import {initializeDraft,stageDraft,commitDraft,chooseDraftRotation,readDraft,validDraft} from '../saveDraft.js';
 import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {reactorLanePlan,legalReactorLane} from '../navigation.js';
 import {projectReactorRun} from '../runProjection.js';
@@ -9,6 +9,11 @@ import {motionPlan} from '../motion.js';
 import {seismicShift,mutantDecay,PILOT_BOSS_ANOMALIES} from '../anomalyLoadout.js';
 import {permanentFields} from '../terrain.js';
 import {ANOMALIES} from '../rules.js';
+import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
+import {planSpecialLaunch} from '../specialLaunch.js';
+import {canActivate} from '../gadgets.js';
+import {buildGrid} from '../../grid';
+import {validOwnedRefunds} from '../energyLedger.js';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};};
 const cube=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
 const shot=lane=>({kind:'launch',lane,rotation:null});
@@ -133,4 +138,92 @@ describe('Event Horizon, Seismic and Mutant actual encounters',()=>{
         expect(motionPlan(done.feedback.motion).flatMap(f=>f.originalEvents).some(e=>e.key==='decay')).toBe(true);
         expect(done.feedback.creditedGold).toBe(0);expect(done.feedback.creditedFragments).toBe(0);
     });
+});
+
+describe('M3.6d1 boss cross-core compatibility and reserve-lock audit',()=>{
+    it('does not let owned beacon recall or Dimensional Pocket mutate Entropic reserve',()=>{
+        const s=boss('entropic','core_caliber:mandrel',[{id:'parallax_recall',level:1},{id:'dimensional_pocket',level:3}]);
+        s.board.blocks=[];s.board.nextPiece=4;s.board.maxBlock=4;s.board.reservedPiece=2;s.board.reservePromoted=false;
+        const db=storage(),r=initializeDraft(db,s),lane=plan(s).beacon,p=stage(db,r,shot(lane));expect(p.ok).toBe(true);
+        const invalid=commitDraft(db,{expectedRaw:p.raw,resolve:(snapshot,command)=>{const result=resolveReactorBoard(snapshot,command);result.board.reservedPiece=5;return result;}});
+        expect(invalid.ok).toBe(false);expect(readDraft(db).raw).toBe(p.raw);
+        const done=commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard});
+        expect(done.ok,done.error).toBe(true);expect(done.snapshot.board.navigation.captures).toBe(1);
+        expect(done.snapshot.board.reservedPiece).toBe(2);expect(done.snapshot.board.reservePromoted).toBe(false);
+    });
+    it('replays 324 prepared-entry P3 encounters covering all 18 cores, nine bosses and two equipment profiles',()=>{
+        const builds={
+            parallax:['survey_coil','survey_tracker','parallax_recall','phase_tuner'],
+            gatekeeper:['twin_drop','survey_tracker','parallax_recall','condensatore'],
+            kinetic:['time_warp','giroscopio','slingshot','temporal_echo'],
+            photonic:['multiplier','gravity_bounce','combustion_engine','temporal_echo'],
+            entropic:['parallax_recall','dimensional_pocket','counterweight','precision_chuck'],
+            petrifying:['breach_bit','sbriciolatore','bulldozer','quake'],
+            event_horizon:['thermal_core','controlled_paradox','sniper','apocalypse'],
+            seismic:['mirror','time_stasis','magnet','cascade_amp'],
+            mutant:['phoenix','giroscopio','ritual_sacrifice','overdrive']
+        };
+        const rare=new Set(['temporal_echo','controlled_paradox','time_stasis','ritual_sacrifice']);
+        const report={scenarios:0,actions:0,launches:0,byBoss:{}};
+        function commitAction(db,r,c,direction){
+            let p=stage(db,r,c);expect(p.ok,JSON.stringify({anomaly:r.snapshot.encounter.contract.anomalyId,core:r.snapshot.configurationId,c,error:p.error})).toBe(true);
+            let result=commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard,resolveReserve});
+            if(result.error==='rotation-required'){
+                p=chooseDraftRotation(db,{expectedRaw:p.raw,direction});expect(p.ok).toBe(true);
+                result=commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard,resolveReserve});
+            }
+            expect(result.ok,JSON.stringify({anomaly:r.snapshot.encounter.contract.anomalyId,core:r.snapshot.configurationId,c,error:result.error})).toBe(true);
+            return result;
+        }
+        function policy(s,step){
+            const e=s.encounter,b=s.board,anomaly=e.contract.anomalyId;
+            if(e.status==='shield')return {kind:'shield'};
+            if(e.status==='extract'||e.status==='portal')return {kind:'extract'};
+            if(step%13===4&&canActivate(s.gadgets,'time_stasis','gadget')&&!b.stasisLaunches)return {kind:'gadget',id:'time_stasis'};
+            if(step%11===5&&canActivate(s.gadgets,'disruptor','gadget')&&b.blocks.length){
+                const t=b.blocks.find(x=>x.val<0)??b.blocks[0];return {kind:'gadget',id:'disruptor',r:t.r,c:t.c};
+            }
+            if(step%7===2&&anomaly!=='entropic')return {kind:'reserve'};
+            const joker=step%9===6&&canActivate(s.gadgets,'dark_matter','launch'),grid=buildGrid(b.blocks),signal=plan(s),candidates=[];
+            for(let lane=0;lane<5;lane++){
+                if(!legalReactorLane(b,s.seed,3,lane,s.relics))continue;
+                // Entropic policy deliberately never reads the concealed value.
+                if(anomaly==='entropic'&&!joker){candidates.push({lane,utility:signal.beacon===lane&&!signal.claimed?6:0});continue;}
+                const launch=planSpecialLaunch(s,lane,joker),path=launch?.shots[0]?.path;
+                if(!path)continue;
+                const same=[[0,1],[0,-1],[1,0],[-1,0]].map(([dr,dc])=>grid[path.r+dr]?.[path.c+dc]).filter(x=>x&&x.val>0&&(joker||x.val===launch.value)).length;
+                candidates.push({lane,utility:path.absorbed?-100:same*12+path.cellsTraveled+(signal.beacon===lane&&!signal.claimed&&!joker?6:0)});
+            }
+            candidates.sort((a,b)=>b.utility-a.utility||a.lane-b.lane);
+            expect(candidates.length).toBeGreaterThan(0);
+            return {...shot(candidates[0].lane),...(joker?{joker:true}:{})};
+        }
+        for(const anomaly of ANOMALIES)for(const {id} of CORE_CONFIGURATIONS)for(const equipped of [false,true]){
+            const relics=equipped?builds[anomaly].map(id=>({id,level:rare.has(id)?1:3})):[];
+            const initial=boss(anomaly,id,relics),a=storage(),b=storage();let live=initializeDraft(a,initial),replay=initializeDraft(b,initial);
+            expect(live.ok).toBe(true);expect(replay.ok).toBe(true);
+            const stats=report.byBoss[anomaly]??={runs:0,clears:0,launches:0,actions:0};
+            for(let step=0;step<80;step++){
+                const s=live.snapshot,e=s.encounter;
+                if(['shop','gameover'].includes(e.status))break;
+                const command=policy(s,step),direction=['down','right','up','left'][step%4];
+                live=commitAction(a,live,command,direction);replay=commitAction(b,replay,command,direction);
+                expect(live.raw).toBe(replay.raw);expect(live.feedback).toEqual(replay.feedback);
+                const t=live.snapshot;expect(validDraft(t)).toBe(true);expect(t.configurationId).toBe(id);
+                expect(t.encounter.contract.anomalyId).toBe(anomaly);
+                expect(t.board.launchCount).toBe(e.energy.spent+Number(command.kind==='launch'));
+                expect(validOwnedRefunds(t.encounter.energy,t.relics,id)).toBe(true);
+                if(anomaly==='entropic')expect(t.board.reservedPiece).toBe(s.board.reservedPiece);
+                if(anomaly==='event_horizon')expect(t.board.fields).toContainEqual({type:'blackhole',r:2,c:2});
+                if(anomaly==='parallax')expect(t.board.blocks.filter(x=>Object.hasOwn(x,'parallaxFrost')).length).toBeLessThanOrEqual(2);
+                if(command.kind==='launch'){report.launches++;stats.launches++;}
+                report.actions++;stats.actions++;live=readDraft(a);replay=readDraft(b);
+            }
+            expect(['shop','gameover']).toContain(live.snapshot.encounter.status);
+            stats.runs++;stats.clears+=Number(live.snapshot.encounter.status==='shop');report.scenarios++;
+        }
+        expect(report.scenarios).toBe(324);
+        for(const stats of Object.values(report.byBoss)){expect(stats.runs).toBe(36);expect(stats.launches).toBeGreaterThan(0);}
+        console.info('Reactor boss compatibility audit',JSON.stringify(report));
+    },120000);
 });

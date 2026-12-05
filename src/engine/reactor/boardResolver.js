@@ -281,7 +281,7 @@ function resolveBoard(s,command,actionId){
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{value:val,...(level(s,'precision_chuck')?{relic:'precision_chuck'}:{core:'core_caliber'})},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
                 const counterweight=level(s,'counterweight');
-                if(immediate&&recalled&&counterweight){
+                if(immediate&&recalled&&counterweight&&reserveAvailable(s.encounter.contract.anomalyId)){
                     const copied=Math.min(2+counterweight,center.val);
                     b.reservedPiece=Math.max(b.reservedPiece??0,copied);
                     emit('reserve-copy',{value:b.reservedPiece});
@@ -445,7 +445,7 @@ function resolveBoard(s,command,actionId){
             }
             if(index===0){
                 const stop=b.blocks.find(x=>x.id===shot.stopId);
-                const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop,s.configurationId);
+                const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop,s.configurationId,reserveAvailable(s.encounter.contract.anomalyId));
                 trackerTriggered=signal.trackerTriggered;
                 if(signal.captured&&coreRefundLevel(s.configurationId,'geometer')&&b.navigation.captures%3===0)propose('geometer',1);
                 addGold('survey_tracker',signal.gold);events.push(...signal.events);
@@ -579,7 +579,7 @@ function resolveBoard(s,command,actionId){
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
         const pocket=level(s,'dimensional_pocket'),cap=[0,6,8,10][pocket];
-        if(pocket&&b.reservedPiece!==null&&b.reservedPiece<cap&&rng()<[0,.3,.6,1][pocket]){
+        if(pocket&&reserveAvailable(s.encounter.contract.anomalyId)&&b.reservedPiece!==null&&b.reservedPiece<cap&&rng()<[0,.3,.6,1][pocket]){
             b.reservedPiece++;b.reservePromoted=true;emit('reserve-growth',{value:b.reservedPiece});
         }
         b.reserveRecalled=false;b.nextPromoted=false;
