@@ -239,3 +239,7 @@ Parent c73599f CI 47520026423 all ten applicable jobs success. Candidate admits 
 
 ### M3.2c2 — Bounded wall progression, overdrive, superconductor (2026-12-05)
 Parent c976dfb CI 47520758584 lint/test/build and six legacy traces passed at initial check; remaining browser/provider/PWA pending. Candidate admits Sbriciolatore, Overdrive, Superconductor (38/58 fixture/restricted/reward-only total), run wall count, future paid-launch window, productive streak at cap and one value10 reward per phase. Schema19. Seven targeted test groups added, new CI unconfirmed. Source exclusions, pre-wave snapshot and subsequent-launch Overdrive deliberate; human comparative review pending. Next verify CI then M3.3a Magnet/Mirror and remaining nonphysical effects. No public deploy.
+
+
+### M3.3a — Physical transfer family (2026-12-05)
+Parent 8c94e81 CI 47521070066 lint/test/build, Reactor browser, provider/PWA and six legacy traces passed; home verify running at initial check. Candidate admits Magnet/Mirror (40/58), bounded physical transfers after simultaneous group resolution, diagonal radius synergy, wall union, safe copies with phase/action limits and no recursive clone source. Original transfer optics and actual coordinates; schema20. Seven test groups added, new CI unconfirmed. Next check CI then Ballast/Sniper/Quake, remaining source accounting and visual/sound review. No shop or public deploy.

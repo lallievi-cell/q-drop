@@ -4,6 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
+import {mirrorCount,spawnMirrors,attractBlocks} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
@@ -109,7 +110,8 @@ function resolveBoard(s,command,actionId){
     const superconductor=level(s,'superconduttore'),crusher=level(s,'sbriciolatore'),overdrive=level(s,'overdrive');
     const activeStreak=s.relics.filter(r=>['metronomo','superconduttore'].includes(r.id));
     const driveFactor=overdriveFactor(overdrive,b.overdriveTurns,launching);
-    let rotated=false,crusherAwards=0;
+    let rotated=false,crusherAwards=0,mirrorTriggered=false,mirrorIndex=0;
+    const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror');
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -162,12 +164,14 @@ function resolveBoard(s,command,actionId){
             if(!metronome&&!superconductor)b.streak++;
             const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
             let refreezeRequested=false;
+            const origins=[];
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
                 // already destroyed pieces a second time.
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
+                const cloneGroup=f.group.some(x=>cloneIds.has(x.id));
                 const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
                 if(amplifier)rules.sources.push('cascade_amp');
                 if(crusher&&b.crusherWalls)rules.sources.push('sbriciolatore');
@@ -247,6 +251,7 @@ function resolveBoard(s,command,actionId){
                 for(const wall of walls){
                     strikeWall(wall,'fusion');
                 }
+                if(!center.isDestroyed&&!cloneGroup)origins.push({center,value:val,size:n,boosted:level(s,'diagonal')===3&&f.isDiagonal});
             }
             // V2 cap: at most one new frozen cube per action, across all
             // waves and rotation. No RNG draw if there is no eligible target.
@@ -266,7 +271,36 @@ function resolveBoard(s,command,actionId){
                 }
             }
             frame('fusion',beforeWave,{merges,wave:waves,combo,effects:events.slice(effectStart)});
-            b.blocks=b.blocks.filter(x=>!x.isDestroyed);settlePhysical(dir);
+            b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+            // Resolve physical relics after the simultaneous groups are committed.
+            // Never mutate a later selected group's geometry or pull a new clone.
+            if(command.kind!=='opening'&&(magnet||mirror)){
+                const beforeTransfer=capture(),start=events.length;
+                const excluded=new Set([...targetedBlockIds,...cloneIds]);
+                for(const origin of origins){
+                    if(!b.blocks.includes(origin.center)||origin.center.isDestroyed)continue;
+                    if(magnet){
+                        const pulled=attractBlocks(b.blocks,b.fields,origin.center,magnet,origin.boosted,excluded);
+                        events.push(...pulled.events);
+                        for(const e of pulled.events)excluded.add(e.id);
+                        for(const wall of pulled.walls){
+                            strikeWall(wall,'magnet');emit('impact',{r:wall.r,c:wall.c,values:{relic:'magnet'}});
+                        }
+                    }
+                    const count=launching?mirrorCount(mirror,origin.size,b.mirrorClones,mirrorTriggered,false):0;
+                    if(count){
+                        const spawned=spawnMirrors(b.blocks,b.fields,origin.center,origin.value,mirror,count,rng,()=>{
+                            let id;do{id=actionId+'-mirror-'+mirrorIndex++;}while(b.blocks.some(x=>x.id===id));return id;
+                        });
+                        if(spawned.length){mirrorTriggered=true;b.mirrorClones+=spawned.length;}
+                        for(const event of spawned){cloneIds.add(event.id);excluded.add(event.id);b.maxBlock=Math.max(b.maxBlock,event.values.value);}
+                        events.push(...spawned);
+                    }
+                }
+                b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+                frame('settle',beforeTransfer,{effects:events.slice(start)});
+            }
+            settlePhysical(dir);
         }
     };
     if(launching){

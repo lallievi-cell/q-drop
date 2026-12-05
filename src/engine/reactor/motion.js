@@ -26,6 +26,8 @@ export function originalImpactEvents(frame){
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
         else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
+        else if(['duplicate','attract'].includes(event.type))impacts.push(projected(event,event.type,{...event.values,from:pos(event.values.from,angle)}));
+        else if(event.type==='impact')impacts.push(projected(event,'impact',event.values));
         else if(event.type==='refract')impacts.push(projected(event,'refract',{...event.values,to:pos(event.values.to,angle)}));
         else if(event.type==='emission')impacts.push(projected(event,'emission',{...event.values,from:pos(event.values.from,angle)}));
         else if(event.type==='exchange'){
@@ -56,7 +58,7 @@ export function motionPlan(frames,mode='standard'){
             const points=route.points.map(c=>pos(c,f.after.angle));
             routes.set(route.id,[...previous,...points].filter((c,i,all)=>i===0||!equal(c,all[i-1])));
         }
-        const emitted=new Map((f.effects??[]).filter(e=>e.type==='emission'&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
+        const emitted=new Map((f.effects??[]).filter(e=>['emission','duplicate'].includes(e.type)&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
         const teleporting=new Set((f.effects??[]).filter(e=>e.type==='exchange').flatMap(e=>e.ids??[]));
         const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
             const a=old.get(id),b=next.get(id),m=merging.get(id);
