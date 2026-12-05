@@ -332,3 +332,32 @@
     .rx-portal{flex-wrap:nowrap}
     .rx-portal .rx-primary{width:auto}
 }
+
+/* Workshop and Atlas now have separate navigation, like the original game.
+   Hidden panes never participate in layout or keyboard navigation. */
+.rx-app .rx-shop{display:block;width:min(100%,760px);margin-inline:auto}
+.rx-app .rx-shop>section[hidden]{display:none}
+.rx-app .rx-workshop,.rx-app .rx-route-panel{min-width:0}
+.rx-app .rx-workshop [data-rx-open-atlas]{min-height:44px}
+.rx-app .rx-route-panel .rx-map{min-height:clamp(240px,36vh,340px)}
+.rx-app .rx-route-panel .rx-route-note{font-size:13px}
+@media(min-width:780px) and (min-height:551px){
+    .rx-app .rx-workshop{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start;gap:10px 16px}
+    .rx-workshop-header{grid-column:1 / -1}
+    .rx-workshop .rx-stock{grid-column:2;grid-row:2}
+    .rx-workshop .rx-showcase{grid-column:1;grid-row:2 / span 4}
+    .rx-workshop .reroll-button,.rx-workshop>p,.rx-workshop>[data-rx-open-atlas]{grid-column:2}
+    .rx-workshop .rx-showcase{grid-template-rows:clamp(150px,30vh,250px) auto}
+}
+@media(orientation:landscape) and (max-height:550px){
+    /* A jump acknowledgement already appears in the action readout. Its
+       duplicate banner must not consume a row in the short arena. */
+    .rx-app[data-rx-screen=playing] .rx-event-strip[data-rx-event=enter]{
+        position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0
+    }
+    .rx-app .rx-arena{align-content:start;grid-template-rows:repeat(6,min-content)}
+    .rx-app .rx-board-wrap.qdrop-board{align-self:start;width:min(100%,max(148px,calc(100dvh - 186px)));grid-row:1 / span 6}
+    .rx-app .rx-instruments{flex-wrap:nowrap;gap:7px;min-height:34px}
+    .rx-app .rx-action-readout{min-height:20px}
+    .rx-app .rx-portal .rx-primary{min-height:36px}
+}
