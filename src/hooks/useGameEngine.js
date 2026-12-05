@@ -1,6 +1,7 @@
 import { resolveSharedRun } from '../engine/runShare';
 import { resolveExpeditionShare } from '../engine/expeditionShare';
-import { expeditionReward } from '../engine/routeRules';
+import { expeditionReward,computePhaseSpec } from '../engine/routeRules';
+import { planPhasePreparation } from '../engine/phasePreparation';
 import { createRunLoadout } from '../engine/coreConfigurations';
 import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
 import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion,trackConfigurationEvent } from '../engine/coreEffects';
@@ -2363,10 +2364,14 @@ export const useGameEngine = () => {
     const canEnterQuarry = useCallback(() => {
         if (phase + 1 !== QUARRY.phase) return false;
         const rng = copyRunRng();
+        if(expeditionBridge?.readRoute()?.mode==='expedition'){
+            try{return planPhasePreparation({blocks,boardAngle,rngState:rng.getState(),activeRelics,coreId:selectedCore,
+                configurationId,spec:computePhaseSpec({p:QUARRY.phase,type:'quarry'})}).ok;}catch{return false;}
+        }
         const gravity = (pieces, dir) => applyGravityStep(pieces, dir, { activeRelics, rng }).moved;
         const board = preparePhaseBoard(blocks, getGravityDir(boardAngle), rng, gravity);
         return board.hasOpenEntry && board.wallCells.length >= getPhaseWallCount(QUARRY.phase, selectedCore,null,coreRules) + QUARRY.extraWalls;
-    }, [phase, copyRunRng, activeRelics, blocks, boardAngle, getGravityDir, selectedCore,coreRules]);
+    }, [phase, copyRunRng, activeRelics, blocks, boardAngle, getGravityDir, selectedCore,coreRules,configurationId,expeditionBridge]);
 
     // Initial cascades resolve after the render that installs the new phase's rules.
     const phaseResolvers = useRef(null);
