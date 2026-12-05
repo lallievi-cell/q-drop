@@ -12,7 +12,7 @@ export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 export const DRAFT_SCHEMA='reactor-v5-draft-1';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
-const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\x00-\x1f]/.test(x);
+const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
 const coord=n=>count(n)&&n<5;
 const piece=n=>count(n)&&n<=10;
 const uint32=n=>count(n)&&n<=0xffffffff;
