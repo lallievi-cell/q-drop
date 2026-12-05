@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir} from 'node:fs/promises';
+import {chromium} from 'playwright';
+const base='/'+(process.env.VITE_BASE_PATH||'/q-drop/').replace(/^\/+|\/+$/g,'')+'/';
+const url='http://127.0.0.1:4189'+base+'?reactor=preview';
+const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4189'],{stdio:'inherit'});
+const key='qdrop_reactor_v5_draft_m1';
+await mkdir('reactor-screenshots',{recursive:true});
+let browser;
+try{
+    for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{/* startup */}await new Promise(r=>setTimeout(r,250));}
+    browser=await chromium.launch();
+    const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const app=page.locator('.rx-app');
+    const screen=()=>app.getAttribute('data-rx-screen');
+    const raw=()=>page.evaluate(k=>localStorage.getItem(k),key);
+    const revision=()=>app.getAttribute('data-rx-revision');
+    const saveShot=async(name)=>page.screenshot({path:'reactor-screenshots/'+name+'.png',fullPage:false});
+    async function layout(name){
+        const sizes=[[320,568],[360,640],[390,700],[390,844],[430,932],[844,390],[1280,800]];
+        for(const [width,height] of sizes){
+            await page.setViewportSize({width,height});
+            for(const lang of ['it','en']){
+                if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+                const metrics=await page.evaluate(()=>{
+                    const a=document.querySelector('.rx-app'),board=document.querySelector('[data-rx-board]');
+                    const controls=[...a.querySelectorAll('button:not(:disabled),a,input')];
+                    return {overflow:a.scrollWidth-a.clientWidth,bodyOverflow:document.documentElement.scrollWidth-innerWidth,
+                        board:board?{w:board.getBoundingClientRect().width,h:board.getBoundingClientRect().height}:null,
+                        clipped:controls.filter(x=>{const r=x.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||r.width<1||r.height<1;}).map(x=>x.textContent)};
+                });
+                assert.ok(metrics.overflow<=1&&metrics.bodyOverflow<=1,JSON.stringify({name,width,height,lang,metrics}));
+                assert.deepEqual(metrics.clipped,[],JSON.stringify({name,width,height,lang}));
+                if(metrics.board)assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');
+                await saveShot(name+'-'+width+'x'+height+'-'+lang);
+            }
+        }
+        await page.setViewportSize({width:390,height:844});
+        if(await app.getAttribute('lang')!=='it')await page.getByRole('button',{name:'Language',exact:true}).click();
+    }
+    await page.goto(url);await app.waitFor();
+    assert.equal(await screen(),'start');await layout('start');
+    await page.locator('#rx-seed').fill('expedition-1');
+    await page.locator('[data-rx-start]').click();
+    await page.locator('[data-rx-board]').waitFor();
+    await layout('arena');
+    // Actual user actions, not injected snapshots. Bot uses only visible
+    // visual-grid cell values, next piece and enabled lanes.
+    const choose=()=>page.evaluate(()=>{
+        const cells=[...document.querySelectorAll('[data-rx-cell]')].map(e=>e.dataset.value===''?null:Number(e.dataset.value));
+        const value=Number(document.querySelector('[data-rx-next]').dataset.rxNext);
+        return [...document.querySelectorAll('[data-rx-lane]:not(:disabled)')].map(e=>{
+            const c=Number(e.dataset.rxLane);let r=-1;
+            while(r<4&&cells[(r+1)*5+c]===null)r++;
+            let same=0;
+            for(const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]])if(r+dr>=0&&r+dr<5&&c+dc>=0&&c+dc<5&&cells[(r+dr)*5+c+dc]===value)same++;
+            return {c,utility:same*10+r+1};
+        }).sort((a,b)=>b.utility-a.utility||a.c-b.c)[0]?.c;
+    });
+    let launched=0,shops=0,portalSeen=false,bought=0;
+    for(let i=0;i<170;i++){
+        const s=await screen();
+        if(s==='recap')break;
+        if(s==='shop'){
+            shops++;
+            if(shops===1){await layout('shop');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
+            const buy=page.locator('[data-rx-buy]:not(:disabled)').first();
+            if(await buy.count()){await buy.click();bought++;}
+            const route=shops===1?'transit':'kinetic';
+            await page.locator('[data-rx-route="'+route+'"]').click();await page.locator('[data-rx-enter]').click();
+            continue;
+        }
+        assert.equal(s,'playing');
+        if(await page.locator('[data-rx-extract]').count()){
+            if(!portalSeen){portalSeen=true;await layout('portal');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
+            await page.locator('[data-rx-extract]').click();continue;
+        }
+        const lane=await choose();assert.notEqual(lane,undefined);
+        const before=await revision();
+        await page.locator('[data-rx-lane="'+lane+'"]').click();
+        assert.notEqual(await revision(),before);launched++;
+        if(launched===4){const saved=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),saved);}
+    }
+    assert.equal(await screen(),'recap');assert.ok(launched>0&&shops>=1&&portalSeen&&bought>0,{launched,shops,portalSeen,bought});
+    await layout('recap');
+    const result=JSON.parse(await raw());
+    assert.equal(result.encounter.contract.phase,3,'Expected actual third encounter reached');
+    assert.equal(result.encounter.status,'shop','Expected successful third extraction');
+    assert.deepEqual(errors,[]);
+    const classicKeys=await page.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key);
+    assert.deepEqual(classicKeys,[],'Preview must not touch the main profile');
+    console.log('Reactor browser natural expedition:',JSON.stringify({launched,shops,bought,phase:result.encounter.contract.phase,score:result.encounter.score,status:result.encounter.status}));
+}finally{await browser?.close();server.kill();}
