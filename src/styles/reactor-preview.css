@@ -1133,3 +1133,22 @@
 .rx-app .rx-loss-metrics span{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px;border:1px solid #53657655;border-radius:5px;color:#b9c9d0;font-size:11px}
 .rx-app .rx-loss-metrics strong{color:#e5edf0;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rx-app .rx-loss-evidence>small{font-size:11px;color:#b9c9d0}
+
+/* Receipt-derived endgame collection, compact and keyboard accessible. */
+.rx-app .rx-conquest-atlas{border-top:1px solid #806c9a66;padding-top:7px;min-width:0}
+.rx-app .rx-conquest-atlas summary{display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none;padding:6px 0}
+.rx-app .rx-conquest-atlas summary>span{display:grid;gap:2px;min-width:0}
+.rx-app .rx-conquest-atlas summary strong{font-size:12px;color:#edccfc}
+.rx-app .rx-conquest-atlas summary b{font-size:15px;color:#edccfc;white-space:nowrap}
+.rx-app .rx-conquest-atlas p,.rx-app .rx-conquest-atlas small{font-size:10px;line-height:1.35;color:#c6bbd5}
+.rx-app .rx-conquest-legend,.rx-app .rx-conquest-row{display:grid;grid-template-columns:minmax(0,1.65fr) repeat(4,minmax(0,1fr));align-items:center;gap:3px;font-size:10px}
+.rx-app .rx-conquest-legend{margin:8px 0 4px}
+.rx-app .rx-conquest-legend small{text-align:center;overflow-wrap:anywhere}
+.rx-app .rx-conquest-family{margin:4px 0;padding:5px;border:1px solid #806c9a44;border-radius:5px}
+.rx-app .rx-conquest-core{display:flex;align-items:center;gap:5px;padding:3px 0;color:#e5c4fa;font-size:11px}
+.rx-app .rx-conquest-core>svg,.rx-app .rx-conquest-core>img{width:24px;height:24px;flex-shrink:0}
+.rx-app .rx-conquest-core b{margin-left:auto}
+.rx-app .rx-conquest-row{padding:3px 0}
+.rx-app .rx-conquest-row>span:first-child{overflow-wrap:anywhere}
+.rx-app .rx-conquest-mark{display:grid;place-items:center;min-height:23px;border:1px solid #806c9a55;border-radius:4px;color:#a49ab7;background:#1a2030}
+.rx-app .rx-conquest-mark[data-earned=true]{color:#a7e9d1;border-color:#79c9ad;background:#25433e}

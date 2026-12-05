@@ -766,6 +766,13 @@ try{
     await ap.locator('[data-rx-campaign-variant]').selectOption('seeded-p14-ascent-e-v1');
     assert.equal(await ap.locator('[data-rx-oath-family]').getAttribute('data-rx-oath-family'),'ascent');
     assert.equal(await ap.locator('[data-rx-oath-select]').isEnabled(),true);
+    assert.equal(await ap.locator('[data-rx-conquest-total]').innerText(),'1/72');
+    await ap.locator('[data-rx-conquest-atlas] summary').click();
+    assert.equal(await ap.locator('[data-rx-conquest-configuration]').count(),18);
+    assert.equal(await ap.locator('[data-rx-conquest-mark]').count(),72);
+    assert.equal(await ap.locator('[data-rx-conquest-mark][data-earned=true]').count(),1);
+    await ap.screenshot({path:'reactor-screenshots/ascent-conquest-atlas-390x844.png',fullPage:true});
+    await ap.locator('[data-rx-conquest-atlas] summary').click();
     await ap.locator('[data-rx-oath-select]').click();
     await ap.locator('[data-rx-oath-condition="scarcity"]').click();
     assert.equal(await ap.locator('[data-rx-oath-rank]').getAttribute('data-rx-oath-rank'),'2');

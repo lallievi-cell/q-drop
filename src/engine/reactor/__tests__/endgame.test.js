@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,campaignForId,campaignBaseSlots,batteryRechargeBonus,complementaryMarketCampaign} from '../campaignLayout.js';
 import {createContract,extractionReward} from '../contract.js';
 import {campaignExitCarry} from '../energyLedger.js';
-import {projectEndgame,oathFor,oathConditions,oathCampaignFor} from '../endgame.js';
+import {projectEndgame,projectConquests,oathFor,oathConditions,oathCampaignFor} from '../endgame.js';
 import {createEncounter} from '../encounter.js';
 import {projectFinalBoss} from '../finalBoss.js';
 const id=P14_VOID_CAMPAIGN_ID;
@@ -89,5 +89,23 @@ describe('Ascent-specific endgame',()=>{
                 expect(campaignExitCarry(10,trial)).toBe(phase>=3&&campaignId!==scarcity?0:campaignExitCarry(10,baseline));
             }
         }
+    });
+});
+
+describe('Receipt-derived conquest atlas',()=>{
+    const base=P14_ASCENT_CAMPAIGN_ID,dual=P14_ASCENT_DUAL_CAMPAIGN_ID;
+    it('counts unique configuration and campaign pairs, without granting individual seals from combined wins',()=>{
+        const receipts=[victory(base),victory(base),victory(dual),victory(P14_FINALE_CAMPAIGN_ID),{...victory(P14_ASCENT_VOID_CAMPAIGN_ID),outcome:'lost',cleared:10}];
+        const p=projectConquests({ok:true,receipts},base);
+        expect(p).toMatchObject({earned:2,total:72,completeConfigurations:0,completeFamilies:0});
+        expect(p.rows.find(r=>r.configurationId==='core_standard:equilibrium').marks.map(m=>m.earned)).toEqual([true,false,false,true]);
+        expect(p.families[0]).toMatchObject({coreId:'core_standard',earned:2,total:12});
+        expect(projectConquests({ok:true,receipts}).earned).toBe(1);
+        expect(projectConquests({ok:false,receipts},base).earned).toBe(0);
+        expect(projectConquests({ok:true,receipts:[victory(dual)]},base).earned).toBe(0);
+    });
+    it('recognizes full conquest of all three specializations in a family',()=>{
+        const receipts=['equilibrium','synthesis','resonance'].flatMap(name=>[base,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,dual].map(campaignId=>({...victory(campaignId),configurationId:'core_standard:'+name})));
+        expect(projectConquests({ok:true,receipts},base)).toMatchObject({earned:12,total:72,completeConfigurations:3,completeFamilies:1});
     });
 });

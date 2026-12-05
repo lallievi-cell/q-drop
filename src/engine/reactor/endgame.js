@@ -1,5 +1,6 @@
 // Bounded post-victory conditions. Each immutable combination has an
 // independent archive, not a mutable difficulty flag or shared reward pot.
+import {CORE_CONFIGURATIONS} from '../coreConfigurations';
 import {P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,ascentFamily} from './campaignLayout.js';
 export const VOID_OATH=Object.freeze({
     id:'void-oath',campaignId:P14_VOID_CAMPAIGN_ID,it:'Voto del Vuoto',en:'Oath of the Void',rank:1,
@@ -40,4 +41,21 @@ export function projectEndgame(progress,campaignId=P14_FINALE_CAMPAIGN_ID){
         return [o.id,{attempts:trials.length,victories:wins.length,bestPhase:Math.max(0,...trials.map(r=>r.cleared)),bestScore:Math.max(0,...trials.map(r=>r.score)),clearedConfigurations:[...new Set(wins.map(r=>r.configurationId))].sort(),seal:unlocked&&wins.length>0}];
     }));
     return {available,unlocked,...records[VOID_OATH.id],records,highestRank:unlocked?Math.max(0,...oaths.filter(o=>records[o.id].seal).map(o=>o.rank)):0};
+}
+
+// A completion atlas is a projection of the validated archive only. No
+// separate unlock journal, extra fragments, or inference from a harder oath.
+export function projectConquests(progress,campaignId=P14_FINALE_CAMPAIGN_ID){
+    const base=oathBase(campaignId),oaths=oathTrialsFor(base),endgame=projectEndgame(progress,base);
+    const columns=[{id:'standard',campaignId:base},...oaths.map(o=>({id:o.id,campaignId:o.campaignId}))];
+    const receipts=progress?.ok===true?progress.receipts:[],wins=receipts.filter(r=>r.version===2&&r.outcome==='victory'&&r.cleared===14);
+    const rows=CORE_CONFIGURATIONS.map(c=>{
+        const marks=columns.map(col=>({id:col.id,earned:(col.id==='standard'||endgame.unlocked)&&wins.some(r=>r.campaignId===col.campaignId&&r.configurationId===c.id)}));
+        return {configurationId:c.id,coreId:c.coreId,artKey:c.artKey,marks,complete:marks.every(m=>m.earned)};
+    });
+    const families=CORE_CONFIGURATIONS.filter(c=>c.original).map(c=>{
+        const members=rows.filter(r=>r.coreId===c.coreId);
+        return {coreId:c.coreId,earned:members.reduce((n,r)=>n+r.marks.filter(m=>m.earned).length,0),total:members.length*columns.length,complete:members.every(r=>r.complete)};
+    });
+    return {available:endgame.available,unlocked:endgame.unlocked,columns,rows,families,earned:families.reduce((n,f)=>n+f.earned,0),total:rows.length*columns.length,completeConfigurations:rows.filter(r=>r.complete).length,completeFamilies:families.filter(f=>f.complete).length};
 }
