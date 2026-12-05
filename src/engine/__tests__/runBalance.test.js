@@ -506,3 +506,21 @@ it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-sho
     if(process.env.QDROP_ATLAS_PROBE_OUTPUT)writeFileSync(process.env.QDROP_ATLAS_PROBE_OUTPUT,JSON.stringify({rows,coverage}));
     console.info('QDROP matched shop probes',JSON.stringify({selected,policy,seeds,coverage}));
 },1800000);
+
+it('replays an identical pre-route shop and actually intervenes on one feasible alternative',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    let paired=0;
+    for(let i=1;i<=5&&!paired;i++){
+        const seed='atlas-probe-'+i,core='core_standard',config=core+':equilibrium',phase=2;
+        const base=await simulateRun(seed,core,phase,'specialist',config,'starter','transit',false,{phase,type:'transit'});
+        if(!base.probeBefore)continue;
+        const alternative=base.probeBefore.candidates.find(n=>n.available&&n.type!=='transit');
+        if(!alternative)continue;
+        const trial=await simulateRun(seed,core,phase,'specialist',config,'starter','transit',false,{phase,type:alternative.type});
+        expect(trial.probeBefore).toEqual(base.probeBefore);
+        expect(trial.routeDecisions.at(-1)?.chosenId).toBe(alternative.id);
+        expect(trial.endState==='gameover'||trial.cleared>=phase).toBe(true);
+        paired++;
+    }
+    expect(paired).toBe(1);
+},60000);
