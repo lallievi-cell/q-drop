@@ -19,6 +19,7 @@ import { DISCOVERIES, getDiscoveryStatus } from '../../engine/discoveries';
 import { EntityVisual } from './EntitySvgArtwork';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useGameUpdate } from '../../hooks/useGameUpdate';
 
 import GameBrand from './GameBrand';
 import BlockVisual from '../game/BlockVisual';
@@ -43,6 +44,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
     } = useGame();
     
     const { t } = useTranslation();
+    const updateStatus=useGameUpdate();
     const savedRun = React.useMemo(() => {
         const status=readActiveRunStatus();
         return expeditionEnabled&&status.status==='expedition'?status.snapshot:loadActiveRun();
@@ -124,8 +126,9 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     </span>
                     <div className="qdrop-home-call-sign"><i aria-hidden="true" /> Q-LAB <span className="qdrop-build-id">/{(import.meta.env.VITE_BUILD_ID || 'dev').slice(0,7)}</span></div>
                     <button type="button" ref={settingsButtonRef} onClick={() => setShowSettings(true)} className="qdrop-button qdrop-icon-button qdrop-quiet-button"
-                        aria-label={t('settings.title')} title={t('settings.title')}>
+                        data-update-ready={updateStatus==='waiting'} aria-label={t('settings.title')+(updateStatus==='waiting'?' · '+t('pwa.waiting'):'')} title={updateStatus==='waiting'?t('pwa.waiting'):t('settings.title')}>
                         <Settings size={20} aria-hidden="true" />
+                        {updateStatus==='waiting'&&<span className="qdrop-update-indicator" aria-hidden="true"/>}
                     </button>
                 </header>
 
