@@ -1,16 +1,16 @@
 /* Quantum Atlas: same instrument-metal language as the shop, new cartographic layer. */
-[data-sector-theme="fracture"] {--sector-ink:#8be8ef;--sector-dark:#17333d;--sector-panel:#101e29;--sector-art:url('../assets/art/sectors/fracture.svg');--sector-portrait:url('../assets/art/sectors/fracture-portrait.svg');}
-[data-sector-theme="forge"] {--sector-ink:#f4bd86;--sector-dark:#3c2923;--sector-panel:#251d1e;--sector-art:url('../assets/art/sectors/forge.svg');--sector-portrait:url('../assets/art/sectors/forge-portrait.svg');}
-[data-sector-theme="probability"] {--sector-ink:#c3b4ff;--sector-dark:#322b51;--sector-panel:#201e32;--sector-art:url('../assets/art/sectors/probability.svg');--sector-portrait:url('../assets/art/sectors/probability-portrait.svg');}
-[data-sector-theme="entropy"] {--sector-ink:#f3a5bb;--sector-dark:#3b2330;--sector-panel:#231b29;--sector-art:url('../assets/art/sectors/entropy.svg');--sector-portrait:url('../assets/art/sectors/entropy-portrait.svg');}
+[data-sector-theme="fracture"] {--sector-ink:#8be8ef;--sector-dark:#17333d;--sector-panel:#101e29;--sector-art:url('../assets/art/expedition-rendered/fracture-landscape.webp');--sector-portrait:url('../assets/art/expedition-rendered/fracture-portrait.webp');--sector-chassis:url('../assets/art/expedition-rendered/fracture-chassis.webp');}
+[data-sector-theme="forge"] {--sector-ink:#f4bd86;--sector-dark:#3c2923;--sector-panel:#251d1e;--sector-art:url('../assets/art/expedition-rendered/forge-landscape.webp');--sector-portrait:url('../assets/art/expedition-rendered/forge-portrait.webp');--sector-chassis:url('../assets/art/expedition-rendered/forge-chassis.webp');}
+[data-sector-theme="probability"] {--sector-ink:#c3b4ff;--sector-dark:#322b51;--sector-panel:#201e32;--sector-art:url('../assets/art/expedition-rendered/probability-landscape.webp');--sector-portrait:url('../assets/art/expedition-rendered/probability-portrait.webp');--sector-chassis:url('../assets/art/expedition-rendered/probability-chassis.webp');}
+[data-sector-theme="entropy"] {--sector-ink:#f3a5bb;--sector-dark:#3b2330;--sector-panel:#231b29;--sector-art:url('../assets/art/expedition-rendered/entropy-landscape.webp');--sector-portrait:url('../assets/art/expedition-rendered/entropy-portrait.webp');--sector-chassis:url('../assets/art/expedition-rendered/entropy-chassis.webp');}
 
 /* Environment layer only: no change to cell geometry, piece colors or hit targets. */
 .qdrop-app[data-sector-theme][data-scene=playing] .qdrop-room,
 .qdrop-app[data-sector-theme][data-scene=gameover] .qdrop-room {
-    background:linear-gradient(90deg,#090e1750,#090e17bd 50%,#090e1750),linear-gradient(0deg,#060d1780,transparent 65%),var(--sector-art) center/cover;
+    background:linear-gradient(90deg,#090e1740,#090e1799 50%,#090e1740),linear-gradient(0deg,#060d1760,transparent 65%),var(--sector-art) center/cover;
 }
 .qdrop-app[data-sector-theme] .qdrop-board-bezel {background:linear-gradient(145deg,var(--sector-dark),#121c27 55%,var(--sector-dark));border-color:color-mix(in srgb,var(--sector-ink) 45%,#34414a);box-shadow:0 2px #05080a,0 13px 30px #04070cba,0 0 28px color-mix(in srgb,var(--sector-ink) 15%,transparent);}
- .qdrop-app[data-sector-theme] .qdrop-board-bezel::before {opacity:.6;filter:drop-shadow(0 0 2px var(--sector-ink));}
+ .qdrop-app[data-sector-theme] .qdrop-board-bezel::before {opacity:1;border-image:var(--sector-chassis) 6.25% / var(--board-frame) stretch;filter:none;}
 .qdrop-app[data-sector-theme] .qdrop-board-bezel:not([data-anomaly]):not([data-imminent=true]):not([data-targeting=true]) {--bezel-light:var(--sector-ink);}
 .qdrop-app[data-sector-theme] .qdrop-board-window {box-shadow:0 0 0 1px #070b0c,0 0 0 2px color-mix(in srgb,var(--sector-ink) 40%,#293b45);}
 .qdrop-app[data-sector-theme] .qdrop-well:not([data-field]) {background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 45%,transparent),#10192355),url('../assets/art/board/socket.webp') center / 100% 100%;}
@@ -32,12 +32,8 @@
 @media(orientation:portrait){
 .qdrop-app[data-sector-theme][data-scene=playing] .qdrop-room,
 .qdrop-app[data-sector-theme][data-scene=gameover] .qdrop-room {
-background:linear-gradient(90deg,#090e171f,#090e1799 50%,#090e171f),linear-gradient(0deg,#060d1770,transparent 70%),var(--sector-portrait) center/cover;
+background:linear-gradient(90deg,#090e171f,#090e1780 50%,#090e171f),linear-gradient(0deg,#060d1750,transparent 70%),var(--sector-portrait) center/cover;
 }}
 @media(min-width:1050px){.atlas-hud-location strong{display:inline;}}
 @media(max-width:779px){.atlas-target-label{flex-wrap:nowrap;}.atlas-hud-location span{font-size:.58rem;}.atlas-hud-location{white-space:nowrap;}}
-.qdrop-app[data-sector-theme=fracture] .qdrop-board-bezel::before {filter:drop-shadow(0 0 3px #79dce8) hue-rotate(15deg);}
-.qdrop-app[data-sector-theme=forge] .qdrop-board-bezel::before {filter:sepia(.7) saturate(1.3) drop-shadow(0 0 2px #e5a56e);}
-.qdrop-app[data-sector-theme=probability] .qdrop-board-bezel::before {filter:hue-rotate(55deg) saturate(1.4) drop-shadow(0 0 3px #b9a2ff);}
-.qdrop-app[data-sector-theme=entropy] .qdrop-board-bezel::before {filter:sepia(.35) hue-rotate(285deg) drop-shadow(0 0 2px #e5a0b6);}
 
