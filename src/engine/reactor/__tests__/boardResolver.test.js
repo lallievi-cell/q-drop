@@ -2,13 +2,14 @@ import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,readDraft,stageDraft,chooseDraftRotation,commitDraft,DRAFT_KEY,validDraft} from '../saveDraft.js';
 import {buildGrid,getDropVector,traceDrop} from '../../grid';
+import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 function storage(){
     const m=new Map();let failing=false;
     return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{if(failing)throw Error('quota');m.set(k,v);},fail:v=>{failing=v;}};
 }
 const initial=(seed='real-board',relics=[])=>createInitialReactorDraft({runId:'test-'+seed,seed,relics});
 const stage=(db,r,command)=>stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});
-const commit=(db,r)=>commitDraft(db,{expectedRaw:r.raw,resolve:resolveReactorBoard});
+const commit=(db,r)=>commitDraft(db,{expectedRaw:r.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry});
 const launch=lane=>({kind:'launch',lane,rotation:null});
 function act(db,r,command){
     let p=stage(db,r,command);
@@ -67,6 +68,7 @@ describe('Real deterministic Reactor board + journal',()=>{
         s.board.rotationRemaining=1;
         const ra=initializeDraft(a,s),rb=initializeDraft(b,s),pa=stage(a,ra,launch(2)),pb=stage(b,rb,launch(2));
         expect(commit(a,pa).error).toBe('rotation-required');expect(a.getItem(DRAFT_KEY)).toBe(pa.raw);
+        expect(pb.ok).toBe(true);
         const ca=chooseDraftRotation(a,{expectedRaw:pa.raw,direction:'right'});
         const cb=chooseDraftRotation(b,{expectedRaw:readDraft(b).raw,direction:'right'});
         const ea=commit(a,ca),eb=commit(b,cb);
@@ -113,5 +115,50 @@ describe('Real deterministic Reactor board + journal',()=>{
         }
         expect(report.runs).toBe(100);expect(report.cleared).toBeGreaterThan(0);expect(report.refunds).toBeGreaterThan(0);
         console.info('Reactor natural P1 draft runs',JSON.stringify(report));
+    },60000);
+});
+
+describe('Durable two-phase entry',()=>{
+    it('replays a genuine cleared P1 into P2 with carry and route differences',()=>{
+        let cleared=null;
+        for(let i=0;i<100&&!cleared;i++){
+            const db=storage();
+            let r=initializeDraft(db,initial('entry-'+i,[{id:'gravity_bounce',level:3},{id:'recycler',level:3}]));
+            for(let step=0;step<60;step++){
+                const e=r.snapshot.encounter;
+                if(e.status==='gameover')break;
+                if(e.status==='portal'||e.status==='extract'){
+                    cleared=act(db,r,{kind:'extract'}).snapshot;break;
+                }
+                r=act(db,r,launch(choose(r.snapshot)));
+            }
+        }
+        expect(cleared).not.toBeNull();
+        const results={};
+        for(const type of ['transit','shelter','overload']){
+            const a=storage(),b=storage();
+            const r=initializeDraft(a,cleared),q=initializeDraft(b,cleared);
+            const maintenance=type==='shelter'?cleared.board.blocks.filter(x=>x.val===1||x.val===2).slice(0,2).map(x=>x.id):[];
+            const command={kind:'enter',type,maintenance};
+            const p=stage(a,r,command),pb=stage(b,q,command);
+            expect(p.ok).toBe(true);expect(pb.ok).toBe(true);
+            const next=commit(a,p);
+            b.fail(true);expect(commit(b,pb).error).toBe('storage-write');b.fail(false);
+            expect(commit(b,readDraft(b)).raw).toBe(next.raw);
+            expect(next.ok).toBe(true);
+            const s=next.snapshot;
+            expect(s.revision).toBe(cleared.revision+1);
+            expect(s.history).toEqual([cleared.encounter]);
+            expect(s.encounter.contract).toMatchObject({phase:2,type,energy:{carryIn:cleared.encounter.reward.breakdown.carry}});
+            expect(s.encounter.wallet).toBe(cleared.encounter.wallet);
+            expect(s.board).toMatchObject({angle:cleared.board.angle,launchCount:0,bounceGoldEvents:0,combustionWalls:0});
+            expect(s.board.blocks.every(x=>!maintenance.includes(x.id))).toBe(true);
+            expect(s.gadgets.charges.disruptor).toBe(1);
+            expect(validDraft(s)).toBe(true);
+            results[type]=s.encounter.contract;
+        }
+        expect(results.transit.target).toBe(2000);expect(results.shelter.target).toBe(1900);expect(results.overload.target).toBe(2240);
+        expect(results.shelter.baseGold).toBe(22);expect(results.shelter.energy.start).toBeGreaterThanOrEqual(results.transit.energy.start);
+        console.info('Reactor natural P1 to P2 entry',JSON.stringify({carry:cleared.encounter.reward.breakdown.carry,score:cleared.encounter.score,contracts:results}));
     },60000);
 });
