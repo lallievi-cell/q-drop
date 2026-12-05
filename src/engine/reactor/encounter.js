@@ -96,8 +96,9 @@ export function extractEncounter(s,{expectedRevision,contractLevel=0,investor=fa
     checkRevision(s,expectedRevision);
     requireThat(['portal','extract'].includes(s.status),'No extraction available');
     const inputs={contractLevel,investor,baseGadgets,baseGadgetsConsumed,overrunLevel};
-    const breakdown=extractionReward(s.contract,{...inputs,energy:s.energy.current,portal:s.portal,mission:s.mission,markedWalls:s.markedWalls,wallet:s.wallet});
-    return finish({...s,revision:add(s.revision,1),status:s.contract.phase===REACTOR_RULES.finalPhase?'victory':'shop',
+    const mission=s.mission||s.contract.anomalyId==='photonic'&&s.energy.current>=2;
+    const breakdown=extractionReward(s.contract,{...inputs,energy:s.energy.current,portal:s.portal,mission,markedWalls:s.markedWalls,wallet:s.wallet});
+    return finish({...s,mission,revision:add(s.revision,1),status:s.contract.phase===REACTOR_RULES.finalPhase?'victory':'shop',
         reward:{walletBefore:s.wallet,inputs,breakdown},wallet:add(s.wallet,breakdown.gold)});
 }
 
