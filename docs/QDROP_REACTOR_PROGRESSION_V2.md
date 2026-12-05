@@ -89,3 +89,6 @@ Natural Finale A bottleneck: 72 runs, 33 clear P6, 11 P8, 4 P9, none P10+. Prese
 
 ### M7c.5 — research archive presentation
 Distinct inherited/researched/available/locked/unaffordable states, earned/spent ledger and progress, actual projected balance, prerequisites and selected-itinerary protocol descriptions. P14 sustained battery rules now correctly shown (P4+, Photonic half, 48 cap); P12/P16 first phase only. Research remains a pool unlock, not guaranteed starting equipment; existing journal/rights/costs unchanged. Pending CI and visual review.
+
+### M7c.6 — terminal progress presentation
+Loss/checkpoint and victory recap expose actual phase and boss progress, last target gap, exact-campaign/configuration archive record comparison excluding current receipt, run fragments vs consolation vs new mastery awards, pending/claimed and actual available balance. Practice excluded, all claim and ledger rules unchanged. Pure and prepared browser tests pending; no production change.
