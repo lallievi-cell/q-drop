@@ -94,8 +94,11 @@ export function validDraft(s){
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
             !validBoard(s.board)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!=='core_standard'||s.gadgets.rareOwned.length||
-            s.gadgets.phaseTunerLevel||s.gadgets.charges.disruptor!==1-s.gadgets.baseUsed.disruptor||
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
+        const tuner=s.relics.find(r=>r.id==='phase_tuner')?.level??0;
+        const laserUses=s.gadgets.initial.disruptor+s.gadgets.recharges.tuner-s.gadgets.charges.disruptor;
+        if(s.gadgets.phaseTunerLevel!==tuner||!count(laserUses)||s.gadgets.baseUsed.disruptor!==Math.min(s.gadgets.base.disruptor,laserUses)||
+            tuner!==3&&s.gadgets.tunerProgress!==0||s.gadgets.recharges.tracker!==0)return false;
         const condenser=s.relics.find(r=>r.id==='condensatore')?.level??0;
         const jokerUses=1+s.gadgets.recharges.condensatore-s.gadgets.charges.dark_matter;
         if(s.gadgets.condensatoreLevel!==condenser||jokerUses>s.board.launchCount||
@@ -214,7 +217,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
                 eventFragments:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             encounter=opening.encounter;events=result.events??[];records=opening.records;
             board={...board,shieldUsed:encounter.shieldUsed};
-            gadgets=createGadgetLedger({coreId:'core_standard',condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
+            gadgets=createGadgetLedger({coreId:'core_standard',phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
             history=[...history,s.encounter];
         }else if(p.command.kind==='extract'){
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets),contractLevel:s.relics.find(r=>r.id==='golden_contract')?.level??0});
@@ -245,7 +248,10 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
             const jokerTriggered=result.evidence.jokerTriggered??false;
             requireThat(typeof jokerTriggered==='boolean'&&(!jokerTriggered||p.command.kind==='launch'&&s.relics.some(r=>r.id==='condensatore')),'Invalid Joker recharge evidence');
-            gadgets=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered}).ledger;
+            const bigFusions=result.evidence.bigFusions??0;
+            const expectedBig=p.command.kind==='launch'&&s.gadgets.phaseTunerLevel===3?events.filter(e=>e.type==='fusion'&&e.value>=4).length:0;
+            requireThat(count(bigFusions)&&bigFusions===expectedBig,'Invalid tuner recharge evidence');
+            gadgets=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered,bigFusions}).ledger;
         }
         const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,pending:null});
         if(!committed.ok)return committed;
@@ -254,6 +260,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             scoreDelta:p.command.kind==='enter'?encounter.score:encounter.score-s.encounter.score,
             refunds:records.reduce((n,r)=>n+r.accepted,0),
             jokerRecharge:p.command.kind==='launch'?gadgets.recharges.condensatore-s.gadgets.recharges.condensatore:0,
+            laserRecharge:p.command.kind==='launch'?gadgets.recharges.tuner-s.gadgets.recharges.tuner:0,
             fusionCount:events.filter(e=>e.type==='fusion').length,
             waveCount:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.wave)),
             maxMerge:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.size)),

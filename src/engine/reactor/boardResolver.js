@@ -10,14 +10,15 @@ import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
-import {drawNextPiece,resolveStreak} from '../turnRules';
+import {resolveStreak} from '../turnRules';
+import {reactorNextPiece} from './utilityRelics.js';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
 import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
 import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
-import {createGadgetLedger} from './gadgets.js';
+import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
@@ -52,7 +53,7 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
     let encounter=createEncounter();
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed);
-    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
         board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
@@ -64,7 +65,7 @@ export function resolveReserve(s){
     board.reservedPiece=board.nextPiece;
     if(previous===null){
         const rng=createSeededRng(board.rngState);
-        board.nextPiece=drawNextPiece(Math.max(1,...board.blocks.map(x=>x.val)),[],rng);
+        board.nextPiece=reactorNextPiece(Math.max(1,...board.blocks.map(x=>x.val)),s.relics,rng);
         board.rngState=rng.getState();board.nextPromoted=false;
     }else{
         board.nextPiece=previous;board.reserveRecalled=!board.reserveRecalled;
@@ -381,7 +382,7 @@ function resolveBoard(s,command,actionId){
             if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold(10);}
         }
         const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
-        b.nextPiece=drawNextPiece(currentMax,[],rng);
+        b.nextPiece=reactorNextPiece(currentMax,s.relics,rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
         const beforeLaunch=capture(),launchStart=events.length,launchLanes=[];
@@ -546,6 +547,12 @@ function resolveBoard(s,command,actionId){
         resolveWaves(getGravityDir(b.angle),false);
         eventFragments=0;
     }
+    // Count real high-value groups, not group size or amplified combo.
+    const bigFusions=launching&&level(s,'phase_tuner')===3?events.filter(e=>e.type==='fusion'&&e.value>=4).length:0;
+    if(bigFusions){
+        const refill=rechargeGadgets(s.gadgets,{kind:'launch',bigFusions}).credited.tuner;
+        if(refill){const before=capture(),start=events.length;emit('tuner-ready',{r:2,c:2,values:{count:refill,relic:'phase_tuner'}});frame('settle',before,{effects:events.slice(start)});}
+    }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
-    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,jokerTriggered,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,jokerTriggered,bigFusions,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
 }

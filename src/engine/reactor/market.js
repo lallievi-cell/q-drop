@@ -4,6 +4,7 @@
 import {createSeededRng,shuffleArray} from '../prng';
 import {count,pct,requireThat} from './rules.js';
 import {admittedRelicIds} from './coverage.js';
+import {canFitNormalPurchase} from './utilityRelics.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
     recycler:Object.freeze({cost:50,max:3}),
@@ -11,7 +12,6 @@ export const SHOP_CATALOG=Object.freeze({
     combustion_engine:Object.freeze({cost:65,max:3}),
 });
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const normalSlots=4;
 export const PILOT_RARES=Object.freeze(['temporal_echo','entropic_shield']);
 const rareOffer=(seed,relics)=>shuffleArray(PILOT_RARES.filter(id=>!relics.some(r=>r.id===id)),createSeededRng(JSON.stringify(['reactor-boss-draft-v1',seed,3])));
 export function validPilotRelics(relics){
@@ -52,7 +52,7 @@ export function replayMarket(seed,initialRelics,actions,clears){
             const key=[p,rerolls[p],a.id].join(':');
             requireThat(!bought.has(key),'Offer already purchased');
             const old=relics.find(r=>r.id===a.id),next=(old?.level??0)+1;
-            requireThat(next<=3&&(old||relics.filter(r=>!['temporal_echo','entropic_shield'].includes(r.id)).length<normalSlots),'Relic capacity');
+            requireThat(next<=3&&canFitNormalPurchase(relics,a.id),'Relic capacity');
             spent[p]+=shopPrice(a.id,next);bought.add(key);
             relics=old?relics.map(r=>r.id===a.id?{id:a.id,level:next}:r):[...relics,{id:a.id,level:1}];
         }
@@ -72,7 +72,7 @@ export function readMarket(s){
             const old=s.relics.find(r=>r.id===id),level=(old?.level??0)+1;
             if(level>3||state.bought.has([phase,rerolls,id].join(':')))return [];
             return [{id,level,price:shopPrice(id,level),available:wallet>=shopPrice(id,level)&&
-                (Boolean(old)||s.relics.filter(r=>!['temporal_echo','entropic_shield'].includes(r.id)).length<normalSlots)}];
+                canFitNormalPurchase(s.relics,id)}];
         })};
 }
 export function planMarketAction(s,command){

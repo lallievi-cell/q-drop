@@ -263,3 +263,7 @@ Parent 07b2343 CI 47522519821 lint/test/build and six legacy traces succeeded at
 
 ### M3.3c2 — Bounded revival and devastation (2026-12-05)
 Parent eb643f3 CI 47522849524 lint/test and legacy traces succeeded at initial check; remaining checks pending. Candidate admits Phoenix/Apocalypse (48/58), per-original-ID revival attempts, phase caps and actual combo6 devastation after simultaneous wave with permanent fields protected. Schema22. Seven test groups added, new CI not certified. Apocalypse L2 uses legacy 2500 points but omits legacy +50 gold per V2; combo threshold replaces V1 large-merge trigger. Next verify CI then Phase Tuner/Modular Interface/Quantum Infuser and rare family. Comparative visual QA, ordinary catalog and nuclei remain open. No public deploy.
+
+
+### M3.3d — Utility relics (2026-12-05)
+Parent 439f543 CI 47523138188 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Phase Tuner, Modular Interface and Quantum Infuser (51/58); shared charge progress/recharge, prospective normal capacity and exact V2 one-draw rare distribution. Six test groups added, new CI not certified. Schema22 unchanged. Ordinary catalog unchanged; no selling/public deploy. Next verify CI then seven remaining rare relics, full interaction audit, nuclei/anomalies and comparative audiovisual QA.
