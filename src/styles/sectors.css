@@ -1,0 +1,31 @@
+/* Quantum Atlas: same instrument-metal language as the shop, new cartographic layer. */
+[data-sector-theme="fracture"] {--sector-ink:#8be8ef;--sector-dark:#17333d;--sector-panel:#101e29;--sector-art:url('../assets/art/sectors/fracture.svg');}
+[data-sector-theme="forge"] {--sector-ink:#f4bd86;--sector-dark:#3c2923;--sector-panel:#251d1e;--sector-art:url('../assets/art/sectors/forge.svg');}
+[data-sector-theme="probability"] {--sector-ink:#c3b4ff;--sector-dark:#322b51;--sector-panel:#201e32;--sector-art:url('../assets/art/sectors/probability.svg');}
+[data-sector-theme="entropy"] {--sector-ink:#f3a5bb;--sector-dark:#3b2330;--sector-panel:#231b29;--sector-art:url('../assets/art/sectors/entropy.svg');}
+
+/* Environment layer only: no change to cell geometry, piece colors or hit targets. */
+.qdrop-app[data-sector-theme][data-scene=playing] .qdrop-room,
+.qdrop-app[data-sector-theme][data-scene=gameover] .qdrop-room {
+    background:linear-gradient(90deg,#090e17a8,#090e17ba 50%,#090e17a8),linear-gradient(0deg,#060d17b3,transparent 65%),var(--sector-art) center/cover;
+}
+.qdrop-app[data-sector-theme] .qdrop-board-bezel {background:linear-gradient(145deg,var(--sector-dark),#121c27 55%,var(--sector-dark));border-color:color-mix(in srgb,var(--sector-ink) 45%,#34414a);box-shadow:0 2px #05080a,0 13px 30px #04070cba,0 0 28px color-mix(in srgb,var(--sector-ink) 15%,transparent);}
+.qdrop-app[data-sector-theme] .qdrop-board-bezel::before {opacity:.72;}
+.qdrop-app[data-sector-theme] .qdrop-board-bezel:not([data-anomaly]):not([data-imminent=true]):not([data-targeting=true]) {--bezel-light:var(--sector-ink);}
+.qdrop-app[data-sector-theme] .qdrop-board-window {box-shadow:0 0 0 1px #070b0c,0 0 0 2px color-mix(in srgb,var(--sector-ink) 40%,#293b45);}
+.qdrop-app[data-sector-theme] .qdrop-well:not([data-field]) {background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 45%,transparent),#10192355),url('../assets/art/board/socket.webp') center / 100% 100%;}
+.qdrop-app[data-sector-theme=fracture] .qdrop-board-bezel {border-radius:8px 18px 8px 18px;}
+.qdrop-app[data-sector-theme=forge] .qdrop-board-bezel {border-radius:6px;outline:1px solid #6d5947;outline-offset:2px;}
+.qdrop-app[data-sector-theme=probability] .qdrop-board-bezel {border-radius:22px 10px 22px 10px;}
+.qdrop-app[data-sector-theme=entropy] .qdrop-board-bezel {border-radius:3px 12px 3px 12px;outline:1px dashed #9c526f;outline-offset:2px;}
+.atlas-hud-location {display:grid;min-width:0;gap:2px;max-width:37%;margin-left:auto;color:var(--sector-ink);text-align:right;}
+.atlas-hud-location span {font:600 .61rem/1.1 var(--qdrop-mono);text-transform:uppercase;letter-spacing:.04em;}
+.atlas-hud-location strong {font:700 clamp(.85rem,2vw,1.3rem)/1.1 var(--qdrop-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.atlas-recap {border:1px solid #52616b;border-radius:4px 10px 4px 4px;padding:8px;background:#131d27;}
+.atlas-recap-title {display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.8rem;color:#c4e7e8;}
+.atlas-recap-title span {font-size:.67rem;color:#adbec9;text-align:right;}
+.atlas-recap ol {display:grid;gap:3px;max-height:100px;overflow:auto;padding:5px 0 0;list-style:none;}
+.atlas-recap li {display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;font-size:.73rem;padding:3px 5px;background:#1a2933;}
+.atlas-recap li[data-completed=false] {color:#ffd2c9;background:#3b2530;}
+.atlas-recap li span,.atlas-recap li small {font-family:var(--qdrop-mono);}
+@media(max-width:779px){.atlas-hud-location strong{display:none;}.atlas-hud-location{max-width:none;flex:none;margin-left:0;white-space:nowrap;}.atlas-hud-location span{font-size:.62rem;}.qdrop-app[data-sector-theme] .qdrop-arena-header{gap:4px;}}
