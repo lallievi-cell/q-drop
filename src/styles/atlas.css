@@ -92,3 +92,7 @@
 }
 @media (prefers-reduced-motion:reduce) {.atlas-connections [data-selected=true] {animation:none;}}
 .qdrop-app[data-vfx=off] .atlas-connections [data-selected=true] {animation:none;}
+
+.atlas-map[data-rows="4"] {min-height:272px;}
+@media (max-width:779px){.qdrop-atlas-body:has(.atlas-map[data-rows="4"]){grid-template-rows:minmax(330px,1fr) auto;}}
+@media (orientation:landscape) and (max-height:500px){.qdrop-atlas-body:has(.atlas-map[data-rows="4"]){grid-template-rows:minmax(268px,1fr);}.atlas-map[data-rows="4"]{min-height:215px;}}
