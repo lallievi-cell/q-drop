@@ -227,3 +227,32 @@ describe('M3.6d1 boss cross-core compatibility and reserve-lock audit',()=>{
         console.info('Reactor boss compatibility audit',JSON.stringify(report));
     },120000);
 });
+
+describe('Boss missions in real committed journal',()=>{
+    it('tracks four legal distinct Gatekeeper lanes and does not count hold',()=>{
+        const s=boss('gatekeeper');s.board.blocks=[];s.board.nextPiece=8;s.board.maxBlock=8;
+        const db=storage();let r=initializeDraft(db,s);
+        const first=[0,1,2,3,4].find(l=>legalReactorLane(s.board,s.seed,3,l));r=act(db,r,shot(first));
+        expect(r.snapshot.encounter.bossProgress).toEqual([first]);
+        r=act(db,r,{kind:'reserve'});expect(r.snapshot.encounter.bossProgress).toEqual([first]);
+        // The helper matrix separately checks a four-lane completion; here
+        // use actual legal actions and keep the encounter's evolving geometry.
+        for(let i=0;i<3&&r.snapshot.encounter.status==='playing';i++){
+            const t=r.snapshot,lane=[0,1,2,3,4].find(l=>!t.encounter.bossProgress.includes(l)&&legalReactorLane(t.board,t.seed,3,l));
+            if(lane===undefined)break;r=act(db,r,shot(lane));
+        }
+        expect(new Set(r.snapshot.encounter.bossProgress).size).toBe(r.snapshot.encounter.bossProgress.length);
+        expect(r.snapshot.encounter.mission).toBe(r.snapshot.encounter.bossProgress.length===4);
+        expect(readDraft(db).snapshot).toEqual(r.snapshot);
+    });
+    it('awards Mutant creation once on the portal-opening fusion and rejects forged completion',()=>{
+        const s=boss('mutant');s.board.blocks=[cube('m1',4,0,3),cube('m2',4,1,3)];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=4;
+        const db=storage(),r=initializeDraft(db,s),done=act(db,r,shot(2));
+        expect(done.snapshot.encounter.mission).toBe(true);expect(done.snapshot.encounter.bossProgress).toHaveLength(1);
+        const forged=structuredClone(done.snapshot);forged.encounter.bossProgress=[];expect(validDraft(forged)).toBe(false);
+        const highDb=storage(),ready=high(done.snapshot);ready.board.rotationRemaining=4;
+        const open=act(highDb,initializeDraft(highDb,ready),shot(2)),shop=act(highDb,open,{kind:'extract'});
+        expect(shop.snapshot.encounter.reward.breakdown.route).toBe(10);expect(shop.snapshot.encounter.bossProgress).toEqual(done.snapshot.encounter.bossProgress);
+        expect(stage(highDb,shop,{kind:'extract'}).ok).toBe(false);
+    });
+});

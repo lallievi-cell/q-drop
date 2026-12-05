@@ -251,7 +251,7 @@ function resolveBoard(s,command,actionId){
                 if(rules.paradox)emit('paradox',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 if(rules.paradoxTriple)emit('paradox_triple',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 score=add(score,points);
-                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(f.isPrecision?{precision:true}:{}),...(configurationPercent!==100?{configurationId:s.configurationId,configurationPercent}:{}),...(rules.sources.length?{relics:rules.sources}:{})});
+                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(s.encounter.contract.anomalyId==='event_horizon'?{cells:f.group.map(x=>({r:x.r,c:x.c}))}:{}),...(s.encounter.contract.anomalyId==='mutant'?{resultValue:Math.min(10,val+rules.promotion)}:{}),...(f.isPrecision?{precision:true}:{}),...(configurationPercent!==100?{configurationId:s.configurationId,configurationPercent}:{}),...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
                 if(n>=6&&!f.isAssimilation&&!f.isSequential)offerFragment('large-fusion');
                 const loot=scavengerRoll(level(s,'scavenger'),b.scavengerGold,rng,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal)});

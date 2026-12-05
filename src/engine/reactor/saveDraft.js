@@ -23,7 +23,8 @@ import {mirrorCap} from './physicalRelics.js';
 import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,requiresManualRotation} from './temporalRelics.js';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,wormholePair} from './rareRelics.js';
 import {phoenixCap} from './destructionRelics.js';
-export const DRAFT_SCHEMA='reactor-v5-draft-26';
+import {bossMission,advanceBossProgress} from './bossMissions.js';
+export const DRAFT_SCHEMA='reactor-v5-draft-27';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -135,6 +136,8 @@ export function validDraft(s){
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
             if(!validEncounter(e)||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop'))return false;
+            const missionRule=bossMission(e.contract.anomalyId);
+            if(missionRule&&e.mission!==(missionRule.atExtraction?['shop','victory'].includes(e.status)&&e.energy.current>=2:e.bossProgress.length===missionRule.target))return false;
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
             const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears,s.configurationId).relics;
@@ -330,7 +333,12 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(pendulum.length===Number(pendulumDue)&&pendulum.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Pendulum proposal');
             requireThat(geometer.length===Number(geometerDue)&&geometer.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Geometer proposal');
             for(const q of proposals)requireThat(coreRefundLevel(s.configurationId,q.sourceId)===q.level||s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
-            encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
+            const missionRule=bossMission(s.encounter.contract.anomalyId),bossProgress=advanceBossProgress(s.encounter,p.command,actionEvents,p.actionId);
+            const missionFusions=actionEvents.filter(e=>e.type==='fusion');
+            if(missionRule?.id==='event_horizon')requireThat(missionFusions.every(e=>Array.isArray(e.cells)&&e.cells.length===e.size&&e.cells.every(c=>coord(c.r)&&coord(c.c))&&new Set(e.cells.map(c=>c.r+':'+c.c)).size===e.size),'Invalid Horizon fusion coordinates');
+            if(missionRule?.id==='mutant')requireThat(missionFusions.every(e=>piece(e.resultValue)&&e.resultValue>=e.value),'Invalid Mutant fusion result');
+            const mission=missionRule?!missionRule.atExtraction&&bossProgress.length===missionRule.target:result.evidence.mission??false;
+            encounter=settleEncounter(s.encounter,{...result.evidence,mission,bossProgress,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             records=encounter.records;events=result.events??[];motion=result.motion??[];
             offeredGold=result.evidence.eventGold??0;offeredFragments=result.evidence.eventFragments??0;

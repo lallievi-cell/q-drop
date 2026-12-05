@@ -490,3 +490,12 @@
 
 .rx-app .rx-route-panel .rx-map[data-full-boss=true]{min-height:450px}
 .rx-app .rx-map[data-full-boss=true] .atlas-node-name{max-width:96px;white-space:normal;text-align:center;line-height:1.05}
+
+/* Boss mission is compact and nonmodal; state uses text as well as color. */
+.rx-app .rx-boss-info{display:grid;min-width:0;gap:2px}
+.rx-app .rx-boss-mission{display:grid;gap:1px;max-width:122px;line-height:1.15}
+.rx-app .rx-boss-mission span{font-size:9px;white-space:normal}
+.rx-app .rx-boss-mission b{font:700 10px/1.1 monospace;color:#e5c285}
+.rx-app .rx-boss-mission[data-complete=true] b{color:#8fddc2}
+.rx-app .rx-boss-mission[data-locked=true][data-complete=false]{opacity:.7}
+.rx-app .rx-boss-objective-preview{color:#e5c285;font-size:12px;line-height:1.35}

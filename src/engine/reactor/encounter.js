@@ -1,6 +1,7 @@
 import {VERSIONS,REACTOR_RULES,count,add,requireThat} from './rules.js';
 import {createContract,extractionReward} from './contract.js';
 import {createEnergy,settleEnergy,shieldEnergy,validEnergy} from './energyLedger.js';
+import {validBossProgress} from './bossMissions.js';
 import {openPortal,advancePortal,validPortal,portalActionAllowed,shouldAutoExtract} from './portal.js';
 
 // This is the encounter domain, not the board simulator. Evidence is produced
@@ -13,13 +14,13 @@ export function createEncounter({phase=1,type='transit',anomalyId=null,carryIn=0
     requireThat(typeof shieldUsed==='boolean'&&count(wallet),'Invalid initial encounter');
     const contract=createContract({phase,type,anomalyId,carryIn,modifiers});
     return {versions:VERSIONS,contract,energy:createEnergy(contract.energy.start),status:'playing',
-        score:0,wallet,portal:null,shieldUsed,revision:0,mission:false,markedWalls:0,eventFragments:0,
+        score:0,wallet,portal:null,shieldUsed,revision:0,mission:false,bossProgress:[],markedWalls:0,eventFragments:0,
         openingResolved:false,reward:null,reason:null};
 }
 export function validEncounter(s){
     try{
         if(!s||!equal(s.versions,VERSIONS)||!validEnergy(s.energy)||!count(s.score)||!count(s.wallet)||!count(s.revision)||
-            typeof s.shieldUsed!=='boolean'||typeof s.openingResolved!=='boolean'||typeof s.mission!=='boolean'||!count(s.markedWalls)||s.markedWalls>2||
+            typeof s.shieldUsed!=='boolean'||typeof s.openingResolved!=='boolean'||typeof s.mission!=='boolean'||!validBossProgress(s)||!count(s.markedWalls)||s.markedWalls>2||
             !count(s.eventFragments)||s.eventFragments>1||!['playing','portal','extract','shield','shop','victory','gameover'].includes(s.status))return false;
         const c=s.contract;
         if(!equal(c,createContract({phase:c.phase,type:c.type,anomalyId:c.anomalyId,carryIn:c.energy.carryIn,modifiers:c.modifiers}))||
@@ -64,7 +65,7 @@ function evaluate(s,hasLegalEntry,shieldAvailable){
 }
 
 export function settleEncounter(s,{expectedRevision,actionId,kind,score,hasLegalEntry,proposals=[],eventGold=0,eventFragments=0,
-    mission=false,markedWalls=0,shieldAvailable=false,waves=0}){
+    mission=false,bossProgress=s.bossProgress,markedWalls=0,shieldAvailable=false,waves=0}){
     checkRevision(s,expectedRevision);
     requireThat(actionId===nextActionId(s)&&['playing','portal'].includes(s.status)&&
         ['opening','launch','gadget'].includes(kind)&&count(score)&&score>=s.score&&typeof hasLegalEntry==='boolean'&&
@@ -83,6 +84,7 @@ export function settleEncounter(s,{expectedRevision,actionId,kind,score,hasLegal
     const next={...s,revision:add(s.revision,1),openingResolved:true,score,energy,portal,
         wallet:add(s.wallet,creditedGold),eventFragments:s.eventFragments+creditedFragments,
         mission:s.mission||!s.portal&&kind!=='opening'&&mission,
+        bossProgress:s.portal||kind==='opening'?s.bossProgress:[...bossProgress],
         markedWalls:s.portal||kind==='opening'?s.markedWalls:Math.min(2,s.markedWalls+markedWalls)};
     return {encounter:finish(evaluate(next,hasLegalEntry,shieldAvailable)),records,creditedGold,creditedFragments};
 }

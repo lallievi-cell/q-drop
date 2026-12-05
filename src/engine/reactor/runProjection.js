@@ -2,6 +2,7 @@ import {readMarket,replayMarket,readRareDraft} from './market.js';
 import {validDraft} from './saveDraft.js';
 import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
+import {projectBossMission} from './bossMissions.js';
 import {PILOT_BOSS_ANOMALIES} from './anomalyLoadout.js';
 
 // Read-only projection for the future UI. A P3 extraction ends the vertical
@@ -24,5 +25,5 @@ export function projectReactorRun(s){
     return {phase:p,status:e.status,sliceComplete:p===3&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
-        portal:e.portal?structuredClone(e.portal):null,shop,routeOffers,rareDraft:readRareDraft(s)};
+        portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),shop,routeOffers,rareDraft:readRareDraft(s)};
 }
