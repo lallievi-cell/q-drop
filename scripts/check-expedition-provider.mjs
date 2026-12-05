@@ -93,6 +93,44 @@ try{
     await page.locator('.qdrop-launch-rail').waitFor();
     assert.equal((await read(page)).rngState,stable.rngState);
     out.push({case:'active storage fault, reload recovery',ok:true});
+    // Real partial multi-key write: active checkpoint and meta ledger succeed,
+    // stats write fails. A reload must acknowledge only the missing ledger.
+    await page.evaluate(()=>{
+        const original=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(key,value){if(key==='qdrop_stats_save')throw Error('QA stats quota');return original.call(this,key,value);};
+    });
+    await page.locator('.qdrop-launch-key:not([disabled])').first().click();
+    await page.locator('[data-recovery-required=true]').waitFor({timeout:20000});
+    const receipt=await read(page);
+    assert.ok(receipt.phaseJournal.receipt);
+    const wallet=await meta(page),runId=receipt.runRoute.runId,sequence=receipt.phaseJournal.sequence;
+    assert.equal(wallet.expeditionReceipts[runId].sequence,sequence);
+    const walletBalance=wallet.quantumFragments;
+    await resume(page);
+    await waitStable(page,'phase',2);
+    assert.equal((await meta(page)).quantumFragments,walletBalance);
+    assert.ok(await page.evaluate(id=>JSON.parse(localStorage.getItem('qdrop_stats_save')).expeditionReceipts[id].sequence,runId)>=sequence);
+    out.push({case:'partial profile/statistics write, idempotent recovery',ok:true});
+    // Controlled phase-two clear: verify both boss choices are bound from
+    // the actual engine and the selected alternate is installed unchanged.
+    await fixture(page,{score:1999,boardAngle:0,blocks:[{id:'qa-c',r:4,c:0,val:1},{id:'qa-d',r:4,c:1,val:1}],nextPiece:1,movesLeft:10});
+    await page.locator('.qdrop-launch-key.drop-col-2').click();
+    await waitStable(page,'shop');
+    const bossShop=await read(page);
+    assert.equal(bossShop.runRoute.bossOffer.ids.length,2);
+    assert.equal(new Set(bossShop.runRoute.bossOffer.ids).size,2);
+    await page.locator('.qdrop-next-phase').click();
+    await page.locator('[data-atlas-test=true]').waitFor();
+    assert.equal(await page.locator('[data-route-type=boss]').count(),2);
+    await page.locator('[data-route-type=boss]').nth(1).click();
+    await page.locator('[data-confirm-route]').click();
+    await waitStable(page,'phase',3);
+    const boss=await read(page);
+    assert.equal(boss.runRoute.activeNode.anomalyId,bossShop.runRoute.bossOffer.ids[1]);
+    assert.equal(boss.activeAnomaly.id,boss.runRoute.activeNode.anomalyId);
+    assert.equal(boss.targetScore,3000);
+    out.push({case:'controlled phase-two clear and alternate boss entry',ok:true});
+    await page.screenshot({path:'expedition-screenshots/boss-entry.png'});
     assert.deepEqual(errors,[]);
     await page.close();
     // QDR1 explicitly remains Classic in the same opt-in build.
