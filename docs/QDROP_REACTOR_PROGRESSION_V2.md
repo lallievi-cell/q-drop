@@ -80,3 +80,6 @@ Career baseline: 648 valid runs; early purchases around run 1.3, roughly 16 owne
 
 ### M8.1 — Void oath
 A registered Finale A victory unlocks optional P14 Void trial, separate immutable campaign/receipt records. No transfer at extraction P3+, incoming carry must be zero P4+, all other rules and reward rates unchanged. Archive-derived first-victory gate, distinct records and cosmetic seal, no new grind or local unlock flag. Practice cannot earn receipts. Preview only; prepared traversal and browser gate checks pending CI. Additional oath conditions and endless mode not yet built.
+
+### M8.2 — combinable oaths
+Scarcity: P4+ floor(75% of already route-adjusted extraction base gold); all bonus sources and targets unchanged. Dual: Void + Scarcity, no extra handicap. Each identity has separate exact-combination records/seal, intensity 1 or 2; no automatic individual seal from a combined clear. Normal archived Finale A victory required. Existing Void and ordinary saves unchanged. Prepared traversal/contract/browser checks pending CI, no public deployment.

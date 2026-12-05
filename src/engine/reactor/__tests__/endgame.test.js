@@ -1,8 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {P14_VOID_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,campaignForId} from '../campaignLayout.js';
+import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,campaignForId} from '../campaignLayout.js';
 import {createContract,extractionReward} from '../contract.js';
 import {campaignExitCarry} from '../energyLedger.js';
-import {projectEndgame,oathFor} from '../endgame.js';
+import {projectEndgame,oathFor,oathConditions,oathCampaignFor} from '../endgame.js';
 import {createEncounter} from '../encounter.js';
 import {projectFinalBoss} from '../finalBoss.js';
 const id=P14_VOID_CAMPAIGN_ID;
@@ -30,5 +30,32 @@ describe('Post-victory Void oath',()=>{
         }
         expect(projectFinalBoss(createEncounter({phase:14,type:'boss',anomalyId:'photonic',campaignId:id})).stages.map(s=>s.threshold)).toEqual([111265,222530,317900]);
         expect(oathFor(P14_FINALE_CAMPAIGN_ID)).toBeNull();
+    });
+});
+
+describe('Independent and combined oaths',()=>{
+    it('maps all four combinations to immutable identities and retains normal finale rules',()=>{
+        expect([oathCampaignFor(false,false),oathCampaignFor(true,false),oathCampaignFor(false,true),oathCampaignFor(true,true)]).toEqual([P14_FINALE_CAMPAIGN_ID,id,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID]);
+        expect(oathConditions(P14_DUAL_CAMPAIGN_ID)).toEqual(['void','scarcity']);
+        for(const row of campaignForId(id).phases)for(const type of row.boss?['boss']:row.phase===1?['transit']:['transit','shelter','overload','drift']){
+            const args={phase:row.phase,type,anomalyId:row.boss?'kinetic':null,modifiers:{initialBoost:2}};
+            const baseline=createContract({...args,campaignId:P14_FINALE_CAMPAIGN_ID});
+            for(const campaignId of [P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID]){
+                const contract=createContract({...args,campaignId}),expected=row.phase>=4?Math.floor(baseline.baseGold*.75):baseline.baseGold;
+                expect({...contract,campaignId:baseline.campaignId,baseGold:baseline.baseGold}).toEqual(baseline);
+                expect(contract.baseGold).toBe(expected);
+                const rewardArgs={energy:10,portal:{bonusEarned:true},mission:true,contractLevel:3,investor:true,wallet:150};
+                const base=extractionReward(baseline,rewardArgs),reward=extractionReward(contract,rewardArgs);
+                expect(reward).toEqual({...base,base:expected,gold:base.gold-baseline.baseGold+expected,carry:campaignId===P14_DUAL_CAMPAIGN_ID&&row.phase>=3?0:base.carry});
+                if(row.phase>=4&&campaignId===P14_DUAL_CAMPAIGN_ID)expect(()=>createContract({...args,campaignId,carryIn:1})).toThrow();
+            }
+        }
+    });
+    it('does not count a combined victory as two individual seals or count a loss as a victory',()=>{
+        const receipts=[victory(P14_FINALE_CAMPAIGN_ID),victory(P14_DUAL_CAMPAIGN_ID),{...victory(P14_SCARCITY_CAMPAIGN_ID),outcome:'lost',cleared:10}];
+        const e=projectEndgame({ok:true,receipts});
+        expect(e.highestRank).toBe(2);expect(e.records['dual-oath']).toMatchObject({seal:true,victories:1});
+        expect(e.records['void-oath']).toMatchObject({seal:false,attempts:0});
+        expect(e.records['scarcity-oath']).toMatchObject({seal:false,attempts:1,bestPhase:10});
     });
 });

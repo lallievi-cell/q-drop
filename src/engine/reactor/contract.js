@@ -2,10 +2,11 @@ import {pct,requireThat,count,add,REACTOR_RULES} from './rules.js';
 import {campaignForId,campaignPhase,campaignRoute,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
 import {entryEnergy,campaignExitCarry} from './energyLedger.js';
 import {sectorMission} from './sectorMissions.js';
+import {scarcityGoldPercent} from './endgame.js';
 export function createContract({phase,type,anomalyId=null,carryIn=0,modifiers={},campaignId}){
     const row=campaignPhase(phase,campaignId),rule=campaignRoute(phase,type,anomalyId,campaignId),energy=entryEnergy({phase,type,anomalyId,carryIn,modifiers,campaignId});
     return Object.freeze({phase,type,anomalyId,target:pct(row.target,rule.targetPercent,true),energy,
-        baseGold:pct(row.baseGold,rule.baseGoldPercent),extraWalls:rule.extraWalls,
+        baseGold:pct(pct(row.baseGold,rule.baseGoldPercent),scarcityGoldPercent(campaignId,phase)),extraWalls:rule.extraWalls,
         modifiers:Object.freeze({accumulatorLevel:modifiers.accumulatorLevel??0,merchant:modifiers.merchant??false,...(modifiers.initialBoost?{initialBoost:modifiers.initialBoost}:{})}),
         ...(campaignId!==undefined&&campaignId!==REFERENCE_CAMPAIGN_ID?{campaignId}:{})});
 }

@@ -6,9 +6,9 @@ import {resolvePhaseTwoEntry} from './phaseEntry.js';
 import {readDraft,initializeDraft,stageDraft,chooseDraftRotation,commitDraft} from './saveDraft.js';
 import {readMarket} from './market.js';
 import {projectReactorRun} from './runProjection.js';
-import {P14_VOID_ATLAS} from './atlas.js';
+import {atlasCampaignId} from './atlas.js';
 import {readReactorProgress} from './progressionReceipts.js';
-import {projectEndgame} from './endgame.js';
+import {projectEndgame,oathFor} from './endgame.js';
 
 export function createReactorRuntime(storage){
     let current=null,feedback=null;
@@ -28,7 +28,7 @@ export function createReactorRuntime(storage){
         project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
             try{
-                if(options.atlasMode===P14_VOID_ATLAS){
+                if(oathFor(atlasCampaignId(options.atlasMode))){
                     const rights=projectEndgame(readReactorProgress(storage));
                     if(!rights.available||!rights.unlocked)return {ok:false,error:rights.available?'oath-locked':'oath-archive-unavailable'};
                 }
