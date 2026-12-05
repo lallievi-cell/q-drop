@@ -22,7 +22,7 @@ export const CORE_COVERAGE=Object.freeze({
     core_chaotic:'missing',core_greedy:'missing',
 });
 export const CONFIG_COVERAGE=Object.freeze({
-    'core_standard:equilibrium':'restricted','core_standard:synthesis':'missing','core_standard:resonance':'missing',
+    'core_standard:equilibrium':'restricted','core_standard:synthesis':'fixture','core_standard:resonance':'fixture',
     'core_caliber:mandrel':'missing','core_caliber:frequency':'missing','core_caliber:compression':'missing',
     'core_cartographer:tracker':'missing','core_cartographer:geometer':'missing','core_cartographer:explorer':'missing',
     'core_heavy:demolisher':'missing','core_heavy:recycler':'missing','core_heavy:titan':'missing',

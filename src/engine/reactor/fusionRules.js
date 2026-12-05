@@ -6,6 +6,7 @@ import {selectNonOverlappingFusions} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
 import {buildGrid} from '../grid';
 import {thermalFusion} from './terrain.js';
+import {standardFusionPercent,STANDARD_CONFIGURATION} from './coreLoadout.js';
 const level=(relics,id)=>relics.find(r=>r.id===id)?.level??0;
 const allowed=new Set(['discount','critical_mass','permafrost','diagonal','mobius_strip','assimilation','sequencer']);
 export function reactorFusions(blocks,dir,relics,fields,precision,context={}){
@@ -57,15 +58,17 @@ export function fusionModifiers(f,relics){
 
 // One authoritative group score. The wave multiplier and combo are fixed
 // before candidate selection; later side effects cannot alter priority.
-export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor=1,entangledPairs=[]}={}){
+export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor=1,entangledPairs=[],configurationId=STANDARD_CONFIGURATION,wave=1}={}){
     const rules=fusionModifiers(f,relics),heat=thermalFusion(f.group,fields);
     // Equal-value portal partners must both participate in a genuine group.
     // Multiple pairs within one fusion never stack this factor.
     const groupIds=new Set(f.group.map(b=>b.id));
     const entangled=level(relics,'entanglement')>=2&&entangledPairs.some(pair=>pair.every(id=>groupIds.has(id)));
     if(entangled){rules.factor*=2;rules.sources.push('entanglement');}
-    const points=Math.floor(getBlockBaseValuePoints(f.val)*f.group.length*fusionGroupFactor(f)*combo*rotationFactor*multiplier*rules.factor)*heat.factor;
-    return {points,rules,heat};
+    const basePoints=Math.floor(getBlockBaseValuePoints(f.val)*f.group.length*fusionGroupFactor(f)*combo*rotationFactor*multiplier*rules.factor)*heat.factor;
+    const configurationPercent=standardFusionPercent(configurationId,f,wave);
+    const points=configurationPercent===100?basePoints:Math.floor(basePoints*configurationPercent/100);
+    return {points,rules,heat,configurationPercent};
 }
 
 // Axes are board-space, exactly as V1; one wrapped cell appears only once.

@@ -13,6 +13,8 @@ import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCa
 import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
+import {STANDARD_CONFIGURATION,validStandardConfiguration} from './coreLoadout.js';
+
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
 import {mirrorCap} from './physicalRelics.js';
@@ -96,7 +98,7 @@ function badSpecialCounters(b,relics,threshold){
 export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
-            s.configurationId!=='core_standard:equilibrium'||!validEncounter(s.encounter)||!s.encounter.openingResolved||
+            !validStandardConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
             ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!['kinetic','photonic'].includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
             !validBoard(s.board,s.relics)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
@@ -144,8 +146,8 @@ export function validDraft(s){
             validCommand(p.command,s)&&p.actionId===pendingId(s,p.command);
     }catch{return false;}
 }
-export function createDraft({runId,seed,encounter,board,gadgets,relics=[]}){
-    const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId:'core_standard:equilibrium',
+export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION}){
+    const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
         encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:null,navigation:newNavigation(),surveyGold:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }

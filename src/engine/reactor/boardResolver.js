@@ -21,6 +21,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
+import {STANDARD_CONFIGURATION} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
@@ -58,11 +59,11 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
     throw new Error('Gravity safety limit');
 };
 
-export function createInitialReactorDraft({runId,seed,relics=[]}){
+export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION}){
     let encounter=createEncounter();
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed);
-    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+    return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
         board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
@@ -186,7 +187,7 @@ function resolveBoard(s,command,actionId){
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
             const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
-            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs};
+            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs,configurationId:s.configurationId,wave:waves+1};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo+=comboIncrement(amplifier);fused=true;
@@ -203,7 +204,7 @@ function resolveBoard(s,command,actionId){
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
                 const cloneGroup=inheritMirrorLineage(cloneIds,f.group,center);
-                const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
+                const {points,rules,heat,configurationPercent}=scoreFusion(f,s.relics,b.fields,scoring);
                 if(amplifier)rules.sources.push('cascade_amp');
                 if(crusher&&b.crusherWalls)rules.sources.push('sbriciolatore');
                 if(superconductor&&calculateStreakMultiplier(b.streak,activeStreak)>3)rules.sources.push('superconduttore');
@@ -240,7 +241,7 @@ function resolveBoard(s,command,actionId){
                 if(rules.paradox)emit('paradox',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 if(rules.paradoxTriple)emit('paradox_triple',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 score=add(score,points);
-                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
+                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(configurationPercent!==100?{configurationId:s.configurationId,configurationPercent}:{}),...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
                 if(n>=6&&!f.isAssimilation&&!f.isSequential)offerFragment('large-fusion');
                 const loot=scavengerRoll(level(s,'scavenger'),b.scavengerGold,rng,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal)});
