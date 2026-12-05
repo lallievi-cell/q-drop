@@ -1,0 +1,30 @@
+import {preparePhaseBoard} from '../phaseBoard';
+import {getGravityDir} from '../grid';
+import {applyGravityStep} from '../gravity';
+import {createSeededRng} from '../prng';
+import {requireThat} from './rules.js';
+import {validDraft,validMaintenance} from './saveDraft.js';
+import {resolveOpeningBoard} from './boardResolver.js';
+
+// Restricted P2 planner: no shop purchases, no atlas graph, no boss yet.
+// Reuses canonical cleanup and physical gravity; maintenance never grants
+// wall/fusion rewards. Opening cascades are real resolver events.
+export function resolvePhaseTwoEntry(s,command,next){
+    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase===1&&next.contract.phase===2&&
+        next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
+    const rng=createSeededRng(s.board.rngState),dir=getGravityDir(s.board.angle),ids=new Set(command.maintenance);
+    const maintained=s.board.blocks.flatMap(b=>{
+        if(!ids.has(b.id))return [{...b}];
+        if(b.val< -1)return [{...b,val:b.val+1}];
+        return [];
+    });
+    let passes=0;
+    const prepared=preparePhaseBoard(maintained,dir,rng,(blocks,gravity)=>{
+        requireThat(++passes<=25,'Entry gravity safety limit');
+        return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
+    });
+    const blocks=prepared.blocks.map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)}));
+    const board={...s.board,blocks,rngState:rng.getState(),launchCount:0,rotationRemaining:5,streak:0,
+        bounceGoldEvents:0,combustionWalls:0,shieldUsed:next.shieldUsed};
+    return resolveOpeningBoard({...s,encounter:next,board,pending:null});
+}
