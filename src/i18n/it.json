@@ -1006,5 +1006,10 @@
   "atlas.pressure": "Ritmo richiesto",
   "atlas.points_move": "pt/mossa",
   "atlas.vs_standard": "Vs. base",
-  "atlas.pressure_help": "Punti per mossa disponibile, arrotondati per eccesso. Confronto con l’obiettivo e le mosse base della fase o anomalia. Non considera muri, effetti, bonus o rimborsi."
+  "atlas.pressure_help": "Punti per mossa disponibile, arrotondati per eccesso. Confronto con l’obiettivo e le mosse base della fase o anomalia. Non considera muri, effetti, bonus o rimborsi.",
+  "atlas.condition": "Plancia ereditata",
+  "atlas.occupied": "Occupate",
+  "atlas.open_lanes": "Ingressi liberi",
+  "atlas.condition_note": "Prima della pulizia e preparazione della prossima fase.",
+  "atlas.condition_help": "Condizione attuale della griglia, non una previsione. I pezzi vengono in parte conservati; la prossima fase effettua una pulizia e può aggiungere muri."
 }
