@@ -7,6 +7,7 @@ import { CORES_DB, RELICS_DB } from '../../utils/constants';
 import { exportProfileBackup, parseProfileBackup, DEFAULT_META, DEFAULT_STATS,readActiveRunStatus } from '../../utils/storage';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useGameUpdate,checkGameUpdate } from '../../hooks/useGameUpdate';
 
 const SettingsModal = ({ onClose }) => {
     const { 
@@ -28,6 +29,7 @@ const SettingsModal = ({ onClose }) => {
     } = useGame();
     
     const { t,lang } = useTranslation();
+    const updateStatus=useGameUpdate();
     const profileLocked=readActiveRunStatus().status==='expedition';
     const canEditProfile=gameState==='menu'&&!profileLocked;
 
@@ -168,6 +170,14 @@ const SettingsModal = ({ onClose }) => {
 
                     {activeTab === 'data' && (
                         <div className="space-y-4">
+                            <section className="qdrop-update-card" data-pwa-status={updateStatus} aria-label={t('pwa.title')}>
+                                <header><span className="qdrop-update-light" aria-hidden="true"/><h4>{t('pwa.title')}</h4><small>{(import.meta.env.VITE_BUILD_ID||'dev').slice(0,7)}</small></header>
+                                <div role="status" aria-live="polite">
+                                    <strong>{t('pwa.'+updateStatus)}</strong>
+                                    <p>{t(updateStatus==='waiting'?'pwa.close_all':updateStatus==='unsupported'?'pwa.unsupported_desc':'pwa.safe_desc')}</p>
+                                </div>
+                                {updateStatus!=='unsupported'&&updateStatus!=='waiting'&&<button type="button" className="qdrop-button qdrop-data-action" disabled={['checking','installing','downloading'].includes(updateStatus)} onClick={()=>void checkGameUpdate()}>{t('pwa.check')}</button>}
+                            </section>
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     onClick={handleExportBackup}
