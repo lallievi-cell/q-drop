@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,atlasCampaignId} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY,EXPANDED_DRAFT_SCHEMA} from '../saveDraft.js';
@@ -10,6 +10,8 @@ import {terminalReceipt,claimTerminalReceipt,readReactorProgress,validTerminalRe
 import {legalReactorLane} from '../navigation.js';
 import {rankThreeProof} from '../masteryProgress.js';
 import {campaignForId} from '../campaignLayout.js';
+import {permanentFields} from '../terrain.js';
+import {projectFinalBoss} from '../finalBoss.js';
 import {readMarket} from '../market.js';
 import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -238,7 +240,7 @@ describe('Complete P12 Entropy campaign and terminal victory',()=>{
 });
 
 describe('M6b5 expanded campaigns via actual journal actions on prepared boards',()=>{
-    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
+    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
         const campaignId=atlasCampaignId(atlasMode),layout=campaignForId(campaignId),seed='expanded-prepared-v1',db=storage();
         const research=buildResearchSnapshot({seed,configurationId});
         const initial=createInitialReactorDraft({runId:'expanded-'+layout.length,seed,configurationId,research,atlasMode,progressionMode:'random'});
@@ -256,7 +258,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(current.snapshot.encounter.contract).toMatchObject({phase,campaignId,target:row.target});
             expect(validDraft(current.snapshot)).toBe(true);
             expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
-            if(atlasMode===P14_SIGNATURE_ATLAS&&[5,9,13].includes(phase)){
+            if([P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS].includes(atlasMode)&&[5,9,13].includes(phase)){
                 expect(projectReactorRun(current.snapshot).signatureEncounter).toBeTruthy();
                 const pulse=structuredClone(current.snapshot);pulse.board.angle=0;pulse.board.rotationRemaining=1;pulse.board.nextRotationDelta=90;
                 pulse.board.blocks=[cube('pulse-existing',4,0,3)];pulse.board.nextPiece=1;
@@ -269,12 +271,30 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             // Controlled near-clear boundary, not a natural gameplay win.
             // Every launch, extraction, purchase, rare and entry below is
             // processed by the real staged resolver and durable journal.
+            if(atlasMode===P14_FINALE_ATLAS&&phase===14){
+                for(let stageIndex=0;stageIndex<3;stageIndex++){
+                    const final=projectFinalBoss(current.snapshot.encounter);
+                    expect(final.broken).toBe(stageIndex);expect(final.complete).toBe(false);
+                    const prepared=structuredClone(current.snapshot);prepared.board.angle=0;prepared.board.blocks=[];prepared.board.fields=permanentFields(prepared.relics.find(r=>r.id==='thermal_core')?.level??0,prepared.encounter.contract.anomalyId);
+                    prepared.board.nextPiece=10;prepared.board.maxBlock=10;prepared.encounter.score=final.stage.threshold-1;
+                    const finalLane=[0,1,3,4].find(l=>legalReactorLane(prepared.board,prepared.seed,phase,l,prepared.relics));
+                    expect(finalLane).toBeDefined();prepared.board.blocks=[cube('final-x',4,finalLane,10),cube('final-y',3,finalLane,10)];
+                    db.removeItem(DRAFT_KEY);const readyFinal=initializeDraft(db,prepared);expect(readyFinal.ok,readyFinal.error).toBe(true);
+                    current=act(db,readyFinal,{...shot,lane:finalLane});
+                    expect(projectFinalBoss(current.snapshot.encounter).broken).toBe(stageIndex+1);
+                    expect(Boolean(current.snapshot.encounter.portal)).toBe(stageIndex===2);
+                    expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+                    if(stageIndex<2){expect(stage(db,current,{kind:'extract'}).ok).toBe(false);expect(current.snapshot.encounter.score).toBe(final.stage.threshold);}
+                }
+                current=act(db,current,{kind:'extract'});
+            }else{
             const t=structuredClone(current.snapshot);t.board.angle=0;t.board.blocks=[];t.board.nextPiece=10;t.board.maxBlock=10;t.encounter.score=t.encounter.contract.target-1;
             const lane=[0,1,3,4].find(l=>legalReactorLane(t.board,t.seed,phase,l,t.relics));
             expect(lane).toBeDefined();
             t.board.blocks=[cube('x',4,lane,10),cube('y',3,lane,10)];
             db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,JSON.stringify({phase,error:ready.error})).toBe(true);
             current=act(db,act(db,ready,{...shot,lane}),{kind:'extract'});
+            }
             expect(current.snapshot.encounter.status).toBe(phase===layout.length?'victory':'shop');
             if(phase===layout.masteryCheckpoint){
                 checkpoint=structuredClone(current.snapshot.masteryCheckpoint);expect(checkpoint.phase).toBe(phase);

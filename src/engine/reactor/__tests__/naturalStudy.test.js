@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
 import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy} from '../naturalStudy.js';
-import {P14_SIGNATURE_ATLAS} from '../atlas.js';
+import {P14_FINALE_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -109,7 +109,7 @@ describe('Natural P14 signature candidate',()=>{
     it.runIf(process.env.QDROP_REACTOR_SIGNATURE==='1')('runs current P14 candidate without prepared boards',()=>{
         const rows=[];
         for(const c of CORE_CONFIGURATIONS.filter(c=>c.original))for(const policy of ['visible-greedy','visible-tactical'])for(const profile of GROWTH_PROFILES)for(let i=0;i<2;i++)
-            rows.push(runNaturalStudy({seed:'signature-tune-v1-'+i,configurationId:c.id,policy,profile,atlasMode:P14_SIGNATURE_ATLAS,comparison:true}));
+            rows.push(runNaturalStudy({seed:'signature-tune-v1-'+i,configurationId:c.id,policy,profile,atlasMode:P14_FINALE_ATLAS,comparison:true}));
         const report={n:rows.length,blocked:rows.filter(r=>r.status==='blocked'),victories:rows.filter(r=>r.status==='victory').length,clears:Array.from({length:14},(_,i)=>rows.filter(r=>r.status!=='blocked'&&r.cleared>=i+1).length),signatureEntries:[5,9,13].map(phase=>rows.filter(r=>r.routeChoices.some(q=>q.phase===phase&&q.type==='transit')).length)};
         expect(rows).toHaveLength(72);
         writeFileSync('reactor-signature-study.json',JSON.stringify({report,rows},null,2));

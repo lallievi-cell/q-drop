@@ -28,6 +28,7 @@ import {preparationFor} from './preparation.js';
 import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
 import {signatureEncounter,planSignaturePulse} from './signatureEncounters.js';
+import {finalStagePulse} from './finalBoss.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,campaignTerrainSchedule,terrainSeed,permanentFields,thermalReward} from './terrain.js';
 
 const rotations=[90,-90,180];
@@ -512,7 +513,7 @@ function resolveBoard(s,command,actionId){
                 const beforeTerrain=capture(),phase=s.encounter.contract.phase,row=campaignPhase(phase,s.encounter.contract.campaignId);
                 const difficulty=campaignDifficultyPhase(phase,s.encounter.contract.campaignId);
                 const terrainRng=createSeededRng(terrainSeed(s.seed,row.anchor,b.launchCount));
-                const signatureChamber=signatureEncounter(s.encounter.contract.type,phase,s.encounter.contract.campaignId);
+                const signatureChamber=finalStagePulse(s.encounter)??signatureEncounter(s.encounter.contract.type,phase,s.encounter.contract.campaignId);
                 const planned=signatureChamber?planSignaturePulse(signatureChamber,b.blocks,b.angle,permanent):planTerrain(b.blocks,difficulty,terrainRng,permanent,campaignTerrainSchedule(phase,s.encounter.contract.campaignId));
                 b.fields=planned.fields;
                 if(b.fields.length)emit('terrain-generated',{phase,fields:structuredClone(b.fields)});

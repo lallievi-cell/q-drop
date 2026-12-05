@@ -3,6 +3,7 @@ import {createContract,extractionReward} from './contract.js';
 import {campaignForId} from './campaignLayout.js';
 import {createEnergy,settleEnergy,shieldEnergy,validEnergy} from './energyLedger.js';
 import {validBossProgress} from './bossMissions.js';
+import {isFinalBoss,validFinalBossState,settleFinalDamage} from './finalBoss.js';
 import {openPortal,advancePortal,validPortal,portalActionAllowed,shouldAutoExtract} from './portal.js';
 
 // This is the encounter domain, not the board simulator. Evidence is produced
@@ -15,7 +16,7 @@ export function createEncounter({phase=1,type='transit',anomalyId=null,carryIn=0
     requireThat(typeof shieldUsed==='boolean'&&count(wallet),'Invalid initial encounter');
     const contract=createContract({phase,type,anomalyId,carryIn,modifiers,campaignId});
     return {versions:VERSIONS,contract,energy:createEnergy(contract.energy.start),status:'playing',
-        score:0,wallet,portal:null,shieldUsed,revision:0,mission:false,bossProgress:[],markedWalls:0,eventFragments:0,
+        score:0,...(isFinalBoss(contract)?{finalBreaks:[]}:{}),wallet,portal:null,shieldUsed,revision:0,mission:false,bossProgress:[],markedWalls:0,eventFragments:0,
         openingResolved:false,reward:null,reason:null};
 }
 export function validEncounter(s){
@@ -25,7 +26,7 @@ export function validEncounter(s){
             !count(s.eventFragments)||s.eventFragments>1||!['playing','portal','extract','shield','shop','victory','gameover'].includes(s.status))return false;
         const c=s.contract;
         if(!equal(c,createContract({phase:c.phase,type:c.type,anomalyId:c.anomalyId,carryIn:c.energy.carryIn,modifiers:c.modifiers,campaignId:c.campaignId}))||
-            s.energy.start!==c.energy.start||s.energy.shieldGranted>0&&!s.shieldUsed)return false;
+            s.energy.start!==c.energy.start||s.energy.shieldGranted>0&&!s.shieldUsed||!validFinalBossState(s))return false;
         const won=['portal','extract','shop','victory'].includes(s.status);
         if(won?!validPortal(s.portal,c.target,s.score):s.portal!==null)return false;
         if(s.portal&&s.portal.energyAtOpen>s.energy.start)return false;
@@ -76,13 +77,14 @@ export function settleEncounter(s,{expectedRevision,actionId,kind,score,hasLegal
     requireThat(!s.portal||portalActionAllowed(s.portal,kind),'Overrun limit');
     requireThat(kind!=='opening'||eventFragments===0,'Opening fragment farming');
     const {energy,records}=settleEnergy(s.energy,{actionId,kind,proposals});
+    const damage=settleFinalDamage(s,kind,score);score=damage.score;
     let portal=s.portal,creditedGold=eventGold;
     if(portal){
         const extra=advancePortal(portal,{target:s.contract.target,previousScore:s.score,score,kind,eventGold});
         portal=extra.portal;creditedGold=extra.creditedGold;
     }
     const creditedFragments=s.portal?0:Math.min(eventFragments,1-s.eventFragments);
-    const next={...s,revision:add(s.revision,1),openingResolved:true,score,energy,portal,
+    const next={...s,revision:add(s.revision,1),openingResolved:true,...damage,energy,portal,
         wallet:add(s.wallet,creditedGold),eventFragments:s.eventFragments+creditedFragments,
         mission:s.mission||!s.portal&&kind!=='opening'&&mission,
         bossProgress:s.portal||kind==='opening'?s.bossProgress:[...bossProgress],
