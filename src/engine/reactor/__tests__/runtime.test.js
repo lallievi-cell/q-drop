@@ -41,3 +41,43 @@ describe('Restricted Reactor runtime command authority',()=>{
         expect(b.restore().snapshot).toEqual(a.read());
     });
 });
+
+describe('Committed-only presentation feedback',()=>{
+    it('never publishes a failed write or plays a committed action again on ordinary resume',()=>{
+        const db=storage(),rt=createReactorRuntime(db);
+        expect(rt.initialize(options).ok).toBe(true);
+        expect(rt.readFeedback()).toBeNull();
+        db.failNextCommit();
+        expect(rt.dispatch(launch(2),rt.read().revision).error).toBe('storage-write');
+        expect(rt.readFeedback()).toBeNull();
+        const restored=createReactorRuntime(db);
+        expect(restored.restore().ok).toBe(true);
+        const feedback=restored.readFeedback();
+        expect(feedback).toMatchObject({kind:'launch',scoreDelta:0,refunds:0,revision:restored.read().revision});
+        expect(typeof feedback.launchId).toBe('string');
+        feedback.scoreDelta=123456;
+        expect(restored.readFeedback().scoreDelta).toBe(0);
+        const again=createReactorRuntime(db);
+        expect(again.restore().ok).toBe(true);
+        expect(again.readFeedback()).toBeNull();
+        expect(again.dispatch({...launch(1),score:99999},again.read().revision).ok).toBe(false);
+        expect(again.readFeedback()).toBeNull();
+    });
+    it('reports real fusion and refund evidence, not proposed energy or inferred combo size',()=>{
+        const db=storage(),rt=createReactorRuntime(db);
+        expect(rt.initialize({...options,relics:[{id:'gravity_bounce',level:3}]}).ok).toBe(true);
+        const result=rt.dispatch(launch(0),rt.read().revision);
+        expect(result.ok).toBe(true);
+        expect(rt.readFeedback()).toMatchObject({refunds:1,fusionCount:0,scoreDelta:0});
+        expect(rt.read().encounter.energy.used).toBe(1);
+        for(let i=0;i<8;i++){
+            const before=rt.read();
+            if(before.encounter.status!=='playing')break;
+            const result=rt.dispatch(launch(i%5),before.revision);
+            if(!result.ok)continue;
+            const f=rt.readFeedback(),after=rt.read();
+            expect(f.scoreDelta).toBe(after.encounter.score-before.encounter.score);
+            expect(f.refunds).toBe(after.encounter.energy.used-before.encounter.energy.used);
+        }
+    });
+});
