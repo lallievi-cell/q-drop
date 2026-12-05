@@ -395,3 +395,57 @@ jobs:
           name: atlas-full-report
           path: atlas-full-report.*
           retention-days: 30
+
+  atlas-probes:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'qdrop/expedition-') && contains(github.event.pull_request.title, '[atlas-probe]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+        policy: [intermediate, specialist]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired identical pre-route shop replay
+        env:
+          QDROP_ATLAS_PROBE: '1'
+          QDROP_ATLAS_PROBE_SEEDS: '12'
+          QDROP_ATLAS_CORE: ${{ matrix.core }}
+          QDROP_ATLAS_PROBE_POLICY: ${{ matrix.policy }}
+          QDROP_ATLAS_PROBE_OUTPUT: atlas-probe.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js -t "compares alternate routes from exactly replayed" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-probe-${{ matrix.core }}-${{ matrix.policy }}
+          path: atlas-probe.json
+          retention-days: 30
+
+  atlas-probe-report:
+    needs: atlas-probes
+    if: needs.atlas-probes.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: atlas-probe-*
+          path: atlas-probe-artifacts
+      - run: node scripts/analyze-atlas-probes.mjs atlas-probe-artifacts atlas-probe-report.json
+      - run: cat atlas-probe-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-probe-report
+          path: atlas-probe-report.*
+          retention-days: 30
