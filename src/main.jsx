@@ -12,10 +12,10 @@ import './styles/board-effects.css'
 import './styles/controls.css'
 import './styles/sectors.css'
 import App from './App.jsx'
-import { registerSW } from 'virtual:pwa-register'
+import { registerGameWorker } from './hooks/useGameUpdate'
 
-// Register PWA service worker
-registerSW({ immediate: true })
+// Never force a waiting worker to activate or reload an active game client.
+registerGameWorker()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
