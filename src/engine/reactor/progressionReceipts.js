@@ -15,7 +15,7 @@ export function validTerminalReceipt(r){
     return Boolean(r&&Object.keys(r).length===11&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
         count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=3&&
         (r.outcome==='sector-clear'?r.cleared===3:r.cleared<3)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=300&&
-        count(r.fragments)&&r.fragments<=16&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
+        count(r.fragments)&&(r.outcome==='sector-clear'?r.fragments>=10&&r.fragments<=16:r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
 }
 export function terminalReceipt(s){
     if(!validDraft(s)||s.pending||s.progressionMode!=='random'||!s.research||!runIdOk(s.runId))return null;
@@ -31,18 +31,36 @@ export function terminalReceipt(s){
         outcome:lost?'lost':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries};
     return validTerminalReceipt(receipt)?receipt:null;
 }
+// Compare values rather than insertion order, including all receipt fields.
+export function receiptClaimState(progress,receipt){
+    if(!receipt)return 'ineligible';
+    if(!progress?.ok)return 'unavailable';
+    const old=progress.receipts.find(r=>r.runId===receipt.runId);
+    if(!old)return 'pending';
+    return Object.keys(receipt).every(key=>same(old[key],receipt[key]))?'claimed':'conflict';
+}
+function receiptKeys(storage){
+    const keys=[];const length=storage.length;
+    if(!count(length))throw new Error('Storage unavailable');
+    for(let i=0;i<length;i++){const key=storage.key(i);if(key?.startsWith(RECEIPT_PREFIX))keys.push(key);}
+    return canonical(keys);
+}
 export function readReactorProgress(storage){
     try{
         const records={},receipts=[],discoveries=new Set();let fragments=0;
-        for(let i=0;i<storage.length;i++){
-            const key=storage.key(i);if(!key?.startsWith(RECEIPT_PREFIX))continue;
-            const r=JSON.parse(storage.getItem(key));
+        const keys=receiptKeys(storage),observed=new Map();
+        for(const key of keys){
+            const raw=storage.getItem(key);observed.set(key,raw);
+            const r=JSON.parse(raw);
             if(!validTerminalReceipt(r)||key!==RECEIPT_PREFIX+r.runId)return {ok:false,error:'invalid-receipt'};
             receipts.push(r);fragments+=r.fragments;if(!count(fragments))return {ok:false,error:'invalid-receipt'};
             for(const id of r.discoveries)discoveries.add(id);
             const record=records[r.configurationId]??={runs:0,sectorClears:0,bestPhase:0,bestScore:0};
             record.runs++;record.sectorClears+=Number(r.outcome==='sector-clear');record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
         }
+        // A concurrent tab may add/change receipts during enumeration. Do
+        // not expose a silently partial balance as authoritative.
+        if(!same(keys,receiptKeys(storage))||[...observed].some(([key,raw])=>storage.getItem(key)!==raw))return {ok:false,error:'archive-changed'};
         receipts.sort((a,b)=>a.runId.localeCompare(b.runId));
         return {ok:true,fragments,discoveries:canonical([...discoveries]),records,receipts};
     }catch{return {ok:false,error:'progress-unavailable'};}
@@ -53,11 +71,18 @@ export function claimTerminalReceipt(storage,{runId,revision}){
     const receipt=terminalReceipt(read.snapshot);if(!receipt)return {ok:false,error:'receipt-ineligible'};
     try{
         const key=RECEIPT_PREFIX+receipt.runId,raw=JSON.stringify(receipt),old=storage.getItem(key);
-        if(old!==null)return old===raw?{ok:true,receipt,replayed:true}:{ok:false,error:'receipt-conflict'};
+        if(old!==null){
+            let parsed;try{parsed=JSON.parse(old);}catch{return {ok:false,error:'receipt-conflict'};}
+            if(!validTerminalReceipt(parsed)||receiptClaimState({ok:true,receipts:[parsed]},receipt)!=='claimed')return {ok:false,error:'receipt-conflict'};
+            const archive=readReactorProgress(storage);return archive.ok?{ok:true,receipt,replayed:true}:{ok:false,error:archive.error};
+        }
+        const archive=readReactorProgress(storage);if(!archive.ok)return {ok:false,error:archive.error};
         // Recheck the durable source immediately before writing. Different
         // run IDs never overwrite a shared aggregate; same-ID retries are
         // represented by one key, even across tabs.
         if(readDraft(storage).raw!==read.raw)return {ok:false,error:'stale-draft'};
+        const latest=storage.getItem(key);
+        if(latest!==null)return latest===raw?{ok:true,receipt,replayed:true}:{ok:false,error:'receipt-conflict'};
         storage.setItem(key,raw);
         return storage.getItem(key)===raw?{ok:true,receipt,replayed:false}:{ok:false,error:'receipt-conflict'};
     }catch{return {ok:false,error:'receipt-write'};}

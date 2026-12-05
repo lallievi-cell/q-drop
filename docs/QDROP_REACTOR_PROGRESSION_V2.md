@@ -29,3 +29,6 @@ The curated start now reads committed V1 unlocks, mastery ranks and equipped con
 
 ### M3.8b1 candidate terminal archive
 Curated random-seed starts now carry explicit progression eligibility; manual seed and restricted baseline are practice. An isolated per-run receipt records terminal fragments, acquisitions and records; zero-fragment losses after eight preportal paid launches receive candidate one-fragment consolation. Explicit claim only after rare draft completion or loss, no abandoned runs. Archive is separate from V1 and not spendable yet. No final meta economy decision before simulation and human calibration; quota/reload/conflict audit continues.
+
+### M3.8b2 archive gate
+Terminal receipt exact identity, archive scan consistency, conflict display and retry added. Prepared actual P3 rare-claim and browser loss/quota/reload paths under CI. Before introducing spending, use an exclusive cross-tab transaction authority (e.g. Web Locks plus versioned canonical purchase journal, fail closed when unavailable) and replay against earned receipts. No shared mutable balance; no spend of V1 currency; candidate cost tiers still require balance data.

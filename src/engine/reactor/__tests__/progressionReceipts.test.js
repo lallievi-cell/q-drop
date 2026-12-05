@@ -1,8 +1,11 @@
 import {describe,it,expect} from 'vitest';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
-import {initializeDraft,stageDraft,commitDraft,readDraft} from '../saveDraft.js';
-import {terminalReceipt,claimTerminalReceipt,readReactorProgress,RECEIPT_PREFIX} from '../progressionReceipts.js';
+import {initializeDraft,stageDraft,commitDraft,readDraft,DRAFT_KEY} from '../saveDraft.js';
+import {terminalReceipt,claimTerminalReceipt,readReactorProgress,RECEIPT_PREFIX,receiptClaimState,validTerminalReceipt} from '../progressionReceipts.js';
+import {resolvePhaseTwoEntry} from '../phaseEntry.js';
+import {readMarket,readRareDraft} from '../market.js';
+import {projectReactorRun} from '../runProjection.js';
 const configurationId='core_standard:equilibrium';
 function storage(){const m=new Map([['qdrop_meta_save','original-profile'],['qdrop_active_run','original-active']]);return {get length(){return m.size;},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function fresh(runId,progressionMode='random'){
@@ -44,5 +47,62 @@ describe('Separate permanent V2 terminal receipts',()=>{
         expect(claim(db,r).ok).toBe(true);const key=RECEIPT_PREFIX+'fault',record=JSON.parse(db.getItem(key));
         db.setItem(key,JSON.stringify({...record,score:1}));expect(claim(db,r).error).toBe('receipt-conflict');
         db.setItem(key,'{');expect(readReactorProgress(db).ok).toBe(false);expect(readDraft(db).raw).toBe(r.raw);
+    });
+});
+
+function act(db,r,command){
+    const p=stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});
+    expect(p.ok,p.error).toBe(true);
+    const done=commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry});
+    expect(done.ok,done.error).toBe(true);return done;
+}
+function prepareHigh(db,s){
+    const t=structuredClone(s);
+    t.board.blocks=[{id:'a',r:4,c:0,val:10,isFrozen:false},{id:'b',r:4,c:1,val:10,isFrozen:false}];
+    t.board.angle=0;t.board.nextPiece=10;t.board.maxBlock=10;
+    db.removeItem(DRAFT_KEY);
+    const r=initializeDraft(db,t);expect(r.ok,r.error).toBe(true);return r;
+}
+const launch={kind:'launch',lane:2,rotation:null};
+describe('Terminal archive end-to-end gates',()=>{
+    it('uses committed P1-P3 extraction and rare claim, records sold acquisitions, excludes overrun launches',()=>{
+        const db=storage(),s=fresh('clear-run');s.encounter.wallet=500;
+        const open1=act(db,prepareHigh(db,s),launch);
+        expect(terminalReceipt(open1.snapshot)).toBeNull();
+        const extra=act(db,open1,{...launch,lane:4});
+        expect(extra.snapshot.encounter.portal.launchesUsed).toBe(1);
+        let shop=act(db,extra,{kind:'extract'});
+        const id=readMarket(shop.snapshot).offers.find(o=>o.available).id;
+        shop=act(db,shop,{kind:'buy',id});shop=act(db,shop,{kind:'sell',id});
+        const p2=act(db,shop,{kind:'enter',type:'transit',maintenance:[]});
+        const shop2=act(db,act(db,prepareHigh(db,p2.snapshot),launch),{kind:'extract'});
+        const p3=act(db,shop2,{kind:'enter',type:'boss',anomalyId:'photonic',maintenance:[]});
+        const extracted=act(db,act(db,prepareHigh(db,p3.snapshot),launch),{kind:'extract'});
+        expect(terminalReceipt(extracted.snapshot)).toBeNull();expect(claim(db,extracted).error).toBe('receipt-ineligible');
+        const rare=readRareDraft(extracted.snapshot).offers[0],finished=act(db,extracted,{kind:'claim-rare',id:rare});
+        const receipt=terminalReceipt(finished.snapshot);
+        expect(receipt).toMatchObject({outcome:'sector-clear',cleared:3,paidLaunches:3,fragments:projectReactorRun(finished.snapshot).fragments});
+        expect(receipt.fragments).toBeGreaterThanOrEqual(10);expect(receipt.discoveries).toEqual([id,rare].sort());
+        expect(claim(db,finished)).toMatchObject({ok:true,replayed:false});
+        expect(receiptClaimState(readReactorProgress(db),receipt)).toBe('claimed');
+        expect(claim(db,finished)).toMatchObject({ok:true,replayed:true});
+        expect(readReactorProgress(db).records[configurationId]).toEqual({runs:1,sectorClears:1,bestPhase:3,bestScore:receipt.score});
+    });
+    it('detects same-ID divergent receipts and impossible terminal reward totals',()=>{
+        const db=storage(),done=lose(db,'conflict'),r=terminalReceipt(done.snapshot);
+        expect(receiptClaimState(readReactorProgress(db),r)).toBe('pending');
+        expect(claim(db,done).ok).toBe(true);
+        const key=RECEIPT_PREFIX+r.runId;db.setItem(key,JSON.stringify({...r,score:r.score+1}));
+        expect(receiptClaimState(readReactorProgress(db),r)).toBe('conflict');
+        expect(claim(db,done).error).toBe('receipt-conflict');
+        expect(validTerminalReceipt({...r,fragments:10})).toBe(false);
+        expect(validTerminalReceipt({...r,outcome:'sector-clear',cleared:3,fragments:0})).toBe(false);
+    });
+    it('fails closed on a concurrent key insertion, recovers with a fresh scan',()=>{
+        const db=storage(),done=lose(db,'race');expect(claim(db,done).ok).toBe(true);
+        const r=terminalReceipt(done.snapshot),original=db.getItem;let changed=false;
+        db.getItem=key=>{const value=original(key);if(!changed&&key===RECEIPT_PREFIX+'race'){changed=true;db.setItem(RECEIPT_PREFIX+'second',JSON.stringify({...r,runId:'second'}));}return value;};
+        expect(readReactorProgress(db)).toEqual({ok:false,error:'archive-changed'});
+        expect(readReactorProgress(db)).toMatchObject({ok:true,fragments:2});
     });
 });

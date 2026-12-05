@@ -434,4 +434,29 @@ try{
     const bytes=()=>profilePage.evaluate(()=>[localStorage.getItem('qdrop_meta_save'),localStorage.getItem('qdrop_active_run')]);assert.deepEqual(await bytes(),[legacyRaw,activeRaw]);
     await profilePage.reload();await profilePage.locator('[data-rx-resume]').click();assert.deepEqual(await bytes(),[legacyRaw,activeRaw]);
     await profileContext.close();console.log('V1 profile bridge browser: actual earned Titan configuration and research, exact original storage unchanged');
+    // Blank seed uses the actual eligible curated start. Prepare a pre-loss
+    // board, then finish via real UI action and inject a receipt write fault.
+    const receiptContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),receiptPage=await receiptContext.newPage();
+    const receiptPrefix='qdrop_reactor_receipt_v1:',receiptErrors=[];receiptPage.on('pageerror',e=>receiptErrors.push(e.message));
+    await receiptPage.goto(url);await receiptPage.locator('[data-rx-research-start]').click();
+    const lossFixture=await receiptPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(lossFixture.progressionMode,'random');
+    lossFixture.encounter.energy.spent=lossFixture.encounter.energy.start-1;lossFixture.encounter.energy.current=1;lossFixture.encounter.revision=lossFixture.encounter.energy.spent+1;lossFixture.revision=lossFixture.encounter.revision;lossFixture.board.launchCount=lossFixture.encounter.energy.spent;
+    lossFixture.board.blocks=[];lossFixture.board.nextPiece=8;lossFixture.board.maxBlock=8;lossFixture.board.rotationRemaining=4;
+    await receiptPage.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture:lossFixture});
+    await receiptPage.reload();await receiptPage.locator('[data-rx-resume]').click();await receiptPage.locator('[data-rx-lane="2"]').click();
+    await receiptPage.locator('[data-rx-receipt="pending"]').waitFor();
+    const terminalRaw=await receiptPage.evaluate(k=>localStorage.getItem(k),key);
+    await receiptPage.evaluate(prefix=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith(prefix)){Storage.prototype.setItem=real;throw new DOMException('Test quota','QuotaExceededError');}return real.call(this,k,v);};},receiptPrefix);
+    await receiptPage.locator('[data-rx-claim-progress]').click();assert.equal(await receiptPage.locator('[data-rx-receipt]').getAttribute('data-rx-receipt'),'pending');
+    assert.equal(await receiptPage.evaluate(k=>localStorage.getItem(k),key),terminalRaw);
+    await receiptPage.locator('[data-rx-claim-progress]').click();await receiptPage.locator('[data-rx-receipt="claimed"]').waitFor();
+    const stored=()=>receiptPage.evaluate(prefix=>Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>localStorage.getItem(k)),receiptPrefix);
+    const claimed=await stored();assert.equal(claimed.length,1);assert.equal(JSON.parse(claimed[0]).fragments,1);
+    await receiptPage.reload();await receiptPage.locator('[data-rx-resume]').click();assert.equal(await receiptPage.locator('[data-rx-claim-progress]').isDisabled(),true);assert.deepEqual(await stored(),claimed);
+    await receiptPage.screenshot({path:'reactor-screenshots/progression-claimed-loss-390x844-it.png'});
+    // Confirm real manual-seed path never receives a terminal receipt.
+    await receiptPage.evaluate(k=>localStorage.removeItem(k),key);await receiptPage.reload();await receiptPage.locator('#rx-seed').fill('practice-only');await receiptPage.locator('[data-rx-research-start]').click();
+    const practice=await receiptPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(practice.progressionMode,'practice');
+    assert.deepEqual(await stored(),claimed);assert.deepEqual(receiptErrors,[]);await receiptContext.close();
+    console.log('V2 terminal receipt browser: eligible loss, quota failure, exact recovery, reload and manual seed exclusion');
 }finally{await browser?.close();server.kill();}
