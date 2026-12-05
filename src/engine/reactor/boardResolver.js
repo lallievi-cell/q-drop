@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,phoenixEligible,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
-import {rotationInterval,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
+import {rotationInterval,rotationDescriptor,advancesPendulum,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
@@ -21,6 +21,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
+import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
@@ -66,8 +67,8 @@ export function createInitialReactorDraft({runId,seed,relics=[],configurationId=
     relics=reactorStarterRelics(configurationId,relics);
     const blocks=core.initialWalls.map(([r,c],i)=>({id:'configuration-wall-'+i,r,c,val:-1,isFrozen:false}));
     return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
-        board:{blocks,navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
-            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
+        board:{blocks,navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId,configurationId),
+            nextRotationDelta:core.rotationDelta,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
 export function resolveReserve(s){
@@ -101,7 +102,7 @@ export function resolveOpeningBoard(s){
 function resolveBoard(s,command,actionId){
     const launching=command.kind==='launch',manual=launching&&requiresManualRotation(s.board,s.relics);
     if(manual&&command.rotation===null)return {needsRotation:true};
-    const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
+    const b=structuredClone(s.board),rng=createSeededRng(b.rngState),core=reactorCoreRules(s.configurationId);
     const proposals=[],events=[],motion=[];
     // Bounded presentation-only history. Capture actual resolved positions,
     // never simulate a second game or draw RNG for visual effects.
@@ -186,6 +187,8 @@ function resolveBoard(s,command,actionId){
         else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});rewardWall(wall,source,false);}
     };
     const resolveWaves=(dir,rotation)=>{
+        // Original core offset is applied once per resolution pass, not per wave.
+        combo+=comboOffset(core,rotation);
         settlePhysical(dir);
         const seen=new Set();
         for(;;){
@@ -194,7 +197,7 @@ function resolveBoard(s,command,actionId){
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
             const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
-            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs,configurationId:s.configurationId,wave:waves+1};
+            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs,configurationId:s.configurationId,wave:waves+1,rotation};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo+=comboIncrement(amplifier);fused=true;
@@ -467,14 +470,17 @@ function resolveBoard(s,command,actionId){
             if(!b.stasisLaunches){const before=capture(),start=events.length;emit('stasis_end',{r:2,c:2,values:{relic:'time_stasis'}});frame('settle',before,{effects:events.slice(start)});}
         }else b.rotationRemaining--;
         if(b.rotationRemaining===0){
+            const descriptor=rotationDescriptor(s.relics,s.encounter.contract.anomalyId,s.configurationId,b.intervalIndex);
+            const advance=advancesPendulum(s.configurationId,descriptor,manual);
             let delta;
             if(manual){
                 delta=directions[command.rotation]-((b.angle%360+360)%360);
                 if(delta>180)delta-=360;if(delta<=-180)delta+=360;
-            }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
+            }else delta=core.rotationDelta??b.nextRotationDelta??rotations[Math.floor(rng()*3)];
             const beforeRotation=capture();
             rotated=delta%360!==0;
-            b.angle+=delta;b.rotationRemaining=rotationInterval(s.relics,s.encounter.contract.anomalyId);b.nextRotationDelta=rotations[Math.floor(rng()*3)];
+            if(advance)b.intervalIndex++;
+            b.angle+=delta;b.rotationRemaining=rotationInterval(s.relics,s.encounter.contract.anomalyId,s.configurationId,b.intervalIndex);b.nextRotationDelta=core.rotationDelta??rotations[Math.floor(rng()*3)];
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
@@ -536,6 +542,7 @@ function resolveBoard(s,command,actionId){
                     resolveWaves(getGravityDir(b.angle),true);
                 }
             }
+            if(advance&&descriptor.short&&rotated&&waves>beforeRotationWaves)propose('pendulum',1);
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }
         // The historical encounter ledger is authoritative. Hold, free

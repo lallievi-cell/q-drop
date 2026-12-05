@@ -58,7 +58,7 @@ export function fusionModifiers(f,relics){
 
 // One authoritative group score. The wave multiplier and combo are fixed
 // before candidate selection; later side effects cannot alter priority.
-export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor=1,entangledPairs=[],configurationId=STANDARD_CONFIGURATION,wave=1}={}){
+export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor=1,entangledPairs=[],configurationId=STANDARD_CONFIGURATION,wave=1,rotation=false}={}){
     const rules=fusionModifiers(f,relics),heat=thermalFusion(f.group,fields);
     // Equal-value portal partners must both participate in a genuine group.
     // Multiple pairs within one fusion never stack this factor.
@@ -66,7 +66,7 @@ export function scoreFusion(f,relics,fields,{combo=1,multiplier=1,rotationFactor
     const entangled=level(relics,'entanglement')>=2&&entangledPairs.some(pair=>pair.every(id=>groupIds.has(id)));
     if(entangled){rules.factor*=2;rules.sources.push('entanglement');}
     const basePoints=Math.floor(getBlockBaseValuePoints(f.val)*f.group.length*fusionGroupFactor(f)*combo*rotationFactor*multiplier*rules.factor)*heat.factor;
-    const configurationPercent=standardFusionPercent(configurationId,f,wave);
+    const configurationPercent=standardFusionPercent(configurationId,f,wave,rotation);
     const points=configurationPercent===100?basePoints:Math.floor(basePoints*configurationPercent/100);
     return {points,rules,heat,configurationPercent};
 }

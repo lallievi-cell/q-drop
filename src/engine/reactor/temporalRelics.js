@@ -1,8 +1,15 @@
-// Explicit V2 precedence: kinetic overrides normal intervals unless
-// Time Warp III is owned. Other nuclei are not yet admitted to Reactor.
-export function rotationInterval(relics,anomalyId){
-    const level=relics.find(r=>r.id==='time_warp')?.level??0;
-    return anomalyId==='kinetic'?(level===3?5:2):[5,6,8,8][level];
+// Shared approved cadence descriptor: Kinetic and Time Warp override
+// natural intervals; the alternating index advances only on a natural auto turn.
+import {rotationInterval as coreInterval} from '../coreRules';
+import {reactorCoreRules} from './coreLoadout.js';
+export function rotationDescriptor(relics,anomalyId,configurationId,intervalIndex=0){
+    return coreInterval(reactorCoreRules(configurationId),relics,anomalyId?{id:anomalyId}:null,intervalIndex);
+}
+export function rotationInterval(relics,anomalyId,configurationId,intervalIndex=0){
+    return rotationDescriptor(relics,anomalyId,configurationId,intervalIndex).moves;
+}
+export function advancesPendulum(configurationId,descriptor,manual){
+    return reactorCoreRules(configurationId).alternatingInterval&&!descriptor.overridden&&!manual;
 }
 export const eclipseInterval=level=>[0,10,7,7][level];
 export function eclipseDue(level,launches){

@@ -10,13 +10,13 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
     'surveyGold','diagonalGold','scavengerGold','bulldozerGold','thermalGold','resonanceGold',
     'mirrorClones','phoenixRespawns','stasisLaunches','apocalypseEvents','overdriveTurns',
     'superconductorTurns','twinDropCounter','launchCount','bounceGoldEvents','combustionWalls',
-    'productiveRotations','pocketGoldEvents','coreWallGold'
+    'productiveRotations','pocketGoldEvents','coreWallGold','intervalIndex'
 ]);
 export function phaseReset(relics,anomalyId,configurationId){
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),
         navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,
-        rotationRemaining:rotationInterval(relics,anomalyId),
+        rotationRemaining:rotationInterval(relics,anomalyId,configurationId,0),
         fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0)};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
