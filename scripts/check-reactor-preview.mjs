@@ -795,6 +795,25 @@ try{
     assert.equal(await ap.locator('[data-rx-active-oath]').count(),1);
     assert.equal(await ap.evaluate(k=>localStorage.getItem(k),key),ascentRaw);
     await ac.close();
+    const ec=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),ep=await ec.newPage();
+    const terminalRaw=await readFile('reactor-ascent-terminal.json','utf8');
+    await ep.goto(url);
+    await ep.evaluate(({raw,receipt,key})=>{localStorage.setItem(key,raw);localStorage.setItem('qdrop_reactor_receipt_v1:'+receipt.runId,JSON.stringify(receipt));},{raw:terminalRaw,receipt:ascentReceipt,key});
+    await ep.reload();await ep.locator('[data-rx-resume]').click();
+    await ep.locator('[data-rx-echo-start]').click();
+    await ep.locator('[data-rx-echo-stage="1"]').waitFor();
+    assert.equal(await ep.locator('[data-rx-board]').count(),1);
+    assert.equal(await ep.locator('[data-rx-reserve]').count(),1);
+    assert.equal(await ep.evaluate(k=>localStorage.getItem(k),key),terminalRaw);
+    const echoRaw=await ep.evaluate(()=>localStorage.getItem('qdrop_reactor_echo_run_v1'));
+    await ep.screenshot({path:'reactor-screenshots/echo-arena-390x844.png',fullPage:true});
+    await ep.locator('[data-rx-echo-pause]').click();
+    await ep.locator('[data-rx-echo-resume]').click();
+    await ep.locator('[data-rx-echo-stage="1"]').waitFor();
+    assert.equal(await ep.evaluate(()=>localStorage.getItem('qdrop_reactor_echo_run_v1')),echoRaw);
+    assert.equal(await ep.evaluate(k=>localStorage.getItem(k),key),terminalRaw);
+    await ec.close();
+    console.log('Echo B: actual claimed source, inherited arena, reserve and independent exact resume');
     console.log('Ascent oaths: isolated earned rights, combined start and exact restore');
     console.log('Entropy Core: all 3 real committed barrier actions on prepared snapshots, 24 responsive IT/EN stage screenshots, no transition replay on restore');
 }finally{await browser?.close();server.kill();}

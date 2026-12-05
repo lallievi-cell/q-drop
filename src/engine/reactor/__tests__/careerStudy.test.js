@@ -262,6 +262,9 @@ describe('Independent earned Echo validation',()=>{
         const careers=[];
         for(const configurationId of configs)for(const stage of ASCENT_CAREER_STAGES)for(const arm of ASCENT_CAREER_ARMS)
             careers.push(await runCareerStudy({sequence:1,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,echoStudy:'comparison'}));
+        writeFileSync('reactor-echo-holdout.json',JSON.stringify({careers},null,2));
+        const failures=careers.filter(c=>c.error||c.completed!==c.requested).map(c=>({configurationId:c.configurationId,stage:c.stage,arm:c.arm,error:c.error,completed:c.completed,requested:c.requested,last:c.rows.at(-1)}));
+        if(failures.length)console.log('REACTOR_ECHO_HOLDOUT_FAILURES',JSON.stringify(failures));
         const report=summarizeEchoHoldout(careers);
         console.log('REACTOR_ECHO_HOLDOUT_REPORT',JSON.stringify(report));
         writeFileSync('reactor-echo-holdout.json',JSON.stringify({report,careers},null,2));

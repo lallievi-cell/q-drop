@@ -449,7 +449,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             detached.setItem(ECHO_HANDOFF_KEY,'{broken');expect(readEchoHandoff(detached).error).toBe('invalid-echo-handoff');
             expect(projectEndgame(progress,campaignId)).toMatchObject({unlocked:true,highestRank:0});
             expect(projectEndgame(progress).unlocked).toBe(false);
-            if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));
+            if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));writeFileSync('reactor-ascent-terminal.json',sourceRaw);}
             const fresh=storage(),options={runId:'ascent-oath-after-win',seed,configurationId,research,atlasMode:P14_ASCENT_DUAL_ATLAS,progressionMode:'random'};
             expect(createReactorRuntime(fresh).initialize(options).error).toBe('oath-locked');
             expect(createReactorRuntime(fresh).initialize({...options,atlasMode:P14_ASCENT_COMPRESSION_ATLAS}).error).toBe('oath-locked');
