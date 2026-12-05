@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import process from 'node:process';
 import { writeFileSync } from 'node:fs';
 import { createElement } from 'react';
@@ -455,3 +456,23 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
     expect(records.length).toBe((selected?3:18)*shotPolicies.length*profiles.length*routePolicies.length);
     expect(incomplete,JSON.stringify(incomplete.slice(0,10))).toEqual([]);
 },1800000);
+
+const reactorLegacy=process.env.QDROP_REACTOR_LEGACY;
+it.skipIf(!reactorLegacy)('exports frozen legacy semantic traces for Reactor regression',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const core=process.env.QDROP_REACTOR_CORE;
+    expect(Object.hasOwn(catalog,core)).toBe(true);
+    const rows=[];
+    for(const name of catalog[core])for(const policy of ['beginner','intermediate','specialist'])
+        for(const profile of ['starter','advanced'])for(let i=1;i<=3;i++)for(const mode of ['classic','expedition']){
+            const configurationId=core+':'+name,seed='reactor-legacy-'+i;
+            const result=await simulateRun(seed,core,6,policy,configurationId,profile,mode==='classic'?null:'transit',true);
+            expect(result.endState==='gameover'||result.cleared>=6).toBe(true);
+            expect(result.trace.length).toBeGreaterThan(0);
+            const hash=createHash('sha256').update(JSON.stringify({trace:result.trace,cleared:result.cleared,endState:result.endState,shots:result.shots})).digest('hex');
+            rows.push({configurationId,policy,profile,seed,mode,hash,cleared:result.cleared,shots:result.shots});
+        }
+    expect(rows.length).toBe(108);
+    writeFileSync(process.env.QDROP_REACTOR_LEGACY,JSON.stringify(rows,null,2));
+    console.info('Reactor frozen legacy trace exports',JSON.stringify({core,rows:rows.length}));
+},900000);
