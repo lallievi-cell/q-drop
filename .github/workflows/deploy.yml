@@ -39,7 +39,15 @@ jobs:
         env:
           VITE_BASE_PATH: "${{ steps.pages.outputs.base_path }}/"
           VITE_BUILD_ID: "${{ github.sha }}"
-          VITE_QDROP_EXPEDITION_TEST: "1" # owner-approved playable Expedition beta
+          VITE_QDROP_EXPEDITION_TEST: "1" # preserve the V1 beta
+          VITE_QDROP_REACTOR_EARLY_ACCESS: "1" # owner-approved V2 default; Classic remains available
+      - name: Install release browser runner
+        run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Verify public Early Access and Classic routes before publishing
+        env:
+          VITE_BASE_PATH: "${{ steps.pages.outputs.base_path }}/"
+        run: node scripts/check-early-access.mjs
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

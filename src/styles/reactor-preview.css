@@ -1194,3 +1194,5 @@
 .rx-app .rx-echo-record small{font-size:10px;color:#aebbd0}
 .rx-app .rx-echo-record-stage{display:grid;grid-template-columns:auto 1fr;gap:3px 6px;font-size:11px;padding-top:6px;margin-top:6px;border-top:1px solid #9c79c433}
 .rx-app .rx-echo-record-stage>span{text-align:right}.rx-app .rx-echo-record-stage>small{grid-column:1/-1}
+
+.rx-app .rx-early-access-note{display:grid;gap:4px;padding:8px 10px;border:1px solid #7d95ae66;border-radius:8px;background:#172a38;color:#c8d6e5;font-size:11px;line-height:1.4}.rx-app .rx-early-access-note strong{color:#a7d6e3;font-size:10px;letter-spacing:.08em}.rx-app [hidden]{display:none!important}

@@ -136,6 +136,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
                     <section className="qdrop-menu-intro">
                         <GameBrand as="h1" className="qdrop-menu-wordmark" />
                         <p className="qdrop-menu-description">{t('main.game_description')}</p>
+                        {import.meta.env.VITE_QDROP_REACTOR_EARLY_ACCESS==='1'&&<a data-qdrop-v2-link className="qdrop-button qdrop-quiet-button" href={import.meta.env.BASE_URL} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:6,textDecoration:'none',margin:'4px 0'}}>Q-DROP V2 · Early Access <ChevronRight size={16} aria-hidden="true"/></a>}
 
                         <div className="qdrop-menu-actions" data-resume={Boolean(savedRun)}>
                             {savedRun && (
