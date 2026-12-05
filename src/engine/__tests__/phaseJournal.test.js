@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest';
-import { createExpeditionRoute,clearExpeditionPhase,commitRouteIntent } from '../routeProgress';
+import { createExpeditionRoute,clearExpeditionPhase,commitRouteIntent,bindNextBoss } from '../routeProgress';
 import { createMasteryRun,recordMasteryEvent } from '../mastery';
 import { emptyPhaseJournal } from '../expeditionSave';
 import { availableNodes } from '../atlasGraph';
@@ -113,6 +113,36 @@ describe('durable expedition phase journal',()=>{
         expect(commitExpeditionCheckpoint(storage,{expectedRaw:recovered.raw,nextSnapshot:next}).ok).toBe(false);
         expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
         expect(readExpeditionCheckpoint(storage).snapshot.phase).toBe(2);
+    });
+    it('commits an immediate opening clear and the next boss offer atomically',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        expect(clear(storage,read).ok).toBe(true);expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        const staged=stage(storage);expect(staged.ok).toBe(true);
+        const r=commitRouteIntent(staged.snapshot.runRoute,staged.snapshot.runRoute.pendingIntent.txId);
+        const route=bindNextBoss(clearExpeditionPhase(r,2),['kinetic','gatekeeper']);
+        const spec=route.activeNode.spec;
+        const next={...staged.snapshot,runRoute:route,phase:2,gameState:'shop',score:spec.target,targetScore:spec.target,
+            baseMoves:spec.moves,movesLeft:spec.moves,blocks:staged.plan.blocks,rngState:staged.plan.rngState,
+            pendingAnomaly:{id:'kinetic'},alternateAnomaly:{id:'gatekeeper'},runFragmentsEarned:7};
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:staged.raw,nextSnapshot:next,fragments:2,statsMax:{bestPhase:2}}).ok).toBe(true);
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        const recovered=readExpeditionCheckpoint(storage).snapshot;
+        expect(recovered.runRoute.history).toHaveLength(2);
+        expect(recovered.runRoute.bossOffer.ids).toEqual(['kinetic','gatekeeper']);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(7);
+    });
+    it('preserves terminal mastery and configuration records after receipt reconciliation',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        const finished=recordMasteryEvent(read.snapshot.masteryRun,{type:'finish',score:400});
+        const next={...read.snapshot,gameState:'gameover',masteryRun:finished,movesLeft:0};
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:read.raw,nextSnapshot:next,statsMax:{bestScore:400},statsAdd:{totalPoints:400}}).ok).toBe(true);
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        expect(reconcileExpeditionReceipt(storage).reconciled).toBe(false);
+        const meta=JSON.parse(storage.getItem(JOURNAL_KEYS.meta));
+        expect(meta.coreMastery.cores.core_standard.runsCompleted).toBe(1);
+        expect(meta.configurationProgress.records['core_standard:equilibrium'].runsCompleted).toBe(1);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalPoints).toBe(400);
+        expect(readExpeditionCheckpoint(storage).snapshot.gameState).toBe('gameover');
     });
     it('preserves invalid/future raw data and refuses stale profile sequences',()=>{
         const storage=memoryStorage();
