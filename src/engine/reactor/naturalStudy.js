@@ -2,7 +2,7 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
-import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,atlasCampaignId} from './atlas.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
@@ -118,7 +118,7 @@ function chooseRoute(s,p,policy){
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
-    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY,INVESTMENT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
+    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY,INVESTMENT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,...(career?[P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS]:[])]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
     let resolutionDetail=null;
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db,{onResolutionError:detail=>{resolutionDetail=detail;}});

@@ -1,7 +1,7 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,STRATEGY_ARMS,ASCENT_CAREER_ARMS,ASCENT_CAREER_STAGES,summarizeAscentCareers,runCareerStudy,summarizeCareers,summarizeLateCareers,summarizeStrategies} from '../careerStudy.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,STRATEGY_ARMS,ASCENT_CAREER_ARMS,ASCENT_CAREER_STAGES,summarizeAscentCareers,summarizeEarnedOaths,runCareerStudy,summarizeCareers,summarizeLateCareers,summarizeStrategies} from '../careerStudy.js';
 import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_ASCENT_ATLAS} from '../atlas.js';
 import {INVESTMENT_POLICY} from '../naturalStudy.js';
 describe('Natural repeated expedition progression',()=>{
@@ -198,5 +198,27 @@ describe('Ascent E earned progression careers',()=>{
             console.log('REACTOR_ASCENT_CAREER_REPORT',JSON.stringify({stage,...report}));
             expect(report.blocked).toEqual([]);expect(report.runs).toBe(configs.length*24);
         }
+    },1200000);
+});
+
+describe('Natural earned endgame comparisons',()=>{
+    it.runIf(process.env.QDROP_REACTOR_EARNED_OATHS==='1')('compares all five campaigns from naturally victorious careers',async()=>{
+        // Predeclared historical winners: no synthetic unlock or prepared
+        // board. Re-earn the original victories before using independent seeds.
+        const cells=[
+            ['core_standard:equilibrium','ascent-career-tune','battery-first'],
+            ['core_caliber:mandrel','ascent-career-tune','battery-first'],
+            ['core_caliber:mandrel','ascent-career-tune','control-first'],
+            ['core_caliber:mandrel','ascent-career-holdout','save'],
+            ['core_cartographer:tracker','ascent-career-holdout','control-first']
+        ],careers=[];
+        for(const [configurationId,stage,arm] of cells)
+            careers.push(await runCareerStudy({sequence:0,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,oathStudy:true}));
+        expect(careers.every(c=>!c.error),JSON.stringify(careers.map(c=>({configurationId:c.configurationId,arm:c.arm,error:c.error})))).toBe(true);
+        const report=summarizeEarnedOaths(careers);
+        console.log('REACTOR_EARNED_OATH_REPORT',JSON.stringify(report));
+        writeFileSync('reactor-earned-oaths.json',JSON.stringify({report,careers},null,2));
+        expect(report.eligible).toBe(5);
+        for(const stage of report.stages){expect(stage.n).toBe(25);expect(stage.validGroups).toBe(5);expect(stage.blocked).toEqual([]);}
     },1200000);
 });

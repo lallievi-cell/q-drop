@@ -1,10 +1,11 @@
 // Repeated-run economy diagnostic. No manufactured receipts or profile rights.
 import {runNaturalStudy,PILOT_POLICY,INVESTMENT_POLICY} from './naturalStudy.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_ASCENT_ATLAS} from './atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS,atlasCampaignId} from './atlas.js';
 import {readMetaResearch,metaProjectState,purchaseMetaResearch,researchGroups,getMetaProject} from './metaResearch.js';
 import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profileBridge.js';
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
 import {readDraft,DRAFT_KEY} from './saveDraft.js';
+import {projectEndgame} from './endgame.js';
 export const CAREER_VERSION='reactor-career-v1';
 export const CAREER_ARMS=Object.freeze(['save','battery-first','research-first']);
 export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-only','battery-first','research-first']);
@@ -13,6 +14,7 @@ export const POWER_CAREER_MODES=Object.freeze([P14_BALANCE_ATLAS,P14_POWER_ATLAS
 export const LOGISTICS_ARMS=Object.freeze(['save','battery-only','logistics-only','logistics-first']);
 export const STRATEGY_ARMS=Object.freeze(['save','battery-only','logistics-only','control-only','battery-first','logistics-first','control-first']);
 export const ASCENT_CAREER_ARMS=Object.freeze(['save','battery-first','logistics-first','control-first']);
+export const ASCENT_OATH_MODES=Object.freeze([P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS]);
 export const ASCENT_CAREER_STAGES=Object.freeze(['ascent-career-tune','ascent-career-holdout']);
 export const CAREER_CONFIGS=Object.freeze(['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']);
 const researchOrder=Object.freeze([...new Set(['discount','recycler','condensatore','permafrost','precision_chuck','survey_tracker',...researchGroups.flatMap(g=>[...g.nodes,...g.special].map(p=>p.id))])]);
@@ -93,10 +95,11 @@ async function spend(db,lock,arm){
     }
     return bought;
 }
-export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy'}){
+export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy',oathStudy=false}){
     const ascent=ASCENT_CAREER_STAGES.includes(stage);
     assert(CAREER_CONFIGS.includes(configurationId)&&(ascent?ASCENT_CAREER_ARMS:stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:stage==='strategy-tune'?STRATEGY_ARMS:LATE_CAREER_ARMS).includes(arm)&&(ascent?[PILOT_POLICY,INVESTMENT_POLICY]:['random-legal','visible-greedy','visible-tactical']).includes(policy)&&(ascent?[P14_ASCENT_ATLAS]:stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:['logistics-tune','strategy-tune'].includes(stage)?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune','strategy-tune',...ASCENT_CAREER_STAGES].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
+    assert(!oathStudy||ascent,'Oath study requires Ascent career');
     let error=null;
     try{
         for(let i=0;i<runs;i++){
@@ -133,7 +136,13 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
                 availableConfigurations:rights.configurations.filter(c=>c.available).map(c=>c.id)});
         }
     }catch(e){error=String(e?.message??e);}
-    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows};
+    let oathComparison=null;
+    if(oathStudy&&!error){
+        try{
+            oathComparison=compareEarnedOaths(db,{configurationId,policy,arm,stage,sequence});
+        }catch(e){error=String(e?.message??e);}
+    }
+    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows,...(oathStudy?{oathComparison}:{})};
 }
 export function summarizeCareers(careers,arms=CAREER_ARMS){
     const groups=new Map(),mean=(a,f)=>a.length?a.reduce((n,x)=>n+f(x),0)/a.length:null;
@@ -234,4 +243,50 @@ export function summarizeAscentCareers(careers){
         });
         return [stage,{...report,completeGroups:complete.length,outcomes}];
     }));
+}
+
+// Fork only real completed career storage. All five arms receive exactly the
+// same archive, frozen research and preparation. Trial earnings never flow
+// back into the parent career or another arm.
+function copyStorage(db){
+    const copy=storage();
+    for(let i=0;i<db.length;i++){const key=db.key(i);copy.setItem(key,db.getItem(key));}
+    return copy;
+}
+function compareEarnedOaths(db,{configurationId,policy,arm,stage,sequence}){
+    const progress=readReactorProgress(db),research=readMetaResearch(db);
+    assert(progress.ok&&research.ok&&db.getItem(DRAFT_KEY)===null,'Invalid oath comparison parent');
+    if(!projectEndgame(progress,atlasCampaignId(P14_ASCENT_ATLAS)).unlocked)return {eligible:false,rows:[]};
+    const preparation=controlArm(arm)?equipControl(research):logisticsArm(arm)?equipSupply(research):equip(research),rows=[];
+    for(const trialStage of ['tune','holdout']){
+        const seed='earned-oath-'+trialStage+'-v1-'+stage+'-'+sequence;
+        for(const atlasMode of ASCENT_OATH_MODES){
+            const fork=copyStorage(db),runId='earned-oath-'+trialStage;
+            const row=runNaturalStudy({seed,configurationId,policy,atlasMode,comparison:true,career:{storage:fork,runId,preparation}});
+            if(row.status!=='blocked'){
+                const saved=readDraft(fork),receipt=saved.ok?terminalReceipt(saved.snapshot):null,archive=readReactorProgress(fork);
+                assert(receipt&&receiptClaimState(archive,receipt)==='claimed'&&archive.receipts.length===progress.receipts.length+1,'Missing oath comparison receipt');
+                assert(receipt.campaignId===atlasCampaignId(atlasMode),'Wrong oath receipt campaign');
+                assert(readMetaResearch(fork).spent===research.spent,'Unexpected oath research spend');
+            }
+            rows.push({...row,trialStage,preparation});
+        }
+    }
+    assert(readReactorProgress(db).receipts.length===progress.receipts.length&&readMetaResearch(db).balance===research.balance&&db.getItem(DRAFT_KEY)===null,'Oath comparison mutated parent');
+    return {eligible:true,rows};
+}
+export function summarizeEarnedOaths(careers){
+    const eligible=careers.filter(c=>c.oathComparison?.eligible),mean=(xs,fn)=>xs.length?xs.reduce((sum,r)=>sum+fn(r),0)/xs.length:null;
+    assert(careers.length>0&&careers.every(c=>!c.error&&c.completed===c.requested&&c.oathComparison),'Incomplete oath study careers');
+    const stages=['tune','holdout'].map(stage=>{
+        const groups=eligible.map(c=>c.oathComparison.rows.filter(r=>r.trialStage===stage));
+        assert(groups.every(g=>g.length===ASCENT_OATH_MODES.length&&ASCENT_OATH_MODES.every(m=>g.filter(r=>r.atlasMode===m).length===1)),'Incomplete oath pair');
+        const blocked=groups.flat().filter(r=>r.status==='blocked'),valid=groups.filter(g=>g.every(r=>r.status!=='blocked'));
+        const cells=ASCENT_OATH_MODES.map(atlasMode=>{
+            const pairs=valid.map(g=>({r:g.find(r=>r.atlasMode===atlasMode),base:g.find(r=>r.atlasMode===P14_ASCENT_ATLAS)}));
+            return {atlasMode,n:pairs.length,meanCleared:mean(pairs,x=>x.r.cleared),deltaClears:mean(pairs,x=>x.r.cleared-x.base.cleared),victories:pairs.filter(x=>x.r.status==='victory').length,firstBoss:pairs.filter(x=>x.r.cleared>=3).length,secondBoss:pairs.filter(x=>x.r.cleared>=6).length,thirdBoss:pairs.filter(x=>x.r.cleared>=10).length,meanGold:mean(pairs,x=>x.r.investmentActions.reduce((n,a)=>n+a.cost,0))};
+        });
+        return {stage,n:groups.flat().length,validGroups:valid.length,cells,blocked};
+    });
+    return {version:'reactor-earned-oath-study-v1',careers:careers.length,eligible:eligible.length,stages};
 }
