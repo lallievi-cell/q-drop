@@ -16,6 +16,8 @@ export function originalImpactEvents(frame){
         if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
+        else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
+        else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
     }
     return impacts;
 }
@@ -36,6 +38,7 @@ export function motionPlan(frames,mode='standard'){
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
+            fields:(f.before.fields??[]).map(field=>({...pos(field,f.before.angle),type:field.type})),
             originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
@@ -53,6 +56,10 @@ export function reactorCue(f){
         note(freq,freq*1.06,.22,.11,.095);note(freq*1.5,freq*1.5,.20,.12,.065,'triangle');
         if(f.waveCount>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.16,.19,.04);
     }
+    if(f.terrainContacts?.includes('mutation'))note(510,230,.16,.12,.045,'triangle');
+    if(f.terrainContacts?.some(k=>k==='corrode'||k==='erode'))note(210,80,.18,.12,.05,'sawtooth');
+    if(f.terrainContacts?.includes('absorb'))note(190,32,.26,.12,.08,'sine');
+    if(f.terrainContacts?.includes('hotzone'))note(620,930,.18,.12,.055,'triangle');
     if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
     if(f.refunds)note(800,1200,.16,.24,.055);
     if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}

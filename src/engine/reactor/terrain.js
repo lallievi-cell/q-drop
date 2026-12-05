@@ -1,7 +1,7 @@
-// Restricted field adapter: only the two explicitly admitted mechanics.
+// Restricted field adapter: only explicitly admitted mechanics.
 // Coordinates are board-space, not screen-space. No permanent field until
 // Thermal Core and Event Horizon contracts are implemented.
-const types=new Set(['hotzone','stasis']);
+const types=new Set(['hotzone','stasis','nebula','corrosive','blackhole']);
 const coord=n=>Number.isInteger(n)&&n>=0&&n<5;
 export function validTerrain(fields){
     if(!Array.isArray(fields)||fields.length>25)return false;
@@ -37,4 +37,12 @@ export function planThermalFields(blocks,phase,rng){
         result.push({type:'hotzone',...pool[Math.floor(rng()*pool.length)]});
     }
     return result;
+}
+
+// Canonical contact flags survive ordinary settling, rotation, hold,
+// administrative purge and phase cleanup for the lifetime of that cube.
+// Omit false flags so untouched legacy-style blocks keep their compact shape.
+export const contactFlags=Object.freeze(['isMutated','isCorroded']);
+export function cleanTerrainBlock({id,r,c,val,isFrozen,isMutated,isCorroded}){
+    return {id,r,c,val,isFrozen:Boolean(isFrozen),...(isMutated?{isMutated:true}:{}),...(isCorroded?{isCorroded:true}:{})};
 }

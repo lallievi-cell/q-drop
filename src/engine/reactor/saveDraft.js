@@ -7,11 +7,11 @@ import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger}
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
 import {isEntryBlocked} from '../grid';
-import {validTerrain} from './terrain.js';
+import {validTerrain,contactFlags,cleanTerrainBlock} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
-export const DRAFT_SCHEMA='reactor-v5-draft-7';
+export const DRAFT_SCHEMA='reactor-v5-draft-8';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -29,7 +29,8 @@ function validBoard(b){
         !uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
         !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>5||![null,-90,90,180].includes(b.nextRotationDelta)||
         !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2||!count(b.productiveRotations)||b.productiveRotations>2||!bool(b.reserveRecalled)||!bool(b.reservePromoted)||!bool(b.nextPromoted)||!count(b.pocketGoldEvents)||b.pocketGoldEvents>2||b.reservedPiece===null&&(b.reserveRecalled||b.reservePromoted))return false;
-    return b.blocks.every(x=>exact(x,blockKeys)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
+    return b.blocks.every(x=>exact(x,[...blockKeys,...contactFlags.filter(k=>Object.hasOwn(x,k))])&&contactFlags.every(k=>!Object.hasOwn(x,k)||x[k]===true)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
+        !b.blocks.some(x=>b.fields.some(f=>f.type==='blackhole'&&f.r===x.r&&f.c===x.c))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
 const pendingId=(s,c)=>['buy','reroll','enter','claim-rare'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
@@ -191,7 +192,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets)});
         }else if(p.command.kind==='shield'){
             const plan=planShieldPurge(board.blocks,board.angle);
-            board={...board,blocks:plan.blocks.map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)})),shieldUsed:true};
+            board={...board,blocks:plan.blocks.map(cleanTerrainBlock),shieldUsed:true};
             encounter=settleShield(s.encounter,{expectedRevision:localRevision,hasLegalEntry:plan.hasLegalEntry,removed:plan.removedIds.length});
             events=plan.removedIds.map(id=>({type:'shield-purge',id}));
         }else{
@@ -230,6 +231,6 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
             changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
             launchId:events.find(e=>e.type==='launch')?.id??null,
-            motion:structuredClone(motion),singularity:events.some(e=>e.type==='singularity')}};
+            motion:structuredClone(motion),terrainContacts:events.filter(e=>['hotzone','mutation','corrode','erode','absorb'].includes(e.type)).map(e=>e.type),singularity:events.some(e=>e.type==='singularity')}};
     }catch{return fail('resolution-error');}
 }

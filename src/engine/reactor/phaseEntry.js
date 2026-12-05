@@ -6,6 +6,7 @@ import {createSeededRng} from '../prng';
 import {requireThat} from './rules.js';
 import {validDraft,validMaintenance} from './saveDraft.js';
 import {resolveOpeningBoard} from './boardResolver.js';
+import {cleanTerrainBlock} from './terrain.js';
 
 // Restricted P2/P3 planner: three ordinary routes and two boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
@@ -24,7 +25,7 @@ export function resolvePhaseTwoEntry(s,command,next){
         requireThat(++passes<=25,'Entry gravity safety limit');
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
-    const blocks=prepared.blocks.map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)}));
+    const blocks=prepared.blocks.map(cleanTerrainBlock);
     if(next.contract.phase===3&&prepared.wallCells.length){
         const cell=shuffleArray(prepared.wallCells,rng)[0];
         blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});

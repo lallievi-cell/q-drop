@@ -2,7 +2,7 @@
 // existing grid, gravity, fusion detection, scoring curve and seeded RNG
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
-import {buildGrid,getDropVector,getGravityDir,traceDrop} from '../grid';
+import {buildGrid,getDropVector,getGravityDir,traceDrop,absorbingHoles} from '../grid';
 import {applyGravityStep} from '../gravity';
 import {findFusions} from '../fusions';
 import {selectNonOverlappingFusions,drawNextPiece,resolveStreak} from '../turnRules';
@@ -13,20 +13,22 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {thermalFusion} from './terrain.js';
+import {thermalFusion,cleanTerrainBlock} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
-const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)}));
+const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
 const mergeFactor=n=>n>=6?3:n===5?2:n===4?1.5:1;
 const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
-const physicalSettle=(blocks,dir,rng)=>{
+const physicalSettle=(blocks,dir,rng,fields,events)=>{
     const seen=new Set();
     for(let i=0;i<25;i++){
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
-        if(!applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:[],rng}).moved)return clean(blocks);
+        const step=applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:fields,rng});
+        for(const e of step.events)events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
+        if(!step.moved)return clean(blocks);
     }
     throw new Error('Gravity safety limit');
 };
@@ -75,15 +77,17 @@ function resolveBoard(s,command,actionId){
     const proposals=[],events=[],motion=[];
     // Bounded presentation-only history. Capture actual resolved positions,
     // never simulate a second game or draw RNG for visual effects.
-    const capture=()=>({angle:b.angle,blocks:clean(b.blocks)});
+    const capture=()=>({angle:b.angle,blocks:clean(b.blocks),fields:b.fields});
     const frame=(kind,before,extra={})=>{
         if(!launching&&command.kind!=='gadget'||motion.length>=12)return;
         const after=capture();
-        if(JSON.stringify(before)===JSON.stringify(after))return;
+        if(JSON.stringify(before)===JSON.stringify(after)&&!extra.effects?.length)return;
         motion.push({kind,before,after,...extra});
     };
     const settlePhysical=dir=>{
-        const before=capture();b.blocks=physicalSettle(b.blocks,dir,rng);frame('settle',before);
+        const before=capture(),start=events.length;
+        b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events);
+        frame('settle',before,{effects:events.slice(start)});
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -175,7 +179,8 @@ function resolveBoard(s,command,actionId){
         }
     };
     if(launching){
-        const path=traceDrop(buildGrid(b.blocks),getDropVector(b.angle,command.lane));
+        const value=command.joker===true?0:b.nextPiece;
+        const path=traceDrop(buildGrid(b.blocks),getDropVector(b.angle,command.lane),absorbingHoles(b.fields,[],value));
         requireThat(path,'Blocked entry');
         const bounce=level(s,'gravity_bounce');
         if(bounce&&path.cellsTraveled>=4&&rng()<[0,.3,.6,1][bounce]){
@@ -183,7 +188,6 @@ function resolveBoard(s,command,actionId){
             if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold(10);}
         }
         const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
-        const value=command.joker===true?0:b.nextPiece;
         b.nextPiece=drawNextPiece(currentMax,[],rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
@@ -192,6 +196,12 @@ function resolveBoard(s,command,actionId){
         frame('launch',beforeLaunch,{id,lane:command.lane});
         b.maxBlock=Math.max(b.maxBlock,value);
         emit('launch',{id,lane:command.lane,value,r:path.r,c:path.c});
+        if(path.absorbed){
+            const beforeAbsorb=capture(),start=events.length;
+            b.blocks=b.blocks.filter(x=>x.id!==id);
+            emit('absorb',{r:path.r,c:path.c,values:{value}});
+            frame('settle',beforeAbsorb,{effects:events.slice(start)});
+        }
         resolveWaves(getGravityDir(b.angle),false);
         b.launchCount++;b.rotationRemaining--;
         if(b.rotationRemaining===0){

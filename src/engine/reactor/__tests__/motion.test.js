@@ -45,3 +45,13 @@ describe('Original optical effect adapter',()=>{
         expect(JSON.stringify(frame)).toBe(raw);
     });
 });
+
+describe('Original field presentation',()=>{
+    it('projects contact effects and thermal transfer sources in the actual frame orientation',()=>{
+        const frame={kind:'settle',before:{angle:90,blocks:[p],fields:[{type:'nebula',r:4,c:1}]},after:{angle:90,blocks:[]},
+            effects:[{type:'mutation',r:4,c:1,values:{before:6,after:2}},{type:'absorb',r:3,c:1,values:{value:2}},{type:'hotzone',r:4,c:1,factor:9,gold:20,cells:[{r:4,c:1},{r:4,c:2}]}]};
+        expect(originalImpactEvents(frame)).toEqual([{r:1,c:0,key:'mutation',values:{before:6,after:2}},{r:1,c:1,key:'absorb',values:{value:2}},
+            {r:1,c:0,key:'hotzone',values:{factor:9,gold:20,cells:[{r:1,c:0},{r:2,c:0}]}}]);
+        expect(motionPlan([frame])[0].fields).toEqual([{r:1,c:0,type:'nebula'}]);
+    });
+});

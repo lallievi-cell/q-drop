@@ -5,7 +5,7 @@ import {motionPlan,reactorCue} from '../../engine/reactor/motion.js';
 import {sfx} from '../../utils/soundEngine';
 import {createReactorRuntime} from '../../engine/reactor/runtime.js';
 import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
-import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell} from '../../engine/grid.js';
+import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell,absorbingHoles} from '../../engine/grid.js';
 import {generateRandomSeed} from '../../engine/prng.js';
 import BlockVisual from '../game/BlockVisual';
 import {HazardVisual} from '../game/HazardVisual';
@@ -59,7 +59,7 @@ function Meter({value,max}){
 function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionEnd}){
     const b=snapshot.board;
     const [aim,setAim]=useState(null),[target,setTarget]=useState(null);
-    const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim):null;
+    const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim,absorbingHoles(b.fields,[],mode==='joker'?0:b.nextPiece)):null;
     const landing=hit?mapBoardToVisualCoords(hit.r,hit.c,b.angle):null;
     const displayed=new Map(b.blocks.map(x=>{const p=mapBoardToVisualCoords(x.r,x.c,b.angle);return [p.r*5+p.c,x];}));
     return <div className="rx-board-wrap qdrop-board game-interaction-zone">
@@ -67,8 +67,8 @@ function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionE
         <div className="rx-bezel qdrop-board-bezel" data-imminent={b.rotationRemaining<=1} data-anomaly={snapshot.encounter.contract.anomalyId??undefined} data-targeting={mode==="laser"}><div className="qdrop-board-window"><div className="rx-grid qdrop-wells" data-rx-board data-angle={b.angle} data-motion-active={Boolean(motion)||undefined}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
             const field=b.fields.find(f=>f.r===p.r&&f.c===p.c)?.type;
-            const fieldLabel=field==='hotzone'?(t.cell==='Cella'?'Cella termica ×5':'Thermal cell ×5'):field==='stasis'?(t.cell==='Cella'?'Stasi: fusione bloccata':'Stasis: fusion blocked'):'';
-            return <button key={i} type="button" className="rx-cell qdrop-well" data-field={field} data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode==='laser')setTarget(i);else setAim(i%5);}} onPointerLeave={()=>{setAim(null);setTarget(null);}} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')+(fieldLabel?' · '+fieldLabel:'')}>{field&&<HazardVisual type={field} covered={Boolean(x)} contactId={x?.id}/>}{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen} field={field}/></span>:null}</button>;
+            const fieldLabel=({hotzone:['Cella termica ×5','Thermal cell ×5'],stasis:['Stasi: fusione bloccata','Stasis: fusion blocked'],nebula:['Nebulosa: mutazione','Nebula: mutation'],corrosive:['Corrosione','Corrosion'],blackhole:['Buco nero: assorbimento','Black hole: absorption']}[field]??['',''])[t.cell==='Cella'?0:1];
+            return <button key={i} type="button" className="rx-cell qdrop-well" data-field={field} data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode==='laser')setTarget(i);else setAim(i%5);}} onPointerLeave={()=>{setAim(null);setTarget(null);}} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')+(fieldLabel?' · '+fieldLabel:'')}>{field&&!motion&&<HazardVisual type={field} covered={Boolean(x)} contactId={x?.id}/>}{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen} field={field}/></span>:null}</button>;
         })}{!motion&&!disabled&&<div className="rx-original-aim qdrop-board-input" data-joker={mode==='joker'} data-targeting={mode==='laser'} aria-hidden="true">{landing&&<><div className="qdrop-launch-trace" style={{'--aim-col':landing.c,'--aim-row':landing.r}}/><div className="qdrop-landing-cell" style={{'--aim-col':landing.c,'--aim-row':landing.r}}><span className="qdrop-aim-frame"><b>{mode==='joker'?'◇':b.nextPiece}</b></span></div></>}{mode==='laser'&&target!==null&&<div className="qdrop-target-cell" style={{'--aim-col':target%5,'--aim-row':Math.floor(target/5)}}/>}</div>}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
     </div>;
 }
