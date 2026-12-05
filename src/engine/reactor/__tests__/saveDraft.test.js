@@ -12,7 +12,7 @@ function fresh({manual=false,score=990}={}){
     e=settleEncounter(e,{expectedRevision:0,actionId:nextActionId(e),kind:'opening',score,hasLegalEntry:true}).encounter;
     return createDraft({runId:'draft-run',seed:'draft-seed',encounter:e,gadgets:createGadgetLedger({coreId:'core_standard'}),
         relics:manual?[{id:'giroscopio',level:3}]:[],board:{blocks:[],angle:0,rngState:123,nextPiece:1,reservedPiece:null,
-            launchCount:0,rotationRemaining:manual?1:5,nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0}});
+            launchCount:0,rotationRemaining:manual?1:5,nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0}});
 }
 // Deterministic test resolver, not the live fusion engine. It proves durable
 // command/rotation semantics independently of the future board adapter.
