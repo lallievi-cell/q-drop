@@ -19,7 +19,7 @@ function project(snapshot,receipt){
         build:{relics:structuredClone(snapshot.relics),board:structuredClone(snapshot.board),gadgets:structuredClone(snapshot.gadgets),research:structuredClone(snapshot.research),preparation:snapshot.preparation,wallet:snapshot.encounter.wallet},
         campaignScore:receipt.score,campaignFragments:receipt.fragments};
 }
-function decode(storage,raw){
+export function decodeEchoHandoff(storage,raw){
     try{
         const envelope=JSON.parse(raw);
         if(!envelope||Object.keys(envelope).sort().join(',')!=='rules,sourceRaw'||envelope.rules!==ECHO_RULES_VERSION||typeof envelope.sourceRaw!=='string')return fail('invalid-echo-handoff');
@@ -34,7 +34,7 @@ function decode(storage,raw){
 export function readEchoHandoff(storage){
     try{
         const raw=storage.getItem(ECHO_HANDOFF_KEY);
-        return raw===null?fail('missing'):decode(storage,raw);
+        return raw===null?fail('missing'):decodeEchoHandoff(storage,raw);
     }catch{return fail('storage-read');}
 }
 // One isolated slot; retries of the same source are idempotent.
@@ -43,7 +43,7 @@ export function captureEchoHandoff(storage,{expectedRaw,runId,revision}){
     if(!read.ok)return fail(read.error);
     if(read.raw!==expectedRaw||read.snapshot.runId!==runId||read.snapshot.revision!==revision)return fail('stale-draft');
     if(!eligibleSource(read.snapshot))return fail('echo-ineligible');
-    const raw=JSON.stringify({rules:ECHO_RULES_VERSION,sourceRaw:read.raw}),validated=decode(storage,raw);
+    const raw=JSON.stringify({rules:ECHO_RULES_VERSION,sourceRaw:read.raw}),validated=decodeEchoHandoff(storage,raw);
     if(!validated.ok)return validated;
     try{
         const old=storage.getItem(ECHO_HANDOFF_KEY);

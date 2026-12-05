@@ -16,7 +16,7 @@ import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
 import {captureEchoHandoff,readEchoHandoff,ECHO_HANDOFF_KEY} from '../echoHandoff.js';
-import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,ECHO_RUN_KEY} from '../echoRuntime.js';
+import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,claimEchoRecord,readEchoRecords,releaseEchoRun,ECHO_RECORD_PREFIX,ECHO_RUN_KEY} from '../echoRuntime.js';
 import {readMarket} from '../market.js';
 import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -396,7 +396,55 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(db.getItem(ECHO_RUN_KEY)).not.toBeNull();
             expect(readDraft(db).raw).toBe(sourceRaw);
             expect(readReactorProgress(db)).toEqual(progress);
-            const detached=storage();detached.setItem(ECHO_HANDOFF_KEY,captured.raw);
+            // Controlled near-clear fixtures exercise the real journal for
+            // all three stages. These are explicitly NOT natural wins.
+            let echoState=readEchoRun(db);
+            expect(claimEchoRecord(db,echoState.raw).error).toBe('echo-not-terminal');
+            expect(releaseEchoRun(db,echoState.raw).error).toBe('echo-record-unclaimed');
+            for(let index=0;index<3;index++){
+                expect(echoState.ok,JSON.stringify(echoState.error)).toBe(true);
+                expect(echoState.envelope.stage).toBe(index);
+                expect(echoState.draft.encounter.contract.target).toBe(captured.plan.stages[index].target);
+                expect(echoState.draft.encounter.status).toBe('playing');
+                const near=structuredClone(echoState.draft);
+                near.board.angle=0;near.board.blocks=[];near.board.fields=permanentFields(near.relics.find(r=>r.id==='thermal_core')?.level??0,null);
+                near.board.nextPiece=10;near.board.maxBlock=10;near.encounter.score=near.encounter.contract.target-1;
+                const lane=[0,1,2,3,4].find(l=>legalReactorLane(near.board,near.seed,1,l,near.relics));
+                expect(lane).toBeDefined();
+                near.board.blocks=[cube('echo-test-x',4,lane,10),cube('echo-test-y',3,lane,10)];
+                expect(validDraft(near)).toBe(true);
+                db.setItem(ECHO_RUN_KEY,JSON.stringify({...echoState.envelope,draftRaw:JSON.stringify(near)}));
+                const rt=createEchoRuntime(db),ready=rt.restore();expect(ready.ok).toBe(true);
+                expect(rt.dispatch({kind:'reroll'},ready.snapshot.revision).error).toBe('echo-command-unavailable');
+                const other=createEchoRuntime(db);expect(other.restore().ok).toBe(true);
+                let launched=rt.dispatch({kind:'launch',lane,rotation:null},ready.snapshot.revision);
+                if(launched.error==='rotation-required')launched=rt.chooseRotation('down',ready.snapshot.revision);
+                expect(launched.ok,JSON.stringify(launched.error)).toBe(true);
+                expect(other.dispatch({kind:'reserve'},ready.snapshot.revision).ok).toBe(false);
+                expect(launched.snapshot.encounter.portal).toBeTruthy();
+                const extracted=rt.dispatch({kind:'extract'},launched.snapshot.revision);
+                expect(extracted.ok,JSON.stringify(extracted.error)).toBe(true);
+                echoState=readEchoRun(db);
+                expect(echoState).toMatchObject({ok:true,cleared:index+1,status:index===2?'victory':'between'});
+                expect(terminalReceipt(echoState.draft)).toBeNull();
+                expect(createEchoRuntime(db).restore().snapshot).toEqual(echoState.draft);
+                if(index<2){
+                    expect(advanceEchoRun(db,'stale').error).toBe('stale-echo');
+                    const next=advanceEchoRun(db,echoState.raw);expect(next.ok,JSON.stringify(next.error??next.detail)).toBe(true);
+                    expect(next.draft.relics).toEqual(s.relics);
+                    expect(next.draft.board.reservedPiece).toBe(echoState.draft.board.reservedPiece);
+                    expect(next.draft.gadgets.supernovaUsed).toBe(echoState.draft.gadgets.supernovaUsed);
+                    expect(next.draft.encounter.wallet).toBeGreaterThanOrEqual(echoState.draft.encounter.wallet);
+                    echoState=next;
+                }
+            }
+            expect(advanceEchoRun(db,echoState.raw).error).toBe('echo-stage-not-cleared');
+            const echoRecord=claimEchoRecord(db,echoState.raw);
+            expect(echoRecord).toMatchObject({ok:true,replayed:false,record:{sourceRunId:r.runId,outcome:'victory',cleared:3,score:echoState.score}});
+            expect(claimEchoRecord(db,echoState.raw)).toEqual({...echoRecord,replayed:true});
+            expect(readEchoRecords(db)).toMatchObject({ok:true,bestCleared:3,bestScore:echoState.score,victories:1,records:[echoRecord.record]});
+            expect(readDraft(db).raw).toBe(sourceRaw);expect(readReactorProgress(db)).toEqual(progress);
+                        const detached=storage();detached.setItem(ECHO_HANDOFF_KEY,captured.raw);
             expect(readEchoHandoff(detached).error).toBe('echo-victory-unclaimed');
             detached.setItem(ECHO_HANDOFF_KEY,'{broken');expect(readEchoHandoff(detached).error).toBe('invalid-echo-handoff');
             expect(projectEndgame(progress,campaignId)).toMatchObject({unlocked:true,highestRank:0});
@@ -412,6 +460,12 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(createReactorRuntime(db).restore().snapshot).toEqual(started.snapshot);
             expect(readEchoHandoff(db).plan).toEqual(captured.plan);
             expect(captureEchoHandoff(db,{expectedRaw:readDraft(db).raw,runId:started.snapshot.runId,revision:started.snapshot.revision}).error).toBe('echo-ineligible');
+            expect(releaseEchoRun(db,echoState.raw).ok).toBe(true);
+            expect(readEchoRun(db).error).toBe('missing');expect(readEchoHandoff(db).error).toBe('missing');
+            expect(readEchoRecords(db).records).toEqual([echoRecord.record]);
+            db.setItem(ECHO_HANDOFF_KEY,captured.raw);expect(startEchoRun(db).error).toBe('echo-already-recorded');
+            const recordRaw=db.getItem(ECHO_RECORD_PREFIX+r.runId);db.setItem(ECHO_RECORD_PREFIX+r.runId,'{}');expect(readEchoRecords(db).ok).toBe(false);db.setItem(ECHO_RECORD_PREFIX+r.runId,recordRaw);
+            expect(readReactorProgress(db)).toEqual(progress);
         }
         if([P14_ASCENT_VOID_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)){
             expect(s.history.slice(2).every(e=>e.reward.breakdown.carry===0)).toBe(true);
