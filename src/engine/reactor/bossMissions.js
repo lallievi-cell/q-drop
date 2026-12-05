@@ -1,6 +1,7 @@
 // GDD §5 optional boss missions: one +10G reward, frozen at portal.
 import {wallDestructionPolicy} from './economyRelics.js';
 import {count} from './rules.js';
+import {sectorMission,sectorMissionAction} from './sectorMissions.js';
 const definitions={
     parallax:[3,'Cattura fari','Capture beacons'],
     gatekeeper:[4,'Corsie diverse','Distinct lanes'],
@@ -13,12 +14,14 @@ const definitions={
     mutant:[1,'Crea un cubo ≥4','Create a cube ≥4']
 };
 export const bossMission=id=>Object.hasOwn(definitions,id)?{id,target:definitions[id][0],it:definitions[id][1],en:definitions[id][2],gold:10,atExtraction:id==='photonic'}:null;
+export const encounterMission=c=>bossMission(c.anomalyId)??sectorMission(c.type,c.phase,c.campaignId);
 const actionToken=(token,phase,maxRevision)=>{const match=typeof token==='string'&&token.match(/^p(\d+):a(\d+)(?::f(\d+))?$/);return Boolean(match&&Number(match[1])===phase&&count(Number(match[2]))&&Number(match[2])>=2&&Number(match[2])<=maxRevision&&(!match[3]||count(Number(match[3]))&&Number(match[3])<=640));};
 export function validBossProgress(e){
-    const m=bossMission(e.contract.anomalyId),p=e.bossProgress;
+    const m=encounterMission(e.contract),p=e.bossProgress;
     if(!Array.isArray(p)||new Set(p).size!==p.length)return false;
     if(!m||m.atExtraction)return p.length===0;
     if(p.length>m.target)return false;
+    if(sectorMission(e.contract.type,e.contract.phase,e.contract.campaignId)&&e.mission!==(p.length===m.target))return false;
     const max=e.portal?Number(e.portal.openedAtAction.split(':a')[1]):e.revision;
     return p.every(token=>m.id==='gatekeeper'?Number.isInteger(token)&&token>=0&&token<5:
         m.id==='petrifying'?typeof token==='string'&&token.length>0&&token.length<=120&&[...token].every(c=>c.charCodeAt(0)>=32):
@@ -30,11 +33,12 @@ export function validBossProgress(e){
 // Horizon uses actual pre-fusion member coordinates, Manhattan distance 1
 // from center (or center itself when protected by Controlled Paradox).
 export function advanceBossProgress(e,command,events,actionId){
-    const m=bossMission(e.contract.anomalyId),old=e.bossProgress;
+    const m=encounterMission(e.contract),old=e.bossProgress;
     if(!m||m.atExtraction||e.portal||!['launch','gadget'].includes(command.kind)||old.length===m.target)return [...old];
     const fusion=events.filter(q=>q.type==='fusion'),launch=command.kind==='launch';
     let tokens=[];
     switch(m.id){
+        case 'forge-anneal':case 'probability-interference':case 'entropy-distortion':if(launch&&sectorMissionAction(m,events))tokens=[actionId];break;
         case 'parallax':if(launch&&events.some(q=>q.type==='beacon'))tokens=[actionId];break;
         case 'gatekeeper':if(launch)tokens=[command.lane];break;
         case 'kinetic':if(launch&&events.some(q=>q.type==='rotation'&&q.delta!==0)&&fusion.some(q=>q.rotation===true))tokens=[actionId];break;

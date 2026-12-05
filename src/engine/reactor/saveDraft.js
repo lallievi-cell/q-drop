@@ -24,12 +24,12 @@ import {mirrorCap} from './physicalRelics.js';
 import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,rotationOptions} from './temporalRelics.js';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,wormholePair} from './rareRelics.js';
 import {phoenixCap} from './destructionRelics.js';
-import {bossMission,advanceBossProgress} from './bossMissions.js';
+import {encounterMission,advanceBossProgress} from './bossMissions.js';
 import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery,advanceGravityMask,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
 import {routeMissionEvidence} from './routeIdentity.js';
-import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
+import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
 import {validQuarryBoard,quarrySurvivors,quarryDestruction} from './quarry.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-35';
 export const EXPANDED_DRAFT_SCHEMA='reactor-v5-draft-36';
@@ -123,7 +123,7 @@ export function validDraft(s){
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
         if(reactorCoreRules(s.configurationId).starterBulldozer&&!s.initialRelics.some(r=>r.id==='bulldozer'))return false;
         if(s.research!==null&&!validResearchSnapshot(s.research,s.seed,s.configurationId))return false;
-        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
+        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
         const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none')return false;
         if(!['practice','random'].includes(s.progressionMode)||s.progressionMode==='random'&&(!s.research||JSON.stringify(s.initialRelics)!==JSON.stringify(reactorStarterRelics(s.configurationId,[]))))return false;
         const phase=s.encounter.contract.phase;
@@ -169,7 +169,7 @@ export function validDraft(s){
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
             if(!validEncounter(e)||e.contract.campaignId!==s.encounter.contract.campaignId||e.contract.type!=='quarry'&&e.markedWalls!==0||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop')||!routeAdmitted(s,i+1,e.contract.type,e.contract.anomalyId))return false;
-            const missionRule=bossMission(e.contract.anomalyId);
+            const missionRule=encounterMission(e.contract);
             if(missionRule&&e.mission!==(missionRule.atExtraction?['shop','victory'].includes(e.status)&&e.energy.current>=2:e.bossProgress.length===missionRule.target))return false;
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
@@ -377,7 +377,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(pendulum.length===Number(pendulumDue)&&pendulum.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Pendulum proposal');
             requireThat(geometer.length===Number(geometerDue)&&geometer.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Geometer proposal');
             for(const q of proposals)requireThat(coreRefundLevel(s.configurationId,q.sourceId)===q.level||s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
-            const missionRule=bossMission(s.encounter.contract.anomalyId),bossProgress=advanceBossProgress(s.encounter,p.command,actionEvents,p.actionId);
+            const missionRule=encounterMission(s.encounter.contract),bossProgress=advanceBossProgress(s.encounter,p.command,actionEvents,p.actionId);
             const missionFusions=actionEvents.filter(e=>e.type==='fusion');
             if(missionRule?.id==='event_horizon')requireThat(missionFusions.every(e=>Array.isArray(e.cells)&&e.cells.length===e.size&&e.cells.every(c=>coord(c.r)&&coord(c.c))&&new Set(e.cells.map(c=>c.r+':'+c.c)).size===e.size),'Invalid Horizon fusion coordinates');
             if(missionRule?.id==='mutant')requireThat(missionFusions.every(e=>piece(e.resultValue)&&e.resultValue>=e.value),'Invalid Mutant fusion result');

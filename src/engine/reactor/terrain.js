@@ -2,7 +2,7 @@
 // Coordinates are board-space, not screen-space. Permanent thermal fields
 // are derived from owned relic level and the active boss.
 import {shuffleArray} from '../prng';
-import {campaignPhase,campaignDifficultyPhase,P14_SECTOR_CAMPAIGN_ID} from './campaignLayout.js';
+import {campaignPhase,campaignDifficultyPhase,sectorEcologyCampaign} from './campaignLayout.js';
 const types=new Set(['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole']);
 const coord=n=>Number.isInteger(n)&&n>=0&&n<5;
 export function validTerrain(fields){
@@ -58,7 +58,7 @@ export function terrainSchedule(phase){
 // relic/anomaly cells still take precedence and saturated boards defer spawns.
 export function campaignTerrainSchedule(phase,campaignId){
     const row=campaignPhase(phase,campaignId),base=terrainSchedule(campaignDifficultyPhase(phase,campaignId));
-    if(campaignId!==P14_SECTOR_CAMPAIGN_ID||row.boss||row.sector==='fracture')return base;
+    if(!sectorEcologyCampaign(campaignId)||row.boss||row.sector==='fracture')return base;
     if(row.sector==='forge')return {...base,thermalChance:1,thermalCount:Math.max(2,base.thermalCount),
         malusPool:['ice','corrosive','corrosive','stasis']};
     if(row.sector==='probability')return {...base,malusChance:.65,

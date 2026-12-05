@@ -1,6 +1,7 @@
 import {pct,requireThat,count,add,REACTOR_RULES} from './rules.js';
 import {campaignForId,campaignPhase,campaignRoute,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
 import {entryEnergy,exitCarry} from './energyLedger.js';
+import {sectorMission} from './sectorMissions.js';
 export function createContract({phase,type,anomalyId=null,carryIn=0,modifiers={},campaignId}){
     const row=campaignPhase(phase,campaignId),rule=campaignRoute(phase,type,anomalyId,campaignId),energy=entryEnergy({phase,type,anomalyId,carryIn,modifiers,campaignId});
     return Object.freeze({phase,type,anomalyId,target:pct(row.target,rule.targetPercent,true),energy,
@@ -16,7 +17,7 @@ export function extractionReward(contract,{energy,portal,mission=false,markedWal
     const q=campaignPhase(contract.phase,contract.campaignId).baseGold,type=contract.type;
     const firstBoss=campaignForId(contract.campaignId).bossPhases[0];
     const route=type==='overload'?Math.min(45,pct(q,45))+(mission?15:0):
-        type==='drift'&&mission?Math.min(35,pct(q,35)):type==='quarry'?15*markedWalls:type==='boss'&&mission?10:0;
+        type==='drift'&&mission?Math.min(35,pct(q,35)):type==='quarry'?15*markedWalls:type==='boss'&&mission?10:mission?(sectorMission(type,contract.phase,contract.campaignId)?.gold??0):0;
     const relic=[0,12,25,45][contractLevel];
     const courage=contract.phase>=firstBoss&&baseGadgets>0&&baseGadgetsConsumed===baseGadgets?10:0;
     const interest=investor?Math.min(25,pct(wallet,10)):0;

@@ -16,9 +16,11 @@ export const P16_CAMPAIGN_ID='reactor-p16-v1';
 export const P14_TARGET_CAMPAIGN_ID='reactor-p14-target-a-v1';
 export const P14_GROWTH_CAMPAIGN_ID='reactor-p14-growth-a-v1';
 export const P14_SECTOR_CAMPAIGN_ID='reactor-p14-sector-a-v1';
-export const sustainedBatteryCampaign=id=>[P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID].includes(id);
+export const P14_MISSION_CAMPAIGN_ID='reactor-p14-mission-a-v1';
+export const sectorEcologyCampaign=id=>[P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID].includes(id);
+export const sustainedBatteryCampaign=id=>[P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID].includes(id);
 export const P14_TARGET_PERCENT=Object.freeze([100,100,100,100,90,85,80,75,75,70,65,60,55,55]);
-const campaignIds=Object.freeze({[REFERENCE_CAMPAIGN_ID]:12,[P14_CAMPAIGN_ID]:14,[P16_CAMPAIGN_ID]:16,[P14_TARGET_CAMPAIGN_ID]:14,[P14_GROWTH_CAMPAIGN_ID]:14,[P14_SECTOR_CAMPAIGN_ID]:14});
+const campaignIds=Object.freeze({[REFERENCE_CAMPAIGN_ID]:12,[P14_CAMPAIGN_ID]:14,[P16_CAMPAIGN_ID]:16,[P14_TARGET_CAMPAIGN_ID]:14,[P14_GROWTH_CAMPAIGN_ID]:14,[P14_SECTOR_CAMPAIGN_ID]:14,[P14_MISSION_CAMPAIGN_ID]:14});
 function makeLayout(length){
     const sizes=specs[length];requireThat(Boolean(sizes),'Unknown campaign length');
     const rows=[];
@@ -44,7 +46,7 @@ export function campaignLayout(length=12){requireThat(Number.isInteger(length)&&
 // domain candidates, admitted only via explicitly selected schema36 modes.
 export function campaignForId(id=REFERENCE_CAMPAIGN_ID){
     requireThat(typeof id==='string'&&Object.hasOwn(campaignIds,id),'Unknown campaign identity');
-    return [P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID].includes(id)?targetLayout:campaignLayout(campaignIds[id]);
+    return [P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_MISSION_CAMPAIGN_ID].includes(id)?targetLayout:campaignLayout(campaignIds[id]);
 }
 export function campaignPhase(phase,id){
     const layout=campaignForId(id);

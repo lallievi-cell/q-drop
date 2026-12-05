@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY,EXPANDED_DRAFT_SCHEMA} from '../saveDraft.js';
@@ -238,7 +238,7 @@ describe('Complete P12 Entropy campaign and terminal victory',()=>{
 });
 
 describe('M6b5 expanded campaigns via actual journal actions on prepared boards',()=>{
-    it.each([P14_ATLAS,P16_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
+    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
         const campaignId=atlasCampaignId(atlasMode),layout=campaignForId(campaignId),seed='expanded-prepared-v1',db=storage();
         const research=buildResearchSnapshot({seed,configurationId});
         const initial=createInitialReactorDraft({runId:'expanded-'+layout.length,seed,configurationId,research,atlasMode,progressionMode:'random'});
@@ -304,4 +304,29 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
         const forged=structuredClone(s);forged.history[0].contract.campaignId=undefined;expect(validDraft(forged)).toBe(false);
         const missing=structuredClone(s);missing.market=missing.market.filter(a=>!(a.kind==='claim-rare'&&a.phase===layout.bossPhases[0]));expect(validDraft(missing)).toBe(false);
     },60000);
+});
+
+describe('Sector mission on a real Forge journal boundary',()=>{
+    it('credits two distinct paid heated launches, shows live progress, freezes at portal and pays once',()=>{
+        const {db,extracted}=startBoss('kinetic',P14_MISSION_ATLAS);
+        const first=act(db,extracted,{kind:'claim-rare',id:'time_stasis'});
+        const offer=projectReactorRun(first.snapshot).routeOffers.find(r=>r.type==='transit');
+        expect(offer.mission).toMatchObject({id:'forge-anneal',target:2,gold:20});
+        let current=act(db,first,{kind:'enter',type:'transit',maintenance:[]});
+        for(let i=0;i<2;i++){
+            // Prepared board for an actual heated paid fusion; not natural play.
+            const t=structuredClone(current.snapshot);t.board.angle=0;t.board.rotationRemaining=2;
+            t.board.blocks=[cube('heat-a',4,0,1),cube('heat-b',4,1,1)];
+            t.board.fields=[{type:'hotzone',r:4,c:0}];t.board.nextPiece=1;
+            if(i)t.encounter.score=t.encounter.contract.target-1;
+            db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,ready.error).toBe(true);
+            current=act(db,ready,shot);
+            expect(projectReactorRun(current.snapshot).routeMission).toMatchObject({id:'forge-anneal',progress:i+1,complete:i===1,locked:i===1});
+            expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+            const forged=structuredClone(current.snapshot);forged.encounter.mission=!forged.encounter.mission;expect(validDraft(forged)).toBe(false);
+        }
+        const clear=act(db,current,{kind:'extract'});
+        expect(clear.snapshot.encounter.reward.breakdown.route).toBe(20);
+        expect(stage(db,clear,{kind:'extract'}).ok).toBe(false);
+    });
 });
