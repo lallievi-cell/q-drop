@@ -6,20 +6,27 @@ import { computePhaseSpec } from '../../engine/routeRules';
 import { ANOMALIES_DB } from '../../utils/constants';
 import { EntityVisual } from './EntitySvgArtwork';
 import AnomalyEffect from './AnomalyEffect';
-import transit from '../../assets/art/atlas/transit.svg';
-import shelter from '../../assets/art/atlas/shelter.svg';
-import overload from '../../assets/art/atlas/overload.svg';
-import drift from '../../assets/art/atlas/drift.svg';
-import quarry from '../../assets/art/atlas/quarry.svg';
-import boss from '../../assets/art/atlas/boss.svg';
+import transit from '../../assets/art/expedition-rendered/route-transit-192.webp';
+import transitLarge from '../../assets/art/expedition-rendered/route-transit-384.webp';
+import shelter from '../../assets/art/expedition-rendered/route-shelter-192.webp';
+import shelterLarge from '../../assets/art/expedition-rendered/route-shelter-384.webp';
+import overload from '../../assets/art/expedition-rendered/route-overload-192.webp';
+import overloadLarge from '../../assets/art/expedition-rendered/route-overload-384.webp';
+import drift from '../../assets/art/expedition-rendered/route-drift-192.webp';
+import driftLarge from '../../assets/art/expedition-rendered/route-drift-384.webp';
+import quarry from '../../assets/art/expedition-rendered/route-quarry-192.webp';
+import quarryLarge from '../../assets/art/expedition-rendered/route-quarry-384.webp';
+import boss from '../../assets/art/expedition-rendered/route-boss-192.webp';
+import bossLarge from '../../assets/art/expedition-rendered/route-boss-384.webp';
 import '../../styles/atlas.css';
 
 const ART={transit,shelter,overload,drift,quarry,boss};
+const LARGE_ART={transit:transitLarge,shelter:shelterLarge,overload:overloadLarge,drift:driftLarge,quarry:quarryLarge,boss:bossLarge};
 function nodeName(n,t){
     return n.anomalyId?t('anomaly.'+n.anomalyId+'.short'):t('atlas.route.'+n.type+'.name');
 }
 function RouteArt({node,className}){
-    return node.anomalyId?<EntityVisual id={node.anomalyId} className={className}/>:<img className={className} src={ART[node.type]} alt="" draggable={false}/>;
+    return node.anomalyId?<EntityVisual id={node.anomalyId} className={className}/>:<img className={className} src={(className==='atlas-inspector-image'?LARGE_ART:ART)[node.type]} alt="" draggable={false}/>;
 }
 export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const {t,lang}=useTranslation();
