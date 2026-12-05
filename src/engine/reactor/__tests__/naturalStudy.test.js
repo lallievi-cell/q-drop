@@ -2,7 +2,7 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,summarizePilotStudy} from '../naturalStudy.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,summarizePilotStudy,diagnosePhaseFailures} from '../naturalStudy.js';
 import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
@@ -193,4 +193,16 @@ describe('Visible first-wave pilot diagnostic',()=>{
         writeFileSync('reactor-visible-pilot.json',JSON.stringify({reports,rows},null,2));
         for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
     },1200000);
+});
+
+describe('Visible pilot fusion contract and phase loss accounting',()=>{
+    it('does not count blocked runs as player losses, and uses conditional clear rates',()=>{
+        const phaseOutcomes={2:{reason:'energy',score:1800,target:2000,energy:0,occupancy:10,wallCount:1,normalCount:1,rareCount:0,finalBreaks:0}};
+        const rows=[{status:'lost',phase:2,cleared:1,phaseOutcomes},{status:'blocked',phase:2,cleared:1},{status:'victory',phase:14,cleared:14}];
+        const result=diagnosePhaseFailures(rows);
+        expect(result[0]).toMatchObject({entered:2,cleared:2,clearRate:1});
+        expect(result[1]).toMatchObject({entered:2,cleared:1,failed:1,clearRate:.5,causes:{energy:1,grid:0,'shield-failed':0},nearMisses:1,meanTargetRatio:.9});
+        expect(result[2]).toMatchObject({entered:1,cleared:1,failed:0,meanTargetRatio:null});
+        expect(()=>diagnosePhaseFailures([{status:'lost',phase:2,cleared:1,phaseOutcomes:{}}])).toThrow();
+    });
 });

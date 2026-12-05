@@ -27,7 +27,7 @@ export function visibleWave(s,lane,joker=false){
         added.push(id);blocks.push(b);
     }
     const context={configurationId:s.configurationId,multiplier:s.board.runMultiplier};
-    const groups=reactorFusions(blocks,getGravityDir(s.board.angle),s.relics,fields,null,context).filter(f=>f.group.some(b=>added.includes(b.id)));
+    const groups=reactorFusions(blocks,getGravityDir(s.board.angle),s.relics,fields,null,context).fusions.filter(f=>f.group.some(b=>added.includes(b.id)));
     const points=groups.reduce((sum,f)=>sum+scoreFusion(f,s.relics,fields,context).points,0),cleared=groups.reduce((sum,f)=>sum+f.group.length-1,0);
     // Compare one visible wave; later gravity, random triggers and cascades
     // are intentionally not predicted. Large scores saturate logarithmically.

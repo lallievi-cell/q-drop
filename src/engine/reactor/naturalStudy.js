@@ -4,7 +4,7 @@
 import {createReactorRuntime} from './runtime.js';
 import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
-import {buildResearchSnapshot,MARKET_NORMAL_IDS} from './marketResearch.js';
+import {buildResearchSnapshot,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
 import {legalReactorLane,predictedSignalValue} from './navigation.js';
 import {planSpecialLaunch} from './specialLaunch.js';
@@ -174,7 +174,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
                 if(command.kind==='enter'||actions===0)for(const wall of next.board.blocks.filter(b=>b.val<0))q.entryWalls[wall.val]=(q.entryWalls[wall.val]??0)+1;
                 if(feedback?.rotation){q.rotations++;for(const f of next.board.fields)q.fieldSnapshots[f.type]=(q.fieldSnapshots[f.type]??0)+1;}
                 for(const contact of feedback?.terrainContacts??[])q.contacts[contact]=(q.contacts[contact]??0)+1;
-                if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length};
+                if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length,reason:after.reason,occupancy:next.board.blocks.length,energyStart:after.energy.start,rareCount:next.relics.filter(r=>MARKET_RARE_IDS.includes(r.id)).length,normalCount:next.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).length,finalBreaks:after.finalBreaks?.length??0};
             }
             if(command.kind==='gadget'&&command.id==='disruptor')gadgetUses.laser++;
             if(command.kind==='launch'&&command.joker===true)gadgetUses.joker++;
@@ -300,6 +300,7 @@ export function summarizeBalanceStudy(rows,{modes=[P14_FINALE_ATLAS,P14_BALANCE_
     }
     return {version,n:rows.length,pairs:pairs.size,validPairs:valid.length,cells,
         meanDelta:mean(valid,p=>p.get(modes[1]).cleared-p.get(modes[0]).cleared),
+        ...(rows.every(r=>r.status!=='lost'||r.phaseOutcomes[r.phase]?.reason)?{diagnostics:modes.map(mode=>({mode,phases:diagnosePhaseFailures(rows.filter(r=>r.atlasMode===mode))}))}:{}),
         blocked:rows.filter(r=>r.status==='blocked').map(r=>({seed:r.seed,configurationId:r.configurationId,policy:r.policy,profile:r.profile,mode:r.atlasMode,phase:r.phase,error:r.error,resolutionDetail:r.resolutionDetail,lastCommand:r.lastCommand}))};
 }
 
@@ -317,5 +318,22 @@ export function summarizePilotStudy(rows){
         const rs=rows.filter(r=>r.policy===policy&&r.profile===profile),ok=rs.filter(r=>r.status!=='blocked');
         return {policy,profile,n:rs.length,blocked:rs.length-ok.length,victories:ok.filter(r=>r.status==='victory').length,clears:Array.from({length:14},(_,i)=>ok.filter(r=>r.cleared>=i+1).length),meanCleared:mean(ok,r=>r.cleared),meanLaser:mean(ok,r=>r.gadgetUses.laser),meanJoker:mean(ok,r=>r.gadgetUses.joker),meanPurchases:mean(ok,r=>r.purchases.length)};
     }));
-    return {version:'reactor-visible-pilot-study-v1',n:rows.length,pairs:groups.size,validPairs:valid.length,cells,meanDelta:mean(valid,g=>g.get(PILOT_POLICY).cleared-g.get('visible-tactical').cleared),blocked:rows.filter(r=>r.status==='blocked')};
+    return {version:'reactor-visible-pilot-study-v1',n:rows.length,pairs:groups.size,validPairs:valid.length,cells,meanDelta:mean(valid,g=>g.get(PILOT_POLICY).cleared-g.get('visible-tactical').cleared),diagnostics:policies.map(policy=>({policy,phases:diagnosePhaseFailures(rows.filter(r=>r.policy===policy))})),blocked:rows.filter(r=>r.status==='blocked')};
+}
+
+// Exposure denominators distinguish difficult phases from rarely reached ones.
+// A blocked transaction is excluded, never classified as a player defeat.
+export function diagnosePhaseFailures(rows){
+    const terminal=rows.filter(r=>['lost','victory'].includes(r.status));
+    const mean=(xs,fn)=>xs.length?xs.reduce((sum,r)=>sum+fn(r),0)/xs.length:null;
+    return Array.from({length:14},(_,i)=>{
+        const phase=i+1,entered=terminal.filter(r=>r.phase>=phase),cleared=entered.filter(r=>r.cleared>=phase),failed=entered.filter(r=>r.status==='lost'&&r.phase===phase);
+        const outcomes=failed.map(r=>r.phaseOutcomes[phase]);
+        if(outcomes.some(o=>!o||!['energy','grid','shield-failed'].includes(o.reason)||o.target<=0))throw Error('Missing terminal failure evidence');
+        return {phase,entered:entered.length,cleared:cleared.length,failed:failed.length,clearRate:entered.length?cleared.length/entered.length:null,
+            causes:Object.fromEntries(['energy','grid','shield-failed'].map(reason=>[reason,outcomes.filter(o=>o.reason===reason).length])),
+            meanTargetRatio:mean(outcomes,o=>o.score/o.target),nearMisses:outcomes.filter(o=>o.score/o.target>=.8).length,
+            meanEnergyRemaining:mean(outcomes,o=>o.energy),meanOccupancy:mean(outcomes,o=>o.occupancy),meanWalls:mean(outcomes,o=>o.wallCount),
+            meanNormalRelics:mean(outcomes,o=>o.normalCount),meanRareRelics:mean(outcomes,o=>o.rareCount),meanFinalBreaks:mean(outcomes,o=>o.finalBreaks)};
+    });
 }
