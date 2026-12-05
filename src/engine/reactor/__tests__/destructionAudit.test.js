@@ -3,6 +3,7 @@ import {phoenixEligible} from '../destructionRelics.js';
 import {inheritMirrorLineage} from '../physicalRelics.js';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
+import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {createSeededRng} from '../../prng';
 const cube=(id,r,c,val,isFrozen=false)=>({id,r,c,val,isFrozen});
 const fresh=relics=>createInitialReactorDraft({runId:'destruction-audit',seed:'destruction-audit',relics});
@@ -58,9 +59,36 @@ describe('Cross-family revival and devastation audit',()=>{
             const bad=commit(db,p,(snapshot,command)=>{
                 const r=resolveReactorBoard(snapshot,command);r.board[key]++;return r;
             });
-            expect(bad.ok).toBe(false);expect(readDraft(db).raw).toBe(p.raw);
+            expect(bad.ok,key).toBe(false);expect(readDraft(db).raw).toBe(p.raw);
             expect(readDraft(db).snapshot.board[key]).toBe(0);
         }
+    });
+    it('resets phase destruction budgets on actual extraction and entry, preserving run progression',()=>{
+        const s=fresh([{id:'phoenix',level:3},{id:'mirror',level:3},{id:'apocalypse',level:3}]);
+        // Previously earned mirror/apocalypse counts are seeded fixture state.
+        // Phoenix and the clear themselves come from a genuine ten-fusion.
+        s.board.mirrorClones=2;s.board.apocalypseEvents=1;
+        s.board.nextPiece=10;s.board.maxBlock=10;s.board.blocks=[cube('a',4,0,10),cube('b',4,1,10)];
+        const db=storage(),done=commit(db,prepare(db,s,2));expect(done.ok,done.error).toBe(true);
+        expect(done.snapshot.board.phoenixRespawns).toBe(2);
+        expect(done.snapshot.board.runMultiplier).toBe(2);
+        expect(['portal','extract']).toContain(done.snapshot.encounter.status);
+        const extract=stageDraft(db,{expectedRaw:done.raw,expectedRevision:done.snapshot.revision,command:{kind:'extract'}});
+        expect(extract.ok,extract.error).toBe(true);
+        const shop=commit(db,extract);expect(shop.ok,shop.error).toBe(true);
+        const enter=stageDraft(db,{expectedRaw:shop.raw,expectedRevision:shop.snapshot.revision,command:{kind:'enter',type:'transit',maintenance:[]}});
+        expect(enter.ok,enter.error).toBe(true);
+        for(const key of ['phoenixRespawns','mirrorClones','apocalypseEvents']){
+            const bad=commitDraft(db,{expectedRaw:enter.raw,resolveEntry:(snapshot,command,next)=>{
+                const r=resolvePhaseTwoEntry(snapshot,command,next);r.board[key]=1;return r;
+            }});
+            expect(bad.ok,key).toBe(false);expect(readDraft(db).raw).toBe(enter.raw);
+        }
+        const entered=commitDraft(db,{expectedRaw:enter.raw,resolveEntry:resolvePhaseTwoEntry});
+        expect(entered.ok,entered.error).toBe(true);
+        expect(entered.snapshot.encounter.contract.phase).toBe(2);
+        expect(entered.snapshot.board).toMatchObject({phoenixRespawns:0,mirrorClones:0,apocalypseEvents:0,runMultiplier:2});
+        expect(validDraft(entered.snapshot)).toBe(true);
     });
     it('rejects duplicate or synthetic rebirth receipts even with a matching counter',()=>{
         for(const ids of [['a','a'],['synthetic']]){

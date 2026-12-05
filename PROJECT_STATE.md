@@ -291,3 +291,7 @@ Parent 463fb5f CI 47524957727 lint/test/build, six legacy traces succeeded at in
 
 ### M3.4c3 — Revival and devastation lineage audit (2026-12-05)
 Parent 92bc0da CI 47525377698 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/home pending. Candidate closes same-action synthetic Phoenix revival, preserves original fusion casualty revival including 10, validates counters against actual full event stream and unique IDs. Five regression groups including 64 deterministic combined build fixtures with replay and forged counters/receipts. CI pending, schema24 unchanged. Next verify CI then economic caps and phase reset audit, rare dock browser fixtures. No public deploy.
+
+
+### M3.4c3 corrective gate (2026-12-05)
+Parent 7740f8a CI 47525649690 lint succeeded, test 449 passed/2 failed/3 skipped; six legacy traces succeeded. Root cause confirmed in source: receipt validation was inserted into phase-entry path, not normal action path. Moved exact event/ID delta guard to actual action branch; opening requires reset counters and excludes those events. Added actual P1 ten-fusion→extract→P2 regression with two seeded pre-existing phase counters, three tampered resets and preserved run multiplier. No schema/balance/public change. Corrective CI pending; do not extend economic audit until verified.
