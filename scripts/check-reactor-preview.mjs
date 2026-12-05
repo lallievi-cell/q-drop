@@ -64,7 +64,7 @@ try{
             return {c,utility:same*10+r+1};
         }).sort((a,b)=>b.utility-a.utility||a.c-b.c)[0]?.c;
     });
-    let launched=0,shops=0,portalSeen=false,bought=0;
+    let launched=0,shops=0,portalSeen=false,bought=0,bossSeen=false,feedbackSeen=0;
     for(let i=0;i<170;i++){
         const s=await screen();
         if(s==='recap')break;
@@ -82,6 +82,9 @@ try{
             continue;
         }
         assert.equal(s,'playing');
+        if(!bossSeen&&await app.getAttribute('data-rx-phase')==='3'){
+            bossSeen=true;assert.equal(await app.getAttribute('data-rx-theme'),'kinetic');await layout('boss');
+        }
         if(await page.locator('[data-rx-extract]').count()){
             if(!portalSeen){portalSeen=true;await layout('portal');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
             await page.locator('[data-rx-extract]').click();continue;
@@ -90,10 +93,16 @@ try{
         const before=await revision();
         await page.locator('[data-rx-lane="'+lane+'"]').click();
         assert.notEqual(await revision(),before);launched++;
+        if(await screen()==='playing'){
+            const feedback=page.locator('.rx-action-readout [data-rx-feedback]');
+            if(await feedback.count()){
+                assert.equal(await feedback.getAttribute('data-rx-feedback'),await revision());feedbackSeen++;
+            }
+        }
         if(await screen()==='playing')assert.equal(await page.locator('.rx-action-readout [data-rx-feedback]').count(),1,'Missing committed feedback');
         if(launched===4){await saveShot('actual-four-launches-390x844-it');const saved=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),saved);}
     }
-    assert.equal(await screen(),'recap');assert.ok(launched>0&&shops>=1&&portalSeen&&bought>0,{launched,shops,portalSeen,bought});
+    assert.equal(await screen(),'recap');assert.ok(launched>0&&shops===2&&portalSeen&&bought>0&&bossSeen&&feedbackSeen>0,{launched,shops,portalSeen,bought,bossSeen,feedbackSeen});
     await layout('recap');
     const result=JSON.parse(await raw());
     assert.equal(result.encounter.contract.phase,3,'Expected actual third encounter reached');
@@ -102,5 +111,35 @@ try{
     assert.deepEqual(errors,[]);
     const classicKeys=await page.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key);
     assert.deepEqual(classicKeys,[],'Preview must not touch the main profile');
-    console.log('Reactor browser natural expedition:',JSON.stringify({launched,shops,bought,phase:result.encounter.contract.phase,score:result.encounter.score,status:result.encounter.status}));
+    console.log('Reactor browser natural expedition:',JSON.stringify({launched,shops,bought,feedbackSeen,phase:result.encounter.contract.phase,score:result.encounter.score,status:result.encounter.status}));
+    // Separate actual browser run: one persisted launch, one injected quota
+    // failure between staging and settlement, then ordinary UI recovery.
+    const faultContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const fault=await faultContext.newPage();
+    await fault.goto(url);await fault.locator('[data-rx-start]').click();
+    await fault.locator('[data-rx-lane="2"]').click();
+    const beforeFault=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    await fault.evaluate(k=>{
+        const real=Storage.prototype.setItem;let writes=0;
+        Storage.prototype.setItem=function(name,value){
+            if(name===k&&++writes===2){Storage.prototype.setItem=real;throw new DOMException('Test quota','QuotaExceededError');}
+            return real.call(this,name,value);
+        };
+    },key);
+    await fault.locator('[data-rx-lane="1"]').click();
+    await fault.getByRole('alert').waitFor();
+    const staged=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(staged.revision,beforeFault.revision);assert.equal(staged.pending.command.lane,1);
+    assert.equal(await fault.locator('.rx-action-readout [data-rx-feedback]').count(),0);
+    assert.equal(await fault.locator('[data-rx-lane]:not(:disabled)').count(),0);
+    await fault.getByRole('button',{name:'Riprova il recupero'}).click();
+    const recovered=await fault.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(recovered.revision,beforeFault.revision+1);assert.equal(recovered.pending,null);
+    assert.equal(recovered.encounter.energy.spent,beforeFault.encounter.energy.spent+1);
+    const stable=await fault.evaluate(k=>localStorage.getItem(k),key);
+    await fault.reload();await fault.locator('[data-rx-resume]').click();
+    assert.equal(await fault.evaluate(k=>localStorage.getItem(k),key),stable);
+    assert.equal(await fault.locator('.rx-action-readout [data-rx-feedback]').count(),0);
+    await faultContext.close();
+    console.log('Reactor browser quota recovery: one launch committed, exact stable reload, no duplicated feedback');
 }finally{await browser?.close();server.kill();}
