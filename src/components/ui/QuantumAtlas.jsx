@@ -87,7 +87,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                                 data-status={n.status} aria-pressed={selected?.id===n.id} disabled={busy||committing}
                                 aria-label={name+' · '+t('ui.phase')+' '+n.p+' · '+state}
                                 onClick={()=>{if(selected?.id!==n.id)sfx?.playAtlasSelect?.(n.type);setSelectedId(n.id);setError(false);}}>{contents}</button>
-                                :<div key={n.id} className="atlas-node" style={pos} data-route-type={n.type} data-status={n.status}
+                                :<div key={n.id} className="atlas-node" style={pos} data-status={n.status}
                                     aria-label={name+' · '+t('ui.phase')+' '+n.p+' · '+state+(n.reason==='quarry-space'?' · '+t('route.no_room'):'')}>{contents}</div>;
                         })}
                     </div>
