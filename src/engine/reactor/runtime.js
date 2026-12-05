@@ -5,6 +5,7 @@ import {createInitialReactorDraft,resolveReactorBoard} from './boardResolver.js'
 import {resolvePhaseTwoEntry} from './phaseEntry.js';
 import {readDraft,initializeDraft,stageDraft,chooseDraftRotation,commitDraft} from './saveDraft.js';
 import {readMarket} from './market.js';
+import {projectReactorRun} from './runProjection.js';
 
 export function createReactorRuntime(storage){
     let current=null;
@@ -19,6 +20,7 @@ export function createReactorRuntime(storage){
     return Object.freeze({
         read:()=>current?structuredClone(current.snapshot):null,
         readMarket:()=>current?readMarket(current.snapshot):null,
+        project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
             try{return publish(initializeDraft(storage,createInitialReactorDraft(options)));}
             catch{return {ok:false,error:'invalid-initial'};}
