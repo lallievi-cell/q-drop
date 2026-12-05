@@ -21,7 +21,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
@@ -63,8 +63,10 @@ export function createInitialReactorDraft({runId,seed,relics=[],configurationId=
     let encounter=createEncounter();
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
+    relics=reactorStarterRelics(configurationId,relics);
+    const blocks=core.initialWalls.map(([r,c],i)=>({id:'configuration-wall-'+i,r,c,val:-1,isFrozen:false}));
     return createDraft({runId,seed,encounter,relics,configurationId,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
-        board:{blocks:[],navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
+        board:{blocks,navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
@@ -160,6 +162,11 @@ function resolveBoard(s,command,actionId){
         destroyedWalls.add(wall.id);
         emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
         const policy=wallDestructionPolicy(source,{kind:command.kind,overrun:Boolean(s.encounter.portal)});
+        const heavy=reactorCoreRules(s.configurationId);
+        if(heavy.wallGold&&wallDestructionPolicy(source,{kind:command.kind}).crusher){
+            const gold=Math.min(heavy.wallGold,heavy.wallGoldCap-b.coreWallGold);
+            if(gold){b.coreWallGold+=gold;addGold('heavy_recycler',gold);emit('relic-gold',{r:wall.r,c:wall.c,values:{count:gold,core:heavy.configurationId}});}
+        }
         if(level(s,'multiplier')===3&&policy.catalyst&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;emit('catalyst-wall',{id:wall.id,r:wall.r,c:wall.c,values:{relic:'multiplier',points:500}});}
         if(crusher&&policy.crusher){
             b.crusherWalls=Math.min(30,b.crusherWalls+1);
@@ -439,7 +446,7 @@ function resolveBoard(s,command,actionId){
                 trackerTriggered=signal.trackerTriggered;
                 if(signal.captured&&coreRefundLevel(s.configurationId,'geometer')&&b.navigation.captures%3===0)propose('geometer',1);
                 addGold('survey_tracker',signal.gold);events.push(...signal.events);
-                if(signal.wallHit){strikeWall(stop,'breach_bit');emit('breach',{r:stop.r,c:stop.c,values:{relic:'breach_bit'},id:stop.id});}
+                if(signal.wallHit){strikeWall(stop,'breach_bit');emit('breach',{r:stop.r,c:stop.c,values:level(s,'breach_bit')?{relic:'breach_bit'}:{core:'core_heavy:titan'},id:stop.id});}
                 b.maxBlock=Math.max(b.maxBlock,piece.val);
             }
         }

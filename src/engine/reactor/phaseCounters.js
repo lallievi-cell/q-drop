@@ -10,7 +10,7 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
     'surveyGold','diagonalGold','scavengerGold','bulldozerGold','thermalGold','resonanceGold',
     'mirrorClones','phoenixRespawns','stasisLaunches','apocalypseEvents','overdriveTurns',
     'superconductorTurns','twinDropCounter','launchCount','bounceGoldEvents','combustionWalls',
-    'productiveRotations','pocketGoldEvents'
+    'productiveRotations','pocketGoldEvents','coreWallGold'
 ]);
 export function phaseReset(relics,anomalyId,configurationId){
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),

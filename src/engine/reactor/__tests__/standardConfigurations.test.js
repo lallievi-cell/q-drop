@@ -29,7 +29,7 @@ describe('Reactor Standard specializations (fixture-only)',()=>{
             const mixed=group(n);mixed.group[0].val=2;expect(standardFusionPercent(synthesis,mixed,1)).toBe(100);
         }
         for(const [wave,p] of [[1,95],[2,130],[3,150],[10,150]])expect(standardFusionPercent(resonance,group(3),wave)).toBe(p);
-        expect(()=>standardFusionPercent('core_heavy:demolisher',group(3),1)).toThrow();
+        expect(()=>standardFusionPercent('core_chaotic:vortex',group(3),1)).toThrow();
     });
     it('applies percent once to final heat/relic score, including integer rounding',()=>{
         const f=group(4),relics=[{id:'critical_mass',level:2},{id:'architect',level:2}],fields=[{type:'hotzone',r:4,c:0}];
@@ -69,7 +69,7 @@ describe('Reactor Standard specializations (fixture-only)',()=>{
     it('preserves default saves and refuses unknown or unimplemented configurations',()=>{
         expect(fresh(undefined).configurationId).toBe(STANDARD_CONFIGURATION);
         for(const id of [STANDARD_CONFIGURATION,synthesis,resonance])expect(validDraft(fresh(id))).toBe(true);
-        for(const id of ['core_standard:unknown','core_heavy:demolisher',null]){
+        for(const id of ['core_standard:unknown','core_chaotic:vortex',null]){
             const s=fresh();s.configurationId=id;expect(validDraft(s)).toBe(false);
             expect(createReactorRuntime(storage()).initialize({runId:'invalid',seed:'invalid',configurationId:id}).ok).toBe(false);
         }

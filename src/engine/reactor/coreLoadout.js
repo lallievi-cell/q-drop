@@ -1,14 +1,24 @@
-// M3.5b: isolated Standard, Caliber and Cartographer configuration admission. V1 registry and rules
+// M3.5d: isolated Standard, Caliber, Cartographer and Heavy configuration admission. V1 registry and rules
 // remain read-only; the GDD preserves these two exact score percentages.
 // No profile unlock grants or public configuration selection.
 import {resolveCoreRules,fusionPercent} from '../coreRules';
 export const STANDARD_CONFIGURATION='core_standard:equilibrium';
-const ids=[STANDARD_CONFIGURATION,'core_standard:synthesis','core_standard:resonance','core_caliber:mandrel','core_caliber:frequency','core_caliber:compression','core_cartographer:tracker','core_cartographer:geometer','core_cartographer:explorer'];
+const ids=[STANDARD_CONFIGURATION,'core_standard:synthesis','core_standard:resonance','core_caliber:mandrel','core_caliber:frequency','core_caliber:compression','core_cartographer:tracker','core_cartographer:geometer','core_cartographer:explorer','core_heavy:demolisher','core_heavy:recycler','core_heavy:titan'];
 const rules=new Map(ids.map(id=>[id,resolveCoreRules(id.split(':')[0],id)]));
 export const validReactorConfiguration=id=>rules.has(id);
 export function reactorCoreRules(id=STANDARD_CONFIGURATION){
     if(!rules.has(id))throw new RangeError('Unsupported Reactor configuration');
     return rules.get(id);
+}
+// Preserve innate starter ownership without duplicating explicit fixture relics.
+export function reactorStarterRelics(configurationId,relics){
+    const core=reactorCoreRules(configurationId);
+    return core.starterBulldozer&&!relics.some(r=>r.id==='bulldozer')?[{id:'bulldozer',level:1},...relics]:relics;
+}
+export function reactorWallCount(configurationId,phase){
+    const core=reactorCoreRules(configurationId);
+    // Titan has the two starting walls, but no Heavy-only later-phase wall.
+    return phase>=3?Math.max(1,Math.floor(phase/2)):phase===2&&core.coreId==='core_heavy'&&!core.impact?1:0;
 }
 export const coreRefundLevel=(configurationId,sourceId)=>Number(sourceId==='geometer'&&configurationId==='core_cartographer:geometer');
 export function standardFusionPercent(id,fusion,wave){

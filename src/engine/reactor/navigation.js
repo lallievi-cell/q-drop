@@ -29,7 +29,7 @@ export function primarySignal(board,piece,lane,plan,relics=[],stop=null,configur
     const frozenBefore=new Set(board.blocks.filter(b=>b.isFrozen).map(b=>b.id));
     const result=resolveSignalLanding({piece,lane,plan,navigation:board.navigation,blocks:board.blocks,stop,
         activeRelics:relics,selectedCore:board.navigationMode==='beacon'?'core_cartographer':'core_standard',
-        activeAnomaly:board.navigationMode==='parallax'?{id:'parallax'}:null,moveCounter:board.launchCount,coreRules});
+        activeAnomaly:board.navigationMode==='parallax'?{id:'parallax'}:null,moveCounter:board.launchCount,coreRules,corePhaseState:coreRules.impact?{lastImpactCycle:board.navigation.lastBreach}:undefined});
     board.navigation=result.navigation;
     const events=[];
     const gold=Math.min(result.gold,Math.max(0,trackerCap(relics)-board.surveyGold));

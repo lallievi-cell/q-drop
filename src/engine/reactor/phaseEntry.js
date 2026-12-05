@@ -8,6 +8,7 @@ import {validDraft,validMaintenance} from './saveDraft.js';
 import {resolveOpeningBoard} from './boardResolver.js';
 import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
+import {reactorWallCount} from './coreLoadout.js';
 
 // Restricted P2/P3 planner: three ordinary routes and two boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
@@ -27,9 +28,10 @@ export function resolvePhaseTwoEntry(s,command,next){
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
     const blocks=prepared.blocks.map(block=>cleanTerrainBlock({...block,parallaxFrost:undefined}));
-    if(next.contract.phase===3&&prepared.wallCells.length){
-        const cell=shuffleArray(prepared.wallCells,rng)[0];
-        blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});
+    const count=reactorWallCount(s.configurationId,next.contract.phase);
+    if(count&&prepared.wallCells.length){
+        const cells=shuffleArray(prepared.wallCells,rng).slice(0,count);
+        for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
     const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});

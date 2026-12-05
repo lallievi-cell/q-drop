@@ -18,14 +18,14 @@ export const RELIC_COVERAGE=Object.freeze({
     time_stasis:'fixture',controlled_paradox:'fixture',ritual_sacrifice:'fixture',
 });
 export const CORE_COVERAGE=Object.freeze({
-    core_standard:'restricted',core_caliber:'fixture',core_cartographer:'fixture',core_heavy:'missing',
+    core_standard:'restricted',core_caliber:'fixture',core_cartographer:'fixture',core_heavy:'fixture',
     core_chaotic:'missing',core_greedy:'missing',
 });
 export const CONFIG_COVERAGE=Object.freeze({
     'core_standard:equilibrium':'restricted','core_standard:synthesis':'fixture','core_standard:resonance':'fixture',
     'core_caliber:mandrel':'fixture','core_caliber:frequency':'fixture','core_caliber:compression':'fixture',
     'core_cartographer:tracker':'fixture','core_cartographer:geometer':'fixture','core_cartographer:explorer':'fixture',
-    'core_heavy:demolisher':'missing','core_heavy:recycler':'missing','core_heavy:titan':'missing',
+    'core_heavy:demolisher':'fixture','core_heavy:recycler':'fixture','core_heavy:titan':'fixture',
     'core_chaotic:vortex':'missing','core_chaotic:inversion':'missing','core_chaotic:pendulum':'missing',
     'core_greedy:merchant':'missing','core_greedy:investor':'missing','core_greedy:transmuter':'missing',
 });
