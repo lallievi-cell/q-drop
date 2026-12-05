@@ -987,5 +987,19 @@
   "atlas.confirm": "Conferma salto",
   "atlas.jumping": "Salto in corso",
   "atlas.loading": "Caricamento Atlas…",
-  "atlas.history": "Percorso della spedizione"
+  "atlas.history": "Percorso della spedizione",
+  "pwa.title": "Aggiornamenti del gioco",
+  "pwa.waiting": "Aggiornamento pronto",
+  "pwa.close_all": "Completa l’azione in corso, poi chiudi tutte le schede e le finestre di Q-DROP. Riapri il gioco per installare la nuova versione. I salvataggi già completati vengono conservati.",
+  "pwa.safe_desc": "Gli aggiornamenti non interrompono la partita e non forzano la ricarica delle finestre aperte.",
+  "pwa.unsupported_desc": "Il gioco resta utilizzabile; gli aggiornamenti offline non sono disponibili in questo ambiente.",
+  "pwa.check": "Cerca aggiornamenti",
+  "pwa.idle": "Inizializzazione",
+  "pwa.ready": "Versione pronta",
+  "pwa.checking": "Verifica in corso…",
+  "pwa.installing": "Preparazione modalità offline…",
+  "pwa.downloading": "Scaricamento aggiornamento…",
+  "pwa.offline": "Verifica non disponibile offline",
+  "pwa.error": "Aggiornamenti non disponibili",
+  "pwa.unsupported": "Modalità web"
 }
