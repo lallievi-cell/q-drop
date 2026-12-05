@@ -69,7 +69,7 @@ const QDropGame = () => {
     const [showSettings, setShowSettings] = useState(false);
     const [lastActiveState, setLastActiveState] = useState('menu');
     const [keyboardCol, setKeyboardCol] = useState(null);
-    const boardBlocked = Boolean(expeditionJump) || Boolean(expeditionError) || showSettings || isAlmanacOpen || isStatsModalOpen || isChoosingRotation || gameState === 'gameover';
+    const boardBlocked = Boolean(expeditionJump) || Boolean(runRoute?.mode==='expedition'&&isAnimating) || Boolean(expeditionError) || showSettings || isAlmanacOpen || isStatsModalOpen || isChoosingRotation || gameState === 'gameover';
 
     useEffect(() => {
         document.documentElement.lang = lang;
@@ -217,7 +217,7 @@ const QDropGame = () => {
                 )}
 
                 {!showSplash && gameState === 'shop' && (
-                    <motion.div key="shop" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={sceneTransition} inert={Boolean(expeditionJump)}
+                    <motion.div key="shop" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={sceneTransition} inert={Boolean(expeditionJump||runRoute?.pendingIntent)}
                         className="fixed inset-0 z-30 w-full flex flex-col items-center">
                         <Suspense fallback={null}>
                             <GameShop actions={actions} />
