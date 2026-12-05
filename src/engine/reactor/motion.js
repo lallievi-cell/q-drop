@@ -25,7 +25,9 @@ export function originalImpactEvents(frame){
         }else if(event.type==='repulse'){
             const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
             impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));
-        }else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
+        }else if(event.type==='twin')impacts.push(projected(event,'twin',{lanes:event.values.lanes.map(q=>({from:pos(q.from,angle),to:pos(q.to,angle)}))}));
+        else if(event.type==='precision')impacts.push(projected(event,'precision',event.values));
+        else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
         else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
     }
     return impacts;
@@ -38,6 +40,7 @@ export function motionPlan(frames,mode='standard'){
         const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
         const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
         const rotating=f.kind==='rotation'&&f.delta!==0;
+        const launchLanes=new Map((f.launchLanes??[]).map(q=>[q.id,q.lane]));
         const routes=new Map();
         for(const route of f.routes??[]){
             const previous=routes.get(route.id)??[];
@@ -50,7 +53,7 @@ export function motionPlan(frames,mode='standard'){
             const a=old.get(id),b=next.get(id),m=merging.get(id);
             const route=routes.get(id)??[];
             const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
-            const from=a?pos(a,f.before.angle):id===f.id&&f.kind==='launch'?{r:-1,c:f.lane}:route[0]??emitted.get(id)??to;
+            const from=a?pos(a,f.before.angle):f.kind==='launch'&&(launchLanes.has(id)||id===f.id)?{r:-1,c:launchLanes.get(id)??f.lane}:route[0]??emitted.get(id)??to;
             const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
             return {id,value:(a??b).val,frozen:(a??b).isFrozen,from,to:rotating?from:to,
                 path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};

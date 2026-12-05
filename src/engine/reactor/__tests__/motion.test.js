@@ -91,3 +91,11 @@ it('uses original hazard pitch contours with cancellable bounded gain',()=>{
     expect(cues).toContainEqual({freq:600,to:320,duration:.20,offset:.10,volume:.09,type:'square'});
     expect(cues.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
 });
+
+it('projects simultaneous twin trajectories from independent launch lanes with original transfer endpoints',()=>{
+    const a={id:'a',r:4,c:1,val:2,isFrozen:false},b={id:'b',r:3,c:2,val:2,isFrozen:false};
+    const frame={kind:'launch',id:'a',lane:1,launchLanes:[{id:'a',lane:1},{id:'b',lane:2}],before:{angle:0,blocks:[]},after:{angle:0,blocks:[a,b]},
+        effects:[{type:'twin',r:4,c:1,values:{lanes:[{from:{r:0,c:1},to:{r:4,c:1}},{from:{r:0,c:2},to:{r:3,c:2}}]}}]};
+    const step=motionPlan([frame])[0];expect(step.sprites.map(s=>s.from)).toEqual([{r:-1,c:1},{r:-1,c:2}]);
+    expect(step.originalEvents[0]).toMatchObject({key:'twin',values:{lanes:frame.effects[0].values.lanes}});
+});

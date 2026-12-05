@@ -2,8 +2,9 @@
 // existing grid, gravity, fusion detection, scoring curve and seeded RNG
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
-import {buildGrid,getDropVector,getGravityDir,traceDrop,absorbingHoles} from '../grid';
+import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
+import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {findFusions} from '../fusions';
 import {selectNonOverlappingFusions,drawNextPiece,resolveStreak} from '../turnRules';
@@ -101,6 +102,7 @@ function resolveBoard(s,command,actionId){
         });
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
+    let precision=null;
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
@@ -119,7 +121,7 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],b.fields));
+            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],b.fields,!rotation&&launching&&waves===0?precision:null));
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
             const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
@@ -157,6 +159,7 @@ function resolveBoard(s,command,actionId){
                 }
                 for(const block of f.group)if(block!==center)block.isDestroyed=true;
                 center.val=Math.min(10,val+1);b.maxBlock=Math.max(b.maxBlock,center.val);
+                if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
                 const counterweight=level(s,'counterweight');
                 if(immediate&&recalled&&counterweight){
@@ -192,9 +195,10 @@ function resolveBoard(s,command,actionId){
     if(launching){
         const lanePlan=reactorLanePlan(b,s.seed,s.encounter.contract.phase);
         requireThat(lanePlan.gate!==command.lane,'Gated entry');
-        const value=command.joker===true?0:b.nextPiece;
-        const path=traceDrop(buildGrid(b.blocks),getDropVector(b.angle,command.lane),absorbingHoles(b.fields,[],value));
-        requireThat(path,'Blocked entry');
+        const launch=planSpecialLaunch(s,command.lane,command.joker===true);
+        requireThat(launch&&launch.shots.every(x=>x.path),'Blocked entry');
+        const {value}=launch,path=launch.shots[0].path;
+        b.twinDropCounter=launch.threshold?(launch.ready?0:b.twinDropCounter+1):0;
         const bounce=level(s,'gravity_bounce');
         if(bounce&&path.cellsTraveled>=4&&rng()<[0,.3,.6,1][bounce]){
             propose('gravity_bounce',1);
@@ -204,25 +208,33 @@ function resolveBoard(s,command,actionId){
         b.nextPiece=drawNextPiece(currentMax,[],rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
-        const beforeLaunch=capture();
-        b.blocks.push({id,r:path.r,c:path.c,val:value,isFrozen:false});
-        frame('launch',beforeLaunch,{id,lane:command.lane});
+        const beforeLaunch=capture(),launchStart=events.length,launchLanes=[];
+        for(const [index,shot] of launch.shots.entries()){
+            const shotId=index?id+'-twin':id;
+            requireThat(!b.blocks.some(x=>x.id===shotId),'Duplicate shot ID');
+            b.blocks.push({id:shotId,r:shot.path.r,c:shot.path.c,val:value,isFrozen:false});
+            launchLanes.push({id:shotId,lane:shot.lane});
+            emit('launch',{id:shotId,lane:shot.lane,value,r:shot.path.r,c:shot.path.c});
+        }
+        if(launch.shots.length===2)emit('twin',{r:path.r,c:path.c,values:{lanes:launch.shots.map(q=>({from:q.from,to:{r:q.path.r,c:q.path.c}}))}});
+        frame('launch',beforeLaunch,{id,lane:command.lane,launchLanes,effects:events.slice(launchStart)});
         b.maxBlock=Math.max(b.maxBlock,value);
-        emit('launch',{id,lane:command.lane,value,r:path.r,c:path.c});
-        if(path.absorbed){
-            const beforeAbsorb=capture(),start=events.length;
-            b.blocks=b.blocks.filter(x=>x.id!==id);
-            emit('absorb',{r:path.r,c:path.c,values:{value}});
-            frame('settle',beforeAbsorb,{effects:events.slice(start)});
-        }else if(['beacon','parallax'].includes(b.navigationMode)){
-            const beforeSignal=capture(),start=events.length,piece=b.blocks.find(x=>x.id===id);
-            if(b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
+        const beforeContacts=capture(),contactStart=events.length;
+        for(const [index,shot] of launch.shots.entries()){
+            const shotId=launchLanes[index].id,piece=b.blocks.find(x=>x.id===shotId);
+            if(shot.path.absorbed){
+                b.blocks=b.blocks.filter(x=>x.id!==shotId);
+                emit('absorb',{r:shot.path.r,c:shot.path.c,values:{value}});
+                continue;
+            }
+            if((launch.shots.length===2||['beacon','parallax'].includes(b.navigationMode))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
                 const mutation=mutateInNebula(piece,false,rng);
                 if(mutation)emit(mutation.key,{r:mutation.r,c:mutation.c,values:mutation.values});
             }
-            events.push(...primarySignal(b,piece,command.lane,lanePlan));
-            frame('settle',beforeSignal,{effects:events.slice(start)});
+            if(index===0)events.push(...primarySignal(b,piece,command.lane,lanePlan));
         }
+        if(b.blocks.some(x=>x.id===id))precision=precisionCandidate(s,id,command.joker===true);
+        frame('settle',beforeContacts,{effects:events.slice(contactStart)});
         resolveWaves(getGravityDir(b.angle),false);
         b.launchCount++;b.rotationRemaining--;
         if(b.rotationRemaining===0){

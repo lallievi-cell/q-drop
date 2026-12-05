@@ -7,7 +7,7 @@ export function validNavigation(board){
     const n=board.navigation;
     if(!NAV_MODES.includes(board.navigationMode)||!n||Object.keys(n).length!==4||
         !['lastPrecision','lastBeacon','captures','lastBreach'].every(k=>Object.hasOwn(n,k)))return false;
-    return n.lastPrecision===-3&&n.lastBreach===-1&&Number.isSafeInteger(n.lastBeacon)&&n.lastBeacon>=-1&&n.lastBeacon<=Math.floor((board.launchCount-1)/3)&&
+    return Number.isSafeInteger(n.lastPrecision)&& (n.lastPrecision===-3||n.lastPrecision>=0&&n.lastPrecision<board.launchCount)&&n.lastBreach===-1&&Number.isSafeInteger(n.lastBeacon)&&n.lastBeacon>=-1&&n.lastBeacon<=Math.floor((board.launchCount-1)/3)&&
         Number.isSafeInteger(n.captures)&&n.captures>=0&&n.captures<=Math.ceil(board.launchCount/3)&&
         (n.captures===0)===(n.lastBeacon===-1)&&(n.captures===0||n.captures<=n.lastBeacon+1)&&
         (['beacon','parallax'].includes(board.navigationMode)||n.captures===0);

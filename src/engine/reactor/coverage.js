@@ -3,9 +3,9 @@
 // remains open. "fixture" means not available in the ordinary run economy.
 // Every original catalog ID must be listed; absence is a test failure.
 export const RELIC_COVERAGE=Object.freeze({
-    survey_coil:'missing',survey_tracker:'missing',counterweight:'fixture',precision_chuck:'missing',
+    survey_coil:'missing',survey_tracker:'missing',counterweight:'fixture',precision_chuck:'fixture',
     multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'missing',scavenger:'missing',
-    twin_drop:'missing',recycler:'restricted',permafrost:'missing',condensatore:'missing',metronomo:'missing',
+    twin_drop:'fixture',recycler:'restricted',permafrost:'missing',condensatore:'missing',metronomo:'missing',
     dimensional_pocket:'fixture',thermal_core:'missing',gravity_bounce:'restricted',architect:'missing',
     critical_mass:'missing',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
     time_warp:'missing',capitalist:'missing',giroscopio:'fixture',slingshot:'fixture',sniper:'missing',magnet:'missing',
@@ -46,5 +46,5 @@ export const FIELD_COVERAGE=Object.freeze({
 export const BOARD_SPECIAL_COVERAGE=Object.freeze({
     joker:'restricted',wall_stone:'restricted',wall_armour:'fixture',wall_obsidian:'fixture',
     frozen_piece:'fixture',singularity:'restricted',beacon:'fixture',gate_shutter:'fixture',
-    portal_a:'missing',portal_b:'missing',twin_drop:'missing',precision_pair:'missing',
+    portal_a:'missing',portal_b:'missing',twin_drop:'fixture',precision_pair:'fixture',
 });
