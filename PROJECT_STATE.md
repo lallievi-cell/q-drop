@@ -207,3 +207,7 @@ Parent bcd8865 CI 47515775646 all 10 applicable jobs SUCCESS, including full lin
 
 ### M3.1b — Diagonal/Möbius fusion geometry (2026-12-05)
 Parent 753f271 CI 47516739807 lint, npm test, build and six legacy trace jobs passed; browser/home/provider still running at initial check. Candidate admits Diagonal and Möbius as fixtures (21/58 admitted), canonical geometry, bounded diagonal gold, true paradox score and deduplicated wrapped/global wall hits plus wrapped singularity area. Schema 14. Original event optics; Magnet L3 synergy explicitly pending. Tests added, new CI not certified; next M3.1c Assimilation/Sequencer and overlap audit, then combined build tests. No public deploy.
+
+
+### M3.1c — Assimilation and Sequencer (2026-12-05)
+Parent 239c1bf CI 47517037656 lint/test/build and six legacy trace jobs passed at initial check; remaining browser/provider/PWA pending. Candidate admits Assimilation and Sequencer as fixtures (23/58 admitted), V2 opt-in strict gap, real pre-fusion crush without loot, all sequence candidates with V2 factors and stable nonoverlap selection; V1 shared defaults unchanged. Original effects and tests. No schema or shop change, no deploy. Next full CI and M3.1d mixed build property/score/termination and visual checks; Magnet synergy, balance, contract fallback and human visual review remain open.

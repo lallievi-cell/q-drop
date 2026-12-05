@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
-import {reactorFusions,fusionModifiers,fusionWalls,singularityArea,diagonalBonus} from './fusionRules.js';
+import {reactorFusions,fusionModifiers,fusionWalls,singularityArea,diagonalBonus,fusionGroupFactor,assimilationPrey} from './fusionRules.js';
 import {drawNextPiece,resolveStreak} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
 import {calculateStreakMultiplier} from '../../utils/constants';
@@ -21,7 +21,6 @@ const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
 const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
-const mergeFactor=n=>n>=6?3:n===5?2:n===4?1.5:1;
 const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
 const physicalSettle=(blocks,dir,rng,fields,events,onPass)=>{
     const seen=new Set();
@@ -142,7 +141,7 @@ function resolveBoard(s,command,actionId){
                 const n=f.group.length,val=f.val,center=f.center;
                 const slingshot=rotation?level(s,'slingshot'):0;
                 const heat=thermalFusion(f.group,b.fields),rules=fusionModifiers(f,s.relics);
-                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier*rules.factor)*heat.factor;
+                const points=Math.floor(getBlockBaseValuePoints(val)*n*fusionGroupFactor(f)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier*rules.factor)*heat.factor;
                 for(const cube of rules.thawed){cube.isFrozen=false;delete cube.parallaxFrost;}
                 if(rules.thawed.length&&level(s,'permafrost')>=2)emit('double_frost',{r:center.r,c:center.c,values:{relic:'permafrost',count:rules.thawed.length}});
                 if(rules.refreeze)refreezeRequested=true;
@@ -151,6 +150,8 @@ function resolveBoard(s,command,actionId){
                     const bonus=diagonalBonus(heat.gold,b.diagonalGold);
                     if(bonus){b.diagonalGold+=bonus;addGold(bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}
                 }
+                if(f.isSequential)emit('straight',{r:center.r,c:center.c,values:{count:f.length,relic:'sequencer'}});
+                if(f.isAssimilation)emit('assimilation',{r:center.r,c:center.c,values:{relic:'assimilation'}});
                 if(rules.paradox)emit('paradox',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 if(rules.paradoxTriple)emit('paradox_triple',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 score=add(score,points);
@@ -258,6 +259,14 @@ function resolveBoard(s,command,actionId){
         }
         if(b.blocks.some(x=>x.id===id))precision=precisionCandidate(s,id,command.joker===true);
         frame('settle',beforeContacts,{effects:events.slice(contactStart)});
+        if(level(s,'assimilation')===3){
+            const beforeDigest=capture(),start=events.length;
+            for(const prey of assimilationPrey(b.blocks,getGravityDir(b.angle))){
+                prey.isDestroyed=true;emit('assimilation',{r:prey.r,c:prey.c,id:prey.id,values:{relic:'assimilation',value:prey.val,crushed:true}});
+            }
+            b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+            frame('settle',beforeDigest,{effects:events.slice(start)});
+        }
         resolveWaves(getGravityDir(b.angle),false);
         b.launchCount++;b.rotationRemaining--;
         if(b.rotationRemaining===0){

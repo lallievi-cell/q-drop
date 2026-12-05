@@ -10,7 +10,7 @@ export const RELIC_COVERAGE=Object.freeze({
     critical_mass:'fixture',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
     time_warp:'missing',capitalist:'missing',giroscopio:'fixture',slingshot:'fixture',sniper:'missing',magnet:'missing',
     mirror:'missing',phase_tuner:'missing',cascade_amp:'missing',modular_interface:'missing',resonance:'missing',
-    quantum_infuser:'missing',sequencer:'missing',sbriciolatore:'missing',mobius_strip:'fixture',assimilation:'missing',
+    quantum_infuser:'missing',sequencer:'fixture',sbriciolatore:'missing',mobius_strip:'fixture',assimilation:'fixture',
     extreme_pressure:'missing',diagonal:'fixture',phoenix:'missing',overdrive:'missing',eclipse:'missing',
     apocalypse:'missing',entanglement:'missing',superconduttore:'missing',
     parallax_recall:'fixture',breach_bit:'fixture',unstable_core:'missing',temporal_echo:'reward-only',

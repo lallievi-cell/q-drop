@@ -50,7 +50,7 @@ function pickDeepestCenter(group, dir, gridHazards) {
 /**
  * Finds all valid match fusions (and assimilation/paradox/diagonal variants) on the board.
  */
-export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards = [], precision = null) {
+export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards = [], precision = null, { strictAssimilation = false } = {}) {
     const grid = buildFusionGrid(currentBlocks, activeRelics, gridHazards);
     const globalVisited = new Set();
     const fusions = [];
@@ -113,7 +113,9 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
 
                 if (!canFuse && assimilationLvl > 0 && neighbor.val > 0 && neighbor.val < 10 && groupAlphaVal < 10) {
                     const currentMax = Math.max(groupAlphaVal, neighbor.val);
-                    const nonZeroInGroup = group.filter((g) => g.val > 0).map((g) => g.val);
+                    // Reactor counts already admitted queued members as well, so a
+                    // pending branch cannot slip outside the permitted value gap.
+                    const nonZeroInGroup = (strictAssimilation ? [...group, ...queue] : group).filter((g) => g.val > 0).map((g) => g.val);
                     const currentMin = Math.min(groupTargetVal === 0 ? neighbor.val : Math.min(...nonZeroInGroup), neighbor.val);
 
                     if (currentMax >= 6) {
@@ -176,7 +178,7 @@ export function findFusions(currentBlocks, dir, activeRelics = [], gridHazards =
 /**
  * Finds sequential scale fusions (1-2-3, 1-2-3-4, 1-2-3-4-5) when Sequencer relic is active.
  */
-export function findSequentialFusions(currentBlocks, activeRelics = [], gridHazards = []) {
+export function findSequentialFusions(currentBlocks, activeRelics = [], gridHazards = [], { allCandidates = false } = {}) {
     const sequencerRelic = activeRelics.find((r) => r.id === 'sequencer');
     if (!sequencerRelic) return [];
 
@@ -225,7 +227,7 @@ export function findSequentialFusions(currentBlocks, activeRelics = [], gridHaza
                             break;
                         }
                         const b = grid[nr][nc];
-                        if (!b || b.val > maxValPool || usedBlockIds.has(b.id)) {
+                        if (!b || b.val > maxValPool || (!allCandidates && usedBlockIds.has(b.id))) {
                             potentialGroup = null;
                             break;
                         }
@@ -264,8 +266,10 @@ export function findSequentialFusions(currentBlocks, activeRelics = [], gridHaza
                             isParadox,
                             isDiagonal,
                         });
-                        potentialGroup.forEach((pb) => usedBlockIds.add(pb.id));
-                        break;
+                        if (!allCandidates) {
+                            potentialGroup.forEach((pb) => usedBlockIds.add(pb.id));
+                            break;
+                        }
                     }
                 }
             });

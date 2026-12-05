@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
-import {reactorFusions,wrappedCell,fusionWalls,diagonalBonus,singularityArea} from '../fusionRules.js';
+import {reactorFusions,wrappedCell,fusionWalls,diagonalBonus,singularityArea,fusionGroupFactor,assimilationPrey} from '../fusionRules.js';
 import {buildGrid} from '../../grid';
 import {motionPlan} from '../motion.js';
 const fresh=relics=>createInitialReactorDraft({runId:'fusion-rules',seed:'fusion-rules',relics});
@@ -129,5 +129,74 @@ describe('Reactor fusion-rule family B: diagonal and toroidal geometry',()=>{
         // Horizontal seam connects all three; no actual diagonal in this group.
         expect(done.snapshot.encounter.score).toBe(450);
         expect(done.snapshot.board.blocks.map(b=>b.val)).toEqual([2]);
+    });
+});
+
+
+describe('Reactor fusion-rule family C: assimilation and sequences',()=>{
+    const resolve=(s,lane)=>{const db=storage(),p=stage(db,s,lane);return resolveReactorBoard(p.snapshot,p.snapshot.pending.command);};
+    it('uses the maximum real value, half score and a strict mixed-group gap',()=>{
+        for(const lv of [1,2,3]){
+            const s=fresh([{id:'assimilation',level:lv}]);s.board.nextPiece=6;
+            s.board.blocks=[cube('a',4,0,5),cube('b',4,1,6)];
+            const r=resolve(s,2);
+            expect(r.evidence.score).toBe(1200);expect(r.board.blocks.map(b=>b.val)).toEqual([7]);
+            expect(r.events.some(e=>e.type==='assimilation')).toBe(true);
+            s.board.blocks[0].val=4;
+            const gap=resolve(s,2);expect(gap.evidence.score).toBe(lv===1?0:1200);
+        }
+        const relics=[{id:'assimilation',level:2}];
+        const branch=[cube('a',2,2,6),cube('low',1,2,4),cube('high',3,2,8),cube('same',2,1,6)];
+        for(const f of reactorFusions(branch,'down',relics,[],null).fusions){
+            const values=f.group.filter(b=>b.val>0).map(b=>b.val);
+            expect(Math.max(...values)-Math.min(...values)).toBeLessThanOrEqual(2);
+        }
+    });
+    it('does not turn a mixed group of small values or a maximum block into assimilation',()=>{
+        const relics=[{id:'assimilation',level:3}];
+        for(const values of [[3,4,5],[8,9,10]]){
+            const blocks=values.map((v,c)=>cube('b'+c,4,c,v));
+            expect(reactorFusions(blocks,'down',relics,[],null).fusions).toHaveLength(0);
+        }
+    });
+    it('crushes one layer of small numeric prey before settling, not walls or Joker, no loot',()=>{
+        const s=fresh([{id:'assimilation',level:3}]);s.board.nextPiece=8;
+        s.board.blocks=[cube('prey',4,2,1),cube('wall',4,3,-2)];
+        const done=play(s,2);
+        expect(done.snapshot.board.blocks.map(b=>b.val).sort((a,b)=>a-b)).toEqual([-2,8]);
+        expect(done.snapshot.encounter.score).toBe(0);expect(done.snapshot.encounter.wallet).toBe(0);expect(done.snapshot.encounter.eventFragments).toBe(0);
+        expect(done.feedback.motion.flatMap(f=>f.effects??[]).filter(e=>e.type==='assimilation'&&e.values.crushed)).toHaveLength(1);
+        for(const [dir,dr,dc] of [['down',1,0],['up',-1,0],['right',0,1],['left',0,-1]]){
+            const p=cube('predator',2,2,8),target=cube('prey',2+dr,2+dc,2);
+            expect(assimilationPrey([p,target],dir)).toEqual([target]);
+            expect(assimilationPrey([p,{...target,val:-1}],dir)).toEqual([]);
+            expect(assimilationPrey([p,{...target,val:0}],dir)).toEqual([]);
+        }
+    });
+    it('scores consecutive lengths 3/4/5 with the actual V2 factors 1.5/3/5 and promotes maximum',()=>{
+        for(const [lv,n,score] of [[1,3,337],[2,4,1800],[3,5,10000]]){
+            const s=fresh([{id:'sequencer',level:lv}]);s.board.nextPiece=n;
+            s.board.blocks=Array.from({length:n-1},(_,i)=>cube('b'+i,4,i,i+1));
+            const r=resolve(s,n-1);
+            expect(r.evidence.score).toBe(score);expect(r.board.blocks.map(b=>b.val)).toEqual([n+1]);
+            expect(r.events.find(e=>e.type==='straight').values.count).toBe(n);
+        }
+    });
+    it('supports descending sequences, one Joker, stasis, critical minimum and seam geometry',()=>{
+        const seq=[{id:'sequencer',level:3}];
+        const blocks=[cube('a',4,0,3),cube('j',4,1,0),cube('b',4,2,1)];
+        expect(reactorFusions(blocks,'down',seq,[],null).fusions[0]).toMatchObject({isSequential:true,val:3,length:3});
+        expect(reactorFusions(blocks,'down',seq,[{type:'stasis',r:4,c:1}],null).fusions).toHaveLength(0);
+        expect(reactorFusions(blocks,'down',[...seq,{id:'critical_mass',level:1}],[],null).fusions).toHaveLength(0);
+        const seam=[cube('a',4,3,1),cube('b',4,4,2),cube('c',4,0,3)];
+        expect(reactorFusions(seam,'down',[...seq,{id:'mobius_strip',level:1}],[],null).fusions[0]).toMatchObject({isSequential:true,isParadox:true});
+    });
+    it('selects overlapping candidates using V2 group value and consumes each id once',()=>{
+        const relics=[{id:'sequencer',level:3}];
+        const blocks=[cube('a',4,0,1),cube('b',4,1,2),cube('c',4,2,3),cube('d',4,3,4),cube('e',4,4,5),
+            cube('f',3,4,5),cube('g',2,4,5)];
+        const {fusions,targetedBlockIds}=reactorFusions(blocks,'down',relics,[],null);
+        expect(fusions).toHaveLength(1);expect(fusions[0]).toMatchObject({isSequential:true,length:5});
+        expect(targetedBlockIds.size).toBe(5);expect(fusionGroupFactor(fusions[0])).toBe(5);
     });
 });
