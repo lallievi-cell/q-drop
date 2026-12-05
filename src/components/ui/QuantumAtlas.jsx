@@ -1,5 +1,6 @@
 import { useState,useRef,useEffect,useMemo } from 'react';
 import { ArrowLeft,ArrowRight,Coins,Check,Lock,Crosshair,Hourglass } from 'lucide-react';
+import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { buildAtlasView } from '../../engine/atlasView';
 import { computePhaseSpec } from '../../engine/routeRules';
@@ -30,6 +31,7 @@ function RouteArt({node,className}){
 }
 export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const {t,lang}=useTranslation();
+    const {sfx}=useGame();
     const title=useRef(null),lock=useRef(false);
     const [selectedId,setSelectedId]=useState(null);
     const [error,setError]=useState(false);
@@ -84,7 +86,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                             return pickable?<button key={n.id} type="button" className="atlas-node" style={pos} data-route-id={n.id} data-route-type={n.type}
                                 data-status={n.status} aria-pressed={selected?.id===n.id} disabled={busy||committing}
                                 aria-label={name+' · '+t('ui.phase')+' '+n.p+' · '+state}
-                                onClick={()=>{setSelectedId(n.id);setError(false);}}>{contents}</button>
+                                onClick={()=>{if(selected?.id!==n.id)sfx?.playAtlasSelect?.(n.type);setSelectedId(n.id);setError(false);}}>{contents}</button>
                                 :<div key={n.id} className="atlas-node" style={pos} data-status={n.status}
                                     aria-label={name+' · '+t('ui.phase')+' '+n.p+' · '+state+(n.reason==='quarry-space'?' · '+t('route.no_room'):'')}>{contents}</div>;
                         })}
