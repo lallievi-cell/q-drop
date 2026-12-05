@@ -5,7 +5,7 @@
 import {buildGrid,getGravityDir} from '../grid';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
-import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
+import {phoenixCap,phoenixValue,phoenixEligible,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
 import {rotationInterval,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
@@ -130,6 +130,7 @@ function resolveBoard(s,command,actionId){
     let sniperQualified=false,sniperUsed=false;
     const entangledPairs=[];
     const phoenix=level(s,'phoenix'),apocalypse=level(s,'apocalypse'),revivalAttempted=new Set();
+    const originalIds=new Set(b.blocks.map(x=>x.id));
     let apocalypseUsed=false;
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
@@ -261,7 +262,7 @@ function resolveBoard(s,command,actionId){
                     delete block.isSniperPromoted;
                     if(block!==center){
                         block.isDestroyed=true;
-                        if(phoenix&&command.kind!=='opening'&&block.val>0&&!revivalAttempted.has(block.id))casualties.push(block);
+                        if(phoenix&&command.kind!=='opening'&&phoenixEligible(block,originalIds,revivalAttempted,cloneIds))casualties.push(block);
                     }
                 }
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
@@ -296,7 +297,7 @@ function resolveBoard(s,command,actionId){
             // Singularity area and administrative purge never offer rebirth.
             for(const casualty of casualties){
                 if(b.phoenixRespawns>=phoenixCap(phoenix))break;
-                if(revivalAttempted.has(casualty.id))continue;
+                if(!phoenixEligible(casualty,originalIds,revivalAttempted,cloneIds))continue;
                 revivalAttempted.add(casualty.id);
                 if(b.blocks.some(x=>!x.isDestroyed&&x.r===casualty.r&&x.c===casualty.c)||b.fields.some(f=>f.type==='blackhole'&&f.r===casualty.r&&f.c===casualty.c))continue;
                 const value=phoenixValue(phoenix,casualty.val,rng);
@@ -409,6 +410,7 @@ function resolveBoard(s,command,actionId){
             const shotId=index?id+'-twin':id;
             requireThat(!b.blocks.some(x=>x.id===shotId),'Duplicate shot ID');
             b.blocks.push({id:shotId,r:shot.path.r,c:shot.path.c,val:value,isFrozen:false});
+            originalIds.add(shotId);
             launchLanes.push({id:shotId,lane:shot.lane});
             emit('launch',{id:shotId,lane:shot.lane,value,r:shot.path.r,c:shot.path.c});
         }

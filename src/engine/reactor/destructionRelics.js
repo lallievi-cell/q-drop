@@ -17,3 +17,11 @@ export function apocalypseTargets(blocks,fields,level,permanent){
         thaw:level===3?blocks.filter(b=>!b.isDestroyed&&b.isFrozen):[],
         seal:level===3?fields.filter(f=>!permanent.some(p=>p.r===f.r&&p.c===f.c&&p.type===f.type)):[]};
 }
+
+
+// A piece that entered the action on the board, or via a genuine launch,
+// can revive once. Synthetic material created during the action cannot
+// bootstrap its own revival budget, including a surviving mirror descendant.
+export function phoenixEligible(block,originals,attempted,cloneLineage){
+    return block.val>0&&originals.has(block.id)&&!attempted.has(block.id)&&!cloneLineage.has(block.id);
+}

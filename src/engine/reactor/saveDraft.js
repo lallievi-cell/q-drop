@@ -219,6 +219,13 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(plain(result)&&validBoard(result.board,s.relics)&&plain(result.evidence)&&result.board.launchCount===0&&result.board.supernovaPhase===s.board.supernovaPhase&&result.board.stasisLaunches===0&&
                 result.board.shieldUsed===next.shieldUsed,'Invalid phase preparation');
             board=result.board;
+            const actionEvents=result.events??[];
+            requireThat(Array.isArray(actionEvents),'Invalid action events');
+            const rebirths=actionEvents.filter(e=>e.type==='rebirth'),clones=actionEvents.filter(e=>e.type==='duplicate'&&e.values?.relic==='mirror'),devastations=actionEvents.filter(e=>e.type==='apocalypse');
+            const originalIds=new Set([...s.board.blocks.map(b=>b.id),...actionEvents.filter(e=>e.type==='launch').map(e=>e.id)]);
+            requireThat(board.phoenixRespawns-s.board.phoenixRespawns===rebirths.length&&new Set(rebirths.map(e=>e.id)).size===rebirths.length&&rebirths.every(e=>originalIds.has(e.id))&&
+                board.mirrorClones-s.board.mirrorClones===clones.length&&new Set(clones.map(e=>e.id)).size===clones.length&&clones.every(e=>!originalIds.has(e.id))&&
+                board.apocalypseEvents-s.board.apocalypseEvents===devastations.length,'Invalid destruction relic receipts');
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
             const opening=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',

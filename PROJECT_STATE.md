@@ -287,3 +287,7 @@ Parent 72f9e0e CI 47524577874 verify failed one test (436 passed, 1 failed, 3 sk
 
 ### M3.4c2 — Wall source accounting audit (2026-12-05)
 Parent 463fb5f CI 47524957727 lint/test/build, six legacy traces succeeded at initial check; remaining browser/provider/home pending. Candidate unifies actual wall ID destruction receipts, environmental loss accounting, magnet strike rewards and paid-launch Catalyst cap; preserves direct gadget/administrative exclusions from strike loot, Crusher preportal progression. Six regression groups, 84 source/action/portal cases, actual terrain in four orientations and magnetic/dense wall fixtures. CI pending; schema24 unchanged, 58/58 candidate IDs unchanged. Next verify CI, complete cross-family Phoenix/Apocalypse and ledger audit, rare dock browser fixtures. No public deploy.
+
+
+### M3.4c3 — Revival and devastation lineage audit (2026-12-05)
+Parent 92bc0da CI 47525377698 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/home pending. Candidate closes same-action synthetic Phoenix revival, preserves original fusion casualty revival including 10, validates counters against actual full event stream and unique IDs. Five regression groups including 64 deterministic combined build fixtures with replay and forged counters/receipts. CI pending, schema24 unchanged. Next verify CI then economic caps and phase reset audit, rare dock browser fixtures. No public deploy.
