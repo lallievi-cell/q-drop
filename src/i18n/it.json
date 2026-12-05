@@ -1005,6 +1005,6 @@
   "atlas.gold_change": "Variazione oro",
   "atlas.pressure": "Ritmo richiesto",
   "atlas.points_move": "pt/mossa",
-  "atlas.vs_standard": "Vs. transito",
-  "atlas.pressure_help": "Punti per mossa disponibile, arrotondati per eccesso. Il confronto non considera muri, anomalie, bonus o rimborsi di mosse."
+  "atlas.vs_standard": "Vs. base",
+  "atlas.pressure_help": "Punti per mossa disponibile, arrotondati per eccesso. Confronto con l’obiettivo e le mosse base della fase o anomalia. Non considera muri, effetti, bonus o rimborsi."
 }
