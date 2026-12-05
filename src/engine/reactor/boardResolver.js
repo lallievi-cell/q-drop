@@ -36,7 +36,7 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
     const rng=createSeededRng(seed);
     return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard'}),
         board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:5,
-            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0}});
+            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
 export function resolveReserve(s){
@@ -47,8 +47,12 @@ export function resolveReserve(s){
     if(previous===null){
         const rng=createSeededRng(board.rngState);
         board.nextPiece=drawNextPiece(Math.max(1,...board.blocks.map(x=>x.val)),[],rng);
-        board.rngState=rng.getState();
-    }else board.nextPiece=previous;
+        board.rngState=rng.getState();board.nextPromoted=false;
+    }else{
+        board.nextPiece=previous;board.reserveRecalled=!board.reserveRecalled;
+        board.nextPromoted=board.reservePromoted||level(s,'dimensional_pocket')===3;
+    }
+    board.reservePromoted=false;
     return board;
 }
 
@@ -68,7 +72,8 @@ function resolveBoard(s,command,actionId){
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
     const proposals=[],events=[];
-    let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false;
+    let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
+    const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
     };
@@ -121,6 +126,16 @@ function resolveBoard(s,command,actionId){
                 }
                 for(const block of f.group)if(block!==center)block.isDestroyed=true;
                 center.val=Math.min(10,val+1);b.maxBlock=Math.max(b.maxBlock,center.val);
+                const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
+                const counterweight=level(s,'counterweight');
+                if(immediate&&recalled&&counterweight){
+                    const copied=Math.min(2+counterweight,center.val);
+                    b.reservedPiece=Math.max(b.reservedPiece??0,copied);
+                    emit('reserve-copy',{value:b.reservedPiece});
+                }
+                if(immediate&&promoted&&level(s,'dimensional_pocket')===3&&b.pocketGoldEvents<2){
+                    b.pocketGoldEvents++;addGold(15);emit('pocket-gold',{amount:15});
+                }
                 if(val>=10){
                     score=add(score,5000);
                     for(const block of b.blocks){
@@ -153,7 +168,7 @@ function resolveBoard(s,command,actionId){
         const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
         const value=command.joker===true?0:b.nextPiece;
         b.nextPiece=drawNextPiece(currentMax,[],rng);
-        const id='reactor-'+actionId.replaceAll(':','-')+'-launch';
+        const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
         b.blocks.push({id,r:path.r,c:path.c,val:value,isFrozen:false});
         b.maxBlock=Math.max(b.maxBlock,value);
@@ -174,6 +189,11 @@ function resolveBoard(s,command,actionId){
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
+        const pocket=level(s,'dimensional_pocket'),cap=[0,6,8,10][pocket];
+        if(pocket&&b.reservedPiece!==null&&b.reservedPiece<cap&&rng()<[0,.3,.6,1][pocket]){
+            b.reservedPiece++;b.reservePromoted=true;emit('reserve-growth',{value:b.reservedPiece});
+        }
+        b.reserveRecalled=false;b.nextPromoted=false;
         b.streak=resolveStreak({streak:b.streak,fusionOccurred:fused,activeRelics:[],shieldActive:false,capTurns:0}).streak;
     }else if(command.kind==='gadget'){
         const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
