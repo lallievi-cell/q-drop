@@ -6,6 +6,8 @@ import { buildAtlasView } from '../../engine/atlasView';
 import { computePhaseSpec } from '../../engine/routeRules';
 import { routePressure } from '../../engine/routePressure';
 import SectorSeal from './SectorSeal';
+import {describeBoardCondition} from '../../engine/boardCondition';
+import AtlasBoardCondition from './AtlasBoardCondition';
 import { ANOMALIES_DB } from '../../utils/constants';
 import { EntityVisual } from './EntitySvgArtwork';
 import AnomalyEffect from './AnomalyEffect';
@@ -33,7 +35,8 @@ function RouteArt({node,className}){
 }
 export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const {t,lang}=useTranslation();
-    const {sfx}=useGame();
+    const {sfx,blocks,boardAngle}=useGame();
+    const condition=useMemo(()=>describeBoardCondition(blocks,boardAngle),[blocks,boardAngle]);
     const title=useRef(null),lock=useRef(false);
     const [selectedId,setSelectedId]=useState(null);
     const [error,setError]=useState(false);
@@ -99,6 +102,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                     <div className="atlas-legend"><span data-legend="visited">{t('atlas.status.visited')}</span><span data-legend="available">{t('atlas.status.available')}</span><span data-legend="future">{t('atlas.status.future')}</span></div>
                 </section>
                 <section className="atlas-inspector" data-contract-type={selected?.type} aria-live="polite">
+                    <AtlasBoardCondition condition={condition} t={t}/>
                     {selected&&spec?<><header className="atlas-inspector-heading"><div className="atlas-inspector-art"><RouteArt node={selected} className="atlas-inspector-image"/></div>
                         <div><p className="atlas-eyebrow">{t('atlas.next_phase',{phase:spec.p})}</p><h2>{nodeName(selected,t)}</h2><p>{anomaly?<AnomalyEffect anomaly={anomaly} phase={spec.p} relics={relics}/>:t('atlas.route.'+selected.type+'.desc')}</p></div></header>
                         <dl className="atlas-metrics">
