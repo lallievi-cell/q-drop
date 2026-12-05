@@ -75,6 +75,7 @@ export function decodeExpeditionSave(raw){
         return {ok:false,error:'route-journal'};
     }
     if(route.pendingIntent&&route.pendingIntent.rngState!==raw.rngState)return {ok:false,error:'stale-intent'};
+    if(raw.gameState==='shop'&&(raw.score<raw.targetScore||raw.activeAnomaly))return {ok:false,error:'uncleared-shop'};
     if(raw.gameState==='playing'&&((raw.activeAnomaly?.id??null)!==route.activeNode.anomalyId))return {ok:false,error:'anomaly'};
     if(route.bossOffer&&(!raw.pendingAnomaly||!raw.alternateAnomaly||
         !route.bossOffer.ids.includes(raw.pendingAnomaly.id)||!route.bossOffer.ids.includes(raw.alternateAnomaly.id)||
