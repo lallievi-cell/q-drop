@@ -56,14 +56,10 @@ export function initializeExpeditionCheckpoint(storage,snapshot){
     return writeCheckpoint(storage,null,snapshot);
 }
 
-// The planner is executed again against the persisted post-shop state. UI
-// preview cannot authorize a quarry or a changed fingerprint by itself.
-export function stageRouteEntry(storage,{expectedRaw,nodeId,expectedRevision,expectedFingerprint=null}){
-    const read=readExpeditionCheckpoint(storage);
-    if(!read.ok)return read;
-    if(read.raw!==expectedRaw)return fail('stale-checkpoint');
-    const s=read.snapshot,r=s.runRoute;
-    if(s.gameState!=='shop'||s.phaseJournal.receipt||r.pendingIntent||r.revision!==expectedRevision||
+// Shared by the durable adapter and engine integration tests. No storage writes.
+export function planRouteEntry(snapshot,{nodeId,expectedRevision,expectedFingerprint=null}){
+    const s=snapshot,r=s.runRoute;
+    if(s.gameState!=='shop'||s.phaseJournal?.receipt||r.pendingIntent||r.revision!==expectedRevision||
         s.pendingRareDraft?.choices?.length)return fail('busy-or-stale');
     try{
         const node=availableNodes({seed:r.seed,phase:s.phase,currentId:r.activeNode.id,quarryFeasible:true}).find(n=>n.id===nodeId&&n.available);
@@ -75,10 +71,19 @@ export function stageRouteEntry(storage,{expectedRaw,nodeId,expectedRevision,exp
         if(expectedFingerprint!==null&&expectedFingerprint!==plan.fingerprint)return fail('stale-preview');
         const runRoute=prepareRouteIntent(r,{nodeId,expectedRevision,quarryFeasible:plan.ok,
             fingerprint:plan.fingerprint,rngState:s.rngState});
-        const snapshot={...s,runRoute};
-        const written=writeCheckpoint(storage,read.raw,snapshot);
-        return written.ok?{...written,snapshot,plan}:written;
+        return {ok:true,snapshot:{...s,runRoute},plan};
     }catch{return fail('invalid-route');}
+}
+
+// Recompute against the durable post-shop state before authorizing a route.
+export function stageRouteEntry(storage,{expectedRaw,nodeId,expectedRevision,expectedFingerprint=null}){
+    const read=readExpeditionCheckpoint(storage);
+    if(!read.ok)return read;
+    if(read.raw!==expectedRaw)return fail('stale-checkpoint');
+    const staged=planRouteEntry(read.snapshot,{nodeId,expectedRevision,expectedFingerprint});
+    if(!staged.ok)return staged;
+    const written=writeCheckpoint(storage,read.raw,staged.snapshot);
+    return written.ok?{...written,snapshot:staged.snapshot,plan:staged.plan}:written;
 }
 
 // Recovery recomputes the plan from the durable pre-transition snapshot.
