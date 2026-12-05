@@ -41,7 +41,7 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
         const before=clean(blocks),start=events.length,routes=[];
-        const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route)});
+        const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route),inheritPrismGuard:true});
         const wallLosses=[];
         for(const e of step.events){
             events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
@@ -283,6 +283,9 @@ function resolveBoard(s,command,actionId){
                         if(phoenix&&command.kind!=='opening'&&phoenixEligible(block,originalIds,revivalAttempted,cloneIds))casualties.push(block);
                     }
                 }
+                // A refraction cannot renew itself by choosing the other
+                // child as fusion center. Preserve the guard through lineage.
+                if(f.group.some(block=>block.isPrismed))center.isPrismed=true;
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{value:val,...(level(s,'precision_chuck')?{relic:'precision_chuck'}:{core:'core_caliber'})},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);

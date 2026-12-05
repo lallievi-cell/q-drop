@@ -3,6 +3,7 @@ import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
 import {validTerrain,planThermalFields,planTerrain,terrainSeed,terrainSchedule,campaignTerrainSchedule} from '../terrain.js';
 import {createSeededRng} from '../../prng';
+import {applyGravityStep} from '../../gravity';
 import {planShieldPurge} from '../shieldPurge.js';
 import {mapVisualToBoardCoords} from '../../grid';
 import {motionPlan} from '../motion.js';
@@ -112,7 +113,7 @@ describe('Remaining original environmental mechanics, fixture-only',()=>{
         const s=fresh();s.board.nextPiece=4;s.board.fields=[{type:'prism',r:4,c:2}];
         const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
         expect(done.snapshot.board.blocks.map(b=>b.val).sort()).toEqual([3,3]);
-        expect(done.snapshot.board.blocks.filter(b=>b.isPrismed)).toHaveLength(1);
+        expect(done.snapshot.board.blocks.filter(b=>b.isPrismed)).toHaveLength(2);
         expect(done.feedback.terrainContacts).toContain('refract');
         expect(done.snapshot.encounter.score).toBe(0);
         const next=stageDraft(d,{expectedRaw:done.raw,expectedRevision:done.snapshot.revision,command:{kind:'launch',lane:0,rotation:null}});
@@ -299,5 +300,30 @@ describe('Sector A environmental ecology',()=>{
         expect(planTerrain([],7,rng(.99,.1,.95,0),[],probability).fields).toEqual([{type:'prism',r:0,c:0}]);
         const entropy=campaignTerrainSchedule(11,id);
         expect(planTerrain([],9,rng(.99,.1,.99,0),[],entropy).fields).toEqual([{type:'repulsor',r:0,c:0}]);
+    });
+});
+
+describe('Prism lineage termination',()=>{
+    it('marks both children in Reactor without changing the Classic default',()=>{
+        const fields=[{type:'prism',r:4,c:2}];
+        for(const inheritPrismGuard of [false,true]){
+            const blocks=[block('parent',4,2,4)];
+            const step=applyGravityStep(blocks,'down',{gridHazards:fields,rng:createSeededRng('prism-lineage'),inheritPrismGuard});
+            expect(step.events.filter(e=>e.key==='refract')).toHaveLength(1);
+            expect(blocks.map(q=>q.val)).toEqual([3,3]);
+            expect(blocks.filter(q=>q.isPrismed)).toHaveLength(inheritPrismGuard?2:1);
+            blocks[1].val=4;blocks[1].r=4;blocks[1].c=2;blocks[0].c=0;
+            const next=applyGravityStep(blocks,'down',{gridHazards:fields,rng:createSeededRng('prism-lineage-next'),inheritPrismGuard});
+            expect(next.events.filter(e=>e.key==='refract')).toHaveLength(inheritPrismGuard?0:1);
+        }
+    });
+    it('retains the prism guard on a fused descendant, even with an unmarked center',()=>{
+        const s=fresh();s.board.nextPiece=1;
+        s.board.blocks=[block('a',4,0,1),{...block('b',4,1,1),isPrismed:true}];
+        s.board.fields=[{type:'hotzone',r:4,c:0}];
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        expect(done.snapshot.board.blocks).toHaveLength(1);
+        expect(done.snapshot.board.blocks[0]).toMatchObject({id:'a',val:2,isPrismed:true});
+        expect(readDraft(d).snapshot).toEqual(done.snapshot);
     });
 });

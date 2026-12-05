@@ -422,3 +422,6 @@ Real previously-green screenshot artifact 15949775883 reviewed: original chassis
 
 ### M7c.2 — preflight hierarchy
 Reuse original Fracture landscape, transit and core art for expedition prep. Primary curated launch before long archive/oath panels; mastery and technical seed/prototype tools in disclosures, practice state explicit. Existing 12/14/16 selector, core/protocol, research balance, oath controls and legacy test path retained; no save or balance changes. Browser tests adjusted to real disclosure interaction, first-viewport CTA gate. New render/CI pending.
+
+### M8.3a — prism descendant contact guard
+Exact Caliber holdout P9 hits 128-wave Cascade safety limit. Target suspected self-renewing prism/fusion interaction: opt-in Reactor gravity marks both split children, propagates existing isPrismed flag across fusion survivor. Classic default unchanged. Preserve hard cascade limit and exact natural regression. Added targeted tests; pending CI, cause not yet fully verified. Browser disclosure mount race corrected separately.

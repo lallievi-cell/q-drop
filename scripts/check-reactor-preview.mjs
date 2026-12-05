@@ -8,7 +8,7 @@ const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','41
 const key='qdrop_reactor_v5_draft_m1';
 await mkdir('reactor-screenshots',{recursive:true});
 let browser;
-async function openPractice(page){const panel=page.locator('[data-rx-practice-disclosure]');if(await panel.count()&&await panel.getAttribute('open')===null)await panel.locator('summary').click();}
+async function openPractice(page){const panel=page.locator('[data-rx-practice-disclosure]');await panel.waitFor({state:'visible'});if(await panel.getAttribute('open')===null)await panel.locator('summary').click();await panel.locator('#rx-seed').waitFor({state:'visible'});}
 try{
     for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{/* startup */}await new Promise(r=>setTimeout(r,250));}
     browser=await chromium.launch();

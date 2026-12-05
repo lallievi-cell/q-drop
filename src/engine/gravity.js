@@ -30,7 +30,7 @@ export function mutateInNebula(block, protectedByParadox, rng) {
 /**
  * Applies one gravity settling pass on currentBlocks in place and returns { moved, events }.
  */
-export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null } = {}) {
+export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null, inheritPrismGuard = false } = {}) {
     const grid = buildGrid(currentBlocks);
     let moved = false;
     const newFragments = [];
@@ -183,6 +183,9 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     r: fragmentCell.r,
                     c: fragmentCell.c,
                     isNew: true,
+                    // Reactor's split descendants share the existing contact guard.
+                    // The Classic caller retains its original default behavior.
+                    ...(inheritPrismGuard ? { isPrismed: true } : {}),
                 };
                 grid[fragmentCell.r][fragmentCell.c] = fragment;
                 newFragments.push(fragment);
