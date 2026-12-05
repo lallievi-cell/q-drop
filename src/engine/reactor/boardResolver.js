@@ -137,7 +137,7 @@ function resolveBoard(s,command,actionId){
             if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold(10);}
         }
         const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
-        const value=b.nextPiece;
+        const value=command.joker===true?0:b.nextPiece;
         b.nextPiece=drawNextPiece(currentMax,[],rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
