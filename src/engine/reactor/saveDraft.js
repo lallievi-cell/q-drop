@@ -147,6 +147,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
     if(!p)return fail('no-pending-command');
     try{
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
+        let events=[],records=[];
         const localRevision=s.encounter.revision;
         if(p.command.kind==='buy'||p.command.kind==='reroll'){
             ({market,relics}=planMarketAction(s,p.command));
@@ -161,8 +162,9 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
             board=result.board;
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
-            encounter=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',
-                eventFragments:0,hasLegalEntry:hasEntry(board),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')}).encounter;
+            const opening=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',
+                eventFragments:0,hasLegalEntry:hasEntry(board),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
+            encounter=opening.encounter;events=result.events??[];records=opening.records;
             board={...board,shieldUsed:encounter.shieldUsed};
             gadgets=createGadgetLedger({coreId:'core_standard'});
             history=[...history,s.encounter];
@@ -172,6 +174,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
             const plan=planShieldPurge(board.blocks,board.angle);
             board={...board,blocks:plan.blocks.map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)})),shieldUsed:true};
             encounter=settleShield(s.encounter,{expectedRevision:localRevision,hasLegalEntry:plan.hasLegalEntry,removed:plan.removedIds.length});
+            events=plan.removedIds.map(id=>({type:'shield-purge',id}));
         }else{
             requireThat(typeof resolve==='function','Missing board resolver');
             const result=resolve(structuredClone(s),structuredClone(p.command));
@@ -188,11 +191,25 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
-            encounter=encounter.encounter;
+            records=encounter.records;events=result.events??[];encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
             else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
         }
-        return write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,pending:null});
+        const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,pending:null});
+        if(!committed.ok)return committed;
+        // Presentation output only. Never serialized, never a gameplay input.
+        return {...committed,feedback:{revision:committed.snapshot.revision,kind:p.command.kind,
+            scoreDelta:p.command.kind==='enter'?encounter.score:encounter.score-s.encounter.score,
+            refunds:records.reduce((n,r)=>n+r.accepted,0),
+            fusionCount:events.filter(e=>e.type==='fusion').length,
+            waveCount:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.wave)),
+            maxMerge:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.size)),
+            rotation:events.find(e=>e.type==='rotation')?.delta??null,
+            portalOpened:!s.encounter.portal&&Boolean(encounter.portal)||p.command.kind==='enter'&&Boolean(encounter.portal),
+            extracted:p.command.kind==='extract',reward:p.command.kind==='extract'?encounter.reward.breakdown.gold:0,
+            shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
+            changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
+            launchId:events.find(e=>e.type==='launch')?.id??null}};
     }catch{return fail('resolution-error');}
 }
