@@ -104,6 +104,36 @@ export function destructionAccents(frame,mode='standard'){
     }
     return [...hits.values()].slice(0,9);
 }
+// Compare field identity in board coordinates, not its apparent position
+// during rotation. A permanent field which survives is never reactivated.
+export function terrainTransitions(frame,mode='standard'){
+    if(mode==='off'||frame.kind!=='terrain')return [];
+    const key=f=>f.type+':'+f.r+':'+f.c;
+    const before=frame.before.fields??[],after=frame.after.fields??[];
+    const old=new Set(before.map(key)),next=new Set(after.map(key));
+    return [...before.filter(f=>!next.has(key(f))).map(f=>({...pos(f,frame.after.angle),type:f.type,state:'departing'})),
+        ...after.filter(f=>!old.has(key(f))).map(f=>({...pos(f,frame.after.angle),type:f.type,state:'arriving'}))];
+}
+const contactStyles=Object.freeze({mutation:'nebula',paradox_boost:'nebula',corrode:'corrosive',erode:'corrosive',absorb:'blackhole',refract:'prism',repulse:'repulsor',emission:'whitehole',exchange:'portal',freeze:'ice',hotzone:'hotzone'});
+export function terrainAccents(frame,mode='standard'){
+    if(mode==='off')return [];
+    const hits=new Map();
+    for(const e of frame.effects??[]){
+        const type=contactStyles[e.type];
+        if(!type||!Number.isInteger(e.r)||!Number.isInteger(e.c)||e.r<0||e.r>4||e.c<0||e.c>4)continue;
+        // A relic may create the same effect without a terrain contact.
+        // Leave those events to originalImpactEvents.
+        if(e.type==='freeze'&&e.values?.relic||e.type==='exchange'&&e.values?.relic==='wormhole')continue;
+        const field=e.type==='emission'?e.values?.from:e;
+        const match=[...(frame.before.fields??[]),...(frame.after.fields??[])].some(f=>f.type===type&&f.r===field?.r&&f.c===field?.c);
+        if(!['freeze','exchange','hotzone'].includes(e.type)&&!match)continue;
+        if(e.type==='hotzone'&&!Array.isArray(e.cells))continue;
+        const at=pos(e,frame.after.angle);
+        const id=type+':'+at.r+':'+at.c;
+        if(!hits.has(id))hits.set(id,{...at,type,event:e.type,full:mode!=='turbo'});
+    }
+    return [...hits.values()].slice(0,8);
+}
 export function motionPlan(frames,mode='standard'){
     if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
     const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
@@ -136,7 +166,7 @@ export function motionPlan(frames,mode='standard'){
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,turn,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
             fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
-            rareFx,destruction,fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
+            rareFx,destruction,terrainTransitions:terrainTransitions(f,mode),terrainAccents:terrainAccents(f,mode),fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
 // Cancellable WebAudio phrases use the existing original sound engine's

@@ -1032,3 +1032,38 @@
 @keyframes rx-destruction-shard{0%,30%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(0)}48%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(-360%) rotate(35deg) scale(.5)}}
 @keyframes rx-laser-local{0%,10%{opacity:0;transform:scale(.6)}32%{opacity:.95;transform:scale(1)}65%,100%{opacity:0;transform:scale(1.15)}}
 @media(prefers-reduced-motion:reduce){.rx-destruction-accent{display:none}}
+
+/* M7d.4 — actual special-cell contacts and real terrain replacement.
+   Original hazard, transfer and impact visuals remain the primary artwork. */
+.rx-motion-field[data-rx-field-lifecycle=arriving]{animation:rx-field-arrive var(--rx-ms) ease-out both}
+.rx-motion-field[data-rx-field-lifecycle=departing]{animation:rx-field-depart var(--rx-ms) ease-in both}
+@keyframes rx-field-arrive{0%{opacity:0;transform:scale(.78)}58%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes rx-field-depart{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}
+.rx-terrain-accent{--terrain-ink:#ace5e8;position:absolute;left:calc((var(--fx-col) + .5)*20%);top:calc((var(--fx-row) + .5)*20%);width:20%;height:20%;transform:translate(-50%,-50%);z-index:4;pointer-events:none}
+.rx-terrain-accent i,.rx-terrain-accent b{position:absolute;inset:8%;border:1px solid var(--terrain-ink);border-radius:8px;animation:rx-terrain-out var(--rx-ms) ease-out both}
+.rx-terrain-accent b{inset:20%;border-style:dashed;opacity:.5}
+.rx-terrain-accent[data-full=false] b{display:none}
+.rx-terrain-accent[data-rx-terrain-accent=nebula]{--terrain-ink:#d1a2ed}
+.rx-terrain-accent[data-rx-terrain-accent=nebula] i{border-style:dotted;border-radius:50%;animation-name:rx-terrain-twist}
+.rx-terrain-accent[data-rx-terrain-accent=prism]{--terrain-ink:#f4d0ff}
+.rx-terrain-accent[data-rx-terrain-accent=prism] i{border-radius:0;transform:rotate(45deg);animation-name:rx-terrain-prism}
+.rx-terrain-accent[data-rx-terrain-accent=blackhole]{--terrain-ink:#b8a5ee}
+.rx-terrain-accent[data-rx-terrain-accent=blackhole] i,.rx-terrain-accent[data-rx-terrain-accent=blackhole] b{border-radius:50%;animation-name:rx-terrain-in}
+.rx-terrain-accent[data-rx-terrain-accent=whitehole]{--terrain-ink:#e7f8ff}
+.rx-terrain-accent[data-rx-terrain-accent=whitehole] i{border-radius:50%;border-width:2px}
+.rx-terrain-accent[data-rx-terrain-accent=repulsor]{--terrain-ink:#9cdaff}
+.rx-terrain-accent[data-rx-terrain-accent=repulsor] i{border-radius:50%;border-style:dashed}
+.rx-terrain-accent[data-rx-terrain-accent=portal]{--terrain-ink:#a2e3df}
+.rx-terrain-accent[data-rx-terrain-accent=portal] i{border-radius:50%;animation-name:rx-terrain-twist}
+.rx-terrain-accent[data-rx-terrain-accent=ice]{--terrain-ink:#b9edff}
+.rx-terrain-accent[data-rx-terrain-accent=ice] i{border-radius:2px;animation-name:rx-terrain-ice}
+.rx-terrain-accent[data-rx-terrain-accent=corrosive]{--terrain-ink:#c2db81}
+.rx-terrain-accent[data-rx-terrain-accent=corrosive] i{border-style:dashed;animation-name:rx-terrain-in}
+.rx-terrain-accent[data-rx-terrain-accent=hotzone]{--terrain-ink:#ffbf78}
+.rx-terrain-accent[data-rx-terrain-accent=hotzone] i{border-width:2px;animation-name:rx-terrain-out}
+@keyframes rx-terrain-out{0%{opacity:0;transform:scale(.65)}35%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes rx-terrain-in{0%{opacity:0;transform:scale(1.45)}35%{opacity:.9}100%{opacity:0;transform:scale(.22)}}
+@keyframes rx-terrain-twist{0%{opacity:0;transform:rotate(-25deg) scale(.8)}38%{opacity:.9}100%{opacity:0;transform:rotate(70deg) scale(1.2)}}
+@keyframes rx-terrain-prism{0%{opacity:0;transform:rotate(45deg) scale(.6)}35%{opacity:.9}100%{opacity:0;transform:rotate(45deg) scale(1.35)}}
+@keyframes rx-terrain-ice{0%{opacity:0;transform:scale(.8)}50%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.02)}}
+@media(prefers-reduced-motion:reduce){.rx-terrain-accent{display:none}}

@@ -440,3 +440,6 @@ Signed real rotation angle/direction overlay, counter-rotation of inscriptions, 
 
 ### M7d.3 — committed fracture and destruction
 Read-only actual wall/event/board-diff projection, layer reveal, distinct shatter/laser/blast/sacrifice accents without duplicating blackhole/corrosive. Bounded effects, no extra time, original optics retained. Unit and actual prepared blast browser tests added, pending CI/visual review.
+
+### M7d.4 — special-cell presentation
+Original field assets and transfer effects retained. Actual terrain replacement animates only added/removed cells, unchanged fields stable; distinct bounded contacts based on resolver events, no false persistent field from instant ice/exchange. Stasis retains original art and mechanics (no fabricated contact). Pure and real nebula browser regression pending CI, no gameplay changes.

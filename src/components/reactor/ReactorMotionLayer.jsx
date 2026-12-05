@@ -43,12 +43,15 @@ export default function ReactorMotionLayer({steps,onFinish}){
         return ()=>window.clearTimeout(timer);
     },[index,step,steps.length,onFinish]);
     if(!step)return null;
+    const arriving=new Set(step.terrainTransitions.filter(f=>f.state==='arriving').map(f=>f.type+':'+f.r+':'+f.c));
+    const fields=[...step.fields.map(f=>({...f,lifecycle:arriving.has(f.type+':'+f.r+':'+f.c)?'arriving':undefined})),...step.terrainTransitions.filter(f=>f.state==='departing').map(f=>({...f,lifecycle:'departing'}))];
     return <div className="rx-motion-layer" data-rx-motion-stage={step.kind} aria-hidden="true">
         <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg','--rx-counter-turn':-step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
-            {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
+            {fields.map(f=><span key={f.type+':'+f.r+':'+f.c} className="rx-motion-field" data-rx-field-lifecycle={f.lifecycle} data-rx-field-type={f.type} style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
             {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
             {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
             <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={step.fields} relics={[]}/>
+            {step.terrainAccents.map((fx,i)=><div key={'terrain-'+i} className="rx-terrain-accent" data-rx-terrain-accent={fx.type} data-rx-terrain-event={fx.event} data-full={fx.full} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
             {step.destruction.map((fx,i)=><div key={'destroy-'+i} className="rx-destruction-accent" data-rx-destruction={fx.kind} data-rx-destruction-source={fx.source} data-rx-destruction-depth={fx.depth} data-rx-wall-remaining={fx.remaining} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i className="rx-destruction-ring"/>{fx.source==='laser'&&<i className="rx-laser-cross"/>}{Array.from({length:fx.shards},(_,j)=><i key={j} className="rx-destruction-shard" style={{'--fx-angle':j*360/fx.shards+'deg'}}/>)}</div>)}
             {step.fusionAccents.map((fx,i)=><div key={'accent-'+i} className="rx-fusion-accent" data-rx-fusion-accent={fx.intensity} data-rx-fusion-wave={fx.wave} data-rx-fusion-size={fx.size} data-rx-fusion-result={fx.resultValue} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i className="rx-fusion-halo"/>{Array.from({length:fx.shards},(_,j)=><i key={j} className="rx-fusion-shard" style={{'--fx-angle':j*360/fx.shards+'deg'}}/>)}</div>)}
             {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}

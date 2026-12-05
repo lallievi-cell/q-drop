@@ -238,8 +238,8 @@ try{
     await contact.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.nextPiece=6;s.board.fields=[{type:'nebula',r:4,c:2}];localStorage.setItem(k,JSON.stringify(s));},key);
     await contact.reload();await contact.locator('[data-rx-resume]').click();
     await contact.evaluate(()=>{
-        window.__terrainEffects=[];
-        const observe=()=>{for(const e of document.querySelectorAll('.rx-motion-layer .qdrop-impact[data-effect]'))window.__terrainEffects.push(e.dataset.effect);};
+        window.__terrainEffects=[];window.__terrainAccents=[];
+        const observe=()=>{for(const e of document.querySelectorAll('.rx-motion-layer .qdrop-impact[data-effect]'))window.__terrainEffects.push(e.dataset.effect);for(const e of document.querySelectorAll('[data-rx-terrain-accent]'))window.__terrainAccents.push([e.dataset.rxTerrainAccent,e.dataset.rxTerrainEvent]);};
         new MutationObserver(observe).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-effect']});
     });
     await contact.locator('[data-rx-lane="2"]').click();
@@ -247,6 +247,9 @@ try{
     await contact.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
     const contacted=await contact.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     assert.equal(contacted.board.blocks[0].isMutated,true);assert.ok([1,2].includes(contacted.board.blocks[0].val));
+    assert.ok((await contact.evaluate(()=>window.__terrainAccents)).some(a=>a[0]==='nebula'&&a[1]==='mutation'));
+    const contactRaw=await contact.evaluate(k=>localStorage.getItem(k),key);
+    await contact.reload();await contact.locator('[data-rx-resume]').click();assert.equal(await contact.locator('[data-rx-terrain-accent]').count(),0);assert.equal(await contact.evaluate(k=>localStorage.getItem(k),key),contactRaw);
     await contact.screenshot({path:'reactor-screenshots/original-nebula-after-contact-390x844-it.png'});
     assert.deepEqual(contactErrors,[]);await contactContext.close();
     console.log('Original nebula optical effect observed during committed contact animation');

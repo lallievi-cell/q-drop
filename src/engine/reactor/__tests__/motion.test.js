@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent,destructionAccents} from '../motion.js';
+import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent,destructionAccents,terrainTransitions,terrainAccents} from '../motion.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -207,5 +207,36 @@ describe('Committed destruction presentation',()=>{
         expect(destructionAccents(frame,'turbo').every(a=>a.shards===0)).toBe(true);
         expect(destructionAccents(frame,'off')).toEqual([]);
         expect(destructionAccents({...laser,effects:Array.from({length:20},(_,i)=>({type:'laser',id:'cell'+i,r:Math.floor(i/5),c:i%5}))})).toHaveLength(9);
+    });
+});
+
+describe('Committed terrain lifecycle and contact accents',()=>{
+    it('never reactivates a retained field and distinguishes replacement at the same cell',()=>{
+        const frame={kind:'terrain',before:{angle:90,blocks:[],fields:[{type:'hotzone',r:2,c:2},{type:'prism',r:4,c:1}]},after:{angle:90,blocks:[],fields:[{type:'hotzone',r:2,c:2},{type:'blackhole',r:4,c:1}]}};
+        expect(terrainTransitions(frame)).toEqual([{r:1,c:0,type:'prism',state:'departing'},{r:1,c:0,type:'blackhole',state:'arriving'}]);
+        expect(motionPlan([frame])[0].fields).toEqual([{r:2,c:2,type:'hotzone'},{r:1,c:0,type:'blackhole'}]);
+        expect(terrainTransitions({...frame,kind:'rotation'})).toEqual([]);
+        expect(terrainTransitions(frame,'off')).toEqual([]);
+    });
+    it('recognizes actual hazard contacts, deduplicates, excludes unrelated relics and keeps real coordinates',()=>{
+        const fields=[{type:'nebula',r:4,c:1},{type:'prism',r:3,c:1},{type:'whitehole',r:2,c:1},{type:'blackhole',r:1,c:1},{type:'corrosive',r:0,c:1},{type:'repulsor',r:4,c:2}];
+        const frame={kind:'settle',before:{angle:90,blocks:[],fields},after:{angle:90,blocks:[],fields},effects:[
+            {type:'mutation',r:4,c:1,values:{before:6,after:2}},{type:'mutation',r:4,c:1,values:{before:6,after:2}},
+            {type:'refract',r:3,c:1,values:{to:{r:3,c:2}}},{type:'emission',r:2,c:2,values:{from:{r:2,c:1},value:2}},
+            {type:'absorb',r:1,c:1,values:{value:3}},{type:'erode',r:0,c:1,values:{before:2,after:1}},
+            {type:'repulse',r:4,c:2,values:{dx:-1,dy:0}},{type:'freeze',r:4,c:0,values:{relic:'permafrost'}},
+            {type:'mutation',r:0,c:0,values:{before:4,after:2}}]};
+        const raw=JSON.stringify(frame);
+        expect(terrainAccents(frame).map(a=>[a.type,a.r,a.c])).toEqual([['nebula',1,0],['prism',1,1],['whitehole',2,2],['blackhole',1,3],['corrosive',1,4],['repulsor',2,0]]);
+        expect(terrainAccents(frame,'turbo').every(a=>!a.full)).toBe(true);
+        expect(terrainAccents(frame,'off')).toEqual([]);
+        expect(JSON.stringify(frame)).toBe(raw);
+    });
+    it('supports committed instant fields and thermal fusion without implying a permanent field',()=>{
+        const frame={kind:'fusion',before:{angle:0,blocks:[],fields:[]},after:{angle:0,blocks:[],fields:[]},effects:[
+            {type:'freeze',r:0,c:1,values:{value:3}},{type:'exchange',r:1,c:1,values:{toR:3,toC:4}},
+            {type:'hotzone',r:4,c:1,cells:[{r:4,c:0}],factor:2,gold:0}]};
+        expect(terrainAccents(frame).map(a=>a.type)).toEqual(['ice','portal','hotzone']);
+        expect(terrainTransitions(frame)).toEqual([]);
     });
 });
