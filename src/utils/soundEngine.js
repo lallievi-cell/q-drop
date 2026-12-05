@@ -182,7 +182,8 @@ class SoundEngine {
     // timers or persistent loop. Audio voices can be cancelled as a group.
     stopAtlasCue(){
         for(const voice of this.atlasVoices){
-            try{voice.osc.stop();voice.osc.disconnect();voice.gain.disconnect();}catch{/* already ended */}
+            try{voice.osc.stop();}catch{/* already ended */}
+            try{voice.osc.disconnect();voice.gain.disconnect();}catch{/* already disconnected */}
         }
         this.atlasVoices.clear();
     }
