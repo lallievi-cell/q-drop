@@ -499,3 +499,12 @@
 .rx-app .rx-boss-mission[data-complete=true] b{color:#8fddc2}
 .rx-app .rx-boss-mission[data-locked=true][data-complete=false]{opacity:.7}
 .rx-app .rx-boss-objective-preview{color:#e5c285;font-size:12px;line-height:1.35}
+
+/* Keep the original piece slots and gadget controls inside the smallest
+   boss arena viewport. Mission copy may wrap; never hide required controls. */
+@media (max-height:650px) and (orientation:portrait){
+    .rx-app[data-rx-phase="3"] .rx-board-wrap.qdrop-board{width:min(100%,max(175px,calc(100dvh - 353px)),390px)}
+    .rx-app[data-rx-phase="3"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,max(155px,calc(100dvh - 428px)),390px)}
+    .rx-app[data-rx-phase="3"] .rx-boss-info{gap:1px}
+    .rx-app[data-rx-phase="3"] .rx-boss-mission{gap:0;line-height:1.05}
+}
