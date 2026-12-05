@@ -32,7 +32,7 @@ function Price({ amount }) {
 export default function GameShop({ actions }) {
     const {
         phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,runLoadout,
-        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,runRoute,isAnimating,
+        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,runRoute,isAnimating,gameState,
     } = useGame();
     const { t } = useTranslation();
     const [selectedId, setSelectedId] = useState(null);
@@ -84,11 +84,11 @@ export default function GameShop({ actions }) {
     const opponents = !expedition&&alternative && (pendingAnomaly.challenger ? [alternative, pendingAnomaly] : [pendingAnomaly, alternative]);
     const [routeOpen,setRouteOpen]=useState(false);
     const [routeId,setRouteId]=useState(null);
-    const routeOptions=expedition?availableNodes({seed:runRoute.seed,phase,currentId:runRoute.activeNode.id,quarryFeasible:actions.canEnterQuarry()}):[];
+    const routeOptions=expedition&&gameState==='shop'&&runRoute.status==='shop'?availableNodes({seed:runRoute.seed,phase,currentId:runRoute.activeNode.id,quarryFeasible:actions.canEnterQuarry()}):[];
     const chosen=routeOptions.find(n=>n.id===routeId&&n.available)||routeOptions.find(n=>n.available);
     const [routeError,setRouteError]=useState(false);
     // Temporary functional view for opt-in integration QA, not final Atlas.
-    if(expedition&&routeOpen&&!hasDraft)return <main className="qdrop-shop" data-atlas-test="true">
+    if(expedition&&gameState==='shop'&&routeOpen&&!hasDraft)return <main className="qdrop-shop" data-atlas-test="true">
         <section className="qdrop-shop-shell" aria-label="Quantum Atlas QA">
             <header className="qdrop-shop-header"><h1>Quantum Atlas · QA</h1><span>{t('ui.phase')} {phase+1}</span></header>
             <div className="qdrop-shop-body" style={{display:'grid',gap:12,alignContent:'start',overflowY:'auto',padding:12}}>
