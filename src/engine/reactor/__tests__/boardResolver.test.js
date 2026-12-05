@@ -156,6 +156,21 @@ describe('Durable two-phase entry',()=>{
             expect(s.gadgets.charges.disruptor).toBe(1);
             expect(validDraft(s)).toBe(true);
             results[type]=s.encounter.contract;
+            // Continue both restored runs naturally to the P2 terminal.
+            let live=next,replayed=readDraft(b);
+            for(let step=0;step<80;step++){
+                const e=live.snapshot.encounter;
+                if(['shop','gameover'].includes(e.status))break;
+                const command=e.status==='portal'||e.status==='extract'?{kind:'extract'}:
+                    e.status==='shield'?{kind:'shield'}:launch(choose(live.snapshot));
+                live=act(a,live,command);replayed=act(b,replayed,command);
+                expect(live.raw).toBe(replayed.raw);
+                expect(live.snapshot.revision).toBe(cleared.revision+live.snapshot.encounter.revision);
+                replayed=readDraft(b);
+            }
+            expect(['shop','gameover']).toContain(live.snapshot.encounter.status);
+            expect(live.snapshot.history).toEqual([cleared.encounter]);
+            console.info('Reactor natural P2 terminal',JSON.stringify({type,status:live.snapshot.encounter.status,score:live.snapshot.encounter.score,energy:live.snapshot.encounter.energy.current}));
         }
         expect(results.transit.target).toBe(2000);expect(results.shelter.target).toBe(1900);expect(results.overload.target).toBe(2240);
         expect(results.shelter.baseGold).toBe(22);expect(results.shelter.energy.start).toBeGreaterThanOrEqual(results.transit.energy.start);
