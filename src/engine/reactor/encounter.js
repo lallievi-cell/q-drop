@@ -86,6 +86,13 @@ export function settleEncounter(s,{expectedRevision,actionId,kind,score,hasLegal
         markedWalls:s.portal||kind==='opening'?s.markedWalls:Math.min(2,s.markedWalls+markedWalls)};
     return {encounter:finish(evaluate(next,hasLegalEntry,shieldAvailable)),records,creditedGold,creditedFragments};
 }
+// Reserve is a preparation action, not a launch or a gadget. It advances
+// the transaction revision only, including after the portal opens.
+export function settleReserve(s,{expectedRevision}){
+    checkRevision(s,expectedRevision);
+    requireThat(s.openingResolved&&['playing','portal'].includes(s.status),'Reserve unavailable');
+    return finish({...s,revision:add(s.revision,1)});
+}
 export function settleShield(s,{expectedRevision,hasLegalEntry,removed}){
     checkRevision(s,expectedRevision);
     requireThat(s.status==='shield'&&typeof hasLegalEntry==='boolean'&&count(removed)&&removed<=3,'Invalid shield completion');
