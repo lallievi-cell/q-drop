@@ -684,3 +684,30 @@
 .rx-app .rx-victory-hero>div{display:grid;gap:7px;padding:18px}.rx-app .rx-victory-hero small{font-size:10px;letter-spacing:.13em;color:#e8c68c;font-weight:700}.rx-app .rx-victory-hero h2{color:#fff1dc;font-size:clamp(23px,5vw,36px);line-height:1.04}.rx-app .rx-victory-hero p{color:#d7c6db;font-size:12px;margin:0}
 .rx-app .rx-victory-seals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}.rx-app .rx-victory-seals>div{display:grid;justify-items:center;text-align:center;gap:4px;padding:5px 2px;background:#1f1b2cdd;border:1px solid #b397ce66;border-radius:5px;min-width:0}.rx-app .rx-victory-seals .qdrop-relic-image{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 0 7px #c899ff44)}.rx-app .rx-victory-seals strong{font-size:10px;color:#e5d9f2;overflow-wrap:anywhere;line-height:1.1}
 @media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="12"] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 375px)))}.rx-app[data-rx-phase="12"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(150px,calc(100dvh - 445px)))}}
+
+/* M6b6: schedule-derived sector rail and explicit internal campaign selector.
+   Shared board, relic art, motion, original sector backgrounds remain intact. */
+.rx-app .rx-campaign-choice{border:1px solid #53657680;border-radius:8px;padding:10px;display:grid;gap:8px;min-width:0;background:#101d2a}
+.rx-app .rx-campaign-choice legend{padding:0 6px;font-size:11px;color:#b9d1db}
+.rx-app .rx-campaign-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rx-app .rx-campaign-options button{display:grid;justify-items:center;gap:3px;min-width:0;padding:9px 3px;border:1px solid #526c7c;border-radius:5px;background:#152733;color:#e5edf0}
+.rx-app .rx-campaign-options button[aria-pressed=true]{border-color:#e4bb8b;background:linear-gradient(145deg,#37413d,#172f39);box-shadow:inset 0 0 14px #e4bb8b18}
+.rx-app .rx-campaign-options button strong{font:700 21px/1 var(--qdrop-display,monospace)}
+.rx-app .rx-campaign-options small{font-size:10px;overflow-wrap:anywhere}
+.rx-app .rx-campaign-mini{display:flex;gap:3px;min-width:0;align-items:center}
+.rx-app .rx-campaign-mini i{flex:1;min-width:0;height:5px;background:var(--rx-sector-mark,#77b8c5);border-radius:1px}
+.rx-app .rx-campaign-mini i[data-boss=true]{height:10px;border:1px solid #e4bb8b}
+.rx-app .rx-campaign-mini i[data-inserted=true]{outline:1px dashed #c9dbe3;outline-offset:1px}
+.rx-app [data-sector=fracture]{--rx-sector-mark:#71c8d8}
+.rx-app [data-sector=forge]{--rx-sector-mark:#dba466}
+.rx-app [data-sector=probability]{--rx-sector-mark:#b09ce1}
+.rx-app [data-sector=entropy]{--rx-sector-mark:#e38b99}
+.rx-app .rx-progress[data-rx-long-progress=true] span:nth-child(3n){border-right:0}
+.rx-app .rx-progress[data-rx-long-progress=true] span{font-size:clamp(8px,2.1vw,11px);padding:0;gap:3px}
+.rx-app .rx-progress[data-rx-long-progress=true] span i{width:85%;height:4px;background:transparent;border-color:var(--rx-sector-mark)}
+.rx-app .rx-progress[data-rx-long-progress=true] span[data-boss=true]{border-right:1px solid #8e9ba244;color:#e4bb8b}
+.rx-app .rx-progress[data-rx-long-progress=true] span[data-boss=true] i{width:6px;height:6px;transform:rotate(45deg);border-color:#e4bb8b}
+.rx-app .rx-progress[data-rx-long-progress=true] span[data-state=done] i{background:var(--rx-sector-mark)}
+.rx-app .rx-progress[data-rx-long-progress=true] span[data-state=current]{color:#fff}
+.rx-app .rx-progress[data-rx-long-progress=true] span[data-state=current] i{background:#eaffff;box-shadow:0 0 7px var(--rx-sector-mark)}
+.rx-app .rx-progress[data-rx-long-progress=true] span:last-child{border-right:0}

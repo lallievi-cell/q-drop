@@ -16,6 +16,15 @@ import {nextEncounter} from './encounter.js';
 import {legalReactorLane} from './navigation.js';
 import {quarryIds,quarrySurvivors} from './quarry.js';
 
+// Expanded schedules restore the original reinforced wall onset at anchor 5.
+// Keep old seeded-v1..v5 entry draws byte-compatible; Quarry marks stay weak.
+export function entryWallValue({atlasMode,phase,campaignId,marked=false},rng){
+    const difficulty=campaignDifficultyPhase(phase,campaignId);
+    if(marked)return -1;
+    const graded=campaignId?difficulty>=5:[PROBABILITY_ATLAS,FULL_ATLAS].includes(atlasMode)&&difficulty>=7;
+    return graded?drawWallValue(difficulty,rng):-1;
+}
+
 // Campaign boundary planner: ordinary routes and original boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
 // wall/fusion rewards. Opening cascades are real resolver events.
@@ -46,7 +55,7 @@ function planPhaseOpening(s,command,next){
     if(quarry)requireThat(prepared.hasOpenEntry&&eligibleWalls.length>=count+2,'Quarry geometry unavailable');
     if(count&&eligibleWalls.length){
         const cells=shuffleArray(eligibleWalls,rng).slice(0,count+(quarry?2:0));
-        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?quarryIds(next.contract.phase)[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:([PROBABILITY_ATLAS,FULL_ATLAS].includes(s.atlasMode)||atlasCampaignId(s.atlasMode))&&difficulty>=7?drawWallValue(difficulty,rng):-1,isFrozen:false});
+        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?quarryIds(next.contract.phase)[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:entryWallValue({atlasMode:s.atlasMode,phase:next.contract.phase,campaignId:next.contract.campaignId,marked:quarry&&i>=count},rng),isFrozen:false});
     }
     const board={...s.board,blocks,...reset,rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
     const result=resolveOpeningBoard({...s,encounter:next,board,pending:null});

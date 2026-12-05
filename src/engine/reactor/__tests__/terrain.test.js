@@ -1,11 +1,15 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
-import {validTerrain,planThermalFields,planTerrain,terrainSeed} from '../terrain.js';
+import {validTerrain,planThermalFields,planTerrain,terrainSeed,terrainSchedule} from '../terrain.js';
 import {createSeededRng} from '../../prng';
 import {planShieldPurge} from '../shieldPurge.js';
 import {mapVisualToBoardCoords} from '../../grid';
 import {motionPlan} from '../motion.js';
+import {campaignForId,campaignDifficultyPhase,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
+import {entryWallValue} from '../phaseEntry.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS} from '../atlas.js';
+import {reactorWallCount} from '../coreLoadout.js';
 const fresh=()=>createInitialReactorDraft({runId:'terrain-test',seed:'terrain-test'});
 const block=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
 function db(){const m=new Map();let fail=false;return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{if(fail)throw Error('quota');m.set(k,v);},fail:v=>{fail=v;}};}
@@ -231,5 +235,32 @@ describe('Mixed terrain stress and committed travel traces',()=>{
         expect(done.feedback.terrainContacts).toEqual(['refract','absorb']);
         expect(done.snapshot.board.blocks.find(q=>q.id==='parent')).toMatchObject({val:3,isPrismed:true});
         expect(done.snapshot.board.blocks).toHaveLength(2);expect(done.snapshot.encounter.wallet).toBe(0);
+    });
+});
+
+describe('Expanded environment progression and original wall tiers',()=>{
+    it('maps every P14 phase to explicit thermal/malus and wall-count thresholds',()=>{
+        const rows=campaignForId(P14_CAMPAIGN_ID).phases;
+        expect(rows.map(row=>campaignDifficultyPhase(row.phase,P14_CAMPAIGN_ID))).toEqual([1,2,3,4,5,6,7,8,8,9,10,11,11,12]);
+        const profiles=rows.map(row=>terrainSchedule(campaignDifficultyPhase(row.phase,P14_CAMPAIGN_ID)));
+        expect(profiles.map(x=>x.thermalChance)).toEqual([0,.6,.6,.6,.6,.8,.8,.8,.8,.8,.95,.95,.95,.95]);
+        expect(profiles.map(x=>x.thermalCount)).toEqual([0,1,2,2,2,3,3,3,3,4,4,4,4,4]);
+        expect(profiles.map(x=>x.malusChance)).toEqual([0,0,0,.4,.4,.6,.6,.6,.6,.6,.8,.8,.8,.8]);
+        expect(profiles[3].malusPool).toEqual(['ice','corrosive','stasis']);
+        expect(profiles[5].malusPool).toEqual(['ice','ice','nebula','blackhole','portal','corrosive','stasis']);
+        expect(profiles[10].malusPool).toEqual(['ice','nebula','blackhole','portal','corrosive','stasis','whitehole','prism','repulsor']);
+        expect(rows.map(row=>reactorWallCount('core_standard:equilibrium',campaignDifficultyPhase(row.phase,P14_CAMPAIGN_ID)))).toEqual([0,0,1,2,2,3,3,4,4,4,5,5,5,6]);
+    });
+    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS]])('restores correct resistance and marked-wall exception across %s',(campaignId,atlasMode)=>{
+        const layout=campaignForId(campaignId);
+        for(const row of layout.phases){
+            const args={atlasMode,phase:row.phase,campaignId};
+            const tier=Math.floor(row.anchor),values=[.1,.35,.65,.9].map(n=>entryWallValue(args,()=>n));
+            expect(values).toEqual(tier<5?[-1,-1,-1,-1]:tier<7?[-2,-2,-1,-1]:[-3,-2,-2,-1]);
+            expect(entryWallValue({...args,marked:true},()=>{throw Error('marked wall must not draw RNG');})).toBe(-1);
+        }
+        expect(entryWallValue({atlasMode:FULL_ATLAS,phase:5},()=>{throw Error('legacy no draw');})).toBe(-1);
+        expect(entryWallValue({atlasMode:FULL_ATLAS,phase:6},()=>{throw Error('legacy no draw');})).toBe(-1);
+        expect(entryWallValue({atlasMode:FULL_ATLAS,phase:7},()=>.1)).toBe(-3);
     });
 });

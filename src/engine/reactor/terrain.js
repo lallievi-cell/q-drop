@@ -21,8 +21,8 @@ export function thermalFusion(group,fields){
     return {factor:1+4*cells.length,gold:10*cells.length,cells};
 }
 // Original positive-field frequency and counts across the full phase ladder.
-// Reactor uses a dedicated deterministic terrain stream; the initial pilot
-// only admits phases 1–3, so later maluses remain planner/fixture coverage.
+// Reactor uses a dedicated deterministic terrain stream. The runtime maps
+// physical encounters to reference difficulty anchors before calling this.
 export function permanentThermal(level){
     if(!level)return [];
     return [[2,2],...(level===3?[[0,0],[0,4],[4,0],[4,4]]:[])].map(([r,c])=>({type:'hotzone',r,c}));
@@ -43,11 +43,19 @@ export function thermalReward(heat,level,credited,{opening=false}={}){
     const relicGold=opening?0:Math.min(raw,Math.max(0,thermalCap(level)-credited));
     return {gold:normal+relicGold,relicGold,heatedByRelic:raw>0};
 }
+export function terrainSchedule(phase){
+    const thermalChance=Number.isInteger(phase)&&phase>=2?(phase>=10?.95:phase>=6?.8:.6):0;
+    return {thermalChance,thermalCount:thermalChance?(phase>=9?4:phase>=6?3:phase>=3?2:1):0,
+        malusChance:phase<4?0:phase>=10?.8:phase>=6?.6:.4,
+        malusPool:phase<4?[]:phase>=10?['ice','nebula','blackhole','portal','corrosive','stasis','whitehole','prism','repulsor']:
+            phase>=6?['ice','ice','nebula','blackhole','portal','corrosive','stasis']:['ice','corrosive','stasis'],
+        freezeCount:phase>=10?3:phase>=6?2:1};
+}
 export function planThermalFields(blocks,phase,rng,permanent=[]){
-    const result=permanent.map(f=>({...f}));
-    if(!Number.isInteger(phase)||phase<2||rng()>=(phase>=10?.95:phase>=6?.8:.6))return result;
+    const result=permanent.map(f=>({...f})),{thermalChance,thermalCount}=terrainSchedule(phase);
+    if(!thermalChance||rng()>=thermalChance)return result;
     const occupied=new Set(blocks.filter(b=>!b.isDestroyed).map(b=>b.r+':'+b.c));
-    for(let i=0;i<(phase>=9?4:phase>=6?3:phase>=3?2:1);i++){
+    for(let i=0;i<thermalCount;i++){
         const free=[];
         for(let r=0;r<5;r++)for(let c=0;c<5;c++){
             if(!occupied.has(r+':'+c)&&!result.some(f=>f.r===r&&f.c===c))free.push({r,c});
@@ -103,7 +111,7 @@ export function resolveInstantTerrain(blocks,type,phase,rng,entanglement=0){
         return events;
     }
     if(type==='ice'&&candidates.length){
-        return shuffleArray(candidates,rng).slice(0,phase>=10?3:phase>=6?2:1).map(b=>{
+        return shuffleArray(candidates,rng).slice(0,terrainSchedule(phase).freezeCount).map(b=>{
             b.isFrozen=true;return {type:'freeze',r:b.r,c:b.c,values:{value:b.val},id:b.id};
         });
     }
@@ -116,11 +124,8 @@ export function resolveInstantTerrain(blocks,type,phase,rng,entanglement=0){
 // Phase thresholds and probabilities are the original V1 ones.
 export function planTerrain(blocks,phase,rng,permanent=[]){
     const fields=planThermalFields(blocks,phase,rng,permanent);
-    if(phase<4)return {fields,instant:null};
-    const chance=phase>=10?.8:phase>=6?.6:.4;
-    const pool=phase>=10?['ice','nebula','blackhole','portal','corrosive','stasis','whitehole','prism','repulsor']:
-        phase>=6?['ice','ice','nebula','blackhole','portal','corrosive','stasis']:['ice','corrosive','stasis'];
-    if(rng()>=chance)return {fields,instant:null};
+    const {malusChance,malusPool:pool}=terrainSchedule(phase);
+    if(!malusChance||rng()>=malusChance)return {fields,instant:null};
     const type=pool[Math.floor(rng()*pool.length)];
     if(type==='ice'||type==='portal')return {fields,instant:type};
     const free=[];
