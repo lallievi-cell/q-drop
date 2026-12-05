@@ -164,3 +164,22 @@
 .atlas-pressure[data-pressure=high] .atlas-pressure-change strong{color:#ffc1ae;}
 @media(max-width:779px){.atlas-sector-seal{flex-basis:42px;width:42px;height:42px;}.atlas-pressure{padding:5px 7px;}.atlas-pressure>div{gap:1px;}}
 @media(max-height:500px) and (orientation:landscape){.atlas-sector-seal{flex-basis:30px;width:30px;height:30px;}.atlas-pressure{padding:4px 7px;}}
+
+/* Actual inherited board telemetry: an engraved compact instrument, not a
+   probability forecast. No information about hidden draws is disclosed. */
+.atlas-board-condition{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:8px;min-width:0;padding:7px 8px;border:1px solid #536571;border-radius:3px 8px 3px 3px;background:linear-gradient(115deg,#20303b,#111b25);}
+.atlas-board-condition[data-density=crowded]{border-color:#b38a64;}
+.atlas-board-condition-graphic{display:grid;gap:2px;min-width:0;}
+.atlas-board-condition-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;aspect-ratio:1;border:1px solid #758a97;padding:3px;background:#0a131c;}
+.atlas-board-condition-grid i{border-radius:1px;background:#1f303c;box-shadow:inset 0 0 0 1px #8ba9b21c;}
+.atlas-board-condition-grid i[data-cell=piece]{background:#86bdca;box-shadow:inset 0 1px #d5faff9a;}
+.atlas-board-condition-grid i[data-cell=wall]{background:#c9a179;box-shadow:inset 0 1px #f7d8ad80;}
+.atlas-board-condition-lanes{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;}
+.atlas-board-condition-lanes i{height:3px;background:#a57762;border-radius:1px;}
+.atlas-board-condition-lanes i[data-open=true]{background:#9cd8bc;}
+.atlas-board-condition-main{min-width:0;display:grid;gap:3px;}
+.atlas-board-condition-title{font:650 .67rem/1.1 var(--qdrop-mono);text-transform:uppercase;letter-spacing:.04em;color:#d4e4ed;}
+.atlas-board-condition-values{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:.67rem;color:#c1d0d9;line-height:1.2;}
+.atlas-board-condition-values strong{color:#e6f4f8;font:700 .83rem/1 var(--qdrop-mono);}
+.atlas-board-condition-note{font-size:.62rem;line-height:1.15;color:#a6bbc7;}
+@media(max-width:779px){.atlas-board-condition{grid-template-columns:38px minmax(0,1fr);padding:5px 7px;gap:7px;}.atlas-board-condition-grid{gap:1px;padding:2px;}}
