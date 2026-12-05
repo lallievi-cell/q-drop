@@ -75,7 +75,18 @@ describe('Natural three-phase expedition and deterministic shop',()=>{
                 report['p'+p]++;
                 if(p===3){report.bossCleared[e.contract.anomalyId]++;expect(e.reward.breakdown.fragments).toBe(10);expect(rt.readMarket()).toBeNull();
                     expect(rt.project()).toMatchObject({sliceComplete:true,cleared:3,routeOffers:[]});
-                    expect(rt.project().fragments).toBeGreaterThanOrEqual(10);break;}
+                    expect(rt.project().fragments).toBeGreaterThanOrEqual(10);
+                    const draft=rt.project().rareDraft;expect(draft.offers).toHaveLength(2);
+                    expect(rt.dispatch({kind:'claim-rare',id:'supernova'},end.revision).ok).toBe(false);
+                    if(i===1||i===2){
+                        const choice=draft.offers[0];db.failNextCommit();
+                        expect(rt.dispatch({kind:'claim-rare',id:choice},end.revision).error).toBe('storage-write');
+                        rt=createReactorRuntime(db);expect(rt.restore().ok).toBe(true);
+                    }else dispatch(rt,{kind:'claim-rare',id:draft.offers[0]});
+                    const claimed=rt.read();expect(claimed.encounter).toEqual(e);expect(claimed.board).toEqual(end.board);
+                    expect(rt.project().rareDraft).toEqual({selected:draft.offers[0],offers:[]});
+                    expect(rt.dispatch({kind:'claim-rare',id:draft.offers[1]},claimed.revision).ok).toBe(false);
+                    expect(createReactorRuntime(db).restore().snapshot).toEqual(claimed);break;}
                 const choices=rt.readMarket().offers.filter(x=>x.available).sort((a,b)=>a.price-b.price);
                 if(choices.length){
                     dispatch(rt,{kind:'buy',id:choices[0].id});report.purchases++;report.spent+=choices[0].price;
