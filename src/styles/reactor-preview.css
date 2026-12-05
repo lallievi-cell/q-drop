@@ -527,3 +527,8 @@
 .rx-app .rx-profile-core>div{display:grid;gap:3px;min-width:0;font-size:12px}
 .rx-app .rx-profile-core small,.rx-app .rx-profile-preparation p{font-size:11px;line-height:1.35;color:#a3b6c4;margin:0}
 .rx-app .rx-profile-preparation button{width:100%;min-height:40px}
+
+.rx-app .rx-terminal-receipt{display:grid;gap:8px;padding:12px;border:1px solid #53657680;border-radius:10px;background:#142734a8;text-align:left}
+.rx-app .rx-terminal-receipt h3{margin:0;color:#a6dedb;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.rx-app .rx-receipt-total{color:#e5c285;font-size:13px}.rx-app .rx-receipt-total strong{font-size:26px}
+.rx-app .rx-receipt-discoveries{display:flex;flex-wrap:wrap;gap:6px}.rx-app .rx-receipt-discoveries span{display:flex;align-items:center;gap:4px;font-size:11px}

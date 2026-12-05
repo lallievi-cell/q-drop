@@ -26,3 +26,6 @@ Candidate planner tests do not mean full shop active. Browser regression correct
 
 ### M3.8a implementation checkpoint
 The curated start now reads committed V1 unlocks, mastery ranks and equipped configuration in a separate read-only bridge. The frozen research snapshot uses only actually unlocked ordinary relics, not discovered ones. Invalid or inaccessible legacy data blocks curated start without altering the source. Existing V1 fragments are displayed; existing upgrade values remain preserved but no conversion or V2 benefit is enabled yet. Next design and validate a separate idempotent terminal receipt store, then consider grants. Original V1 active run ownership and pending V1 reconciliation remain with the V1 provider. No new public mode.
+
+### M3.8b1 candidate terminal archive
+Curated random-seed starts now carry explicit progression eligibility; manual seed and restricted baseline are practice. An isolated per-run receipt records terminal fragments, acquisitions and records; zero-fragment losses after eight preportal paid launches receive candidate one-fragment consolation. Explicit claim only after rare draft completion or loss, no abandoned runs. Archive is separate from V1 and not spendable yet. No final meta economy decision before simulation and human calibration; quota/reload/conflict audit continues.
