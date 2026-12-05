@@ -532,3 +532,51 @@
 .rx-app .rx-terminal-receipt h3{margin:0;color:#a6dedb;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 .rx-app .rx-receipt-total{color:#e5c285;font-size:13px}.rx-app .rx-receipt-total strong{font-size:26px}
 .rx-app .rx-receipt-discoveries{display:flex;flex-wrap:wrap;gap:6px}.rx-app .rx-receipt-discoveries span{display:flex;align-items:center;gap:4px;font-size:11px}
+
+/* Quantum Observatory — original rendered art, constellation rail, readable
+   tactile research nodes, distinct owned/locked/available states. */
+.rx-app .rx-observatory-entry{display:flex;align-items:center;gap:9px;text-align:left;background:linear-gradient(110deg,#223846,#14232f);border-color:#86c3c887}
+.rx-app .rx-observatory-entry img{width:37px;height:37px;object-fit:contain}
+.rx-app .rx-observatory-entry span{flex:1;display:grid;gap:2px;color:#d9f4f4;font-size:13px}
+.rx-app .rx-observatory-entry small{font-size:10px;color:#9eb8c3}
+.rx-app .rx-observatory-entry svg{transform:rotate(-90deg)}
+.rx-app .rx-observatory{gap:14px;padding:0;overflow:hidden;background:radial-gradient(ellipse at 70% 20%,#263744,#0d1822 70%);border-color:#587581}
+.rx-app .rx-observatory-hero{padding:16px;background-size:cover;background-position:center;border-bottom:1px solid #63808a80;display:grid;gap:14px}
+.rx-app .rx-observatory-back{justify-self:start;display:flex;align-items:center;gap:5px;font-size:12px;padding:6px 9px;background:#07131dcc;border:1px solid #77909e66;border-radius:4px}
+.rx-app .rx-observatory-title{display:flex;gap:12px;align-items:center}
+.rx-app .rx-observatory-title img{width:70px;height:70px;object-fit:contain;filter:drop-shadow(0 0 14px #82d9e550)}
+.rx-app .rx-observatory-title small,.rx-app .rx-research-kicker,.rx-app .rx-constellation header small{font-size:10px;letter-spacing:.13em;color:var(--research-accent);font-weight:700}
+.rx-app .rx-observatory-title h2{font-size:clamp(21px,4vw,32px);line-height:1.04;margin:4px 0;color:#f2f5f8;letter-spacing:-.03em}
+.rx-app .rx-observatory-title p,.rx-app .rx-constellation header p{font-size:12px;color:#c2d3de;line-height:1.4;margin:0}
+.rx-app .rx-observatory-wallet{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #bca37166;background:#101b25e8;border-radius:5px 12px 5px 5px;color:#e5c285}
+.rx-app .rx-observatory-wallet div{display:grid;flex:1;gap:2px}.rx-app .rx-observatory-wallet small{font-size:9px;letter-spacing:.08em}.rx-app .rx-observatory-wallet strong{font-size:26px;line-height:1;font-variant-numeric:tabular-nums}.rx-app .rx-observatory-wallet>span{font-size:11px;color:#b9c9d4}
+.rx-app .rx-research-groups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:0 12px}
+.rx-app .rx-research-groups button{min-width:0;min-height:62px;padding:5px 2px;display:grid;justify-items:center;align-content:center;gap:3px;border:1px solid #526876;background:#10202c;border-radius:6px;color:#c2d0d6}
+.rx-app .rx-research-groups button[aria-pressed=true]{border-color:var(--branch);box-shadow:inset 0 -2px var(--branch),0 0 14px color-mix(in srgb,var(--branch),transparent 82%);color:var(--branch)}
+.rx-app .rx-research-groups button svg,.rx-app .rx-research-groups button img{width:23px;height:23px;object-fit:contain}
+.rx-app .rx-research-groups strong{font-size:9px;line-height:1.1;overflow-wrap:anywhere}.rx-app .rx-research-groups small{font-size:10px;font-variant-numeric:tabular-nums}
+.rx-app .rx-observatory-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:0 14px 14px;align-items:start}
+.rx-app .rx-constellation{min-width:0}.rx-app .rx-constellation h3{margin:4px 0;font-size:20px;color:var(--research-accent)}.rx-app .rx-constellation h4{font-size:11px;color:var(--research-accent);margin:13px 0 6px}
+.rx-app .rx-research-path{display:grid;gap:8px;margin-top:10px;position:relative}
+.rx-app .rx-research-path:before{content:'';position:absolute;left:25px;top:24px;bottom:24px;width:1px;background:linear-gradient(var(--research-accent),#4b6470);opacity:.55}
+.rx-app .rx-research-node{position:relative;display:flex;align-items:center;gap:8px;min-width:0;text-align:left;padding:6px 8px;border:1px solid #435866;background:#101e2a;border-radius:6px;color:#d8e6ee;min-height:58px}
+.rx-app .rx-research-node[data-selected=true]{border-color:var(--research-accent);background:linear-gradient(100deg,color-mix(in srgb,var(--research-accent),#10202c 85%),#10202c);box-shadow:0 0 0 1px color-mix(in srgb,var(--research-accent),transparent 70%)}
+.rx-app .rx-research-orbit{width:40px;height:40px;flex-shrink:0;border:1px solid #607c8b;border-radius:50%;display:grid;place-items:center;position:relative;background:#091621}
+.rx-app .rx-research-orbit .qdrop-relic-image{width:35px;height:35px}
+.rx-app .rx-research-orbit>svg{position:absolute;bottom:-2px;right:-2px;background:#101e2a;border-radius:50%;color:var(--research-accent)}
+.rx-app .rx-research-node[data-state=locked] .rx-research-orbit{filter:saturate(.4)}
+.rx-app .rx-research-node[data-state=researched] .rx-research-orbit,.rx-app .rx-research-node[data-state=inherited] .rx-research-orbit{border-color:#7fd9b6}
+.rx-app .rx-research-node-label{display:grid;flex:1;min-width:0;gap:3px}.rx-app .rx-research-node-label small{font-size:9px;color:#a7bac7}.rx-app .rx-research-node-label strong{font-size:12px;line-height:1.15;overflow-wrap:anywhere}.rx-app .rx-research-node-cost{font-size:10px;color:#e5c285;white-space:nowrap}
+.rx-app .rx-research-detail{display:grid;gap:9px;min-width:0;padding:14px;border:1px solid #59717e;background:linear-gradient(150deg,#1d3242,#0e1a25 65%);border-radius:8px 18px 8px 8px;text-align:left}
+.rx-app .rx-research-display{position:relative;display:grid;place-items:center;height:145px;background:radial-gradient(ellipse,var(--research-accent) 0%,transparent 1%),repeating-radial-gradient(circle at center,transparent 0 27px,#8ab9d01a 28px 29px,transparent 30px 42px);isolation:isolate}
+.rx-app .rx-research-display:before{content:'';position:absolute;inset:10%;border-radius:50%;background:radial-gradient(ellipse,color-mix(in srgb,var(--research-accent),transparent 75%),transparent 65%);z-index:-1}
+.rx-app .rx-research-display .qdrop-relic-image{width:124px;height:124px;filter:drop-shadow(0 8px 12px #0009)}
+.rx-app .rx-research-detail h3{font-size:21px;line-height:1.15;margin:0;color:#f0f3f6}.rx-app .rx-research-detail p{font-size:12px;line-height:1.45;margin:0;color:#d0dde5}
+.rx-app .rx-research-detail .rx-research-note{font-size:11px;color:#a8becb}.rx-app .rx-research-spec{display:flex;gap:8px;justify-content:space-between;font-size:11px;border-top:1px solid #53657666;padding-top:7px;color:#b6c8d3}.rx-app .rx-research-spec strong{color:var(--research-accent);text-align:right}
+.rx-app .rx-research-buy{min-height:44px;font-size:12px}.rx-app .rx-research-notice{color:#8fddc2!important}
+.rx-app .rx-research-detail[data-unlock-pulse=true] .rx-research-display{animation:rx-research-unlock .6s ease-out}
+@keyframes rx-research-unlock{0%{filter:brightness(1)}35%{filter:brightness(1.7)}100%{filter:brightness(1)}}
+.rx-app .rx-observatory footer{padding:0 12px 12px;font-size:10px;color:#9fb4c1}
+.rx-app .rx-observatory button:focus-visible{outline:2px solid #e5f7fc;outline-offset:2px}
+@media(max-width:600px){.rx-app .rx-observatory-content{grid-template-columns:1fr;padding:0 10px 12px;gap:12px}.rx-app .rx-research-detail{grid-row:1}.rx-app .rx-research-display{height:106px}.rx-app .rx-research-display .qdrop-relic-image{width:94px;height:94px}.rx-app .rx-observatory-hero{padding:12px}.rx-app .rx-observatory-title img{width:52px;height:52px}.rx-app .rx-research-groups{padding:0 8px}.rx-app .rx-research-node{min-height:54px}}
+@media(prefers-reduced-motion:reduce){.rx-app .rx-research-detail[data-unlock-pulse=true] .rx-research-display{animation:none}}

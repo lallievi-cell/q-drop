@@ -32,3 +32,6 @@ Curated random-seed starts now carry explicit progression eligibility; manual se
 
 ### M3.8b2 archive gate
 Terminal receipt exact identity, archive scan consistency, conflict display and retry added. Prepared actual P3 rare-claim and browser loss/quota/reload paths under CI. Before introducing spending, use an exclusive cross-tab transaction authority (e.g. Web Locks plus versioned canonical purchase journal, fail closed when unavailable) and replay against earned receipts. No shared mutable balance; no spend of V1 currency; candidate cost tiers still require balance data.
+
+### M3.8c1 candidate Observatory
+Spendable V2 fragments now fund original research constellation nodes through a serialized journal; candidate price max(2,ceil(V1 cost/50)). A purchase changes only subsequent run eligibility, not initial equipment. Existing V1 unlocks remain free inherited rights. Advanced nodes clearly disclose that P4+ is not yet playable. UI uses original archive/relic artwork, not a generic shop. No permanent energy/score bonuses yet, no final cost or session-length calibration. Browser without Web Locks cannot purchase. No public deploy.

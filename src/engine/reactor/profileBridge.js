@@ -5,6 +5,7 @@ import {RELICS_DB,RARE_RELICS_DB} from '../../utils/constants';
 import {CORE_CONFIGURATIONS,getBaseConfiguration,getConfiguration,canEquipConfiguration,normalizeEquippedConfigurations} from '../coreConfigurations';
 import {normalizeMastery,masteryLevel} from '../mastery';
 import {buildResearchSnapshot} from './marketResearch.js';
+import {readMetaUnlocks} from './metaResearch.js';
 import {validReactorConfiguration,STANDARD_CONFIGURATION} from './coreLoadout.js';
 export const LEGACY_PROFILE_KEY='qdrop_meta_save';
 const cores=[...new Set(CORE_CONFIGURATIONS.map(x=>x.coreId))];
@@ -52,5 +53,6 @@ export function prepareProfileRun(storage,{seed,configurationId}){
     if(!profile)return {ok:false,error:'profile-unavailable',read};
     const requested=configurationId??profile.selectedConfiguration??STANDARD_CONFIGURATION;
     if(!getConfiguration(requested)||!profile.configurations.some(c=>c.id===requested&&c.available))return {ok:false,error:'configuration-locked',read};
-    return {ok:true,read,options:{configurationId:requested,research:buildResearchSnapshot({seed,configurationId:requested,unlockedRelics:profile.unlockedRelics})}};
+    const meta=readMetaUnlocks(storage);if(!meta.ok)return {ok:false,error:meta.error,read};
+    return {ok:true,read,options:{configurationId:requested,research:buildResearchSnapshot({seed,configurationId:requested,unlockedRelics:[...profile.unlockedRelics,...meta.unlocks]})}};
 }

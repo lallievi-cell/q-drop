@@ -459,4 +459,20 @@ try{
     const practice=await receiptPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(practice.progressionMode,'practice');
     assert.deepEqual(await stored(),claimed);assert.deepEqual(receiptErrors,[]);await receiptContext.close();
     console.log('V2 terminal receipt browser: eligible loss, quota failure, exact recovery, reload and manual seed exclusion');
+    // Prepared valid terminal archive currency, real browser Web Lock purchase,
+    // reload, inherited profile byte preservation and next-run research pool.
+    const obsContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),obs=await obsContext.newPage(),obsErrors=[];obs.on('pageerror',e=>obsErrors.push(e.message));
+    await obs.goto(url);await obs.evaluate(()=>{localStorage.setItem('qdrop_meta_save',JSON.stringify({unlockedRelics:[],quantumFragments:99}));localStorage.setItem('qdrop_reactor_receipt_v1:obs-earned',JSON.stringify({version:1,runId:'obs-earned',seed:'obs',revision:30,configurationId:'core_standard:equilibrium',outcome:'sector-clear',cleared:3,score:6000,paidLaunches:20,fragments:10,discoveries:[]}));});
+    await obs.reload();await obs.locator('[data-rx-research-open]').click();await obs.locator('[data-rx-observatory]').waitFor();
+    assert.equal(await obs.locator('[data-rx-research-balance]').innerText(),'10');
+    await obs.locator('[data-rx-project="architect"]').click();assert.equal(await obs.locator('[data-rx-research-buy]').isDisabled(),true);
+    await obs.locator('[data-rx-project="discount"]').click();await obs.locator('[data-rx-research-buy]').click();await obs.locator('[data-rx-project="discount"][data-state="researched"]').waitFor();
+    assert.equal(await obs.locator('[data-rx-research-balance]').innerText(),'8');
+    await obs.screenshot({path:'reactor-screenshots/research-observatory-390x844-it.png',fullPage:true});
+    await obs.setViewportSize({width:320,height:568});assert.ok(await obs.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+    await obs.reload();await obs.locator('[data-rx-research-open]').click();assert.equal(await obs.locator('[data-rx-research-balance]').innerText(),'8');
+    await obs.locator('[data-rx-research-close]').click();await obs.locator('#rx-seed').fill('observatory-run');await obs.locator('[data-rx-research-start]').click();
+    const researched=await obs.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.deepEqual(researched.research.unlockedRelics,['discount']);
+    assert.equal(await obs.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_meta_save')).quantumFragments),99);assert.deepEqual(obsErrors,[]);await obsContext.close();
+    console.log('Quantum Observatory browser: real Web Locks research purchase, balance, reload and frozen next run unlock');
 }finally{await browser?.close();server.kill();}
