@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useCallback, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useGame } from '../../context/GameContext';
 import { useGameEngine } from '../../hooks/useGameEngine';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
@@ -10,6 +10,7 @@ import GameHUD from './GameHUD';
 import GameGrid from './GameGrid';
 import GadgetDock from './GadgetDock';
 import GameOver from './GameOver';
+import ExpeditionJump from './ExpeditionJump';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useTranslation } from '../../hooks/useTranslation';
 import { exportActiveRunRaw,readActiveRunStatus,clearActiveRun } from '../../utils/storage';
@@ -33,6 +34,9 @@ const pageTransition = {
     ease: [0.25, 0.1, 0.25, 1]
 };
 
+const subscribeVisibility=fn=>{document.addEventListener('visibilitychange',fn);return ()=>document.removeEventListener('visibilitychange',fn);};
+const readHidden=()=>document.hidden;
+const readServerHidden=()=>false;
 const QDropGame = () => {
     const {
         gameState,
@@ -51,20 +55,21 @@ const QDropGame = () => {
         setIsTutorialActive,
         isTutorialActive,
         gameSettings,
-        sfx, runRoute,expeditionEnabled,expeditionError,
+        sfx, runRoute,expeditionEnabled,expeditionError,expeditionJump,
     } = useGame();
 
     const actions = useGameEngine();
     const { startRun, handleDrop, exchangeReservedPiece, activateDisruptor, armDarkMatter } = actions;
     const { lang } = useTranslation();
     const reducedMotion = useReducedMotion();
+    const pageHidden=useSyncExternalStore(subscribeVisibility,readHidden,readServerHidden);
     const showEffects = !reducedMotion && gameSettings?.vfxEnabled !== false;
 
     const [showSplash, setShowSplash] = useState(true);
     const [showSettings, setShowSettings] = useState(false);
     const [lastActiveState, setLastActiveState] = useState('menu');
     const [keyboardCol, setKeyboardCol] = useState(null);
-    const boardBlocked = Boolean(expeditionError) || showSettings || isAlmanacOpen || isStatsModalOpen || isChoosingRotation || gameState === 'gameover';
+    const boardBlocked = Boolean(expeditionJump) || Boolean(expeditionError) || showSettings || isAlmanacOpen || isStatsModalOpen || isChoosingRotation || gameState === 'gameover';
 
     useEffect(() => {
         document.documentElement.lang = lang;
@@ -143,6 +148,9 @@ const QDropGame = () => {
         onEscape: handleEscape,
     });
 
+    useEffect(()=>{if(pageHidden)sfx?.stopAtlasCue?.();},[pageHidden,sfx]);
+    const expeditionScene=runRoute?.mode==='expedition';
+    const sceneTransition=expeditionScene?{duration:0}:pageTransition;
     const effectiveShake = showEffects && screenShake && gameSettings?.screenShakeEnabled !== false;
 
     const saveStatus=gameState==='menu'||expeditionError?readActiveRunStatus():null;
@@ -165,7 +173,7 @@ const QDropGame = () => {
     </main>;
     return (
         <MotionConfig reducedMotion={showEffects ? 'user' : 'always'}>
-        <div className="qdrop-app" data-scene={gameState} data-sector-theme={runRoute?.mode==='expedition'&&['playing','gameover'].includes(gameState)?themeForPhase(runRoute.activeNode.p):undefined} data-anomaly={gameState === 'playing' ? activeAnomaly?.id : undefined} data-vfx={showEffects ? 'on' : 'off'}>
+        <div className="qdrop-app" data-scene={gameState} data-page-hidden={pageHidden} data-sector-theme={runRoute?.mode==='expedition'&&['playing','gameover'].includes(gameState)?themeForPhase(runRoute.activeNode.p):undefined} data-anomaly={gameState === 'playing' ? activeAnomaly?.id : undefined} data-vfx={showEffects ? 'on' : 'off'}>
             <div className="qdrop-room" aria-hidden="true" />
             {showEffects && activeAnomaly && (
                 <Suspense fallback={null}><AmbientParticles /></Suspense>
@@ -209,7 +217,7 @@ const QDropGame = () => {
                 )}
 
                 {!showSplash && gameState === 'shop' && (
-                    <motion.div key="shop" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
+                    <motion.div key="shop" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={sceneTransition} inert={Boolean(expeditionJump)}
                         className="fixed inset-0 z-30 w-full flex flex-col items-center">
                         <Suspense fallback={null}>
                             <GameShop actions={actions} />
@@ -218,7 +226,7 @@ const QDropGame = () => {
                 )}
 
                 {!showSplash && (gameState === 'playing' || gameState === 'gameover') && (
-                    <motion.main key="playing" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={pageTransition}
+                    <motion.main key="playing" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={sceneTransition}
                         className="qdrop-arena">
                         <div className="qdrop-arena-layout" inert={boardBlocked}>
                             <GameHUD actions={actions} onOpenRules={() => handleOpenRules('playing')} onOpenSettings={() => setShowSettings(true)} showEffects={showEffects} />
@@ -231,6 +239,7 @@ const QDropGame = () => {
                     </motion.main>
                 )}
             </AnimatePresence>
+            {expeditionJump&&!pageHidden&&showEffects&&<ExpeditionJump jump={expeditionJump}/>}
 
         </div>
         </MotionConfig>
