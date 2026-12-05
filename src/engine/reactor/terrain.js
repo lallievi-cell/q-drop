@@ -1,6 +1,6 @@
 // Restricted field adapter: only explicitly admitted mechanics.
-// Coordinates are board-space, not screen-space. No permanent field until
-// Thermal Core and Event Horizon contracts are implemented.
+// Coordinates are board-space, not screen-space. Permanent thermal fields
+// are derived from owned relic level; Event Horizon remains unadmitted.
 import {shuffleArray} from '../prng';
 const types=new Set(['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole']);
 const coord=n=>Number.isInteger(n)&&n>=0&&n<5;
@@ -23,9 +23,24 @@ export function thermalFusion(group,fields){
 // Original positive-field frequency and counts across the full phase ladder.
 // Reactor uses a dedicated deterministic terrain stream; the initial pilot
 // only admits phases 1–3, so later maluses remain planner/fixture coverage.
-export function planThermalFields(blocks,phase,rng){
-    if(!Number.isInteger(phase)||phase<2||rng()>=(phase>=10?.95:phase>=6?.8:.6))return [];
-    const result=[];
+export function permanentThermal(level){
+    if(!level)return [];
+    return [[2,2],...(level===3?[[0,0],[0,4],[4,0],[4,4]]:[])].map(([r,c])=>({type:'hotzone',r,c}));
+}
+export const thermalCap=level=>[0,30,50,70][level];
+export function thermalReward(heat,level,credited,{opening=false}={}){
+    const permanent=permanentThermal(level);
+    let normal=0,raw=0;
+    for(const cell of heat.cells){
+        if(permanent.some(f=>f.r===cell.r&&f.c===cell.c))raw+=level>=2&&cell.r===2&&cell.c===2?20:10;
+        else normal+=10;
+    }
+    const relicGold=opening?0:Math.min(raw,Math.max(0,thermalCap(level)-credited));
+    return {gold:normal+relicGold,relicGold,heatedByRelic:raw>0};
+}
+export function planThermalFields(blocks,phase,rng,permanent=[]){
+    const result=permanent.map(f=>({...f}));
+    if(!Number.isInteger(phase)||phase<2||rng()>=(phase>=10?.95:phase>=6?.8:.6))return result;
     const occupied=new Set(blocks.filter(b=>!b.isDestroyed).map(b=>b.r+':'+b.c));
     for(let i=0;i<(phase>=9?4:phase>=6?3:phase>=3?2:1);i++){
         const free=[];
@@ -89,8 +104,8 @@ export function resolveInstantTerrain(blocks,type,phase,rng){
 // Normal terrain is planned only after actual rotation and physical settling.
 // Distinct free board cells, no mutation of the input, no wall overlap.
 // Phase thresholds and probabilities are the original V1 ones.
-export function planTerrain(blocks,phase,rng){
-    const fields=planThermalFields(blocks,phase,rng);
+export function planTerrain(blocks,phase,rng,permanent=[]){
+    const fields=planThermalFields(blocks,phase,rng,permanent);
     if(phase<4)return {fields,instant:null};
     const chance=phase>=10?.8:phase>=6?.6:.4;
     const pool=phase>=10?['ice','nebula','blackhole','portal','corrosive','stasis','whitehole','prism','repulsor']:

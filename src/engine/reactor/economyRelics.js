@@ -17,3 +17,10 @@ export function bulldozerReward(level,credited,destroyed,source,{opening=false}=
     const amount=destroyed?15:level>=2?5:0;
     return {gold:Math.min(amount,Math.max(0,bulldozerCap(level)-credited)),spawn:destroyed&&level===3};
 }
+
+
+// Additive to Catalyst's base score layer, before streak/run/anomaly.
+export function pressureBonus(level,occupied){
+    if(!level)return 0;
+    return Math.min([0,5,7.5,10][level],Math.max(0,occupied-(level===1?15:12))*[0,.5,.75,1][level]);
+}

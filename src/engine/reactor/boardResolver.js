@@ -10,12 +10,12 @@ import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,ass
 import {drawNextPiece,resolveStreak} from '../turnRules';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
-import {scavengerRoll,bulldozerReward} from './economyRelics.js';
+import {scavengerRoll,bulldozerReward,pressureBonus} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed} from './terrain.js';
+import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
@@ -101,7 +101,8 @@ function resolveBoard(s,command,actionId){
         });
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
-    let precision=null,refreezeUsed=false;
+    let precision=null,refreezeUsed=false,pressureProposed=false;
+    const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
@@ -138,7 +139,8 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
+            const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
+            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra)*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
             const scoring={combo:combo+1,multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
@@ -157,9 +159,16 @@ function resolveBoard(s,command,actionId){
                 for(const cube of rules.thawed){cube.isFrozen=false;delete cube.parallaxFrost;}
                 if(rules.thawed.length&&level(s,'permafrost')>=2)emit('double_frost',{r:center.r,c:center.c,values:{relic:'permafrost',count:rules.thawed.length}});
                 if(rules.refreeze)refreezeRequested=true;
-                if(heat.cells.length){addGold(heat.gold);emit('hotzone',{r:center.r,c:center.c,...heat});}
+                const paidHeat=thermalReward(heat,thermal,b.thermalGold,{opening:command.kind==='opening'});
+                if(heat.cells.length){
+                    b.thermalGold+=paidHeat.relicGold;addGold(paidHeat.gold);
+                    emit('hotzone',{r:center.r,c:center.c,...heat,gold:paidHeat.gold,...(paidHeat.heatedByRelic?{relic:'thermal_core'}:{})});
+                    if(paidHeat.heatedByRelic)rules.sources.push('thermal_core');
+                }
+                if(pressureExtra){rules.sources.push('extreme_pressure');emit('pressure',{r:center.r,c:center.c,values:{relic:'extreme_pressure',count:occupied,factor:pressureExtra}});}
+                if(launching&&pressure===3&&occupied>=23&&!pressureProposed){propose('extreme_pressure',1);pressureProposed=true;}
                 if(rules.diagonalGold){
-                    const bonus=diagonalBonus(heat.gold,b.diagonalGold);
+                    const bonus=diagonalBonus(paidHeat.gold,b.diagonalGold);
                     if(bonus){b.diagonalGold+=bonus;addGold(bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}
                 }
                 if(f.isSequential)emit('straight',{r:center.r,c:center.c,values:{count:f.length,relic:'sequencer'}});
@@ -302,11 +311,11 @@ function resolveBoard(s,command,actionId){
                 const beforeEmission=capture(),start=events.length;
                 events.push(...emitWhiteHoles(b.blocks,b.fields,rng,actionId));
                 frame('settle',beforeEmission,{effects:events.slice(start)});
-                const beforeExpiry=capture();b.fields=[];frame('terrain',beforeExpiry);
+                const beforeExpiry=capture();b.fields=permanent.map(f=>({...f}));frame('terrain',beforeExpiry);
                 settlePhysical(getGravityDir(b.angle));
                 const beforeTerrain=capture(),phase=s.encounter.contract.phase;
                 const terrainRng=createSeededRng(terrainSeed(s.seed,phase,b.launchCount));
-                const planned=planTerrain(b.blocks,phase,terrainRng);
+                const planned=planTerrain(b.blocks,phase,terrainRng,permanent);
                 b.fields=planned.fields;
                 if(b.fields.length)emit('terrain-generated',{phase,fields:structuredClone(b.fields)});
                 frame('terrain',beforeTerrain);

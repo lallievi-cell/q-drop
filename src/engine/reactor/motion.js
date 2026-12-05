@@ -15,6 +15,7 @@ export function originalImpactEvents(frame){
         if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
         if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
+        else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
@@ -30,7 +31,7 @@ export function originalImpactEvents(frame){
         }else if(event.type==='twin')impacts.push(projected(event,'twin',{lanes:event.values.lanes.map(q=>({from:pos(q.from,angle),to:pos(q.to,angle)}))}));
         else if(['precision','breach','thaw','double_frost','paradox','paradox_triple','gold_double','assimilation','straight'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
-        else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
+        else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle)),...(event.relic?{relic:event.relic}:{})}));
     }
     return impacts;
 }
