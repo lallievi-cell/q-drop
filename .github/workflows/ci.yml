@@ -223,7 +223,7 @@ jobs:
           retention-days: 30
 
   expedition-provider:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || startsWith(github.head_ref, 'qdrop/expedition-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -253,7 +253,7 @@ jobs:
           retention-days: 7
 
   expedition-pwa:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || startsWith(github.head_ref, 'qdrop/expedition-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -336,4 +336,62 @@ jobs:
         with:
           name: atlas-smoke-report
           path: atlas-smoke-report.*
+          retention-days: 30
+
+  atlas-full-study:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'qdrop/expedition-') && (contains(github.event.pull_request.title, '[atlas-tune]') || contains(github.event.pull_request.title, '[atlas-holdout]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+        policy: [beginner, intermediate, specialist]
+        profile: [starter, advanced]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired 100-seed route study
+        env:
+          QDROP_ATLAS_STUDY: '1'
+          QDROP_ATLAS_SEEDS: '100'
+          QDROP_ATLAS_CORE: ${{ matrix.core }}
+          QDROP_ATLAS_SHOT_POLICIES: ${{ matrix.policy }}
+          QDROP_ATLAS_PROFILES: ${{ matrix.profile }}
+          QDROP_ATLAS_STAGE: ${{ contains(github.event.pull_request.title, '[atlas-holdout]') && 'holdout' || 'tune' }}
+          QDROP_ATLAS_PHASE_CAP: '9'
+          QDROP_ATLAS_OUTPUT: atlas-study.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js -t "runs paired Atlas route-policy study" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-full-${{ matrix.core }}-${{ matrix.policy }}-${{ matrix.profile }}
+          path: atlas-study.json
+          retention-days: 30
+
+  atlas-full-report:
+    needs: atlas-full-study
+    if: needs.atlas-full-study.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: atlas-full-*
+          path: atlas-study-artifacts
+      - run: node scripts/analyze-atlas-study.mjs atlas-study-artifacts atlas-full-report.json 100
+      - run: cat atlas-full-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-full-report
+          path: atlas-full-report.*
           retention-days: 30
