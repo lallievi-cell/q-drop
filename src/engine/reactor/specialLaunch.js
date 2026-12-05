@@ -12,7 +12,7 @@ export function planSpecialLaunch(s,lane,joker=false){
     const legal=l=>legalReactorLane(b,s.seed,phase,l,s.relics);
     if(!legal(lane))return null;
     const adjacent=launch.ready?[lane+1,lane-1].find(legal):undefined;
-    const grid=buildGrid(b.blocks),holes=absorbingHoles(b.fields,[],launch.value);
+    const grid=buildGrid(b.blocks),holes=absorbingHoles(b.fields,s.relics,launch.value);
     const shots=[lane,...(adjacent===undefined?[]:[adjacent])].map(l=>{
         const vector=getDropVector(b.angle,l),path=traceDrop(grid,vector,holes);
         const stop=path&&!path.absorbed?grid[path.r+vector.dr]?.[path.c+vector.dc]:null;

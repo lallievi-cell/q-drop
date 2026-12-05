@@ -1,4 +1,5 @@
 import {drawNextPiece} from '../turnRules';
+import {RARE_IDS} from './rareRelics.js';
 // V2 uses one draw per generated queue item. Exact unconditional rare
 // probabilities; conditional ordinary distribution preserves V1's curve.
 // Without Infuser, call the original draw unchanged.
@@ -19,7 +20,7 @@ export function normalSlotLimit(relics,base=4){
 // normal purchases cannot increase an over-cap build. Rare rewards are
 // outside the normal capacity.
 export function normalRelicCount(relics){
-    return relics.filter(r=>!['temporal_echo','entropic_shield'].includes(r.id)).length;
+    return relics.filter(r=>!RARE_IDS.includes(r.id)).length;
 }
 export function canFitNormalPurchase(relics,id){
     if(relics.some(r=>r.id===id))return true;

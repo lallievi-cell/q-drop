@@ -267,3 +267,7 @@ Parent eb643f3 CI 47522849524 lint/test and legacy traces succeeded at initial c
 
 ### M3.3d — Utility relics (2026-12-05)
 Parent 439f543 CI 47523138188 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Phase Tuner, Modular Interface and Quantum Infuser (51/58); shared charge progress/recharge, prospective normal capacity and exact V2 one-draw rare distribution. Six test groups added, new CI not certified. Schema22 unchanged. Ordinary catalog unchanged; no selling/public deploy. Next verify CI then seven remaining rare relics, full interaction audit, nuclei/anomalies and comparative audiovisual QA.
+
+
+### M3.4a1 — Detonator and Controlled Paradox (2026-12-05)
+Parent 6c6d114 CI 47523454635 lint/test/build and six legacy trace jobs succeeded at initial check, remaining browser/provider/PWA pending. Candidate admits two rare fixtures (53/58), targeted bounded 3×3 blast and actual rotation cooldown, protected blackhole ownership and once-only nebula promotion. Shared ledger, original visual effects, separate conditional rare dock, rare slots exempt. Seven test groups added, new CI not certified; schema22 unchanged. Next verify CI then Supernova and Ritual Sacrifice, then Wormhole/Big Bang/Stasis. No public deploy, full rare browser QA and Event Horizon integration open.

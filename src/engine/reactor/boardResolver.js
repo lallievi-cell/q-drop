@@ -3,6 +3,7 @@
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
+import {admittedRareActives,hasControlledParadox,blastTargets} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
 import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
@@ -28,7 +29,7 @@ const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
 const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
 const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
-    const seen=new Set();
+    const seen=new Set(),paradox=hasControlledParadox(activeRelics);
     for(let i=0;i<25;i++){
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
@@ -39,7 +40,7 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
         // Resolve that contact once before another pass or a durable snapshot.
         let absorbed=false;
         for(const cube of blocks){
-            if(!cube.isDestroyed&&fields.some(f=>f.type==='blackhole'&&f.r===cube.r&&f.c===cube.c)){
+            if(!cube.isDestroyed&&(!paradox||cube.val<0)&&fields.some(f=>f.type==='blackhole'&&f.r===cube.r&&f.c===cube.c)){
                 cube.isDestroyed=true;absorbed=true;events.push({type:'absorb',r:cube.r,c:cube.c,values:{value:cube.val}});
             }
         }
@@ -53,7 +54,7 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
     let encounter=createEncounter();
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed);
-    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
         board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
@@ -103,8 +104,8 @@ function resolveBoard(s,command,actionId){
     const settlePhysical=dir=>{
         b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{
             frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:pass.effects,routes:pass.routes});
-        },s.relics.filter(r=>r.id==='ballast'));
-        if(level(s,'ballast'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
+        },s.relics.filter(r=>['ballast','controlled_paradox'].includes(r.id)));
+        if(level(s,'ballast')||level(s,'controlled_paradox'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     let precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
@@ -406,8 +407,8 @@ function resolveBoard(s,command,actionId){
                 }else emit('absorb',{r:shot.path.r,c:shot.path.c,values:{value}});
                 continue;
             }
-            if((launch.shots.length===2||lanePlan.beacon!==null||level(s,'breach_bit'))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
-                const mutation=mutateInNebula(piece,false,rng);
+            if((launch.shots.length===2||lanePlan.beacon!==null||level(s,'breach_bit')||hasControlledParadox(s.relics))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
+                const mutation=mutateInNebula(piece,hasControlledParadox(s.relics),rng);
                 if(mutation)emit(mutation.key,{r:mutation.r,c:mutation.c,values:mutation.values});
             }
             if(index===0){
@@ -535,13 +536,24 @@ function resolveBoard(s,command,actionId){
             }
         }
     }else if(command.kind==='gadget'){
-        const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
-        requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
         const beforeLaser=capture(),effectStart=events.length;
-        if(target.val<0)removeWall(target,'laser',false);
-        else target.isDestroyed=true;
-        emit('laser',{id:target.id,r:target.r,c:target.c});
-        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{id:target.id,effects:events.slice(effectStart)});
+        if(command.id==='unstable_core'){
+            const targets=blastTargets(b.blocks,command.r,command.c);
+            requireThat(targets.length>0,'Empty blast');
+            emit('blast',{r:command.r,c:command.c,values:{relic:'unstable_core',count:targets.length}});
+            for(const target of targets){
+                if(target.val===-1)removeWall(target,'unstable_core',false);
+                else if(target.val<0){target.val++;emit('wall-damaged',{id:target.id,r:target.r,c:target.c,value:target.val});}
+                else target.isDestroyed=true;
+            }
+        }else{
+            const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
+            requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
+            if(target.val<0)removeWall(target,'laser',false);
+            else target.isDestroyed=true;
+            emit('laser',{id:target.id,r:target.r,c:target.c});
+        }
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{effects:events.slice(effectStart)});
         resolveWaves(getGravityDir(b.angle),false);
     }else{
         resolveWaves(getGravityDir(b.angle),false);

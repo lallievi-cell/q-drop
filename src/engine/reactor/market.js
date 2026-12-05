@@ -5,6 +5,7 @@ import {createSeededRng,shuffleArray} from '../prng';
 import {count,pct,requireThat} from './rules.js';
 import {admittedRelicIds} from './coverage.js';
 import {canFitNormalPurchase} from './utilityRelics.js';
+import {RARE_IDS} from './rareRelics.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
     recycler:Object.freeze({cost:50,max:3}),
@@ -18,7 +19,7 @@ export function validPilotRelics(relics){
     const allowed=admittedRelicIds;
     return Array.isArray(relics)&&relics.length<=allowed.length&&new Set(relics.map(r=>r?.id)).size===relics.length&&
         relics.every(r=>r&&Object.keys(r).length===2&&allowed.includes(r.id)&&count(r.level)&&r.level>=1&&r.level<=3&&
-            (!['temporal_echo','entropic_shield'].includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2));
+            (!RARE_IDS.includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2));
 }
 export function shopPrice(id,level){
     requireThat(Object.hasOwn(SHOP_CATALOG,id)&&[1,2,3].includes(level),'Unavailable shop relic');

@@ -33,6 +33,7 @@ export function originalImpactEvents(frame){
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
+        else if(['blast','paradox_boost'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
         else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
         else if(['duplicate','attract'].includes(event.type))impacts.push(projected(event,event.type,{...event.values,from:pos(event.values.from,angle)}));

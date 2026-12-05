@@ -17,11 +17,11 @@ function settle(blocks,angle){
     }
     throw Error('Administrative gravity did not settle');
 }
-export function planShieldPurge(blocks,angle,{gatedLane=null,forbiddenCells=[]}={}){
+export function planShieldPurge(blocks,angle,{gatedLane=null,forbiddenCells=[],protectedNumeric=false}={}){
     requireThat(validBoard(blocks)&&Number.isSafeInteger(angle)&&angle%90===0&&
         (gatedLane===null||Number.isInteger(gatedLane)&&gatedLane>=0&&gatedLane<5),'Invalid shield board');
     requireThat(Array.isArray(forbiddenCells)&&forbiddenCells.every(c=>Number.isInteger(c.r)&&c.r>=0&&c.r<5&&Number.isInteger(c.c)&&c.c>=0&&c.c<5),'Invalid forbidden cells');
-    const landsInHole=board=>board.some(b=>forbiddenCells.some(c=>b.r===c.r&&b.c===c.c));
+    const landsInHole=board=>board.some(b=>(!protectedNumeric||b.val<0)&&forbiddenCells.some(c=>b.r===c.r&&b.c===c.c));
     requireThat(!landsInHole(blocks),'Occupied absorbing field');
     const lanes=[0,1,2,3,4].filter(i=>i!==gatedLane);
     const open=board=>lanes.filter(l=>!isEntryBlocked(board,angle,l));
