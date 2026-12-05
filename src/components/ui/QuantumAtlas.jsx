@@ -106,7 +106,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                             <div><dt><Hourglass size={13}/>{t('ui.moves')}</dt><dd>{number.format(spec.moves)}</dd><small data-change={pressure.movesPercent>0?'benefit':pressure.movesPercent<0?'cost':'neutral'}>{percentText(pressure.movesPercent)}</small></div>
                             <div><dt><Coins size={13}/>{t('atlas.gold_change')}</dt><dd data-delta={spec.routeGold<0?'negative':spec.routeGold>0?'positive':'neutral'}>{spec.routeGold===0?'0':formatDelta(spec.routeGold)}</dd><small>{t('atlas.on_clear')}</small></div>
                         </dl>
-                        <div className="atlas-pressure" data-pressure={pressure.pressurePercent>0?'high':pressure.pressurePercent<0?'low':'neutral'} aria-label={t('atlas.pressure_help')}>
+                        <div className="atlas-pressure" data-pressure={pressure.pressurePercent>0?'high':pressure.pressurePercent<0?'low':'neutral'} aria-label={t('atlas.pressure_help')} title={t('atlas.pressure_help')}>
                             <div><span>{t('atlas.pressure')}</span><strong>{number.format(pressure.pointsPerMove)} <small>{t('atlas.points_move')}</small></strong></div>
                             <div className="atlas-pressure-change"><span>{t('atlas.vs_standard')}</span><strong>{pressure.pressurePercent===0?'0%':percentText(pressure.pressurePercent)}</strong></div>
                         </div>
