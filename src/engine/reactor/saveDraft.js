@@ -7,7 +7,7 @@ import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger}
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
 import {isEntryBlocked} from '../grid';
-import {validPilotRelics,replayMarket,planMarketAction} from './market.js';
+import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 export const DRAFT_SCHEMA='reactor-v5-draft-5';
@@ -31,7 +31,7 @@ function validBoard(b){
     return b.blocks.every(x=>exact(x,blockKeys)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
-const pendingId=(s,c)=>['buy','reroll','enter'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
+const pendingId=(s,c)=>['buy','reroll','enter','claim-rare'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
 const hasEntry=b=>[0,1,2,3,4].some(l=>!isEntryBlocked(b.blocks,b.angle,l));
 export function validMaintenance(blocks,type,ids){
     if(!Array.isArray(ids)||ids.length>2||new Set(ids).size!==ids.length||!ids.every(safeId))return false;
@@ -42,6 +42,10 @@ export function validMaintenance(blocks,type,ids){
 function validCommand(c,s){
     if(!plain(c)||typeof c.kind!=='string')return false;
     const e=s.encounter,b=s.board;
+    if(c.kind==='claim-rare'){
+        if(!exact(c,['kind','id']))return false;
+        try{planRareClaim(s,c);return true;}catch{return false;}
+    }
     if(c.kind==='buy'||c.kind==='reroll'){
         if(!exact(c,c.kind==='buy'?['kind','id']:['kind']))return false;
         try{planMarketAction(s,c);return true;}catch{return false;}
@@ -149,7 +153,9 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
         let events=[],records=[];
         const localRevision=s.encounter.revision;
-        if(p.command.kind==='buy'||p.command.kind==='reroll'){
+        if(p.command.kind==='claim-rare'){
+            ({market,relics}=planRareClaim(s,p.command));
+        }else if(p.command.kind==='buy'||p.command.kind==='reroll'){
             ({market,relics}=planMarketAction(s,p.command));
         }else if(p.command.kind==='enter'){
             requireThat(typeof resolveEntry==='function','Missing phase-entry resolver');
