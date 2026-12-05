@@ -7,9 +7,10 @@ import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger}
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
 import {isEntryBlocked} from '../grid';
+import {validPilotRelics,replayMarket,planMarketAction} from './market.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
-export const DRAFT_SCHEMA='reactor-v5-draft-4';
+export const DRAFT_SCHEMA='reactor-v5-draft-5';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -19,15 +20,14 @@ const uint32=n=>count(n)&&n<=0xffffffff;
 const bool=n=>typeof n==='boolean';
 const safeId=x=>token(x)&&!['__proto__','prototype','constructor'].includes(x);
 const fail=error=>({ok:false,error});
-const allowedRelics=['gravity_bounce','temporal_echo','recycler','combustion_engine','giroscopio','slingshot','entropic_shield'];
 const blockKeys=['id','r','c','val','isFrozen'];
-const boardKeys=['blocks','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls'];
-const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','history','pending'];
+const boardKeys=['blocks','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls','productiveRotations'];
+const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','market','history','pending'];
 function validBoard(b){
     if(!exact(b,boardKeys)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
         !uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
         !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>5||![null,-90,90,180].includes(b.nextRotationDelta)||
-        !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2)return false;
+        !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2||!count(b.productiveRotations)||b.productiveRotations>2)return false;
     return b.blocks.every(x=>exact(x,blockKeys)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
@@ -41,7 +41,14 @@ export function validMaintenance(blocks,type,ids){
 function validCommand(c,s){
     if(!plain(c)||typeof c.kind!=='string')return false;
     const e=s.encounter,b=s.board;
-    if(c.kind==='enter')return exact(c,['kind','type','maintenance'])&&e.status==='shop'&&e.contract.phase===1&&['transit','shelter','overload'].includes(c.type)&&validMaintenance(b.blocks,c.type,c.maintenance);
+    if(c.kind==='buy'||c.kind==='reroll'){
+        if(!exact(c,c.kind==='buy'?['kind','id']:['kind']))return false;
+        try{planMarketAction(s,c);return true;}catch{return false;}
+    }
+    if(c.kind==='enter')return e.status==='shop'&&(e.contract.phase===1&&exact(c,['kind','type','maintenance'])&&
+        ['transit','shelter','overload'].includes(c.type)&&validMaintenance(b.blocks,c.type,c.maintenance)||
+        e.contract.phase===2&&exact(c,['kind','type','maintenance','anomalyId'])&&c.type==='boss'&&
+        ['kinetic','photonic'].includes(c.anomalyId)&&validMaintenance(b.blocks,c.type,c.maintenance));
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
@@ -56,21 +63,26 @@ export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
             s.configurationId!=='core_standard:equilibrium'||!validEncounter(s.encounter)||!s.encounter.openingResolved||
-            ![1,2].includes(s.encounter.contract.phase)||!['transit','shelter','overload'].includes(s.encounter.contract.type)||s.encounter.contract.anomalyId!==null||
+            ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!['kinetic','photonic'].includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
             !validBoard(s.board)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!=='core_standard'||s.gadgets.rareOwned.length||
             s.gadgets.phaseTunerLevel||s.gadgets.condensatoreLevel||s.gadgets.charges.disruptor!==1-s.gadgets.baseUsed.disruptor||
-            s.gadgets.charges.dark_matter!==1-s.gadgets.baseUsed.dark_matter||!Array.isArray(s.relics)||s.relics.length>allowedRelics.length||
-            !s.relics.every(r=>exact(r,['id','level'])&&allowedRelics.includes(r.id)&&count(r.level)&&r.level>=1&&r.level<=3&&
-                (!['temporal_echo','entropic_shield'].includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2))||
-            new Set(s.relics.map(r=>r.id)).size!==s.relics.length)return false;
-        if(!Array.isArray(s.history)||s.history.length!==s.encounter.contract.phase-1)return false;
-        const prior=s.history[0];
-        if(prior&&(!validEncounter(prior)||prior.status!=='shop'||prior.contract.phase!==1||
-            prior.reward.breakdown.carry!==s.encounter.contract.energy.carryIn||
-            prior.wallet>s.encounter.wallet||prior.shieldUsed&&!s.encounter.shieldUsed))return false;
-        if(s.revision!==(prior?.revision??0)+s.encounter.revision)return false;
+            s.gadgets.charges.dark_matter!==1-s.gadgets.baseUsed.dark_matter||!validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
+        const phase=s.encounter.contract.phase;
+        if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
+        const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
+        const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears);
+        if(JSON.stringify(ledger.relics)!==JSON.stringify(s.relics))return false;
+        let prior=null,totalRevision=0;
+        for(const [i,e] of [...s.history,s.encounter].entries()){
+            if(!validEncounter(e)||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop'))return false;
+            if(prior&&(prior.reward.breakdown.carry!==e.contract.energy.carryIn||
+                prior.wallet-ledger.spent[i]>e.wallet||prior.shieldUsed&&!e.shieldUsed))return false;
+            totalRevision+=e.revision;prior=e;
+        }
+        if(s.revision!==totalRevision+s.market.length)return false;
+        if(s.board.rotationRemaining>(s.encounter.contract.anomalyId==='kinetic'?2:5))return false;
         if(['playing','portal'].includes(s.encounter.status)&&!hasEntry(s.board))return false;
         if(s.pending===null)return true;
         const p=s.pending;
@@ -80,7 +92,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[]}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId:'core_standard:equilibrium',
-        encounter,board,gadgets,relics,history:[],pending:null};
+        encounter,board,gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -133,11 +145,15 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
     const s=r.snapshot,p=s.pending;
     if(!p)return fail('no-pending-command');
     try{
-        let encounter,board=s.board,gadgets=s.gadgets,history=s.history;
+        let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
         const localRevision=s.encounter.revision;
-        if(p.command.kind==='enter'){
+        if(p.command.kind==='buy'||p.command.kind==='reroll'){
+            ({market,relics}=planMarketAction(s,p.command));
+        }else if(p.command.kind==='enter'){
             requireThat(typeof resolveEntry==='function','Missing phase-entry resolver');
-            const next=nextEncounter(s.encounter,{expectedRevision:localRevision,type:p.command.type});
+            const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter]);
+            const next=nextEncounter(s.encounter,{expectedRevision:localRevision,type:p.command.type,anomalyId:p.command.anomalyId??null});
+            next.wallet-=ledger.spent[s.encounter.contract.phase];
             const result=resolveEntry(structuredClone(s),structuredClone(p.command),structuredClone(next));
             requireThat(plain(result)&&validBoard(result.board)&&plain(result.evidence)&&result.board.launchCount===0&&
                 result.board.shieldUsed===next.shieldUsed,'Invalid phase preparation');
@@ -176,6 +192,6 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
             else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
         }
-        return write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,pending:null});
+        return write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,pending:null});
     }catch{return fail('resolution-error');}
 }
