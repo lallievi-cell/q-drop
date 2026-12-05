@@ -4,7 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
-import {mirrorCount,spawnMirrors,attractBlocks} from './physicalRelics.js';
+import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
@@ -171,7 +171,7 @@ function resolveBoard(s,command,actionId){
                 // already destroyed pieces a second time.
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
-                const cloneGroup=f.group.some(x=>cloneIds.has(x.id));
+                const cloneGroup=inheritMirrorLineage(cloneIds,f.group,center);
                 const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
                 if(amplifier)rules.sources.push('cascade_amp');
                 if(crusher&&b.crusherWalls)rules.sources.push('sbriciolatore');

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {mirrorCount,spawnMirrors,attractBlocks} from '../physicalRelics.js';
+import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage} from '../physicalRelics.js';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,validDraft} from '../saveDraft.js';
 import {motionPlan} from '../motion.js';
@@ -36,7 +36,10 @@ describe('Physical relics and actual transfer provenance',()=>{
     });
     it('has real magnet movement and rotated original optical coordinates after a committed fusion',()=>{
         const s=fresh([{id:'magnet',level:2}]);s.board.blocks=[cube('a',4,0,1),cube('b',4,1,1),cube('pull',4,4,7)];
-        const done=play(s,0),events=done.feedback.motion.flatMap(f=>f.effects??[]),moved=events.find(e=>e.type==='attract');
+        // Three cubes on the bottom row put the canonical center at c=1.
+        // The target c=4 is exactly within Magnet II's range of three.
+        const done=play(s,2),events=done.feedback.motion.flatMap(f=>f.effects??[]),moved=events.find(e=>e.type==='attract');
+        expect(done.snapshot.board.blocks.find(x=>x.val===2)).toMatchObject({r:4,c:1});
         expect(moved).toMatchObject({id:'pull',r:4,c:3,values:{from:{r:4,c:4}}});
         expect(done.snapshot.board.blocks.find(x=>x.id==='pull').c).toBe(3);
         for(const angle of [0,90,180,270]){
@@ -60,6 +63,17 @@ describe('Physical relics and actual transfer provenance',()=>{
             s.board.mirrorClones=lv===1?2:3;expect(play(s,3).snapshot.board.mirrorClones).toBe(s.board.mirrorClones);
         }
         const forged=fresh([]);forged.board.mirrorClones=1;expect(validDraft(forged)).toBe(false);
+    });
+    it('propagates same-action clone exclusion across ordinary surviving centers',()=>{
+        const lineage=new Set(['clone']);
+        const a=cube('normal-a',4,0,2),clone=cube('clone',4,1,2),b=cube('normal-b',4,2,3);
+        expect(inheritMirrorLineage(lineage,[a,clone],a)).toBe(true);
+        expect(inheritMirrorLineage(lineage,[b,{...a,val:3}],b)).toBe(true);
+        expect(mirrorCount(3,4,0,false,lineage.has(b.id))).toBe(0);
+        const source=cube('source',4,0,5),target={...b,r:4,c:3};
+        expect(attractBlocks([source,target],[],source,3,false,lineage).events).toEqual([]);
+        expect(inheritMirrorLineage(lineage,[source],source)).toBe(false);
+        expect(lineage.has(source.id)).toBe(false);
     });
     it('limits clones to safe free cells, caps value, never draws on full board',()=>{
         const blocks=[];for(let r=0;r<5;r++)for(let c=0;c<5;c++)if(r!==0||c>1)blocks.push(cube('b'+r+c,r,c,-3));

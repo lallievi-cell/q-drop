@@ -243,3 +243,7 @@ Parent c976dfb CI 47520758584 lint/test/build and six legacy traces passed at in
 
 ### M3.3a — Physical transfer family (2026-12-05)
 Parent 8c94e81 CI 47521070066 lint/test/build, Reactor browser, provider/PWA and six legacy traces passed; home verify running at initial check. Candidate admits Magnet/Mirror (40/58), bounded physical transfers after simultaneous group resolution, diagonal radius synergy, wall union, safe copies with phase/action limits and no recursive clone source. Original transfer optics and actual coordinates; schema20. Seven test groups added, new CI unconfirmed. Next check CI then Ballast/Sniper/Quake, remaining source accounting and visual/sound review. No shop or public deploy.
+
+
+### M3.3a CI repair and clone-lineage hardening (2026-12-05)
+CI 47521492631 verify failed one unit assertion (385 passed, 1 failed, 3 skipped); lint, Reactor browser and six legacy trace shards passed. The committed Magnet II fixture launched in lane 0, placing canonical center at c=0, target c=4 outside radius3. Changed launch to lane2, canonical center c=1, target at distance3; still requires actual persisted movement c=4->3 and projected optics at four angles. Also propagate same-action Mirror lineage to surviving normal centers so subsequent descendants cannot re-trigger Mirror/Magnet. Added regression, no range change or schema bump. Do not admit additional relics before this corrective CI. No public deploy.

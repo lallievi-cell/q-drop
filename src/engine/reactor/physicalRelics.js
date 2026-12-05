@@ -41,3 +41,12 @@ export function attractBlocks(blocks,fields,center,level,boosted,excluded=new Se
     }
     return {events,walls:[...walls.values()]};
 }
+
+
+// Preserve the same-action lineage even when the clone is consumed and
+// an ordinary cube becomes the surviving center. Never persist this set.
+export function inheritMirrorLineage(ids,group,center){
+    const inherited=group.some(b=>ids.has(b.id));
+    if(inherited)ids.add(center.id);
+    return inherited;
+}
