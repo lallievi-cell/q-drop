@@ -60,6 +60,18 @@ export function originalImpactEvents(frame){
     }
     return impacts;
 }
+// A bounded, deterministic enhancement to the original impact artwork.
+// Only actual committed merge centers qualify. No invented particles of
+// gameplay significance and no second score or gameplay RNG.
+export function fusionAccents(frame,mode='standard'){
+    if(mode==='off'||frame.kind!=='fusion')return [];
+    const wave=frame.wave??1,after=new Map(frame.after.blocks.map(b=>[b.id,b]));
+    return (frame.merges??[]).slice(0,6).map(m=>{
+        const result=after.get(m.centerId),size=m.ids.length;
+        const intensity=m.value>=8||wave>=4||size>=5?3:m.value>=5||wave>=2||size>=4?2:1;
+        return {...pos(m,frame.after.angle),intensity,wave,size,value:m.value,...(result?{resultValue:result.val}:{}),shards:mode==='turbo'?0:[0,0,4,8][intensity]};
+    });
+}
 export function motionPlan(frames,mode='standard'){
     if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
     const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
@@ -85,13 +97,13 @@ export function motionPlan(frames,mode='standard'){
             const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
             const from=a?pos(a,f.before.angle):f.kind==='launch'&&(launchLanes.has(id)||id===f.id)?{r:-1,c:launchLanes.get(id)??f.lane}:route[0]??emitted.get(id)??to;
             const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
-            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),frozen:(a??b).isFrozen,from,to:rotating?from:to,
+            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),...(f.kind==='fusion'&&m?.centerId===id&&a&&b&&a.val!==b.val?{fusionResult:{value:b.val,frozen:b.isFrozen}}:{}),frozen:(a??b).isFrozen,from,to:rotating?from:to,
                 path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
             fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
-            rareFx,originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
+            rareFx,fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
 // Cancellable WebAudio phrases use the existing original sound engine's

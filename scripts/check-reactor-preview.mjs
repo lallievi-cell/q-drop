@@ -266,15 +266,16 @@ try{
     await fusionPage.goto(url);await openPractice(fusionPage);await fusionPage.locator('[data-rx-start]').click();
     await fusionPage.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.relics=[{id:'sequencer',level:1}];s.initialRelics=structuredClone(s.relics);s.board.nextPiece=3;s.board.maxBlock=3;s.board.blocks=[{id:'seq-a',r:4,c:0,val:1,isFrozen:false},{id:'seq-b',r:4,c:1,val:2,isFrozen:false}];localStorage.setItem(k,JSON.stringify(s));},key);
     await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();
-    await fusionPage.evaluate(()=>{window.__fusionObserved=false;new MutationObserver(()=>{if(document.querySelector('.rx-motion-layer .qdrop-impact[data-effect="fusion"]'))window.__fusionObserved=true;}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-effect']});});
+    await fusionPage.evaluate(()=>{window.__fusionObserved=false;window.__fusionAccents=[];new MutationObserver(()=>{if(document.querySelector('.rx-motion-layer .qdrop-impact[data-effect="fusion"]'))window.__fusionObserved=true;for(const e of document.querySelectorAll('[data-rx-fusion-accent]'))window.__fusionAccents.push({tier:Number(e.dataset.rxFusionAccent),wave:Number(e.dataset.rxFusionWave),size:Number(e.dataset.rxFusionSize),result:Number(e.dataset.rxFusionResult)});}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-effect']});});
     await fusionPage.locator('[data-rx-lane="2"]').click();
     await fusionPage.waitForFunction(()=>window.__fusionObserved);
     await fusionPage.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
     const fusionRaw=await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionResult=JSON.parse(fusionRaw);
     assert.equal(fusionResult.encounter.score,337);assert.equal(fusionResult.board.blocks.length,1);assert.equal(fusionResult.board.blocks[0].val,4);
+    const accents=await fusionPage.evaluate(()=>window.__fusionAccents);assert.ok(accents.some(a=>a.result===4&&a.size===3&&a.wave>=1),JSON.stringify(accents));
     await fusionPage.screenshot({path:'reactor-screenshots/sequencer-committed-fixture-390x844-it.png'});
     await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();assert.equal(await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionRaw);
-    assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.deepEqual(fusionErrors,[]);
+    assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.equal(await fusionPage.locator('[data-rx-fusion-accent]').count(),0);assert.deepEqual(fusionErrors,[]);
     await fusionContext.close();
     console.log('Reactor Sequencer fixture: original fusion optics, exact durable score and no replay after reload');
     // Rare ownership fixtures use a genuine blank snapshot and the real

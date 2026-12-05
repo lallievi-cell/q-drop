@@ -22,9 +22,9 @@ function MotionCube({sprite:s,ms}){
         const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
         return ()=>animation.cancel();
     },[s,ms]);
-    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined}
+    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value}
         style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
-        <BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>
+        {s.fusionResult?<><span className="rx-fusion-before"><BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/></span><span className="rx-fusion-after"><BlockVisual value={s.fusionResult.value} frozen={s.fusionResult.frozen}/></span></>:<BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>}
     </span>;
 }
 
@@ -48,6 +48,7 @@ export default function ReactorMotionLayer({steps,onFinish}){
             {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
             {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
             <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={step.fields} relics={[]}/>
+            {step.fusionAccents.map((fx,i)=><div key={'accent-'+i} className="rx-fusion-accent" data-rx-fusion-accent={fx.intensity} data-rx-fusion-wave={fx.wave} data-rx-fusion-size={fx.size} data-rx-fusion-result={fx.resultValue} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i className="rx-fusion-halo"/>{Array.from({length:fx.shards},(_,j)=><i key={j} className="rx-fusion-shard" style={{'--fx-angle':j*360/fx.shards+'deg'}}/>)}</div>)}
             {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}
             {step.singularity.map((cell,i)=><SingularityLens key={i} cell={cell}/>)}
         </div>

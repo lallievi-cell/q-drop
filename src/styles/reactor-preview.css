@@ -978,3 +978,20 @@
 .rx-app .rx-recap-actions button{min-height:42px}
 @media(min-width:700px){.rx-app .rx-recap-v2{max-width:680px;margin-inline:auto;width:100%}.rx-app .rx-return-hero{min-height:180px}}
 @media(max-width:350px){.rx-app .rx-recap-v2{padding:7px}.rx-app .rx-recap-track span{font-size:8px}.rx-app .rx-return-hero>div{padding:10px}}
+
+/* M7d.1 — committed fusion impact timing. No board shake, added input
+   lock or invented score. Original BoardImpacts remains the base effect. */
+.rx-motion-cube .rx-fusion-before,.rx-motion-cube .rx-fusion-after{position:absolute;inset:0;display:block}
+.rx-motion-cube .rx-fusion-before{animation:rx-fusion-before var(--rx-ms) linear both}
+.rx-motion-cube .rx-fusion-after{animation:rx-fusion-after var(--rx-ms) cubic-bezier(.2,.8,.2,1) both}
+@keyframes rx-fusion-before{0%,45%{opacity:1}59%,100%{opacity:0}}
+@keyframes rx-fusion-after{0%,45%{opacity:0;transform:scale(.88)}64%{opacity:1;transform:scale(1.10)}100%{opacity:1;transform:scale(1)}}
+.rx-motion-tray .rx-fusion-accent{--fx-ink:#aee8e3;--fx-radius:55%;position:absolute;left:calc((var(--fx-col) + .5)*20%);top:calc((var(--fx-row) + .5)*20%);width:20%;height:20%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
+.rx-motion-tray .rx-fusion-accent[data-rx-fusion-accent="2"]{--fx-ink:#f7d8a1;--fx-radius:78%}
+.rx-motion-tray .rx-fusion-accent[data-rx-fusion-accent="3"]{--fx-ink:#dec2ff;--fx-radius:105%}
+.rx-fusion-halo{position:absolute;inset:12%;border:1px solid var(--fx-ink);border-radius:8px;box-shadow:0 0 7px color-mix(in srgb,var(--fx-ink) 45%,transparent);animation:rx-fusion-halo var(--rx-ms) ease-out both}
+.rx-fusion-shard{position:absolute;left:50%;top:50%;width:7%;height:14%;background:var(--fx-ink);clip-path:polygon(50% 0,100% 65%,50% 100%,0 65%);transform-origin:50% 50%;animation:rx-fusion-shard var(--rx-ms) ease-out both}
+@keyframes rx-fusion-halo{0%,39%{opacity:0;transform:scale(.65)}56%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.8)}}
+@keyframes rx-fusion-shard{0%,42%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(0)}57%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(calc(-1 * var(--fx-radius) * 8)) scale(.45)}}
+.rx-app[data-rx-motion=turbo] .rx-fusion-accent{--fx-radius:40%}
+@media(prefers-reduced-motion:reduce){.rx-fusion-accent{display:none}}

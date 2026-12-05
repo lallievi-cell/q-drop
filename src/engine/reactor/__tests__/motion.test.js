@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {motionPlan,reactorCue,originalImpactEvents} from '../motion.js';
+import {motionPlan,reactorCue,originalImpactEvents,fusionAccents} from '../motion.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -135,5 +135,30 @@ describe('Finale barrier cues',()=>{
             expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
         }
         expect(reactorCue({kind:'gadget',finaleEvent:{broken:0,barrierBroken:false,discarded:100}})[0].freq).toBe(95);
+    });
+});
+
+describe('Committed fusion intensity and promotion reveal',()=>{
+    const frame=(value=2,wave=1,size=3)=>({kind:'fusion',wave,before:{angle:90,blocks:[{...p,val:value}]},after:{angle:90,blocks:[{...p,val:Math.min(10,value+1)}]},merges:[{ids:Array.from({length:size},(_,i)=>i?'other-'+i:'a'),centerId:'a',r:4,c:1,value,points:75}]});
+    it('uses only real centers, merge size, wave and resulting value',()=>{
+        for(const [v,w,n,tier,shards] of [[2,1,3,1,0],[5,1,3,2,4],[2,2,3,2,4],[2,1,4,2,4],[8,1,3,3,8],[2,4,3,3,8],[2,1,5,3,8]]){
+            const f=frame(v,w,n),raw=JSON.stringify(f),step=motionPlan([f])[0];
+            expect(step.fusionAccents).toEqual([{r:1,c:0,intensity:tier,wave:w,size:n,value:v,resultValue:Math.min(10,v+1),shards}]);
+            expect(step.sprites[0].fusionResult).toEqual({value:Math.min(10,v+1),frozen:false});
+            expect(step.impacts).toEqual([{r:1,c:0,value:v,points:75}]);
+            expect(JSON.stringify(f)).toBe(raw);
+        }
+    });
+    it('bounds extra effects and preserves the original motion budget, including turbo and off',()=>{
+        const f=frame(8,4,5);f.merges=Array.from({length:12},()=>({...f.merges[0]}));
+        expect(fusionAccents(f)).toHaveLength(6);
+        expect(fusionAccents(f,'turbo').every(a=>a.shards===0)).toBe(true);
+        expect(fusionAccents(f,'off')).toEqual([]);
+        expect(fusionAccents({...f,kind:'settle'})).toEqual([]);
+        for(const mode of ['standard','turbo']){
+            const plan=motionPlan(Array.from({length:14},()=>f),mode);
+            expect(plan).toHaveLength(12);expect(plan.reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(mode==='turbo'?120:850);
+        }
+        expect(motionPlan([f],'off')).toEqual([]);
     });
 });
