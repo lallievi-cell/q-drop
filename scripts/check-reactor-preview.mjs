@@ -36,13 +36,16 @@ try{
                         workshop:a.querySelector('.qdrop-showcase-stage')?getComputedStyle(a.querySelector('.qdrop-showcase-stage')).backgroundImage:null,
                         hasRelicArt:Boolean(a.querySelector('.qdrop-exhibit-model .qdrop-relic-image img')),
                         atlas:Boolean(a.querySelector('.atlas-map .atlas-node-frame')),
+                        visibleAtlas:Boolean(a.querySelector('.atlas-map')?.getBoundingClientRect().width),
+                        visibleWorkshop:Boolean(a.querySelector('.qdrop-showcase-stage')?.getBoundingClientRect().width),
 
                         essential:[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-laser],[data-rx-joker],[data-rx-extract]')].map(x=>({name:x.className,top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom})),
                         clipped:controls.filter(x=>{const r=x.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||r.width<1||r.height<1;}).map(x=>x.textContent)};
                 });
                 assert.ok(metrics.overflow<=1&&metrics.bodyOverflow<=1,JSON.stringify({name,width,height,lang,metrics}));
                 assert.deepEqual(metrics.clipped,[],JSON.stringify({name,width,height,lang}));
-                if(name==='shop'){assert.ok(metrics.workshop?.includes('orbital-workshop'),'Original workshop stage missing');assert.ok(metrics.hasRelicArt,'Original relic artwork missing');assert.ok(metrics.atlas,'Atlas visual system missing');}
+                if(name==='shop'){assert.ok(metrics.workshop?.includes('orbital-workshop'),'Original workshop stage missing');assert.ok(metrics.hasRelicArt,'Original relic artwork missing');assert.ok(metrics.visibleWorkshop&&!metrics.visibleAtlas,'Workshop and Atlas must be distinct screens');}
+                if(name==='atlas'){assert.ok(metrics.atlas&&metrics.visibleAtlas&&!metrics.visibleWorkshop,'Atlas visual system or screen isolation missing');}
                 if(metrics.board){assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');assert.ok(metrics.chassis?.includes('fracture-chassis'),'Original sector chassis missing');assert.ok(metrics.socket?.includes('socket'),'Original socket missing');
                     assert.ok(metrics.essential.every(x=>x.top>=-1&&x.bottom<=height+1),JSON.stringify({name,width,height,lang,essential:metrics.essential}));
                 }
@@ -84,6 +87,8 @@ try{
             if(shops===1){await layout('shop');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
             const buy=page.locator('[data-rx-buy]:not(:disabled)').first();
             if(await buy.count()){await buy.click();bought++;}
+            const shopRaw=await raw();await page.locator('[data-rx-open-atlas]').click();assert.equal(await screen(),'atlas');assert.equal(await raw(),shopRaw);
+            if(shops===1){await layout('atlas');await page.locator('[data-rx-back-shop]').click();assert.equal(await screen(),'shop');assert.equal(await raw(),shopRaw);await page.locator('[data-rx-open-atlas]').click();}
             const route=shops===1?'transit':'kinetic';
             await page.locator('[data-rx-route="'+route+'"]').click();await page.locator('[data-rx-enter]').click();
             continue;
