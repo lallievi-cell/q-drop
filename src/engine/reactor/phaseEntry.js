@@ -28,7 +28,7 @@ export function resolvePhaseTwoEntry(s,command,next){
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
     const blocks=prepared.blocks.map(block=>cleanTerrainBlock({...block,parallaxFrost:undefined}));
-    const count=reactorWallCount(s.configurationId,next.contract.phase);
+    const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
     if(count&&prepared.wallCells.length){
         const cells=shuffleArray(prepared.wallCells,rng).slice(0,count);
         for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});

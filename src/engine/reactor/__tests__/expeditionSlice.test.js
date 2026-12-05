@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createReactorRuntime} from '../runtime.js';
 import {marketOffer,shopPrice} from '../market.js';
+import {PILOT_BOSS_ANOMALIES} from '../anomalyLoadout.js';
 import {DRAFT_KEY} from '../saveDraft.js';
 import {buildGrid,traceDrop,getDropVector} from '../../grid';
 function storage(){
@@ -93,7 +94,7 @@ describe('Natural three-phase expedition and deterministic shop',()=>{
                 }
                 const spent=rt.readMarket().spent;
                 const view=rt.project();expect(view.grossGold-view.spentGold).toBe(view.wallet);
-                expect(view.routeOffers).toHaveLength(p===1?3:2);
+                expect(view.routeOffers).toHaveLength(p===1?3:PILOT_BOSS_ANOMALIES.length);
                 const command=p===1?{kind:'enter',type:['transit','shelter','overload'][i%3],maintenance:[]}:
                     {kind:'enter',type:'boss',anomalyId:i%2?'kinetic':'photonic',maintenance:[]};
                 const next=dispatch(rt,command);

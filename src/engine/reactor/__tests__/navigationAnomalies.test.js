@@ -64,3 +64,32 @@ describe('Real P3 navigation anomalies',()=>{
         const d=storage(),a=act(d,initializeDraft(d,s),shot([0,1,2,3,4].find(l=>l!==lane)));expect(a.feedback.navigationEvents).not.toContain('freeze');
     });
 });
+
+describe('Real Entropic and Petrifying boss admission',()=>{
+    it('locks reserve commands and retains the actual hidden queue, including Caliber reserve',()=>{
+        const s=boss('entropic','core_caliber:mandrel');s.board.blocks=[];s.board.nextPiece=4;s.board.maxBlock=4;
+        const db=storage(),r=initializeDraft(db,s);
+        expect(r.ok).toBe(true);expect(s.board.reservedPiece).toBe(2);
+        expect(stage(db,r,{kind:'reserve'}).error).toBe('invalid-command');expect(readDraft(db).raw).toBe(r.raw);
+        const done=act(db,r,shot(2));expect(done.snapshot.board.blocks.some(b=>b.val===4)).toBe(true);
+        expect(done.snapshot.board.reservedPiece).toBe(2);expect(done.snapshot.encounter.energy.spent).toBe(1);
+    });
+    it('suppresses the entry wall and generates exactly one actual wall on a nonzero rotation',()=>{
+        for(const id of ['core_standard:equilibrium','core_heavy:recycler','core_chaotic:inversion']){
+            const s=boss('petrifying',id);expect(s.board.blocks.every(b=>b.id!=='reactor-p3-wall')).toBe(true);
+            s.board.blocks=[];s.board.fields=[];s.board.nextPiece=8;s.board.maxBlock=8;s.board.rotationRemaining=1;s.board.nextRotationDelta=id.includes('inversion')?180:90;
+            const db=storage(),r=initializeDraft(db,s),done=act(db,r,shot(2));
+            const formations=done.feedback.motion.flatMap(f=>f.effects??[]).filter(e=>e.type==='wall-form');
+            expect(formations).toHaveLength(1);expect(formations[0].values).toEqual({value:-1,source:'petrifying'});
+            expect(done.feedback.motion.some(f=>f.after.blocks.some(b=>b.id===formations[0].id&&b.val===-1))).toBe(true);
+            expect(motionPlan(done.feedback.motion).flatMap(f=>f.originalEvents).some(e=>e.key==='wall_form')).toBe(true);
+            expect(readDraft(db).snapshot).toEqual(done.snapshot);
+        }
+    });
+    it('does not form a wall on reserve, gadget, nonrotating launch or Stasis',()=>{
+        const s=boss('petrifying','core_standard:equilibrium',[{id:'time_stasis',level:1}]);s.board.blocks=[];s.board.rotationRemaining=1;s.board.nextPiece=8;s.board.maxBlock=8;
+        const db=storage(),r=initializeDraft(db,s),held=act(db,r,{kind:'reserve'}),paused=act(db,held,{kind:'gadget',id:'time_stasis'}),done=act(db,paused,shot(2));
+        for(const x of [held,paused,done])expect(x.feedback.motion.flatMap(f=>f.effects??[]).some(e=>e.type==='wall-form')).toBe(false);
+        expect(done.snapshot.board.rotationRemaining).toBe(1);
+    });
+});

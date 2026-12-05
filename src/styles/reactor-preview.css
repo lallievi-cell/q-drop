@@ -482,3 +482,8 @@
 @keyframes rx-rare-orbit{0%{opacity:0;transform:rotate(-30deg) scale(.5)}35%{opacity:1}100%{opacity:0;transform:rotate(100deg) scale(1.2)}}
 @keyframes rx-rare-frost{0%{opacity:.1}35%{opacity:1}100%{opacity:0}}
 @keyframes rx-rare-upgrade{0%{filter:brightness(.85);transform:scale(.88)}40%{filter:brightness(1.75);transform:scale(1.1)}100%{filter:none;transform:scale(1)}}
+
+/* Internal expanded boss test atlas and opaque Entropic instruments. */
+.rx-app .rx-route-panel .rx-map[data-expanded=true]{min-height:360px}
+.rx-app .rx-next.rx-concealed-piece{display:grid;place-items:center;border:1px solid #736fa3;border-radius:4px;background:linear-gradient(145deg,#322b4a,#151d2b)}
+.rx-app .rx-next.rx-concealed-piece span{font-size:23px;font-weight:800;color:#d9c9ff}

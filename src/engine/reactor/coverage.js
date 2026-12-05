@@ -30,7 +30,7 @@ export const CONFIG_COVERAGE=Object.freeze({
     'core_greedy:merchant':'fixture','core_greedy:investor':'fixture','core_greedy:transmuter':'fixture',
 });
 export const ANOMALY_COVERAGE=Object.freeze({
-    parallax:'restricted',gatekeeper:'restricted',kinetic:'restricted',entropic:'missing',petrifying:'missing',
+    parallax:'restricted',gatekeeper:'restricted',kinetic:'restricted',entropic:'restricted',petrifying:'restricted',
     photonic:'restricted',event_horizon:'missing',seismic:'missing',mutant:'missing',
 });
 export const GADGET_COVERAGE=Object.freeze({disruptor:'restricted',dark_matter:'restricted'});

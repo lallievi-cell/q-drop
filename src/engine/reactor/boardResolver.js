@@ -11,7 +11,8 @@ import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
-import {resolveStreak} from '../turnRules';
+import {resolveStreak,drawWallValue} from '../turnRules';
+import {reserveAvailable,petrifyingCells} from './anomalyLoadout.js';
 import {reactorNextPiece} from './utilityRelics.js';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
@@ -71,7 +72,7 @@ export function createInitialReactorDraft({runId,seed,relics=[],configurationId=
 }
 
 export function resolveReserve(s){
-    requireThat(validDraft(s)&&s.pending?.command.kind==='reserve','Invalid reserve intent');
+    requireThat(validDraft(s)&&s.pending?.command.kind==='reserve'&&reserveAvailable(s.encounter.contract.anomalyId),'Invalid reserve intent');
     const board=structuredClone(s.board);
     const previous=board.reservedPiece;
     board.reservedPiece=board.nextPiece;
@@ -482,6 +483,17 @@ function resolveBoard(s,command,actionId){
             if(delta%360!==0)b.blocks=b.blocks.map(x=>{const thawed={...x,isFrozen:false};delete thawed.parallaxFrost;return thawed;});
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
+            if(rotated&&s.encounter.contract.anomalyId==='petrifying'){
+                const cells=petrifyingCells(b.blocks,b.fields,getGravityDir(b.angle));
+                if(cells.length){
+                    const beforeWall=capture(),start=events.length,cell=cells[Math.floor(rng()*cells.length)],val=drawWallValue(s.encounter.contract.phase,rng);
+                    const id=actionId+'-petrifying-wall';
+                    requireThat(!b.blocks.some(x=>x.id===id),'Duplicate anomaly wall');
+                    b.blocks.push({id,...cell,val,isFrozen:false});
+                    emit('wall-form',{id,...cell,values:{value:val,source:'petrifying'}});
+                    frame('settle',beforeWall,{effects:events.slice(start)});
+                }
+            }
             // Old transient fields expire at rotation, matching the legacy
             // lifecycle. White holes emit just before that expiry. The
             // experimental instant hazard is consumed once, not a floor pad.

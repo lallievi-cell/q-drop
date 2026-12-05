@@ -14,7 +14,7 @@ import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap}
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel,reactorEconomy} from './coreLoadout.js';
-import {PILOT_BOSS_ANOMALIES,navigationModeFor} from './anomalyLoadout.js';
+import {PILOT_BOSS_ANOMALIES,navigationModeFor,reserveAvailable} from './anomalyLoadout.js';
 import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
@@ -70,7 +70,7 @@ function validCommand(c,s){
         PILOT_BOSS_ANOMALIES.includes(c.anomalyId)&&validMaintenance(b.blocks,c.type,c.maintenance));
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
-    if(c.kind==='reserve')return exact(c,['kind'])&&e.openingResolved&&['playing','portal'].includes(e.status);
+    if(c.kind==='reserve')return exact(c,['kind'])&&reserveAvailable(e.contract.anomalyId)&&e.openingResolved&&['playing','portal'].includes(e.status);
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
     if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&legalReactorLane(b,s.seed,e.contract.phase,c.lane,s.relics)&&
         [null,'down','right','up','left'].includes(c.rotation)&&
@@ -295,6 +295,10 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(rotationEvents.length===Number(due)&&board.intervalIndex===expectedIndex&&
                 board.rotationRemaining===(due?rotationInterval(s.relics,s.encounter.contract.anomalyId,s.configurationId,expectedIndex):s.board.rotationRemaining-Number(p.command.kind==='launch'&&!s.board.stasisLaunches))&&
                 (due?rotationEvents[0].delta===delta&&rotationEvents[0].angle===board.angle&&(!manual&&core.rotationDelta!==null?delta===core.rotationDelta:true):delta===0&&board.nextRotationDelta===s.board.nextRotationDelta),'Invalid core rotation receipt');
+            const formations=actionEvents.filter(e=>e.type==='wall-form');
+            requireThat(formations.length<=1&&formations.every(e=>s.encounter.contract.anomalyId==='petrifying'&&due&&delta!==0&&
+                e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&e.values.value===-1&&
+                !s.board.blocks.some(x=>x.id===e.id)),'Invalid Petrifying formation receipt');
             const pendulumDue=Boolean(advance&&descriptor.short&&delta%360!==0&&actionEvents.some(e=>e.type==='fusion'&&e.rotation===true));
             const rebirths=actionEvents.filter(e=>e.type==='rebirth'),clones=actionEvents.filter(e=>e.type==='duplicate'&&e.values?.relic==='mirror'),devastations=actionEvents.filter(e=>e.type==='apocalypse');
             const originalIds=new Set([...s.board.blocks.map(b=>b.id),...actionEvents.filter(e=>e.type==='launch').map(e=>e.id)]);
