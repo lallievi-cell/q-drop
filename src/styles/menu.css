@@ -439,3 +439,5 @@
 /* Status is an overlay on the existing 44px settings target, never a new row. */
 .qdrop-menu-header [data-update-ready=true]{position:relative;}
 .qdrop-update-indicator{position:absolute;width:9px;height:9px;border-radius:50%;right:6px;top:6px;background:#a5edd7;border:1px solid #14242c;box-shadow:0 0 0 2px #a5edd729;pointer-events:none;}
+
+.qdrop-home-call-sign {white-space:nowrap;}
