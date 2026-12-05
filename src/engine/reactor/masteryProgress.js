@@ -5,7 +5,7 @@ import {count} from './rules.js';
 import {wallDestructionPolicy} from './economyRelics.js';
 import {MARKET_NORMAL_IDS} from './marketResearch.js';
 export const emptyReactorMastery=()=>Object.fromEntries(MASTERY_METRICS.map(k=>[k,0]));
-export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=48);
+export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=72);
 export function advanceReactorMastery(previous,{kind,overrun=false,events=[],acquisitions=[]}){
     const next={...previous};
     if(kind==='buy'){
@@ -37,15 +37,31 @@ export function validProofEvidence(proof,totals){
         const [id,level,...rest]=key.split(':');return !rest.length&&MARKET_NORMAL_IDS.includes(id)&&['1','2','3'].includes(level)&&!(id==='giroscopio'&&level==='2');
     });
 }
+// Freeze evidence at the actual P6 extraction; later actions contribute
+// only to lifetime totals, never to this completed trial.
+export function validMasteryCheckpoint(checkpoint,totals,proof,revision){
+    return Boolean(checkpoint&&Object.keys(checkpoint).length===3&&validMasteryTotals(checkpoint.totals,revision)&&
+        validProofEvidence({gravityMask:checkpoint.gravityMask,purchases:checkpoint.purchases},checkpoint.totals)&&
+        validProofEvidence(proof,totals)&&MASTERY_METRICS.every(k=>checkpoint.totals[k]<=totals[k])&&
+        (checkpoint.gravityMask&proof.gravityMask)===checkpoint.gravityMask&&checkpoint.purchases.every(key=>proof.purchases.includes(key)));
+}
 export function rankThreeProof(receipt){
     if(!receipt?.mastery||!validProofEvidence(receipt.proof,receipt.mastery))return false;
-    return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:receipt.cleared,totals:receipt.mastery,gravityMask:receipt.proof.gravityMask,purchases:receipt.proof.purchases});
+    const checkpoint=receipt.masteryCheckpoint;
+    if(checkpoint){
+        if(receipt.cleared<6||!validMasteryCheckpoint(checkpoint,receipt.mastery,receipt.proof,receipt.revision))return false;
+        return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:6,totals:checkpoint.totals,gravityMask:checkpoint.gravityMask,purchases:checkpoint.purchases});
+    }
+    // Legacy V2 terminal receipts at P6 are valid evidence: at that limit
+    // their final totals could not include any P7+ action.
+    if(receipt.cleared!==6)return false;
+    return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:6,totals:receipt.mastery,gravityMask:receipt.proof.gravityMask,purchases:receipt.proof.purchases});
 }
 export function projectRunProof(s,purchases=[]){
     const coreId=s.configurationId.split(':')[0],rule=MASTERY_RULES[coreId],cleared=s.history.length+Number(s.encounter.status==='shop'||s.encounter.status==='victory');
     const totals=s.mastery,proof={gravityMask:s.masteryGravityMask,purchases};
     return {metric:rule.metric,target:rule.proof,current:coreId==='core_greedy'?new Set(purchases.map(k=>k.split(':')[0])).size:totals[rule.metric],
-        gravity:coreId==='core_standard'?gravityCount(proof.gravityMask):null,acquisitions:coreId==='core_greedy'?purchases.length:null,cleared,complete:rankThreeProof({configurationId:s.configurationId,mastery:totals,proof,cleared})};
+        gravity:coreId==='core_standard'?gravityCount(proof.gravityMask):null,acquisitions:coreId==='core_greedy'?purchases.length:null,cleared,complete:rankThreeProof({configurationId:s.configurationId,mastery:totals,proof,cleared,revision:s.revision,masteryCheckpoint:s.masteryCheckpoint})};
 }
 // Old V2 receipts have phase records, but no proof evidence. Never infer it.
 // Unlock candidate: one/two/three distinct core families clear the sector.

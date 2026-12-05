@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,SEEDED_ATLAS} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
@@ -8,6 +8,7 @@ import {projectReactorRun} from '../runProjection.js';
 import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress} from '../progressionReceipts.js';
 import {legalReactorLane} from '../navigation.js';
+import {rankThreeProof} from '../masteryProgress.js';
 import {quarryFeasible} from '../phaseEntry.js';
 import {quarrySurvivors,quarryDestruction,QUARRY_IDS} from '../quarry.js';
 const configurationId='core_standard:equilibrium';
@@ -138,8 +139,53 @@ describe('Complete Forge checkpoint P1–P6',()=>{
         const final=act(db,end,{kind:'claim-rare',id:rare}),r=terminalReceipt(final.snapshot);
         expect(final.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6]);
         expect(r).toMatchObject({outcome:'checkpoint-clear',cleared:6});
+        expect(r.masteryCheckpoint).toEqual({totals:r.mastery,gravityMask:r.proof.gravityMask,purchases:r.proof.purchases});
         expect(r.proof.gravityMask&1).toBe(1);expect(r.mastery.fusions).toBeGreaterThanOrEqual(6);expect(r.proof.purchases).toEqual([]);
         expect(r.fragments).toBeGreaterThanOrEqual(25);expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
         expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:2,bestPhase:6});
+    });
+});
+
+describe('Probability Sea checkpoint P7–P9',()=>{
+    function nearClear(db,s){
+        const t=structuredClone(s);t.board.angle=0;t.board.blocks=[];t.board.nextPiece=10;t.board.maxBlock=10;t.encounter.score=t.encounter.contract.target-1;
+        const lane=[0,1,3,4].find(l=>legalReactorLane(t.board,t.seed,t.encounter.contract.phase,l,t.relics));
+        t.board.blocks=[cube('x',4,lane,10),cube('y',3,lane,10)];
+        db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,ready.error).toBe(true);
+        return act(db,act(db,ready,{...shot,lane}),{kind:'extract'});
+    }
+    it('replays actual entries through three sectors, keeps P6 proof frozen, admits a third distinct boss and rare',()=>{
+        const {db,extracted}=startBoss('kinetic',PROBABILITY_ATLAS),s=extracted.snapshot;
+        const first=act(db,extracted,{kind:'claim-rare',id:'time_stasis'});
+        let current=first,checkpoint;
+        for(let phase=4;phase<=9;phase++){
+            const routes=projectReactorRun(current.snapshot).routeOffers;
+            const choice=phase%3===0?routes.find(r=>!['gatekeeper','event_horizon'].includes(r.anomalyId))??routes[0]:routes.find(r=>r.type==='transit');
+            expect(choice).toBeTruthy();
+            const entered=act(db,current,{kind:'enter',type:choice.type,maintenance:[],...(choice.anomalyId?{anomalyId:choice.anomalyId}:{})});
+            expect(entered.snapshot.encounter.contract.phase).toBe(phase);
+            current=nearClear(db,entered.snapshot);
+            if(phase===6){
+                checkpoint=structuredClone(current.snapshot.masteryCheckpoint);expect(checkpoint).toBeTruthy();
+                expect(terminalReceipt(current.snapshot)).toBeNull();
+                expect(projectReactorRun(current.snapshot).routeOffers).toEqual([]);
+            }
+            if(phase>=7)expect(current.snapshot.masteryCheckpoint).toEqual(checkpoint);
+            if(phase%3===0){
+                const offers=readRareDraft(current.snapshot).offers;
+                expect(offers.length).toBeGreaterThan(0);expect(offers.every(id=>!current.snapshot.relics.some(r=>r.id===id))).toBe(true);
+                current=act(db,current,{kind:'claim-rare',id:offers[0]});
+            }
+            if(phase<9)expect(terminalReceipt(current.snapshot)).toBeNull();
+        }
+        const all=[3,6,9].flatMap(phase=>atlasDestinations(s.seed,phase,{mode:PROBABILITY_ATLAS,research:s.research}).map(r=>r.anomalyId));
+        expect(new Set(all).size).toBe(6);
+        const r=terminalReceipt(current.snapshot);expect(r).toMatchObject({outcome:'checkpoint-clear',cleared:9,masteryCheckpoint:checkpoint});
+        expect(r.fragments).toBeGreaterThanOrEqual(40);
+        expect(r.mastery.fusions).toBeGreaterThan(checkpoint.totals.fusions);expect(rankThreeProof(r)).toBe(false);
+        expect(current.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6,9]);
+        expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
+        expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:3,bestPhase:9});
+        expect(readDraft(db).snapshot).toEqual(current.snapshot);
     });
 });

@@ -47,3 +47,6 @@ Original +5/+10 rank I/II rewards derive from new-format V2 clear receipts and c
 
 ### M5b1 Master trial
 Original rank III proof evaluated on a single P6-completed receipt with actual committed V2 gravity mask and distinct paid purchases. Lifetime rank II still required, +15 derived once. Existing V1 rank III inherited, older V2 receipts without proof do not grant III. Before expanding beyond P6 freeze proof at an actual qualifying phase clear. Candidate proof feasibility still needs natural P6 data.
+
+### M5b2 frozen P6 proof
+At actual P6 extraction store exact totals, gravity mask and distinct paid keys. Later actions affect lifetime only; a failed P6 proof cannot become completed at P9 from late totals. Legacy P6 terminal receipts remain valid. Three-sector mode reaches P9; proof and economy still need natural-run calibration.

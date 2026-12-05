@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards,advanceGravityMask,validProofEvidence,rankThreeProof} from '../masteryProgress.js';
+import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards,advanceGravityMask,validProofEvidence,rankThreeProof,validMasteryCheckpoint} from '../masteryProgress.js';
 import {readReactorProfile,prepareProfileRun} from '../profileBridge.js';
 import {MASTERY_RULES} from '../../mastery';
 import {RECEIPT_PREFIX,validTerminalReceipt} from '../progressionReceipts.js';
@@ -94,5 +94,21 @@ describe('Rank III original same-expedition proof',()=>{
         const full=evidence('core_standard',{mask:7,metric:110});
         const m=new Map([[RECEIPT_PREFIX+full.runId,JSON.stringify(full)]]),db={get length(){return m.size;},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null};
         expect(prepareProfileRun(db,{seed:'rank-iii',configurationId:'core_standard:resonance'}).ok).toBe(true);
+    });
+});
+
+describe('Frozen P6 proof across the third sector',()=>{
+    it('does not turn a failed P6 trial into a success after later fusions; retains an already completed trial',()=>{
+        const mastery={...emptyReactorMastery(),fusions:110},proof={gravityMask:7,purchases:[]};
+        const terminal={...receipt('nine','core_standard:equilibrium',mastery,9),outcome:'checkpoint-clear',fragments:40,revision:120,proof};
+        const failed={totals:{...mastery,fusions:29},gravityMask:3,purchases:[]};
+        expect(validMasteryCheckpoint(failed,mastery,proof,120)).toBe(true);
+        expect(validTerminalReceipt({...terminal,masteryCheckpoint:failed})).toBe(true);
+        expect(rankThreeProof({...terminal,masteryCheckpoint:failed})).toBe(false);
+        expect(validTerminalReceipt(terminal)).toBe(false);
+        const passed={totals:{...mastery,fusions:30},gravityMask:7,purchases:[]};
+        expect(rankThreeProof({...terminal,masteryCheckpoint:passed})).toBe(true);
+        expect(projectMasteryArchive([{...terminal,masteryCheckpoint:passed}]).rewardFragments).toBe(30);
+        expect(validTerminalReceipt({...terminal,masteryCheckpoint:{...passed,gravityMask:15}})).toBe(false);
     });
 });

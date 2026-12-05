@@ -11,17 +11,19 @@ export const ATLAS_VERSION='reactor-atlas-v1';
 // v2 opens the first Forge encounter while preserving v1's P2/P3 draws.
 export const FORGE_ATLAS='seeded-v2';
 export const FORGE_COMPLETE_ATLAS='seeded-v3';
-export const atlasLimit=mode=>mode===FORGE_COMPLETE_ATLAS?6:mode===FORGE_ATLAS?4:3;
-export const seededAtlas=mode=>[SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS].includes(mode);
+export const PROBABILITY_ATLAS='seeded-v4';
+export const atlasLimit=mode=>mode===PROBABILITY_ATLAS?9:mode===FORGE_COMPLETE_ATLAS?6:mode===FORGE_ATLAS?4:3;
+export const seededAtlas=mode=>[SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS].includes(mode);
 export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={}){
-    requireThat(typeof seed==='string'&&Number.isInteger(phase)&&phase>=2&&phase<=atlasLimit(mode)&&[OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS].includes(mode),'Invalid atlas request');
+    requireThat(typeof seed==='string'&&Number.isInteger(phase)&&phase>=2&&phase<=atlasLimit(mode)&&[OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS].includes(mode),'Invalid atlas request');
     const boss=phase%3===0;
     const all=boss?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):
         ordinaryPilotRoutes(research).map(type=>({type,anomalyId:null}));
     if(mode===OPEN_ATLAS)return all;
     requireThat(research!==null,'Seeded atlas requires curated run');
     const rng=createSeededRng(JSON.stringify([ATLAS_VERSION,seed,phase]));
-    const previous=phase===6?new Set(atlasDestinations(seed,3,{mode,research}).map(r=>r.anomalyId)):new Set();
+    const previous=new Set();
+    if(boss)for(let p=3;p<phase;p+=3)for(const route of atlasDestinations(seed,p,{mode,research}))previous.add(route.anomalyId);
     const selected=boss?shuffleArray(all.filter(r=>!previous.has(r.anomalyId)),rng).slice(0,2):[...shuffleArray(all.filter(r=>r.type!=='transit'),rng).slice(0,2),all[0]];
     const ordered=boss?selected:[selected[0],selected[2],selected[1]];
     const lanes=boss?[-1,1]:[-1,0,1];
@@ -49,5 +51,5 @@ export function atlasFrontier(s,{reveal=true}={}){
     const routes=reveal&&phase<atlasLimit(s.atlasMode)&&s.encounter.status==='shop'?availableAtlasDestinations(s):[];
     return {version:ATLAS_VERSION,fingerprint:hashSeed(JSON.stringify([ATLAS_VERSION,s.seed,phase,routes])).toString(16).padStart(8,'0'),
         visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:e.status==='shop'})),
-        next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase===1?[{phase:3,kind:'boss'}]:phase===4&&atlasLimit(s.atlasMode)>=6?[{phase:6,kind:'boss'}]:[]};
+        next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase%3===1&&phase+2<=atlasLimit(s.atlasMode)?[{phase:phase+2,kind:'boss'}]:[]};
 }

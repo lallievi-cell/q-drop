@@ -666,3 +666,10 @@
 .rx-app .rx-mastery-proof[data-rx-proof-earned=true]{border-color:#b69ce8;background:radial-gradient(ellipse at 15% 50%,#9f7bd344,transparent 70%),#172334}
 .rx-app .rx-mastery-proof .qdrop-mastery-badge{width:50px;height:50px;flex-shrink:0;object-fit:contain;filter:drop-shadow(0 0 8px #9a7dd955)}
 .rx-app .rx-mastery-proof>div{display:grid;gap:5px;min-width:0}.rx-app .rx-mastery-proof strong{font-size:13px;color:#e3d4ff}.rx-app .rx-mastery-proof small{font-size:11px;line-height:1.35;color:#c3c4db}.rx-app .rx-mastery-proof b{font-size:11px;color:#bc9de9}
+
+/* Probability Sea: original environment, violet interference accents. */
+.rx-app[data-sector-theme=probability]{--rx-ink:#d8b7ff;--rx-line:#74518e;--rx-panel:#211a30ed;background:linear-gradient(180deg,#1d132bd9,#130e1de8 80%),url('../assets/art/sectors/probability.svg') center top/cover fixed}
+.rx-app .rx-chart[data-rx-probability=true]{--sector-ink:#d5b6ff;--sector-dark:#3b254f;--sector-panel:#1e172c}
+.rx-app .rx-forge-gateway[data-rx-probability=true]{border-color:#ad86db80;background:#20172d}.rx-app .rx-forge-gateway[data-rx-probability=true] small{color:#d7b6ff}.rx-app .rx-forge-gateway[data-rx-probability=true] h3{color:#eee0ff}
+.rx-app .rx-progress[data-rx-long-progress=true]{width:100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}.rx-app .rx-progress[data-rx-long-progress=true] span{min-width:0;display:grid;justify-items:center;gap:3px;padding:0 2px}.rx-app .rx-progress[data-rx-long-progress=true] span i{width:100%;max-width:28px}.rx-app .rx-progress[data-rx-long-progress=true] span:nth-child(3n){border-right:1px solid #8e9ba244}.rx-app .rx-progress[data-rx-long-progress=true] span:last-child{border-right:0}
+@media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="9"] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 375px)))}.rx-app[data-rx-phase="9"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(150px,calc(100dvh - 445px)))}}
