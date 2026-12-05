@@ -8,8 +8,8 @@ import {canFitNormalPurchase} from './utilityRelics.js';
 import {RARE_IDS} from './rareRelics.js';
 import {reactorEconomy} from './coreLoadout.js';
 import {atlasLimit,atlasCampaignId} from './atlas.js';
-import {campaignForId,campaignPhase,REFERENCE_CAMPAIGN_ID,campaignRoute} from './campaignLayout.js';
-import {MARKET_NORMAL_IDS,MARKET_RARE_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot,researchRareDraft} from './marketResearch.js';
+import {campaignForId,campaignPhase,REFERENCE_CAMPAIGN_ID,campaignRoute,P14_SYNERGY_CAMPAIGN_ID} from './campaignLayout.js';
+import {MARKET_NORMAL_IDS,MARKET_RARE_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot,researchRareDraft,buildPartners} from './marketResearch.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
     recycler:Object.freeze({cost:50,max:3}),
@@ -118,7 +118,7 @@ export function readMarket(s){
         const batch=state.batches.get(phase+':'+rerolls)??researchOffer({seed:s.seed,configurationId:s.configurationId,research:s.research,nextPhase:phase+1,rerolls,relics:s.relics,wallet,campaignId});
         const offers=batch.filter(o=>!state.bought.has([phase,rerolls,o.id].join(':'))).map(o=>{
             const old=s.relics.find(r=>r.id===o.id)?.level??0,next=o.id==='giroscopio'&&old===1?3:old+1;
-            return {...o,available:next===o.level&&wallet>=o.price&&researchCanFit(s.relics,o.id)};
+            return {...o,...(campaignId===P14_SYNERGY_CAMPAIGN_ID?{partners:o.level===1?buildPartners(o.id,s.relics):[]}:{}),available:next===o.level&&wallet>=o.price&&researchCanFit(s.relics,o.id)};
         });
         const saleOffers=s.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).map(r=>({id:r.id,level:r.level,paid:state.paid.get(r.id)??0,price:Math.min(Math.floor(researchBasePrice(r.id)/2),Math.floor((state.paid.get(r.id)??0)/2)),available:r.id!=='modular_interface'||researchNormalCount(s.relics.filter(x=>x.id!==r.id))<=4}));
         return {wallet,spent:state.spent[phase],sales:state.sales[phase],saleOffers,rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,offers};

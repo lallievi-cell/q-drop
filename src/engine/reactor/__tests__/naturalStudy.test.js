@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
 import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy} from '../naturalStudy.js';
-import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS} from '../atlas.js';
+import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -150,4 +150,26 @@ describe('Exact Caliber holdout P9 regression',()=>{
         const row=runNaturalStudy({seed:'signature-holdout-v1-0',configurationId:'core_caliber:mandrel',policy:'visible-tactical',profile:'prepared',atlasMode:P14_BALANCE_ATLAS,comparison:true});
         expect(['lost','victory'],JSON.stringify({phase:row.phase,error:row.error,detail:row.resolutionDetail,lastCommand:row.lastCommand})).toContain(row.status);
     },90000);
+});
+
+describe('Synergy D matched natural market experiment',()=>{
+    const modes=[P14_POWER_ATLAS,P14_SYNERGY_ATLAS],summary=rows=>summarizeBalanceStudy(rows,{modes,version:'reactor-p14-synergy-d-study-v1'});
+    it('terminates both immutable candidates without prepared board state',()=>{
+        const opts={seed:'synergy-smoke-v1',configurationId:'core_standard:equilibrium',policy:'visible-greedy',profile:'starter',comparison:true};
+        const rows=modes.map(atlasMode=>runNaturalStudy({...opts,atlasMode}));
+        expect(summary(rows)).toMatchObject({n:2,pairs:1,validPairs:1,blocked:[]});
+        expect(rows[0].phaseOutcomes[1]).toEqual(rows[1].phaseOutcomes[1]);
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_SYNERGY==='1')('compares synergy stock against power C',()=>{
+        const configs=CORE_CONFIGURATIONS.filter(c=>c.original),reports={},all=[];
+        for(const stage of ['tune','holdout']){
+            const rows=[];
+            for(const c of configs)for(const policy of ['visible-greedy','visible-tactical'])for(const profile of GROWTH_PROFILES)for(const atlasMode of modes)
+                rows.push(runNaturalStudy({seed:'synergy-'+stage+'-v1-0',configurationId:c.id,policy,profile,atlasMode,comparison:true}));
+            reports[stage]=summary(rows);expect(rows).toHaveLength(72);all.push(...rows);
+            console.log('REACTOR_SYNERGY_REPORT',JSON.stringify({stage,...reports[stage]}));
+        }
+        writeFileSync('reactor-synergy-study.json',JSON.stringify({reports,rows:all},null,2));
+        for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
+    },1200000);
 });

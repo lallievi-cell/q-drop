@@ -1,9 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {RELICS_DB,RARE_RELICS_DB} from '../../../utils/constants';
 import {admittedRelicIds} from '../coverage.js';
-import {buildResearchSnapshot,validResearchSnapshot,researchPrice,researchOffer,researchRareDraft,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from '../marketResearch.js';
-import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
-import {P14_ATLAS,P16_ATLAS,FULL_ATLAS} from '../atlas.js';
+import {buildResearchSnapshot,validResearchSnapshot,researchPrice,researchOffer,researchRareDraft,MARKET_NORMAL_IDS,MARKET_RARE_IDS,buildPartners,BUILD_PAIRS} from '../marketResearch.js';
+import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_POWER_CAMPAIGN_ID,P14_SYNERGY_CAMPAIGN_ID,batteryRechargeBonus} from '../campaignLayout.js';
+import {P14_ATLAS,P16_ATLAS,FULL_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
 import {createContract} from '../contract.js';
 import {readMarket,readRareDraft,planMarketAction,planRareClaim,replayMarket} from '../market.js';
 const configurationId='core_standard:equilibrium',unlockedRelics=RELICS_DB.filter(r=>r.isUnlockable).map(r=>r.id);
@@ -84,7 +84,7 @@ describe('M6b3 schedule-aware acquisition and market ledger (isolated fixtures)'
         }
         expect(()=>researchOffer({seed:'x',configurationId,research:buildResearchSnapshot({seed:'x',configurationId}),nextPhase:layout.length+1,campaignId})).toThrow();
     });
-    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS]])('replays all ordinary shops, four actual boss drafts, late purchases and terminal closure in %s',(campaignId,atlasMode)=>{
+    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS],[P14_SYNERGY_CAMPAIGN_ID,P14_SYNERGY_ATLAS]])('replays all ordinary shops, four actual boss drafts, late purchases and terminal closure in %s',(campaignId,atlasMode)=>{
         const seed='market-length-ledger',layout=campaignForId(campaignId),research=buildResearchSnapshot({seed,configurationId,unlockedRelics});
         const bosses=['parallax','gatekeeper','kinetic','photonic'];
         // Explicit economic fixtures: generated canonical contracts with
@@ -131,5 +131,34 @@ describe('M6b3 schedule-aware acquisition and market ledger (isolated fixtures)'
         expect(()=>replayMarket(seed,[],market,clears,configurationId,research)).toThrow();
         expect(()=>replayMarket(seed,[],market,[{...clears[0],contract:{...clears[0].contract,campaignId:undefined}},...clears.slice(1)],configurationId,research,campaignId)).toThrow();
         expect(()=>replayMarket(seed,[],[...market,{kind:'reroll',phase:layout.length}],clears,configurationId,research,campaignId)).toThrow();
+    });
+});
+
+describe('Synergy D stock constraints',()=>{
+    it('keeps Power C contracts and first empty-build shop unchanged, biases at most one slot',()=>{
+        expect(campaignForId(P14_SYNERGY_CAMPAIGN_ID)).toEqual(campaignForId(P14_POWER_CAMPAIGN_ID));
+        for(let phase=1;phase<=14;phase++)for(const level of [0,1,2])for(const photonic of [false,true])
+            expect(batteryRechargeBonus(P14_SYNERGY_CAMPAIGN_ID,phase,level,photonic)).toBe(batteryRechargeBonus(P14_POWER_CAMPAIGN_ID,phase,level,photonic));
+        expect(BUILD_PAIRS.flat().every(id=>MARKET_NORMAL_IDS.includes(id))).toBe(true);
+        expect(buildPartners('metronomo',[{id:'superconduttore',level:1}])).toEqual(['superconduttore']);
+        expect(buildPartners('superconduttore',[{id:'metronomo',level:1}])).toEqual(['metronomo']);
+        let changes=0;
+        for(let i=0;i<30;i++){
+            const seed='synergy-offer-'+i,research=buildResearchSnapshot({seed,configurationId,unlockedRelics});
+            for(const relics of [[],[{id:'metronomo',level:1}],[{id:'bulldozer',level:1},{id:'thermal_core',level:1}]])for(const nextPhase of [2,5,8,11,14])for(const rerolls of [0,1,2]){
+                const args={seed,configurationId,research,nextPhase,rerolls,relics,wallet:500};
+                const a=researchOffer({...args,campaignId:P14_POWER_CAMPAIGN_ID}),b=researchOffer({...args,campaignId:P14_SYNERGY_CAMPAIGN_ID});
+                expect(b.slice(0,2)).toEqual(a.slice(0,2));expect(b.length).toBe(a.length);expect(new Set(b.map(o=>o.id)).size).toBe(b.length);
+                expect(b.map(o=>o.id)).toEqual(researchOffer({...args,wallet:0,campaignId:P14_SYNERGY_CAMPAIGN_ID}).map(o=>o.id));
+                if(!relics.length)expect(b).toEqual(a);
+                if(a[2]?.id!==b[2]?.id){changes++;expect(b[2].level>1||buildPartners(b[2].id,relics).length>0).toBe(true);}
+                for(const o of b){
+                    const item=RELICS_DB.find(r=>r.id===o.id),offset=item.tier===1?[0,0,2,5][o.level]:(o.level-1)*3;
+                    expect(research.pool).toContain(o.id);expect(o.price).toBe(researchPrice(o.id,o.level,configurationId));
+                    expect((item.minPhase??1)+offset).toBeLessThanOrEqual(Math.floor(campaignForId(P14_SYNERGY_CAMPAIGN_ID).phases[nextPhase-1].anchor));
+                }
+            }
+        }
+        expect(changes).toBeGreaterThan(0);
     });
 });

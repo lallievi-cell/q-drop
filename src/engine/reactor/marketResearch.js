@@ -5,7 +5,7 @@ import {buildCuratedRelicPool,buildRareDraftChoices} from '../relics';
 import {createSeededRng,shuffleArray} from '../prng';
 import {reactorCoreRules,reactorEconomy} from './coreLoadout.js';
 import {count,pct,requireThat} from './rules.js';
-import {campaignPhase} from './campaignLayout.js';
+import {campaignPhase,P14_SYNERGY_CAMPAIGN_ID} from './campaignLayout.js';
 import {admittedRelicIds} from './coverage.js';
 const ordinary=new Map(RELICS_DB.map(r=>[r.id,r]));
 const rare=new Map(RARE_RELICS_DB.map(r=>[r.id,r]));
@@ -34,6 +34,17 @@ export function researchPrice(id,level,configurationId){
     const gross=pct(relic.cost,[0,100,150,220][level],true),economy=reactorEconomy(configurationId);
     return pct(gross,level===1?economy.newPercent:economy.upgradePercent,true);
 }
+// Deliberate complementary effects, not generic tag overlap or a new score bonus.
+// A pair is symmetric; the existing relic mechanics remain authoritative.
+export const BUILD_PAIRS=Object.freeze([
+    ['metronomo','superconduttore'],['cascade_amp','resonance'],['diagonal','magnet'],['diagonal','mobius_strip'],
+    ['bulldozer','sbriciolatore'],['bulldozer','multiplier'],['sbriciolatore','multiplier'],['thermal_core','resonance'],
+    ['combustion_engine','bulldozer']
+].map(pair=>Object.freeze(pair)));
+export function buildPartners(id,relics){
+    const owned=new Set(relics.map(r=>r.id));
+    return BUILD_PAIRS.flatMap(([a,b])=>a===id&&owned.has(b)?[b]:b===id&&owned.has(a)?[a]:[]).sort();
+}
 export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0,relics=[],wallet=0,campaignId}){
     const row=campaignPhase(nextPhase,campaignId);
     requireThat(validResearchSnapshot(research,seed,configurationId)&&nextPhase>=2&&count(rerolls)&&rerolls<=2&&count(wallet),'Invalid research offer');
@@ -51,7 +62,19 @@ export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0
         const price=researchPrice(id,level,configurationId);
         return [{id,level,price,available:wallet>=price&&researchCanFit(relics,id)}];
     });
-    return shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,row.anchor,rerolls]))).slice(0,3);
+    const shuffled=shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,row.anchor,rerolls]))),offers=shuffled.slice(0,3);
+    if(campaignId!==P14_SYNERGY_CAMPAIGN_ID||!relics.length||offers.length<3)return offers;
+    // At most one replacement, using the same random order. Do not select
+    // locked/out-of-pool/phase-ineligible items or promise a discount.
+    // Affordability does not affect the draw; selling cannot reroll stock.
+    const complement=o=>o.level===1&&researchCanFit(relics,o.id)&&buildPartners(o.id,relics).length>0;
+    const upgrade=o=>o.level>1&&researchCanFit(relics,o.id);
+    const focus=shuffled.some(complement)?complement:upgrade;
+    if(!offers.some(focus)){
+        const candidate=shuffled.slice(3).find(focus);
+        if(candidate)offers[2]=candidate;
+    }
+    return offers;
 }
 // Separate rare slot economy, all eleven actual rare catalog IDs. Reuses
 // V1 boss affinity/origin restrictions; no repeats and at most four rares.

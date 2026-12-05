@@ -698,3 +698,25 @@ jobs:
           name: reactor-strategy-career-${{ matrix.core }}
           path: reactor-strategy-career.json
           retention-days: 30
+
+  reactor-synergy-market:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Synergy D matched natural stock diagnostic (144 runs)
+        env:
+          QDROP_REACTOR_SYNERGY: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares synergy stock against power C" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-synergy-study
+          path: reactor-synergy-study.json
+          retention-days: 30

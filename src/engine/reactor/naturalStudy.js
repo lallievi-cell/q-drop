@@ -2,7 +2,7 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
-import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,atlasCampaignId} from './atlas.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
@@ -113,7 +113,7 @@ function chooseRoute(s,p,policy){
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
-    if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
+    if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
     let resolutionDetail=null;
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db,{onResolutionError:detail=>{resolutionDetail=detail;}});
@@ -277,8 +277,8 @@ export function summarizeTargetStudy(rows){
 
  // Keep tuning and held-out seeds separate. No aggregate mixes unpaired
  // outcomes or silently treats an engine block as a gameplay defeat.
-export function summarizeBalanceStudy(rows){
-    const modes=[P14_FINALE_ATLAS,P14_BALANCE_ATLAS],pairs=new Map();
+export function summarizeBalanceStudy(rows,{modes=[P14_FINALE_ATLAS,P14_BALANCE_ATLAS],version='reactor-p14-balance-b-study-v1'}={}){
+    const pairs=new Map();
     for(const row of rows){
         if(!modes.includes(row.atlasMode)||row.length!==14)throw Error('Invalid balance row');
         const key=JSON.stringify([row.seed,row.configurationId,row.policy,row.profile]),pair=pairs.get(key)??new Map();
@@ -296,7 +296,7 @@ export function summarizeBalanceStudy(rows){
             meanCleared:mean(terminal,r=>r.cleared),meanFragments:mean(terminal,r=>r.fragments),meanPaid:mean(terminal,r=>r.paidLaunches),meanPurchases:mean(terminal,r=>r.purchases.length),
             failedByPhase:Array.from({length:14},(_,i)=>{const failed=terminal.filter(r=>r.status==='lost'&&r.phase===i+1);return {n:failed.length,meanTargetRatio:mean(failed,r=>{const p=r.phaseOutcomes[i+1];return p?p.score/p.target:0;})};})});
     }
-    return {version:'reactor-p14-balance-b-study-v1',n:rows.length,pairs:pairs.size,validPairs:valid.length,cells,
+    return {version,n:rows.length,pairs:pairs.size,validPairs:valid.length,cells,
         meanDelta:mean(valid,p=>p.get(modes[1]).cleared-p.get(modes[0]).cleared),
         blocked:rows.filter(r=>r.status==='blocked').map(r=>({seed:r.seed,configurationId:r.configurationId,policy:r.policy,profile:r.profile,mode:r.atlasMode,phase:r.phase,error:r.error,resolutionDetail:r.resolutionDetail,lastCommand:r.lastCommand}))};
 }
