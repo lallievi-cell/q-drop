@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# A newer candidate supersedes an unfinished check on the same PR.
+# Manual studies remain independent. Every latest candidate still runs all gates.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
