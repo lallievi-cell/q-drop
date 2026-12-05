@@ -206,3 +206,7 @@ Two further fixture-owned physical relics. Magnet axial one-cell attraction radi
 
 
 M3.3a repair: corrected invalid Magnet II fixture geometry (CI 47521492631); introduced transitive same-action clone lineage to exclude descendants from physical triggers. New tests require actual movement and preserved lineage; CI pending. No schema change.
+
+
+### M3.3b1 — Ballast and Sniper (candidate)
+Two further fixture-owned relics. Ballast delegates paid/real cascade settling to original shared gravity with admitted ownership; heavy threshold6/5/5, swaps unfrozen 1–2, L3 crush1 +1 cap10, no direct rewards; records displaced cube route and updates actual max. Administrative entry still uses no relics; opening cascades use real shared gravity. Sniper primary non-Joker long shot (4+ cells) must survive as canonical fusion center; one promotion wave per launch, resolved after committed groups to avoid stale geometry. L1 cardinal, L2/3 3×3 with owned Möbius axes, promotions 1–4 and original weak wall points 80/150 (no wall fragment). L3 transient hazard sealing, permanent thermal cells protected; direct long-hole shot seals and consumes shot without old implicit refund. L3 promoted provenance durable, ×3 group score once then consumed on fusion, no recursive promotion. Actual original ballast/crush/upgrade/triple/sealed/neutralize optics; copied field frame snapshots for mutation safety. Schema21 adds optional owned isSniperPromoted flag. Six test groups, CI not certified. Terremoto next; no public deploy.

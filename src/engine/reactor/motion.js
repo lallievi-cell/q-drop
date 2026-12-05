@@ -21,6 +21,9 @@ export function originalImpactEvents(frame){
         else if(event.type==='resonance-fragment')impacts.push(projected(event,'fragments',event.values));
         else if(['overdrive','overcharge'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='crusher-bonus')impacts.push(projected(event,'shatter',event.values));
+        else if(['ballast','crush','sealed','neutralize','triple'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='sniper-upgrade')impacts.push(projected(event,'upgrade',event.values));
+        else if(event.type==='sniper-points')impacts.push(projected(event,'points',event.values));
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));

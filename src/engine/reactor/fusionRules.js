@@ -36,6 +36,7 @@ export function fusionModifiers(f,relics){
     const outerRow=center.r===0||center.r===4,outerCol=center.c===0||center.c===4;
     const position=arch&&outerRow&&outerCol?'corner':arch>=2&&(outerRow||outerCol)?'edge':null;
     const archFactor=position==='corner'?3:position==='edge'?(arch===3?2:1.5):1;
+    const sniperTriple=level(relics,'sniper')===3&&f.group.some(b=>b.isSniperPromoted);
     const thawed=f.group.filter(b=>b.isFrozen);
     const sources=[];
     if(discount&&f.val<=discount&&f.group.length<3+Number(critical>0))sources.push('discount');
@@ -46,8 +47,9 @@ export function fusionModifiers(f,relics){
     if(f.isSequential)sources.push('sequencer');
     if(f.isAssimilation)sources.push('assimilation');
     if(position)sources.push('architect');
-    return {factor:(critical===1?2:critical>=2?3:1)*(frost>=2&&thawed.length?2:1)*(diagonal>=2&&f.isDiagonal?2:1)*(mobius===3&&f.isParadox?3:1)*archFactor,
-        position,archFactor,
+    if(sniperTriple)sources.push('sniper');
+    return {factor:(critical===1?2:critical>=2?3:1)*(frost>=2&&thawed.length?2:1)*(diagonal>=2&&f.isDiagonal?2:1)*(mobius===3&&f.isParadox?3:1)*archFactor*(sniperTriple?3:1),
+        position,archFactor,sniperTriple,
         diagonalGold:diagonal>=2&&f.isDiagonal,paradox:mobius>0&&f.isParadox,paradoxTriple:mobius===3&&f.isParadox,
         promotion:arch===3&&position==='corner'?3:critical===3?2:1,thawed,sources,refreeze:frost===3&&thawed.length>0};
 }

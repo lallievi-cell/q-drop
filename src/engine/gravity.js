@@ -63,13 +63,14 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     if (bLvl === 3 && target.val === 1) {
                         target.isDestroyed = true;
                         movingBlock.val = Math.min(10, movingBlock.val + 1);
-                        events.push({ c: target.c, r: target.r, key: 'crush' });
+                        events.push({ c: target.c, r: target.r, key: 'crush', ...(recordMotion?{values:{relic:'ballast',value:movingBlock.val}}:{}) });
                         grid[nextR][nextC] = null;
                         currR = nextR;
                         currC = nextC;
                         moved = true;
                         continue;
                     }
+                    if(recordMotion)recordMotion({id:target.id,points:[{r:target.r,c:target.c},{r:currR,c:currC}]});
                     target.r = currR;
                     target.c = currC;
                     grid[currR][currC] = target;

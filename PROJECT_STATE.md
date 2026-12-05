@@ -247,3 +247,7 @@ Parent 8c94e81 CI 47521070066 lint/test/build, Reactor browser, provider/PWA and
 
 ### M3.3a CI repair and clone-lineage hardening (2026-12-05)
 CI 47521492631 verify failed one unit assertion (385 passed, 1 failed, 3 skipped); lint, Reactor browser and six legacy trace shards passed. The committed Magnet II fixture launched in lane 0, placing canonical center at c=0, target c=4 outside radius3. Changed launch to lane2, canonical center c=1, target at distance3; still requires actual persisted movement c=4->3 and projected optics at four angles. Also propagate same-action Mirror lineage to surviving normal centers so subsequent descendants cannot re-trigger Mirror/Magnet. Added regression, no range change or schema bump. Do not admit additional relics before this corrective CI. No public deploy.
+
+
+### M3.3b1 — Ballast and Sniper (2026-12-05)
+Parent 2c079be CI 47521812080 lint/test/build, Reactor browser, provider/PWA and six legacy traces passed; responsive home still running at initial check. Candidate admits Ballast/Sniper (42/58), shared gravity swaps/crush, real primary long-shot center promotion with once/action guard, L3 durable mark and triple score, transient sealing without implicit energy refund. Schema21. Six targeted test groups added, new CI not certified. Next check CI then Quake/Entanglement, physical destruction-source audit and remaining relics. No ordinary shop/public deploy; comparative human QA open.

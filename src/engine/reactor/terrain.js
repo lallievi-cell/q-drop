@@ -58,9 +58,9 @@ export function planThermalFields(blocks,phase,rng,permanent=[]){
 // Canonical contact flags survive ordinary settling, rotation, hold,
 // administrative purge and phase cleanup for the lifetime of that cube.
 // Omit false flags so untouched legacy-style blocks keep their compact shape.
-export const contactFlags=Object.freeze(['isMutated','isCorroded','isPrismed']);
-export function cleanTerrainBlock({id,r,c,val,isFrozen,isMutated,isCorroded,isPrismed,parallaxFrost}){
-    return {id,r,c,val,isFrozen:Boolean(isFrozen),...(isMutated?{isMutated:true}:{}),...(isCorroded?{isCorroded:true}:{}),...(isPrismed?{isPrismed:true}:{}),...(isFrozen&&Number.isSafeInteger(parallaxFrost)?{parallaxFrost}:{})};
+export const contactFlags=Object.freeze(['isMutated','isCorroded','isPrismed','isSniperPromoted']);
+export function cleanTerrainBlock({id,r,c,val,isFrozen,isMutated,isCorroded,isPrismed,isSniperPromoted,parallaxFrost}){
+    return {id,r,c,val,isFrozen:Boolean(isFrozen),...(isMutated?{isMutated:true}:{}),...(isCorroded?{isCorroded:true}:{}),...(isPrismed?{isPrismed:true}:{}),...(isSniperPromoted?{isSniperPromoted:true}:{}),...(isFrozen&&Number.isSafeInteger(parallaxFrost)?{parallaxFrost}:{})};
 }
 
 

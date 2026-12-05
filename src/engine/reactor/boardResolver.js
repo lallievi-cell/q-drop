@@ -4,7 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
-import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage} from './physicalRelics.js';
+import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
@@ -24,13 +24,13 @@ const rotations=[90,-90,180];
 const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
 const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
-const physicalSettle=(blocks,dir,rng,fields,events,onPass)=>{
+const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
     const seen=new Set();
     for(let i=0;i<25;i++){
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
         const before=clean(blocks),start=events.length,routes=[];
-        const step=applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:fields,rng,recordMotion:route=>routes.push(route)});
+        const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route)});
         for(const e of step.events)events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
         // A newly refracted cube can be born directly in an absorbing hole.
         // Resolve that contact once before another pass or a durable snapshot.
@@ -90,7 +90,7 @@ function resolveBoard(s,command,actionId){
     const proposals=[],events=[],motion=[];
     // Bounded presentation-only history. Capture actual resolved positions,
     // never simulate a second game or draw RNG for visual effects.
-    const capture=()=>({angle:b.angle,blocks:clean(b.blocks),fields:b.fields});
+    const capture=()=>({angle:b.angle,blocks:clean(b.blocks),fields:b.fields.map(f=>({...f}))});
     const frame=(kind,before,extra={})=>{
         if(!launching&&command.kind!=='gadget'||motion.length>=12)return;
         const after=capture();
@@ -100,7 +100,8 @@ function resolveBoard(s,command,actionId){
     const settlePhysical=dir=>{
         b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{
             frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:pass.effects,routes:pass.routes});
-        });
+        },s.relics.filter(r=>r.id==='ballast'));
+        if(level(s,'ballast'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     let precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
@@ -111,7 +112,8 @@ function resolveBoard(s,command,actionId){
     const activeStreak=s.relics.filter(r=>['metronomo','superconduttore'].includes(r.id));
     const driveFactor=overdriveFactor(overdrive,b.overdriveTurns,launching);
     let rotated=false,crusherAwards=0,mirrorTriggered=false,mirrorIndex=0;
-    const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror');
+    const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror'),sniper=level(s,'sniper');
+    let sniperQualified=false,sniperUsed=false;
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -165,6 +167,7 @@ function resolveBoard(s,command,actionId){
             const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
             let refreezeRequested=false;
             const origins=[];
+            let sniperOrigin=null;
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
@@ -179,6 +182,7 @@ function resolveBoard(s,command,actionId){
                 if(driveFactor>1){rules.sources.push('overdrive');emit('overdrive',{r:center.r,c:center.c,values:{relic:'overdrive',factor:driveFactor}});}
                 if(capital)rules.sources.push('capitalist');
                 if(breath>1)rules.sources.push('last_breath');
+                if(rules.sniperTriple)emit('triple',{r:center.r,c:center.c,values:{relic:'sniper'}});
                 if(rules.position)emit(rules.position,{r:center.r,c:center.c,values:{relic:'architect',factor:rules.archFactor}});
                 if(metronome&&b.streak>0)rules.sources.push('metronomo');
                 if(canRechargeJoker&&!jokerTriggered&&condensatoreRoll(condenser,n,rng)){
@@ -226,7 +230,10 @@ function resolveBoard(s,command,actionId){
                 }
                 const mobius=level(s,'mobius_strip');
                 const walls=fusionWalls(f.group,b.blocks,grid,mobius,rules.paradoxTriple);
-                for(const block of f.group)if(block!==center)block.isDestroyed=true;
+                for(const block of f.group){
+                    delete block.isSniperPromoted;
+                    if(block!==center)block.isDestroyed=true;
+                }
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
@@ -251,6 +258,7 @@ function resolveBoard(s,command,actionId){
                 for(const wall of walls){
                     strikeWall(wall,'fusion');
                 }
+                if(launching&&sniperQualified&&!sniperUsed&&center.id===launchId&&!center.isDestroyed){sniperOrigin=center;sniperUsed=true;}
                 if(!center.isDestroyed&&!cloneGroup)origins.push({center,value:val,size:n,boosted:level(s,'diagonal')===3&&f.isDiagonal});
             }
             // V2 cap: at most one new frozen cube per action, across all
@@ -274,6 +282,24 @@ function resolveBoard(s,command,actionId){
             b.blocks=b.blocks.filter(x=>!x.isDestroyed);
             // Resolve physical relics after the simultaneous groups are committed.
             // Never mutate a later selected group's geometry or pull a new clone.
+            if(sniperOrigin&&!sniperOrigin.isDestroyed){
+                const beforePromotion=capture(),start=events.length;
+                // The wave's fusion decisions have already committed. A
+                // promotion cannot rewrite an unprocessed candidate.
+                for(const cell of sniperCells(sniperOrigin,sniper,level(s,'mobius_strip'))){
+                    if(sniper===3&&sealSniperField(b.fields,cell,permanent))emit('sealed',{...cell,values:{relic:'sniper'}});
+                    const target=b.blocks.find(x=>x.r===cell.r&&x.c===cell.c);
+                    if(!target)continue;
+                    if(target.val>=1&&target.val<=4){
+                        target.val++;if(sniper===3)target.isSniperPromoted=true;
+                        b.maxBlock=Math.max(b.maxBlock,target.val);emit('sniper-upgrade',{id:target.id,...cell,values:{relic:'sniper',value:target.val}});
+                    }else if(target.val===-1){
+                        removeWall(target,'sniper',false);const points=sniper>=2?150:80;score=add(score,points);emit('sniper-points',{...cell,values:{relic:'sniper',count:points}});
+                    }
+                }
+                b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+                frame('settle',beforePromotion,{effects:events.slice(start)});
+            }
             if(command.kind!=='opening'&&(magnet||mirror)){
                 const beforeTransfer=capture(),start=events.length;
                 const excluded=new Set([...targetedBlockIds,...cloneIds]);
@@ -309,6 +335,7 @@ function resolveBoard(s,command,actionId){
         const launch=planSpecialLaunch(s,command.lane,command.joker===true);
         requireThat(launch&&launch.shots.every(x=>x.path),'Blocked entry');
         const {value}=launch,path=launch.shots[0].path;
+        sniperQualified=sniper>0&&!command.joker&&path.cellsTraveled>=4;
         b.twinDropCounter=launch.threshold?(launch.ready?0:b.twinDropCounter+1):0;
         const bounce=level(s,'gravity_bounce');
         if(bounce&&path.cellsTraveled>=4&&rng()<[0,.3,.6,1][bounce]){
@@ -335,7 +362,9 @@ function resolveBoard(s,command,actionId){
             const shotId=launchLanes[index].id,piece=b.blocks.find(x=>x.id===shotId);
             if(shot.path.absorbed){
                 b.blocks=b.blocks.filter(x=>x.id!==shotId);
-                emit('absorb',{r:shot.path.r,c:shot.path.c,values:{value}});
+                if(index===0&&sniper===3&&sniperQualified&&!sniperUsed&&sealSniperField(b.fields,shot.path,permanent)){
+                    sniperUsed=true;emit('neutralize',{r:shot.path.r,c:shot.path.c,values:{relic:'sniper'}});
+                }else emit('absorb',{r:shot.path.r,c:shot.path.c,values:{value}});
                 continue;
             }
             if((launch.shots.length===2||lanePlan.beacon!==null||level(s,'breach_bit'))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){

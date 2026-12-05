@@ -13,7 +13,7 @@ import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './ma
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
 import {mirrorCap} from './physicalRelics.js';
-export const DRAFT_SCHEMA='reactor-v5-draft-20';
+export const DRAFT_SCHEMA='reactor-v5-draft-21';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -75,6 +75,7 @@ function badSpecialCounters(b,relics,threshold){
     if(b.crusherWalls&&!relics.some(r=>r.id==='sbriciolatore')||b.overdriveTurns>(relics.some(r=>r.id==='overdrive'&&r.level>=2)?5:relics.some(r=>r.id==='overdrive')?3:0)||
         (b.superconductorTurns||b.superconductorUsed)&&!relics.some(r=>r.id==='superconduttore'&&r.level===3))return true;
     if(b.mirrorClones>mirrorCap(relics.find(r=>r.id==='mirror')?.level??0))return true;
+    if(b.blocks.some(x=>x.isSniperPromoted)&&!relics.some(r=>r.id==='sniper'&&r.level===3))return true;
     if(b.metronomeUsed&&!relics.some(r=>r.id==='metronomo'&&r.level===3))return true;
     if(b.thermalGold>thermalCap(thermal)||!permanentThermal(thermal).every(p=>b.fields.some(f=>f.type==='hotzone'&&f.r===p.r&&f.c===p.c)))return true;
     return b.scavengerGold>scavengerCap(relics.find(r=>r.id==='scavenger')?.level??0)||b.bulldozerGold>bulldozerCap(relics.find(r=>r.id==='bulldozer')?.level??0)||(b.diagonalGold>0&&!relics.some(r=>r.id==='diagonal'&&r.level>=2))||b.surveyGold>trackerCap(relics)||b.surveyGold>b.navigation.captures*(1+2*(relics.find(r=>r.id==='survey_tracker')?.level??0))||

@@ -50,3 +50,24 @@ export function inheritMirrorLineage(ids,group,center){
     if(inherited)ids.add(center.id);
     return inherited;
 }
+
+
+// Single promotion wave from the actual primary long-shot fusion center.
+// Board-space Moore neighborhood at L2+, cardinal at L1. No seam unless
+// the owned Möbius level admits that axis, and no duplicate torus cells.
+export function sniperCells(center,level,mobius){
+    const cells=new Map();
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+        if(!dr&&!dc||level===1&&dr&&dc)continue;
+        let r=center.r+dr,c=center.c+dc;
+        if(mobius>=1)c=(c%5+5)%5;if(mobius>=2)r=(r%5+5)%5;
+        if(r>=0&&r<5&&c>=0&&c<5)cells.set(r+':'+c,{r,c});
+    }
+    return [...cells.values()];
+}
+export function sealSniperField(fields,cell,permanent){
+    if(permanent.some(f=>f.r===cell.r&&f.c===cell.c))return false;
+    const index=fields.findIndex(f=>f.r===cell.r&&f.c===cell.c);
+    if(index<0)return false;
+    fields.splice(index,1);return true;
+}
