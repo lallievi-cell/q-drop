@@ -437,3 +437,6 @@ Original impact effects retained. Actual frame merge value/group/wave selects de
 
 ### M7d.2 — actual gravity shift
 Signed real rotation angle/direction overlay, counter-rotation of inscriptions, actual thaw fade, no fake turn for zero or full-circle no-op, turbo simplified. Existing physical paths and motion budget unchanged; prepared browser and pure tests pending. No new state or gameplay.
+
+### M7d.3 — committed fracture and destruction
+Read-only actual wall/event/board-diff projection, layer reveal, distinct shatter/laser/blast/sacrifice accents without duplicating blackhole/corrosive. Bounded effects, no extra time, original optics retained. Unit and actual prepared blast browser tests added, pending CI/visual review.

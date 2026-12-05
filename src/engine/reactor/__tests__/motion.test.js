@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent} from '../motion.js';
+import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent,destructionAccents} from '../motion.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -182,5 +182,30 @@ describe('Committed rotation direction and thaw presentation',()=>{
         expect(rotationAccent({...frame,kind:'settle',delta:90})).toBeNull();
         expect(rotationAccent({...frame,delta:90},'off')).toBeNull();
         expect(motionPlan(Array(12).fill({...frame,delta:90,after:{angle:90,blocks:[p]}})).reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(850);
+    });
+});
+
+describe('Committed destruction presentation',()=>{
+    const wall={...p,id:'wall',val:-3},weak={...p,id:'weak',c:2,val:-1},cube={...p,id:'cube',c:3,val:5},outside={...p,id:'outside',r:0,c:0,val:4};
+    const frame={kind:'laser',before:{angle:90,blocks:[wall,weak,cube,outside]},after:{angle:90,blocks:[{...wall,val:-2},outside]},effects:[
+        {type:'blast',r:4,c:2,values:{count:3}},{type:'wall-damaged',id:'wall',r:4,c:1,value:-2},{type:'wall-destroyed',id:'weak',r:4,c:2,source:'unstable_core'}]};
+    it('distinguishes actual wall damage, destruction and removed positive blast targets',()=>{
+        const raw=JSON.stringify(frame),step=motionPlan([frame])[0];
+        expect(step.destruction).toEqual([
+            {id:'wall',r:1,c:0,kind:'fracture',source:'blast',depth:3,remaining:2,shards:2},
+            {id:'weak',r:2,c:0,kind:'shatter',source:'blast',depth:1,remaining:0,shards:5},
+            {id:'cube',r:3,c:0,kind:'shatter',source:'blast',depth:0,remaining:0,shards:4}]);
+        expect(step.sprites.find(s=>s.id==='wall').wallResult).toEqual({value:-2,frozen:false});
+        expect(step.sprites.find(s=>s.id==='weak').destruction).toBe('blast');
+        expect(step.sprites.find(s=>s.id==='outside').destruction).toBeUndefined();
+        expect(JSON.stringify(frame)).toBe(raw);
+    });
+    it('deduplicates laser destruction, does not relabel black holes, and bounds accents',()=>{
+        const laser={...frame,after:{angle:90,blocks:[wall,cube,outside]},effects:[{type:'wall-destroyed',id:'weak',r:4,c:2,source:'laser'},{type:'laser',id:'weak',r:4,c:2}]};
+        expect(destructionAccents(laser)).toEqual([{id:'weak',r:2,c:0,kind:'shatter',source:'laser',depth:1,remaining:0,shards:5}]);
+        expect(destructionAccents({...laser,effects:[{type:'wall-destroyed',id:'weak',r:4,c:2,source:'blackhole'}]})).toEqual([]);
+        expect(destructionAccents(frame,'turbo').every(a=>a.shards===0)).toBe(true);
+        expect(destructionAccents(frame,'off')).toEqual([]);
+        expect(destructionAccents({...laser,effects:Array.from({length:20},(_,i)=>({type:'laser',id:'cell'+i,r:Math.floor(i/5),c:i%5}))})).toHaveLength(9);
     });
 });

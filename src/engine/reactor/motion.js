@@ -78,6 +78,32 @@ export function rotationAccent(frame,mode='standard'){
     if(mode==='off'||frame.kind!=='rotation'||!Number.isFinite(frame.delta)||frame.delta%360===0)return null;
     return {delta:frame.delta,direction:frame.delta>0?'cw':'ccw',degrees:Math.abs(frame.delta),fromAngle:((frame.before.angle%360)+360)%360,toAngle:((frame.after.angle%360)+360)%360,full:mode!=='turbo'};
 }
+// Actual wall events and the immediate before/after board determine impact
+// style. A blast's positive targets have no per-cube event, so only removed
+// cubes in its committed gadget frame get the additional burst.
+export function destructionAccents(frame,mode='standard'){
+    if(mode==='off')return [];
+    const effects=frame.effects??[],old=new Map(frame.before.blocks.map(b=>[b.id,b])),next=new Map(frame.after.blocks.map(b=>[b.id,b])),hits=new Map();
+    const add=(id,cell,kind,source)=>{
+        if(!Number.isInteger(cell.r)||!Number.isInteger(cell.c))return;
+        const before=old.get(id),after=next.get(id),depth=before?.val<0?Math.abs(before.val):0;
+        hits.set(id,{...pos(cell,frame.after.angle),id,kind,source,depth,remaining:after?.val<0?Math.abs(after.val):0,
+            shards:mode==='turbo'?0:kind==='fracture'?2:Math.min(8,4+depth)});
+    };
+    for(const e of effects){
+        if(e.type==='wall-damaged'&&next.has(e.id))add(e.id,e,'fracture','wall');
+        else if(e.type==='wall-destroyed'&&!next.has(e.id)&&!['blackhole','corrosive'].includes(e.source))add(e.id,e,'shatter',e.source??'wall');
+        else if(e.type==='laser'&&!next.has(e.id))add(e.id,e,'shatter','laser');
+        else if(['sacrifice','apocalypse-remove'].includes(e.type)&&!next.has(e.id))add(e.id,e,'shatter',e.type);
+    }
+    const blast=frame.kind==='laser'&&effects.find(e=>e.type==='blast');
+    if(blast)for(const b of old.values()){
+        if(Math.abs(b.r-blast.r)>1||Math.abs(b.c-blast.c)>1)continue;
+        if(!next.has(b.id))add(b.id,b,'shatter','blast');
+        else if(hits.has(b.id)&&hits.get(b.id).kind==='fracture')hits.set(b.id,{...hits.get(b.id),source:'blast'});
+    }
+    return [...hits.values()].slice(0,9);
+}
 export function motionPlan(frames,mode='standard'){
     if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
     const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
@@ -86,6 +112,7 @@ export function motionPlan(frames,mode='standard'){
         const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
         const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
         const turn=rotationAccent(f,mode),rotating=Boolean(turn);
+        const destruction=destructionAccents(f,mode),destroyed=new Map(destruction.map(x=>[x.id,x]));
         const launchLanes=new Map((f.launchLanes??[]).map(q=>[q.id,q.lane]));
         const routes=new Map();
         for(const route of f.routes??[]){
@@ -103,13 +130,13 @@ export function motionPlan(frames,mode='standard'){
             const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
             const from=a?pos(a,f.before.angle):f.kind==='launch'&&(launchLanes.has(id)||id===f.id)?{r:-1,c:launchLanes.get(id)??f.lane}:route[0]??emitted.get(id)??to;
             const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
-            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),...(f.kind==='fusion'&&m?.centerId===id&&a&&b&&a.val!==b.val?{fusionResult:{value:b.val,frozen:b.isFrozen}}:{}),frozen:(a??b).isFrozen,...(rotating&&a?.isFrozen&&b&&!b.isFrozen?{turnThawed:true}:{}),from,to:rotating?from:to,
+            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),...(f.kind==='fusion'&&m?.centerId===id&&a&&b&&a.val!==b.val?{fusionResult:{value:b.val,frozen:b.isFrozen}}:{}),frozen:(a??b).isFrozen,...(destroyed.get(id)?.kind==='shatter'?{destruction:destroyed.get(id).source}:{}),...(destroyed.get(id)?.kind==='fracture'&&a?.val<0&&b?.val<0&&a.val!==b.val?{wallResult:{value:b.val,frozen:b.isFrozen}}:{}),...(rotating&&a?.isFrozen&&b&&!b.isFrozen?{turnThawed:true}:{}),from,to:rotating?from:to,
                 path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,turn,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
             fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
-            rareFx,fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
+            rareFx,destruction,fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
 // Cancellable WebAudio phrases use the existing original sound engine's
