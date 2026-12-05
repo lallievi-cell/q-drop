@@ -16,6 +16,8 @@ const ratio=(a,b)=>b>0?a/b:null;
 const phaseCap=rows[0].phaseCap;
 const phases=[1,3,6,9,12].filter(p=>p<=phaseCap);
 const stage=rows[0].stage;
+assert(rows.every(r=>r.economyMetric==='gross-income-v2'),'Obsolete gross gold telemetry');
+const experiments=new Set(rows.map(r=>r.experiment));assert.equal(experiments.size,1);const experiment=rows[0].experiment;
 // Deterministic paired percentile bootstrap. Paired differences are within
 // a loadout, shot policy, profile and seed; no cross-cell independence claim.
 function ci(deltas){
@@ -82,7 +84,7 @@ const policySummary=['transit','random','balanced'].map(policy=>{
     return {policy,...metrics(data),routeStats,normalizedChoiceEntropy:ratio(entropySum,entropyCount),
         dominanceDiagnostics:policy==='balanced'?Object.entries(routeStats).filter(([type,c])=>type!=='boss'&&c.opportunities>=100&&c.selectionRate>.75).map(([type,c])=>({type,opportunities:c.opportunities,selectionRate:c.selectionRate})):[]};
 });
-const summary={stage,phaseCap,seedCount:expected,totalRuns:rows.length*expected,flags:cells.filter(c=>c.flags.length).length,incomplete:sum(cells,c=>c.metrics.incomplete),policySummary,cells};
+const summary={stage,experiment,economyMetric:'gross-income-v2',phaseCap,seedCount:expected,totalRuns:rows.length*expected,flags:cells.filter(c=>c.flags.length).length,incomplete:sum(cells,c=>c.metrics.incomplete),policySummary,cells};
 writeFileSync(output,JSON.stringify(summary,null,2));
 const pct=n=>n===null?'n/a':(100*n).toFixed(1)+'%';
 const lines=['# Quantum Expedition paired route study','','Stage: '+stage+' · '+summary.totalRuns+' runs · '+expected+' matched seeds per cell.','',
