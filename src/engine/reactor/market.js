@@ -14,7 +14,7 @@ const normalSlots=4;
 export const PILOT_RARES=Object.freeze(['temporal_echo','entropic_shield']);
 const rareOffer=(seed,relics)=>shuffleArray(PILOT_RARES.filter(id=>!relics.some(r=>r.id===id)),createSeededRng(JSON.stringify(['reactor-boss-draft-v1',seed,3])));
 export function validPilotRelics(relics){
-    const allowed=['multiplier','recycler','gravity_bounce','combustion_engine','giroscopio','slingshot','temporal_echo','entropic_shield'];
+    const allowed=['multiplier','recycler','gravity_bounce','combustion_engine','giroscopio','slingshot','temporal_echo','entropic_shield','counterweight','dimensional_pocket'];
     return Array.isArray(relics)&&relics.length<=allowed.length&&new Set(relics.map(r=>r?.id)).size===relics.length&&
         relics.every(r=>r&&Object.keys(r).length===2&&allowed.includes(r.id)&&count(r.level)&&r.level>=1&&r.level<=3&&
             (!['temporal_echo','entropic_shield'].includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2));
