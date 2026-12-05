@@ -161,10 +161,14 @@ describe('Durable two-phase entry',()=>{
             for(let step=0;step<80;step++){
                 const e=live.snapshot.encounter;
                 if(['shop','gameover'].includes(e.status))break;
+                const oldBoard=live.snapshot.board;
                 const command=e.status==='portal'||e.status==='extract'?{kind:'extract'}:
                     e.status==='shield'?{kind:'shield'}:launch(choose(live.snapshot));
                 live=act(a,live,command);replayed=act(b,replayed,command);
                 expect(live.raw).toBe(replayed.raw);
+                expect(live.snapshot.board.fields.every(f=>f.type==='hotzone')).toBe(true);
+                expect(live.snapshot.board.fields.length).toBeLessThanOrEqual(1);
+                if(command.kind==='launch'&&oldBoard.rotationRemaining>1)expect(live.snapshot.board.fields).toEqual(oldBoard.fields);
                 expect(live.snapshot.revision).toBe(cleared.revision+live.snapshot.encounter.revision);
                 replayed=readDraft(b);
             }

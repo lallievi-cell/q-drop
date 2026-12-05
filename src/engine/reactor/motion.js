@@ -1,7 +1,7 @@
 // Pure presentation projection. Real frame coordinates originate in the
 // committed resolver. No RNG, scoring or durable state modifications.
 import {mapBoardToVisualCoords} from '../grid';
-const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130};
+const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130,terrain:140};
 const pos=(block,angle)=>mapBoardToVisualCoords(block.r,block.c,angle);
 const equal=(a,b)=>a.r===b.r&&a.c===b.c;
 
@@ -47,7 +47,7 @@ export function motionPlan(frames,mode='standard'){
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
-            fields:(f.before.fields??[]).map(field=>({...pos(field,f.before.angle),type:field.type})),
+            fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
             originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }

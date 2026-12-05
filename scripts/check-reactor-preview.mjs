@@ -165,8 +165,23 @@ try{
     await fault.reload();await fault.locator('[data-rx-resume]').click();
     assert.equal(await fault.evaluate(k=>localStorage.getItem(k),key),stable);
     assert.equal(await fault.locator('.rx-action-readout [data-rx-feedback]').count(),0);
+    // Dedicated visual fixture, separate from the natural expedition above.
+    // Uses a valid existing checkpoint and the same production renderer.
+    const fieldFixture=JSON.parse(stable),fieldTypes=['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole'];
+    const free=Array.from({length:25},(_,i)=>({r:Math.floor(i/5),c:i%5})).filter(c=>!fieldFixture.board.blocks.some(b=>b.r===c.r&&b.c===c.c));
+    fieldFixture.board.fields=fieldTypes.map((type,i)=>({type,...free[i]}));
+    await fault.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture:fieldFixture});
+    await fault.reload();await fault.locator('[data-rx-resume]').click();
+    for(const type of fieldTypes){
+        const cell=fault.locator('[data-rx-cell][data-field="'+type+'"]');assert.equal(await cell.count(),1);
+        const art=cell.locator('.qdrop-floor-inlay img');await art.waitFor();await art.evaluate(img=>img.decode());
+        assert.ok(await art.evaluate(img=>img.naturalWidth>0&&img.getBoundingClientRect().width>0),'Original field artwork missing: '+type);
+        assert.ok((await cell.getAttribute('aria-label')).includes(' · '));
+    }
+    await fault.screenshot({path:'reactor-screenshots/original-field-inventory-fixture-390x844-it.png'});
+    assert.equal(await fault.evaluate(k=>localStorage.getItem(k),key),JSON.stringify(fieldFixture));
     await faultContext.close();
-    console.log('Reactor browser quota recovery: one launch committed, exact stable reload, no duplicated feedback');
+    console.log('Reactor browser quota recovery and original field artwork fixture: exact stable reload, no duplicated feedback');
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
     const animated=await motionContext.newPage();const motionErrors=[];animated.on('pageerror',e=>motionErrors.push(e.message));
     await animated.goto(url);await animated.locator('[data-rx-start]').click();

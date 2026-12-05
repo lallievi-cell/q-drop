@@ -20,14 +20,14 @@ export function thermalFusion(group,fields){
         .map(({r,c})=>({r,c}));
     return {factor:1+4*cells.length,gold:10*cells.length,cells};
 }
-// Original phase 2/3 positive-field generation, isolated candidate.
-// Caller supplies a dedicated deterministic RNG. Not wired to ordinary
-// preview play: existing browser seeds and economy stay unchanged until QA.
+// Original positive-field frequency and counts across the full phase ladder.
+// Reactor uses a dedicated deterministic terrain stream; the initial pilot
+// only admits phases 1–3, so later maluses remain planner/fixture coverage.
 export function planThermalFields(blocks,phase,rng){
-    if(![2,3].includes(phase)||rng()>=.6)return [];
+    if(!Number.isInteger(phase)||phase<2||rng()>=(phase>=10?.95:phase>=6?.8:.6))return [];
     const result=[];
     const occupied=new Set(blocks.filter(b=>!b.isDestroyed).map(b=>b.r+':'+b.c));
-    for(let i=0;i<(phase===3?2:1);i++){
+    for(let i=0;i<(phase>=9?4:phase>=6?3:phase>=3?2:1);i++){
         const free=[];
         for(let r=0;r<5;r++)for(let c=0;c<5;c++){
             if(!occupied.has(r+':'+c)&&!result.some(f=>f.r===r&&f.c===c))free.push({r,c});
@@ -83,4 +83,31 @@ export function resolveInstantTerrain(blocks,type,phase,rng){
         });
     }
     return [];
+}
+
+
+// Normal terrain is planned only after actual rotation and physical settling.
+// Distinct free board cells, no mutation of the input, no wall overlap.
+// Phase thresholds and probabilities are the original V1 ones.
+export function planTerrain(blocks,phase,rng){
+    const fields=planThermalFields(blocks,phase,rng);
+    if(phase<4)return {fields,instant:null};
+    const chance=phase>=10?.8:phase>=6?.6:.4;
+    const pool=phase>=10?['ice','nebula','blackhole','portal','corrosive','stasis','whitehole','prism','repulsor']:
+        phase>=6?['ice','ice','nebula','blackhole','portal','corrosive','stasis']:['ice','corrosive','stasis'];
+    if(rng()>=chance)return {fields,instant:null};
+    const type=pool[Math.floor(rng()*pool.length)];
+    if(type==='ice'||type==='portal')return {fields,instant:type};
+    const free=[];
+    for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+        if(!blocks.some(b=>!b.isDestroyed&&b.r===r&&b.c===c)&&!fields.some(b=>b.r===r&&b.c===c))free.push({r,c});
+    }
+    if(free.length)fields.push({type,...free[Math.floor(rng()*free.length)]});
+    return {fields,instant:null};
+}
+// Action-independent randomness: reserve, gadget, restore, rendering and
+// market never reroll terrain. A rotation at a given phase launch count
+// has one canonical stream. The board may legitimately alter eligible cells.
+export function terrainSeed(seed,phase,launchCount){
+    return JSON.stringify(['reactor-terrain-v1',seed,phase,launchCount]);
 }

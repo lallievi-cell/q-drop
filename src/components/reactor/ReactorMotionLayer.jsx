@@ -20,7 +20,7 @@ export default function ReactorMotionLayer({steps,onFinish}){
     if(!step)return null;
     return <div className="rx-motion-layer" data-rx-motion-stage={step.kind} aria-hidden="true">
         <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
-            {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type}/></span>)}
+            {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
             {step.sprites.map(s=><span key={s.id} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined}
                 style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
                 <BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/>

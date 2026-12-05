@@ -17,9 +17,12 @@ function settle(blocks,angle){
     }
     throw Error('Administrative gravity did not settle');
 }
-export function planShieldPurge(blocks,angle,{gatedLane=null}={}){
+export function planShieldPurge(blocks,angle,{gatedLane=null,forbiddenCells=[]}={}){
     requireThat(validBoard(blocks)&&Number.isSafeInteger(angle)&&angle%90===0&&
         (gatedLane===null||Number.isInteger(gatedLane)&&gatedLane>=0&&gatedLane<5),'Invalid shield board');
+    requireThat(Array.isArray(forbiddenCells)&&forbiddenCells.every(c=>Number.isInteger(c.r)&&c.r>=0&&c.r<5&&Number.isInteger(c.c)&&c.c>=0&&c.c<5),'Invalid forbidden cells');
+    const landsInHole=board=>board.some(b=>forbiddenCells.some(c=>b.r===c.r&&b.c===c.c));
+    requireThat(!landsInHole(blocks),'Occupied absorbing field');
     const lanes=[0,1,2,3,4].filter(i=>i!==gatedLane);
     const open=board=>lanes.filter(l=>!isEntryBlocked(board,angle,l));
     if(open(blocks).length)return {blocks:structuredClone(blocks),removedIds:[],hasLegalEntry:true};
@@ -33,7 +36,12 @@ export function planShieldPurge(blocks,angle,{gatedLane=null}={}){
         let found=null;
         const search=(start,ids)=>{
             if(ids.length===n){
-                const removed=new Set(ids),next=settle(blocks.filter(b=>!removed.has(b.id)),angle);
+                const removed=new Set(ids),remaining=blocks.filter(b=>!removed.has(b.id));
+                const settled=settle(remaining,angle);
+                // Administrative purge cannot trigger absorption or leave a
+                // cube in a forbidden field. Defer physics to next paid action
+                // when the no-effects settle would produce an illegal board.
+                const next=landsInHole(settled)?structuredClone(remaining):settled;
                 const result={blocks:next,removedIds:[...ids],hasLegalEntry:open(next).length>0};
                 if(result.hasLegalEntry){found=result;return;}
                 if(!fallback||result.removedIds.length>fallback.removedIds.length)fallback=result;

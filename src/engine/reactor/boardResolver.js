@@ -13,7 +13,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {thermalFusion,cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain} from './terrain.js';
+import {thermalFusion,cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
@@ -226,14 +226,22 @@ function resolveBoard(s,command,actionId){
             // Old transient fields expire at rotation, matching the legacy
             // lifecycle. White holes emit just before that expiry. The
             // experimental instant hazard is consumed once, not a floor pad.
-            if(delta%360!==0&&(b.fields.length||b.rotationHazard!==null)){
+            if(delta%360!==0&&(s.encounter.contract.phase>=2||b.fields.length||b.rotationHazard!==null)){
                 const beforeEmission=capture(),start=events.length;
                 events.push(...emitWhiteHoles(b.blocks,b.fields,rng,actionId));
                 frame('settle',beforeEmission,{effects:events.slice(start)});
-                b.fields=[];
+                const beforeExpiry=capture();b.fields=[];frame('terrain',beforeExpiry);
                 settlePhysical(getGravityDir(b.angle));
+                const beforeTerrain=capture(),phase=s.encounter.contract.phase;
+                const terrainRng=createSeededRng(terrainSeed(s.seed,phase,b.launchCount));
+                const planned=planTerrain(b.blocks,phase,terrainRng);
+                b.fields=planned.fields;
+                if(b.fields.length)emit('terrain-generated',{phase,fields:structuredClone(b.fields)});
+                frame('terrain',beforeTerrain);
                 const beforeInstant=capture(),instantStart=events.length;
-                events.push(...resolveInstantTerrain(b.blocks,b.rotationHazard,s.encounter.contract.phase,rng));
+                // Explicit fixture intent uses the existing board RNG; normal
+                // terrain generation uses its own stream, including instant effects.
+                events.push(...resolveInstantTerrain(b.blocks,b.rotationHazard??planned.instant,phase,b.rotationHazard===null?terrainRng:rng));
                 b.rotationHazard=null;
                 frame('settle',beforeInstant,{effects:events.slice(instantStart)});
             }

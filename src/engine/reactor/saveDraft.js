@@ -11,7 +11,7 @@ import {validTerrain,contactFlags,cleanTerrainBlock} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
-export const DRAFT_SCHEMA='reactor-v5-draft-9';
+export const DRAFT_SCHEMA='reactor-v5-draft-10';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -191,7 +191,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         }else if(p.command.kind==='extract'){
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets)});
         }else if(p.command.kind==='shield'){
-            const plan=planShieldPurge(board.blocks,board.angle);
+            const plan=planShieldPurge(board.blocks,board.angle,{forbiddenCells:board.fields.filter(f=>f.type==='blackhole')});
             board={...board,blocks:plan.blocks.map(cleanTerrainBlock),shieldUsed:true};
             encounter=settleShield(s.encounter,{expectedRevision:localRevision,hasLegalEntry:plan.hasLegalEntry,removed:plan.removedIds.length});
             events=plan.removedIds.map(id=>({type:'shield-purge',id}));

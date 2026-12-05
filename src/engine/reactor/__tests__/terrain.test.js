@@ -1,8 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
-import {validTerrain,planThermalFields} from '../terrain.js';
+import {validTerrain,planThermalFields,planTerrain,terrainSeed} from '../terrain.js';
 import {createSeededRng} from '../../prng';
+import {planShieldPurge} from '../shieldPurge.js';
 const fresh=()=>createInitialReactorDraft({runId:'terrain-test',seed:'terrain-test'});
 const block=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
 function db(){const m=new Map();let fail=false;return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{if(fail)throw Error('quota');m.set(k,v);},fail:v=>{fail=v;}};}
@@ -140,5 +141,42 @@ describe('Remaining original environmental mechanics, fixture-only',()=>{
         const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
         expect(done.snapshot.board.rotationHazard).toBeNull();expect(done.snapshot.board.blocks[0].isFrozen).toBe(true);
         expect(done.feedback.terrainContacts).toEqual(['freeze']);
+    });
+});
+
+
+describe('Canonical terrain generation and administrative boundaries',()=>{
+    it('matches exact phase thresholds and weights with a scripted RNG',()=>{
+        const rng=(...values)=>()=>{if(!values.length)throw Error('Unexpected RNG draw');return values.shift();};
+        expect(planTerrain([],1,rng())).toEqual({fields:[],instant:null});
+        expect(planTerrain([],2,rng(.59,0))).toEqual({fields:[{type:'hotzone',r:0,c:0}],instant:null});
+        expect(planTerrain([],3,rng(.6))).toEqual({fields:[],instant:null});
+        expect(planTerrain([],4,rng(.99,.39,0))).toEqual({fields:[],instant:'ice'});
+        expect(planTerrain([],5,rng(.99,.4))).toEqual({fields:[],instant:null});
+        expect(planTerrain([],6,rng(.99,.59,3.1/7,0))).toEqual({fields:[{type:'blackhole',r:0,c:0}],instant:null});
+        expect(planTerrain([],9,rng(.79,0,0,0,0,.6)).fields).toHaveLength(4);
+        expect(planTerrain([],10,rng(.94,0,0,0,0,.79,8.1/9,0)).fields.map(x=>x.type)).toEqual(['hotzone','hotzone','hotzone','hotzone','repulsor']);
+    });
+    it('generates only legal free distinct cells with seeded reproducibility across all phase tiers',()=>{
+        const blocks=[block('a',2,2,1),block('wall',4,4,-2)];
+        const raw=JSON.stringify(blocks),observed=new Set();
+        for(let phase=1;phase<=12;phase++)for(let i=0;i<100;i++){
+            const seed=terrainSeed('tier-'+i,phase,5);
+            const a=planTerrain(blocks,phase,createSeededRng(seed)),b=planTerrain(blocks,phase,createSeededRng(seed));
+            expect(a).toEqual(b);expect(validTerrain(a.fields)).toBe(true);
+            expect(a.fields.every(f=>!blocks.some(b=>b.r===f.r&&b.c===f.c))).toBe(true);
+            expect(a.fields.filter(f=>f.type!=='hotzone')).toHaveLength(a.fields.some(f=>f.type!=='hotzone')?1:0);
+            if(phase<4){expect(a.instant).toBeNull();expect(a.fields.every(f=>f.type==='hotzone')).toBe(true);}
+            for(const field of a.fields)observed.add(field.type);if(a.instant)observed.add(a.instant);
+        }
+        expect(observed.size).toBe(10);expect(JSON.stringify(blocks)).toBe(raw);
+    });
+    it('keeps shield purge administrative even when ordinary settling would land in a hole',()=>{
+        const blocks=[...Array.from({length:5},(_,c)=>block('entry'+c,0,c,c===0?1:8)),block('high',2,0,4)];
+        const plan=planShieldPurge(blocks,0,{forbiddenCells:[{r:4,c:0}]});
+        expect(plan.removedIds).toEqual(['entry0']);
+        expect(plan.hasLegalEntry).toBe(true);
+        expect(plan.blocks.some(b=>b.r===4&&b.c===0)).toBe(false);
+        expect(plan.blocks.find(b=>b.id==='high')).toMatchObject({r:2,c:0,val:4});
     });
 });
