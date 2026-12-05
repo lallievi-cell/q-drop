@@ -27,7 +27,7 @@ import {createDraft,validDraft} from './saveDraft.js';
 import {preparationFor} from './preparation.js';
 import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
-import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentFields,thermalReward} from './terrain.js';
+import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,campaignTerrainSchedule,terrainSeed,permanentFields,thermalReward} from './terrain.js';
 
 const rotations=[90,-90,180];
 const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
@@ -511,7 +511,7 @@ function resolveBoard(s,command,actionId){
                 const beforeTerrain=capture(),phase=s.encounter.contract.phase,row=campaignPhase(phase,s.encounter.contract.campaignId);
                 const difficulty=campaignDifficultyPhase(phase,s.encounter.contract.campaignId);
                 const terrainRng=createSeededRng(terrainSeed(s.seed,row.anchor,b.launchCount));
-                const planned=planTerrain(b.blocks,difficulty,terrainRng,permanent);
+                const planned=planTerrain(b.blocks,difficulty,terrainRng,permanent,campaignTerrainSchedule(phase,s.encounter.contract.campaignId));
                 b.fields=planned.fields;
                 if(b.fields.length)emit('terrain-generated',{phase,fields:structuredClone(b.fields)});
                 frame('terrain',beforeTerrain);

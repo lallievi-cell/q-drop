@@ -2,6 +2,7 @@
 // Coordinates are board-space, not screen-space. Permanent thermal fields
 // are derived from owned relic level and the active boss.
 import {shuffleArray} from '../prng';
+import {campaignPhase,campaignDifficultyPhase,P14_SECTOR_CAMPAIGN_ID} from './campaignLayout.js';
 const types=new Set(['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole']);
 const coord=n=>Number.isInteger(n)&&n>=0&&n<5;
 export function validTerrain(fields){
@@ -51,8 +52,21 @@ export function terrainSchedule(phase){
             phase>=6?['ice','ice','nebula','blackhole','portal','corrosive','stasis']:['ice','corrosive','stasis'],
         freezeCount:phase>=10?3:phase>=6?2:1};
 }
-export function planThermalFields(blocks,phase,rng,permanent=[]){
-    const result=permanent.map(f=>({...f})),{thermalChance,thermalCount}=terrainSchedule(phase);
+// Sector A: a distinct environmental ecology, not a second board engine.
+// Bosses keep the original schedule; their anomaly/mission is the signature.
+// Only ordinary encounters in this immutable campaign opt in. Permanent
+// relic/anomaly cells still take precedence and saturated boards defer spawns.
+export function campaignTerrainSchedule(phase,campaignId){
+    const row=campaignPhase(phase,campaignId),base=terrainSchedule(campaignDifficultyPhase(phase,campaignId));
+    if(campaignId!==P14_SECTOR_CAMPAIGN_ID||row.boss||row.sector==='fracture')return base;
+    if(row.sector==='forge')return {...base,thermalChance:1,thermalCount:Math.max(2,base.thermalCount),
+        malusPool:['ice','corrosive','corrosive','stasis']};
+    if(row.sector==='probability')return {...base,malusChance:.65,
+        malusPool:['ice','nebula','nebula','blackhole','portal','portal','corrosive','stasis','prism','prism']};
+    return {...base,malusPool:['ice','nebula','blackhole','blackhole','portal','corrosive','stasis','whitehole','whitehole','prism','repulsor','repulsor']};
+}
+export function planThermalFields(blocks,phase,rng,permanent=[],schedule=terrainSchedule(phase)){
+    const result=permanent.map(f=>({...f})),{thermalChance,thermalCount}=schedule;
     if(!thermalChance||rng()>=thermalChance)return result;
     const occupied=new Set(blocks.filter(b=>!b.isDestroyed).map(b=>b.r+':'+b.c));
     for(let i=0;i<thermalCount;i++){
@@ -122,9 +136,9 @@ export function resolveInstantTerrain(blocks,type,phase,rng,entanglement=0){
 // Normal terrain is planned only after actual rotation and physical settling.
 // Distinct free board cells, no mutation of the input, no wall overlap.
 // Phase thresholds and probabilities are the original V1 ones.
-export function planTerrain(blocks,phase,rng,permanent=[]){
-    const fields=planThermalFields(blocks,phase,rng,permanent);
-    const {malusChance,malusPool:pool}=terrainSchedule(phase);
+export function planTerrain(blocks,phase,rng,permanent=[],schedule=terrainSchedule(phase)){
+    const fields=planThermalFields(blocks,phase,rng,permanent,schedule);
+    const {malusChance,malusPool:pool}=schedule;
     if(!malusChance||rng()>=malusChance)return {fields,instant:null};
     const type=pool[Math.floor(rng()*pool.length)];
     if(type==='ice'||type==='portal')return {fields,instant:type};

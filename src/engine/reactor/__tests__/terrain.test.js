@@ -1,12 +1,12 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
-import {validTerrain,planThermalFields,planTerrain,terrainSeed,terrainSchedule} from '../terrain.js';
+import {validTerrain,planThermalFields,planTerrain,terrainSeed,terrainSchedule,campaignTerrainSchedule} from '../terrain.js';
 import {createSeededRng} from '../../prng';
 import {planShieldPurge} from '../shieldPurge.js';
 import {mapVisualToBoardCoords} from '../../grid';
 import {motionPlan} from '../motion.js';
-import {campaignForId,campaignDifficultyPhase,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
+import {campaignForId,campaignDifficultyPhase,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_SECTOR_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID} from '../campaignLayout.js';
 import {entryWallValue} from '../phaseEntry.js';
 import {FULL_ATLAS,P14_ATLAS,P16_ATLAS} from '../atlas.js';
 import {reactorWallCount} from '../coreLoadout.js';
@@ -262,5 +262,42 @@ describe('Expanded environment progression and original wall tiers',()=>{
         expect(entryWallValue({atlasMode:FULL_ATLAS,phase:5},()=>{throw Error('legacy no draw');})).toBe(-1);
         expect(entryWallValue({atlasMode:FULL_ATLAS,phase:6},()=>{throw Error('legacy no draw');})).toBe(-1);
         expect(entryWallValue({atlasMode:FULL_ATLAS,phase:7},()=>.1)).toBe(-3);
+    });
+});
+
+describe('Sector A environmental ecology',()=>{
+    const id=P14_SECTOR_CAMPAIGN_ID;
+    it('preserves all legacy and boss terrain draws while establishing distinct ordinary-sector schedules',()=>{
+        const layout=campaignForId(id);
+        for(const row of layout.phases){
+            const reference=terrainSchedule(Math.floor(row.anchor));
+            expect(campaignTerrainSchedule(row.phase,P14_GROWTH_CAMPAIGN_ID)).toEqual(reference);
+            if(row.boss||row.sector==='fracture')expect(campaignTerrainSchedule(row.phase,id)).toEqual(reference);
+        }
+        for(const p of [4,5])expect(campaignTerrainSchedule(p,id)).toMatchObject({thermalChance:1,thermalCount:2,malusChance:.4,malusPool:['ice','corrosive','corrosive','stasis']});
+        for(const p of [7,8,9])expect(campaignTerrainSchedule(p,id)).toMatchObject({malusChance:.65,malusPool:['ice','nebula','nebula','blackhole','portal','portal','corrosive','stasis','prism','prism']});
+        for(const p of [11,12,13])expect(campaignTerrainSchedule(p,id).malusPool).toEqual(['ice','nebula','blackhole','blackhole','portal','corrosive','stasis','whitehole','whitehole','prism','repulsor','repulsor']);
+    });
+    it('uses the real planner, preserves permanent fields, never overlaps walls, and defers on a full board',()=>{
+        const blocks=[block('wall',4,4,-2),block('a',2,1,1)],permanent=[{type:'hotzone',r:2,c:2}];
+        for(let p=1;p<=14;p++)for(let seed=0;seed<60;seed++){
+            const difficulty=campaignDifficultyPhase(p,id),schedule=campaignTerrainSchedule(p,id);
+            const make=()=>planTerrain(blocks,difficulty,createSeededRng(terrainSeed('sector-'+seed,p,3)),permanent,schedule);
+            const result=make();
+            expect(result).toEqual(make());expect(validTerrain(result.fields)).toBe(true);
+            expect(result.fields[0]).toEqual(permanent[0]);
+            expect(result.fields.slice(1).every(f=>!blocks.some(b=>b.r===f.r&&b.c===f.c))).toBe(true);
+            if(p===4||p===5)expect(result.fields.filter(f=>f.type==='hotzone')).toHaveLength(3);
+        }
+        const full=Array.from({length:25},(_,i)=>block('full-'+i,Math.floor(i/5),i%5,1));
+        expect(planTerrain(full,4,createSeededRng('full'),[],campaignTerrainSchedule(4,id)).fields).toEqual([]);
+    });
+    it('exposes early prism and exchange using exact pool indices, not new collision mechanics',()=>{
+        const rng=(...values)=>()=>{if(!values.length)throw Error('Unexpected RNG draw');return values.shift();};
+        const probability=campaignTerrainSchedule(7,id);
+        expect(planTerrain([],7,rng(.99,.1,.45),[],probability).instant).toBe('portal');
+        expect(planTerrain([],7,rng(.99,.1,.95,0),[],probability).fields).toEqual([{type:'prism',r:0,c:0}]);
+        const entropy=campaignTerrainSchedule(11,id);
+        expect(planTerrain([],9,rng(.99,.1,.99,0),[],entropy).fields).toEqual([{type:'repulsor',r:0,c:0}]);
     });
 });
