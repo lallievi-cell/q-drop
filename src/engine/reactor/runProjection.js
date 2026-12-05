@@ -12,7 +12,7 @@ export function projectReactorRun(s){
     requireThat(validDraft(s),'Invalid Reactor projection');
     const e=s.encounter,p=e.contract.phase;
     const encounters=[...s.history,e];
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(e.status)?[e]:[])],s.configurationId,s.research);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(e.status)?[e]:[])],s.configurationId,s.research,s.encounter.contract.campaignId);
     const rareDraft=readRareDraft(s),rarePending=Boolean(rareDraft?.offers.length),limit=atlasLimit(s.atlasMode);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
     const routes=e.status==='shop'&&p<limit&&!rarePending?availableAtlasDestinations(s):[];

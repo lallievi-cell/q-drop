@@ -2,6 +2,10 @@ import {describe,it,expect} from 'vitest';
 import {RELICS_DB,RARE_RELICS_DB} from '../../../utils/constants';
 import {admittedRelicIds} from '../coverage.js';
 import {buildResearchSnapshot,validResearchSnapshot,researchPrice,researchOffer,researchRareDraft,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from '../marketResearch.js';
+import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
+import {P14_ATLAS,P16_ATLAS,FULL_ATLAS} from '../atlas.js';
+import {createContract} from '../contract.js';
+import {readMarket,readRareDraft,planMarketAction,planRareClaim,replayMarket} from '../market.js';
 const configurationId='core_standard:equilibrium',unlockedRelics=RELICS_DB.filter(r=>r.isUnlockable).map(r=>r.id);
 describe('Full-catalog research and seeded acquisition foundation',()=>{
     it('classifies all 58 supported original relics exactly once, including the two origin-bound rares',()=>{
@@ -50,5 +54,82 @@ describe('Full-catalog research and seeded acquisition foundation',()=>{
             expect(researchRareDraft({...args,relics:choices.map(id=>({id,level:1}))}).some(id=>choices.includes(id))).toBe(false);
             expect(researchRareDraft({...args,relics:MARKET_RARE_IDS.slice(0,4).map(id=>({id,level:1}))})).toEqual([]);
         }
+    });
+});
+
+
+describe('M6b3 schedule-aware acquisition and market ledger (isolated fixtures)',()=>{
+    it.each([P14_CAMPAIGN_ID,P16_CAMPAIGN_ID])('matches original offer and rare streams for every original anchor in %s',campaignId=>{
+        const layout=campaignForId(campaignId);
+        for(let i=0;i<30;i++){
+            const seed='market-length-'+i,research=buildResearchSnapshot({seed,configurationId,unlockedRelics});
+            const relics=[{id:'multiplier',level:1}];
+            for(const row of layout.phases.slice(1)){
+                for(const rerolls of [0,1,2]){
+                    const args={seed,configurationId,research,nextPhase:row.phase,rerolls,relics,wallet:500,campaignId};
+                    const offers=researchOffer(args);
+                    expect(offers).toEqual(researchOffer(args));
+                    for(const o of offers){
+                        const item=RELICS_DB.find(r=>r.id===o.id);
+                        const offset=item.tier===1?[0,0,2,5][o.level]:(o.level-1)*3;
+                        expect((item.minPhase??1)+offset).toBeLessThanOrEqual(Math.floor(row.anchor));
+                    }
+                    if(!row.inserted)expect(offers).toEqual(researchOffer({...args,campaignId:undefined,nextPhase:row.anchor}));
+                }
+                if(row.boss){
+                    const args={seed,phase:row.phase,anomalyId:'photonic',relics,campaignId};
+                    expect(researchRareDraft(args)).toEqual(researchRareDraft({...args,campaignId:undefined,phase:row.anchor}));
+                }else expect(()=>researchRareDraft({seed,phase:row.phase,anomalyId:'photonic',campaignId})).toThrow();
+            }
+        }
+        expect(()=>researchOffer({seed:'x',configurationId,research:buildResearchSnapshot({seed:'x',configurationId}),nextPhase:layout.length+1,campaignId})).toThrow();
+    });
+    it.each([[P14_CAMPAIGN_ID,P14_ATLAS],[P16_CAMPAIGN_ID,P16_ATLAS]])('replays all ordinary shops, four actual boss drafts, late purchases and terminal closure in %s',(campaignId,atlasMode)=>{
+        const seed='market-length-ledger',layout=campaignForId(campaignId),research=buildResearchSnapshot({seed,configurationId,unlockedRelics});
+        const bosses=['parallax','gatekeeper','kinetic','photonic'];
+        // Explicit economic fixtures: generated canonical contracts with
+        // synthetic extracted wallets; not saved games or board runs.
+        const clears=layout.phases.map(row=>({contract:createContract({campaignId,phase:row.phase,type:row.boss?'boss':'transit',anomalyId:row.boss?bosses[row.sectorIndex-1]:null}),wallet:1000,status:row.phase===layout.length?'victory':'shop'}));
+        let market=[],relics=[],shops=0,rares=0;
+        for(const [i,encounter] of clears.entries()){
+            const phase=i+1,row=layout.phases[i],state={seed,configurationId,research,atlasMode,initialRelics:[],relics,market,encounter,history:clears.slice(0,i)};
+            if(row.boss){
+                expect(readMarket(state)).toBeNull();
+                expect(()=>planMarketAction(state,{kind:'reroll'})).toThrow();
+                const draft=readRareDraft(state);expect(draft.offers.length).toBeGreaterThan(0);
+                const next=planRareClaim(state,{kind:'claim-rare',id:draft.offers[0]});
+                expect(readRareDraft({...state,...next})).toEqual({selected:draft.offers[0],offers:[]});
+                expect(()=>planRareClaim({...state,...next},{kind:'claim-rare',id:draft.offers[0]})).toThrow();
+                ({market,relics}=next);rares++;
+            }else{
+                expect(readRareDraft(state)).toBeNull();
+                expect(()=>planRareClaim(state,{kind:'claim-rare',id:'temporal_echo'})).toThrow();
+                const before=readMarket(state),o=before.offers.find(x=>x.available);expect(o).toBeDefined();
+                const bought=planMarketAction(state,{kind:'buy',id:o.id}),after=readMarket({...state,...bought});
+                expect(after.wallet).toBe(before.wallet-o.price);
+                expect(after.offers.map(x=>x.id)).toEqual(before.offers.filter(x=>x.id!==o.id).map(x=>x.id));
+                const sale=after.saleOffers.find(x=>x.id===o.id);
+                expect(sale.paid).toBe(o.price);expect(sale.price).toBeLessThanOrEqual(Math.floor(o.price/2));
+                const sold=planMarketAction({...state,...bought},{kind:'sell',id:o.id});
+                const rerolled=planMarketAction({...state,...sold},{kind:'reroll'});
+                expect(readMarket({...state,...rerolled}).wallet).toBe(before.wallet-o.price+sale.price-10);
+                ({market,relics}=rerolled);shops++;
+            }
+            const ledger=replayMarket(seed,[],market,clears.slice(0,phase),configurationId,research,campaignId);
+            expect(ledger.relics).toEqual(relics);
+        }
+        expect(shops).toBe(layout.ordinaryShops);expect(rares).toBe(4);
+        const ledger=replayMarket(seed,[],market,clears,configurationId,research,campaignId);
+        expect(Object.keys(ledger.rareChoices).map(Number)).toEqual(layout.bossPhases);
+        expect(ledger.rareChoice).toBe(ledger.rareChoices[layout.bossPhases[0]]);
+        expect(relics).toHaveLength(4);expect(new Set(relics.map(r=>r.id)).size).toBe(4);
+        expect(ledger.spent[layout.length]).toBe(0);
+        expect(ledger.spent[layout.length-1]).toBeGreaterThan(0);
+        const final={seed,configurationId,research,atlasMode,initialRelics:[],relics,market,encounter:clears.at(-1),history:clears.slice(0,-1)};
+        expect(readRareDraft(final).offers).toEqual([]);expect(readMarket(final)).toBeNull();
+        expect(()=>readMarket({...final,atlasMode:FULL_ATLAS})).toThrow();
+        expect(()=>replayMarket(seed,[],market,clears,configurationId,research)).toThrow();
+        expect(()=>replayMarket(seed,[],market,[{...clears[0],contract:{...clears[0].contract,campaignId:undefined}},...clears.slice(1)],configurationId,research,campaignId)).toThrow();
+        expect(()=>replayMarket(seed,[],[...market,{kind:'reroll',phase:layout.length}],clears,configurationId,research,campaignId)).toThrow();
     });
 });

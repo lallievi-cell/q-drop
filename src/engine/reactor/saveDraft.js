@@ -127,11 +127,11 @@ export function validDraft(s){
         const phase=s.encounter.contract.phase;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
         const clears=[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])];
-        const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId,s.research);
+        const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId,s.research,s.encounter.contract.campaignId);
         if(JSON.stringify(ledger.relics)!==JSON.stringify(s.relics))return false;
         for(let bossPhase=3;bossPhase<phase;bossPhase+=3)if(!ledger.rareChoices[bossPhase]){
-            const prior=s.history[bossPhase-1],owned=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<bossPhase),clears,s.configurationId,s.research).relics;
-            if(researchRareDraft({seed:s.seed,phase:bossPhase,anomalyId:prior.contract.anomalyId,relics:owned}).length)return false;
+            const prior=s.history[bossPhase-1],owned=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<bossPhase),clears,s.configurationId,s.research,s.encounter.contract.campaignId).relics;
+            if(researchRareDraft({seed:s.seed,phase:bossPhase,anomalyId:prior.contract.anomalyId,relics:owned,campaignId:s.encounter.contract.campaignId}).length)return false;
         }
         if(s.market.some(a=>a.phase>=atlasLimit(s.atlasMode)&&a.kind!=='claim-rare'))return false;
         if(!validMasteryTotals(s.mastery,s.revision)||!validProofEvidence({gravityMask:s.masteryGravityMask,purchases:s.progressionMode==='random'?ledger.acquisitions:[]},s.mastery)||s.progressionMode==='practice'&&s.masteryGravityMask!==0||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
@@ -139,11 +139,11 @@ export function validDraft(s){
         if(checkpointDue){
             const cp=s.masteryCheckpoint,proof={gravityMask:s.masteryGravityMask,purchases:ledger.acquisitions};
             if(!validMasteryCheckpoint(cp,s.mastery,proof,s.revision))return false;
-            const paidAtSix=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<6),clears,s.configurationId,s.research).acquisitions.sort();
+            const paidAtSix=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<6),clears,s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort();
             if(JSON.stringify(cp.purchases)!==JSON.stringify(paidAtSix))return false;
             if(phase===6&&(JSON.stringify(cp.totals)!==JSON.stringify(s.mastery)||cp.gravityMask!==s.masteryGravityMask))return false;
         }else if(s.masteryCheckpoint!==null)return false;
-        const phaseLoadout=['shop','victory'].includes(s.encounter.status)?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research).relics:s.relics;
+        const phaseLoadout=['shop','victory'].includes(s.encounter.status)?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research,s.encounter.contract.campaignId).relics:s.relics;
         if(!validBoard(s.board,phaseLoadout)||!validQuarryBoard(s)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
         if(s.gadgets.supernovaUsed!==Boolean(s.board.supernovaPhase)||s.board.supernovaPhase>s.encounter.contract.phase||
             s.board.supernovaPhase&&!s.gadgets.rareOwned.includes('supernova')||s.gadgets.rareUses.supernova!==Number(s.board.supernovaPhase===s.encounter.contract.phase))return false;
@@ -170,7 +170,7 @@ export function validDraft(s){
             if(missionRule&&e.mission!==(missionRule.atExtraction?['shop','victory'].includes(e.status)&&e.energy.current>=2:e.bossProgress.length===missionRule.target))return false;
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
-            const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears,s.configurationId,s.research).relics;
+            const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears,s.configurationId,s.research,s.encounter.contract.campaignId).relics;
             if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId)||e.contract.modifiers.accumulatorLevel!==0||(e.contract.modifiers.initialBoost??0)!==protocol.energy||e.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
                 e.reward&&e.reward.inputs.investor!==reactorEconomy(s.configurationId).investor)return false;
             // Bind every reward to encounter-time ownership, not the next build.
@@ -266,7 +266,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             ({market,relics}=planMarketAction(s,p.command));
         }else if(p.command.kind==='enter'){
             requireThat(typeof resolveEntry==='function','Missing phase-entry resolver');
-            const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId,s.research);
+            const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId,s.research,s.encounter.contract.campaignId);
             const next=nextEncounter(s.encounter,{expectedRevision:localRevision,type:p.command.type,anomalyId:p.command.anomalyId??null});
             next.wallet+=ledger.sales[s.encounter.contract.phase]-ledger.spent[s.encounter.contract.phase];
             const result=resolveEntry(structuredClone(s),structuredClone(p.command),structuredClone(next));
@@ -397,11 +397,11 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             gadgets=recharged.ledger;
             if(p.command.kind==='launch')gadgets=realRotation(gadgets,board.angle-s.board.angle);
         }
-        const acquisitions=p.command.kind==='buy'?replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research).acquisitions:[];
+        const acquisitions=p.command.kind==='buy'?replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions:[];
         const mastery=s.progressionMode==='random'?advanceReactorMastery(s.mastery,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,acquisitions}):s.mastery;
         const masteryGravityMask=s.progressionMode==='random'?advanceGravityMask(s.masteryGravityMask,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,angle:s.board.angle}):s.masteryGravityMask;
         const masteryCheckpoint=s.progressionMode==='random'&&p.command.kind==='extract'&&encounter.contract.phase===6?{
-            totals:structuredClone(mastery),gravityMask:masteryGravityMask,purchases:replayMarket(s.seed,s.initialRelics,market,[...history,encounter],s.configurationId,s.research).acquisitions.sort()
+            totals:structuredClone(mastery),gravityMask:masteryGravityMask,purchases:replayMarket(s.seed,s.initialRelics,market,[...history,encounter],s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort()
         }:s.masteryCheckpoint;
         const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,mastery,masteryGravityMask,masteryCheckpoint,pending:null});
         if(!committed.ok)return committed;

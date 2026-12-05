@@ -5,6 +5,7 @@ import {buildCuratedRelicPool,buildRareDraftChoices} from '../relics';
 import {createSeededRng,shuffleArray} from '../prng';
 import {reactorCoreRules,reactorEconomy} from './coreLoadout.js';
 import {count,pct,requireThat} from './rules.js';
+import {campaignPhase} from './campaignLayout.js';
 import {admittedRelicIds} from './coverage.js';
 const ordinary=new Map(RELICS_DB.map(r=>[r.id,r]));
 const rare=new Map(RARE_RELICS_DB.map(r=>[r.id,r]));
@@ -33,8 +34,12 @@ export function researchPrice(id,level,configurationId){
     const gross=pct(relic.cost,[0,100,150,220][level],true),economy=reactorEconomy(configurationId);
     return pct(gross,level===1?economy.newPercent:economy.upgradePercent,true);
 }
-export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0,relics=[],wallet=0}){
-    requireThat(validResearchSnapshot(research,seed,configurationId)&&Number.isInteger(nextPhase)&&nextPhase>=2&&nextPhase<=12&&count(rerolls)&&rerolls<=2&&count(wallet),'Invalid research offer');
+export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0,relics=[],wallet=0,campaignId}){
+    const row=campaignPhase(nextPhase,campaignId);
+    requireThat(validResearchSnapshot(research,seed,configurationId)&&nextPhase>=2&&count(rerolls)&&rerolls<=2&&count(wallet),'Invalid research offer');
+    // Eligibility and random draws are matched by reference anchor, not by
+    // physical encounter number. Inserted encounters use their own stream.
+    const eligibilityPhase=Math.floor(row.anchor);
     const candidates=research.pool.flatMap(id=>{
         const item=ordinary.get(id),owned=relics.find(r=>r.id===id),old=owned?.level??0;
         // Giroscopio L2 is deliberately not admitted in V2; direct L1→L3
@@ -42,17 +47,18 @@ export function researchOffer({seed,configurationId,research,nextPhase,rerolls=0
         const level=id==='giroscopio'&&old===1?3:old+1;
         if(level>3)return [];
         const offset=item.tier===1?[0,0,2,5][level]:(level-1)*3;
-        if(nextPhase<(item.minPhase??1)+offset)return [];
+        if(eligibilityPhase<(item.minPhase??1)+offset)return [];
         const price=researchPrice(id,level,configurationId);
         return [{id,level,price,available:wallet>=price&&researchCanFit(relics,id)}];
     });
-    return shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,nextPhase,rerolls]))).slice(0,3);
+    return shuffleArray(candidates,createSeededRng(JSON.stringify([RESEARCH_VERSION,'offer',seed,row.anchor,rerolls]))).slice(0,3);
 }
 // Separate rare slot economy, all eleven actual rare catalog IDs. Reuses
 // V1 boss affinity/origin restrictions; no repeats and at most four rares.
-export function researchRareDraft({seed,phase,anomalyId,relics=[]}){
-    requireThat(typeof seed==='string'&&[3,6,9,12].includes(phase),'Invalid rare research draft');
+export function researchRareDraft({seed,phase,anomalyId,relics=[],campaignId}){
+    const row=campaignPhase(phase,campaignId);
+    requireThat(typeof seed==='string'&&row.boss,'Invalid rare research draft');
     if(relics.filter(r=>rare.has(r.id)).length>=4)return [];
     return (buildRareDraftChoices(RARE_RELICS_DB.filter(r=>admittedRelicIds.includes(r.id)),relics,
-        createSeededRng(JSON.stringify([RESEARCH_VERSION,'rare',seed,phase,anomalyId])),anomalyId)?.choices??[]).map(r=>r.id);
+        createSeededRng(JSON.stringify([RESEARCH_VERSION,'rare',seed,row.anchor,anomalyId])),anomalyId)?.choices??[]).map(r=>r.id);
 }

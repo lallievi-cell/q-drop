@@ -29,7 +29,7 @@ export function terminalReceipt(s){
     // paid preportal launches, and a committed game-over (not discard).
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])],s.configurationId,s.research);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])],s.configurationId,s.research,s.encounter.contract.campaignId);
     const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
         outcome:lost?'lost':project.victory?'victory':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery),proof:{gravityMask:s.masteryGravityMask,purchases:[...market.acquisitions].sort()},...(s.masteryCheckpoint?{masteryCheckpoint:structuredClone(s.masteryCheckpoint)}:{})};
     return validTerminalReceipt(receipt)?receipt:null;
