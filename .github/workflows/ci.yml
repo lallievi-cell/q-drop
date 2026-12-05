@@ -397,7 +397,7 @@ jobs:
           retention-days: 30
 
   atlas-probes:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'qdrop/expedition-') && contains(github.event.pull_request.title, '[atlas-probe]')
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'qdrop/expedition-') && (contains(github.event.pull_request.title, '[atlas-probe]') || contains(github.event.pull_request.title, '[atlas-drift90]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -416,6 +416,7 @@ jobs:
       - name: Paired identical pre-route shop replay
         env:
           QDROP_ATLAS_PROBE: '1'
+          QDROP_ATLAS_EXPERIMENT: ${{ contains(github.event.pull_request.title, '[atlas-drift90]') && 'drift90' || 'v1' }}
           QDROP_ATLAS_PROBE_SEEDS: '12'
           QDROP_ATLAS_CORE: ${{ matrix.core }}
           QDROP_ATLAS_PROBE_POLICY: ${{ matrix.policy }}
