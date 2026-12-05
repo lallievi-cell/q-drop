@@ -46,6 +46,18 @@ describe('provider runtime journal controller',()=>{
         expect(JSON.parse(s.getItem(JOURNAL_KEYS.stats)).bestPhase).toBe(1);
         expect(resumed.readRoute().status).toBe('shop');
     });
+    it('does not discard a partially acknowledged receipt even with explicit consent',()=>{
+        const s=storageFixture(),r=start(s);
+        s.failKey=JOURNAL_KEYS.stats;
+        expect(clear(r).ok).toBe(false);
+        s.failKey=null;
+        const resumed=createExpeditionRuntime({storage:s,metaDefaults,statsDefaults});
+        expect(resumed.canStart({enabled:true,discardExisting:true})).toBe(false);
+        expect(resumed.restore().ok).toBe(true);
+        expect(resumed.canStart({enabled:true,discardExisting:true})).toBe(true);
+        expect(s.getItem(JOURNAL_KEYS.active)).toBeNull();
+        expect(JSON.parse(s.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(5);
+    });
     it('detects an external checkpoint replacement and does not overwrite it',()=>{
         const s=storageFixture(),r=start(s);s.setItem(JOURNAL_KEYS.active,'{"version":99}');
         r.checkExternalChange();expect(r.isBlocked()).toBe(true);
