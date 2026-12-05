@@ -360,6 +360,10 @@ export const GameProvider = ({ children, sfx, expeditionEnabled=false }) => {
     // Expedition commits in a layout effect at a settled render, before the
     // next user event. No legacy autosave or profile write can race the journal.
     useLayoutEffect(()=>{
+        if(expeditionEnabled&&gameState==='menu'){
+            expeditionRuntime.releaseTerminal();
+            return;
+        }
         if(!expeditionEnabled||!expeditionRuntime.readRoute()||isTutorialActive||isChoosingRotation||isAnimating||
             !['playing','shop','gameover'].includes(gameState)||expeditionRuntime.isBlocked())return;
         const run=masteryRunRef.current;
