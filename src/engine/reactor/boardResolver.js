@@ -109,11 +109,17 @@ function resolveBoard(s,command,actionId){
     };
     const emit=(type,values)=>events.push({type,...values});
     const addGold=n=>{eventGold=add(eventGold,n);};
+    let catalystWallAwards=0;
     const removeWall=(wall,source,fragment=true)=>{
         if(wall.isDestroyed||wall.val>=0)return;
         wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source,r:wall.r,c:wall.c});
-        if(level(s,'multiplier')===3&&source==='fusion')score=add(score,500);
+        if(level(s,'multiplier')===3&&['fusion','breach_bit'].includes(source)&&catalystWallAwards<2){score=add(score,500);catalystWallAwards++;}
         if(fragment)eventFragments=add(eventFragments,1);
+    };
+    const strikeWall=(wall,source)=>{
+        if(!wall||wall.isDestroyed||wall.val>=0)return;
+        if(wall.val===-1)removeWall(wall,source);
+        else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});}
     };
     const resolveWaves=(dir,rotation)=>{
         settlePhysical(dir);
@@ -183,9 +189,7 @@ function resolveBoard(s,command,actionId){
                     emit('singularity',{id:center.id,r:center.r,c:center.c});
                 }
                 for(const wall of walls){
-                    if(wall.isDestroyed)continue;
-                    if(wall.val===-1)removeWall(wall,'fusion');
-                    else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val,r:wall.r,c:wall.c});}
+                    strikeWall(wall,'fusion');
                 }
             }
             frame('fusion',beforeWave,{merges,wave:waves,effects:events.slice(effectStart)});
@@ -193,7 +197,7 @@ function resolveBoard(s,command,actionId){
         }
     };
     if(launching){
-        const lanePlan=reactorLanePlan(b,s.seed,s.encounter.contract.phase);
+        const lanePlan=reactorLanePlan(b,s.seed,s.encounter.contract.phase,s.relics);
         requireThat(lanePlan.gate!==command.lane,'Gated entry');
         const launch=planSpecialLaunch(s,command.lane,command.joker===true);
         requireThat(launch&&launch.shots.every(x=>x.path),'Blocked entry');
@@ -227,11 +231,17 @@ function resolveBoard(s,command,actionId){
                 emit('absorb',{r:shot.path.r,c:shot.path.c,values:{value}});
                 continue;
             }
-            if((launch.shots.length===2||['beacon','parallax'].includes(b.navigationMode))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
+            if((launch.shots.length===2||lanePlan.beacon!==null||level(s,'breach_bit'))&&b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
                 const mutation=mutateInNebula(piece,false,rng);
                 if(mutation)emit(mutation.key,{r:mutation.r,c:mutation.c,values:mutation.values});
             }
-            if(index===0)events.push(...primarySignal(b,piece,command.lane,lanePlan));
+            if(index===0){
+                const stop=b.blocks.find(x=>x.id===shot.stopId);
+                const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop);
+                addGold(signal.gold);events.push(...signal.events);
+                if(signal.wallHit){strikeWall(stop,'breach_bit');emit('breach',{r:stop.r,c:stop.c,values:{relic:'breach_bit'},id:stop.id});}
+                b.maxBlock=Math.max(b.maxBlock,piece.val);
+            }
         }
         if(b.blocks.some(x=>x.id===id))precision=precisionCandidate(s,id,command.joker===true);
         frame('settle',beforeContacts,{effects:events.slice(contactStart)});

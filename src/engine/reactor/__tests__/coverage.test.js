@@ -21,7 +21,7 @@ describe('Legacy feature parity inventory (not a parity claim)',()=>{
         for(const [id,status] of Object.entries(RELIC_COVERAGE)){
             expect(validPilotRelics([{id,level:1}])).toBe(status!=='missing');
         }
-        expect(admittedRelicIds).toHaveLength(12);
+        expect(admittedRelicIds).toHaveLength(16);
         expect(validPilotRelics([{id:'giroscopio',level:2}])).toBe(false);
     });
 });

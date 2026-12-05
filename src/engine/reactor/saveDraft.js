@@ -6,12 +6,12 @@ import {validEncounter,nextActionId,settleEncounter,settleShield,settleReserve,e
 import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger} from './gadgets.js';
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
-import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan} from './navigation.js';
+import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCap} from './navigation.js';
 import {validTerrain,contactFlags,cleanTerrainBlock} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
-export const DRAFT_SCHEMA='reactor-v5-draft-12';
+export const DRAFT_SCHEMA='reactor-v5-draft-13';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -22,7 +22,7 @@ const bool=n=>typeof n==='boolean';
 const safeId=x=>token(x)&&!['__proto__','prototype','constructor'].includes(x);
 const fail=error=>({ok:false,error});
 const blockKeys=['id','r','c','val','isFrozen'];
-const boardKeys=['blocks','fields','rotationHazard','navigationMode','navigation','twinDropCounter','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls','productiveRotations','reserveRecalled','reservePromoted','nextPromoted','pocketGoldEvents'];
+const boardKeys=['blocks','fields','rotationHazard','navigationMode','navigation','surveyGold','twinDropCounter','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls','productiveRotations','reserveRecalled','reservePromoted','nextPromoted','pocketGoldEvents'];
 const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','market','history','pending'];
 function validBoard(b){
     if(!exact(b,boardKeys)||!validTerrain(b.fields)||![null,'portal','ice'].includes(b.rotationHazard)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
@@ -34,7 +34,7 @@ function validBoard(b){
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
 const pendingId=(s,c)=>['buy','reroll','enter','claim-rare'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
-const hasEntry=(b,seed,phase)=>[0,1,2,3,4].some(l=>legalReactorLane(b,seed,phase,l));
+const hasEntry=(b,seed,phase,relics)=>[0,1,2,3,4].some(l=>legalReactorLane(b,seed,phase,l,relics));
 export function validMaintenance(blocks,type,ids){
     if(!Array.isArray(ids)||ids.length>2||new Set(ids).size!==ids.length||!ids.every(safeId))return false;
     if(type!=='shelter')return ids.length===0;
@@ -60,7 +60,7 @@ function validCommand(c,s){
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
     if(c.kind==='reserve')return exact(c,['kind'])&&e.openingResolved&&['playing','portal'].includes(e.status);
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
-    if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&legalReactorLane(b,s.seed,e.contract.phase,c.lane)&&
+    if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&legalReactorLane(b,s.seed,e.contract.phase,c.lane,s.relics)&&
         [null,'down','right','up','left'].includes(c.rotation)&&
         (c.rotation===null||b.rotationRemaining===1&&s.relics.some(r=>r.id==='giroscopio'&&r.level===3));
     if(c.kind==='gadget')return exact(c,['kind','id','r','c'])&&c.id==='disruptor'&&coord(c.r)&&coord(c.c)&&
@@ -68,7 +68,10 @@ function validCommand(c,s){
     return false;
 }
 function badSpecialCounters(b,relics,threshold){
-    return b.twinDropCounter>Math.min(b.launchCount,Math.max(0,threshold-1))||(!relics.some(r=>r.id==='precision_chuck')&&b.navigation.lastPrecision!==-3);
+    return b.surveyGold>trackerCap(relics)||b.surveyGold>b.navigation.captures*(1+2*(relics.find(r=>r.id==='survey_tracker')?.level??0))||
+        (!relics.some(r=>r.id==='breach_bit')&&b.navigation.lastBreach!==-1)||
+        (!['beacon','parallax'].includes(b.navigationMode)&&!relics.some(r=>['survey_coil','survey_tracker','parallax_recall'].includes(r.id))&&b.navigation.captures!==0)||
+        b.twinDropCounter>Math.min(b.launchCount,Math.max(0,threshold-1))||(!relics.some(r=>r.id==='precision_chuck')&&b.navigation.lastPrecision!==-3);
 }
 export function validDraft(s){
     try{
@@ -96,7 +99,7 @@ export function validDraft(s){
         }
         if(s.revision!==totalRevision+s.market.length)return false;
         if(s.board.rotationRemaining>(s.encounter.contract.anomalyId==='kinetic'?2:5))return false;
-        if(['playing','portal'].includes(s.encounter.status)&&!hasEntry(s.board,s.seed,phase))return false;
+        if(['playing','portal'].includes(s.encounter.status)&&!hasEntry(s.board,s.seed,phase,s.relics))return false;
         if(s.pending===null)return true;
         const p=s.pending;
         return exact(p,['revision','actionId','rngState','command'])&&p.revision===s.revision&&p.rngState===s.board.rngState&&
@@ -105,7 +108,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[]}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId:'core_standard:equilibrium',
-        encounter,board:{fields:[],rotationHazard:null,navigationMode:null,navigation:newNavigation(),twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
+        encounter,board:{fields:[],rotationHazard:null,navigationMode:null,navigation:newNavigation(),surveyGold:0,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -188,7 +191,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
             const opening=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',
-                eventFragments:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
+                eventFragments:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             encounter=opening.encounter;events=result.events??[];records=opening.records;
             board={...board,shieldUsed:encounter.shieldUsed};
             gadgets=createGadgetLedger({coreId:'core_standard'});
@@ -196,9 +199,9 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         }else if(p.command.kind==='extract'){
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets)});
         }else if(p.command.kind==='shield'){
-            const plan=planShieldPurge(board.blocks,board.angle,{gatedLane:reactorLanePlan(board,s.seed,s.encounter.contract.phase).gate,forbiddenCells:board.fields.filter(f=>f.type==='blackhole')});
+            const plan=planShieldPurge(board.blocks,board.angle,{gatedLane:reactorLanePlan(board,s.seed,s.encounter.contract.phase,s.relics).gate,forbiddenCells:board.fields.filter(f=>f.type==='blackhole')});
             board={...board,blocks:plan.blocks.map(cleanTerrainBlock),shieldUsed:true};
-            encounter=settleShield(s.encounter,{expectedRevision:localRevision,hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase),removed:plan.removedIds.length});
+            encounter=settleShield(s.encounter,{expectedRevision:localRevision,hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),removed:plan.removedIds.length});
             events=plan.removedIds.map(id=>({type:'shield-purge',id}));
         }else{
             requireThat(typeof resolve==='function','Missing board resolver');
@@ -210,12 +213,12 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(plain(result)&&validBoard(result.board)&&plain(result.evidence),'Invalid resolution');
             board=result.board;
             requireThat(board.launchCount===s.board.launchCount+Number(p.command.kind==='launch')&&
-                board.shieldUsed===s.board.shieldUsed&&board.bounceGoldEvents>=s.board.bounceGoldEvents&&board.combustionWalls>=s.board.combustionWalls&&board.pocketGoldEvents>=s.board.pocketGoldEvents,'Invalid resolved counters');
+                board.shieldUsed===s.board.shieldUsed&&board.bounceGoldEvents>=s.board.bounceGoldEvents&&board.combustionWalls>=s.board.combustionWalls&&board.pocketGoldEvents>=s.board.pocketGoldEvents&&board.surveyGold>=s.board.surveyGold,'Invalid resolved counters');
             if(p.command.kind==='launch'&&s.board.rotationRemaining===1&&s.relics.some(x=>x.id==='giroscopio'&&x.level===3))requireThat(p.command.rotation!==null,'Missing manual rotation');
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
-                hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
+                hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             records=encounter.records;events=result.events??[];motion=result.motion??[];encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
@@ -236,6 +239,6 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
             changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
             launchId:events.find(e=>e.type==='launch')?.id??null,
-            motion:structuredClone(motion),navigationEvents:events.filter(e=>e.type==='beacon'||e.type==='freeze'&&e.values?.source==='parallax').map(e=>e.type),terrainContacts:events.filter(e=>['hotzone','mutation','corrode','erode','absorb','refract','repulse','emission','exchange','freeze'].includes(e.type)).map(e=>e.type),singularity:events.some(e=>e.type==='singularity')}};
+            motion:structuredClone(motion),navigationEvents:events.filter(e=>e.type==='beacon'||e.type==='breach'||e.type==='thaw'||e.type==='freeze'&&e.values?.source==='parallax').map(e=>e.type),terrainContacts:events.filter(e=>['hotzone','mutation','corrode','erode','absorb','refract','repulse','emission','exchange','freeze'].includes(e.type)).map(e=>e.type),singularity:events.some(e=>e.type==='singularity')}};
     }catch{return fail('resolution-error');}
 }

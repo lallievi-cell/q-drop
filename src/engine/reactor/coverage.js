@@ -3,7 +3,7 @@
 // remains open. "fixture" means not available in the ordinary run economy.
 // Every original catalog ID must be listed; absence is a test failure.
 export const RELIC_COVERAGE=Object.freeze({
-    survey_coil:'missing',survey_tracker:'missing',counterweight:'fixture',precision_chuck:'fixture',
+    survey_coil:'fixture',survey_tracker:'fixture',counterweight:'fixture',precision_chuck:'fixture',
     multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'missing',scavenger:'missing',
     twin_drop:'fixture',recycler:'restricted',permafrost:'missing',condensatore:'missing',metronomo:'missing',
     dimensional_pocket:'fixture',thermal_core:'missing',gravity_bounce:'restricted',architect:'missing',
@@ -13,7 +13,7 @@ export const RELIC_COVERAGE=Object.freeze({
     quantum_infuser:'missing',sequencer:'missing',sbriciolatore:'missing',mobius_strip:'missing',assimilation:'missing',
     extreme_pressure:'missing',diagonal:'missing',phoenix:'missing',overdrive:'missing',eclipse:'missing',
     apocalypse:'missing',entanglement:'missing',superconduttore:'missing',
-    parallax_recall:'missing',breach_bit:'missing',unstable_core:'missing',temporal_echo:'reward-only',
+    parallax_recall:'fixture',breach_bit:'fixture',unstable_core:'missing',temporal_echo:'reward-only',
     entropic_shield:'reward-only',supernova:'missing',wormhole:'missing',big_bang:'missing',
     time_stasis:'missing',controlled_paradox:'missing',ritual_sacrifice:'missing',
 });

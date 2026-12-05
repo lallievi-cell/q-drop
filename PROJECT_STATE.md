@@ -195,3 +195,7 @@ Parent 3a34e24 CI 47514652203: npm lint, npm test (including 336 mixed terrain c
 
 ### M2.2b — Twin Drop / precision candidate (2026-12-05)
 Parent 3fedfd6 CI 47515160902 lint/unit suite and six legacy trace jobs passed before new push, build and browser pending at check. Added original Twin Drop thresholds and simultaneous legal trajectories (fixture-owned relic), one debit/draw, independent absorption, actual lane transfer visuals, HUD charge and double aim; recalled precision pair via shared V1 fusion finder with cooldown and original impact. Two additional relics admitted as fixtures only, not shop. Schema 12 isolated; phase counters reset; Caliber/config rules and broader synergy remain open. Next verify CI including browser, then special wall/navigation interactions and next relic family plan. No main deploy.
+
+
+### M2.2c — Owned navigation relics and wall layer contact (2026-12-05)
+Parent 73b84a6 CI 47515463158 lint/unit tests and six legacy trace jobs passed; build/browser still pending at initial check. Candidate admits four more original relics as fixtures, with V2 tracker caps, shared lane plan and primary signal, recall/thaw, true breach contact, Catalyst destruction cap. Schema 13; previous experimental drafts fail closed. Added targeted tests, reused original optical components, no shop/core/anomaly expansion. Next verify exact new CI, then M3.1 fusion-rule family (Discount, Critical Mass, Permafrost, Diagonal, Möbius, Assimilation, Sequencer) in bounded substeps. No public deploy; comparative human visual QA open.

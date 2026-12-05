@@ -9,13 +9,14 @@ export function launchPreview(s,joker=false){
 }
 export function planSpecialLaunch(s,lane,joker=false){
     const b=s.board,phase=s.encounter.contract.phase,launch=launchPreview(s,joker);
-    const legal=l=>legalReactorLane(b,s.seed,phase,l);
+    const legal=l=>legalReactorLane(b,s.seed,phase,l,s.relics);
     if(!legal(lane))return null;
     const adjacent=launch.ready?[lane+1,lane-1].find(legal):undefined;
     const grid=buildGrid(b.blocks),holes=absorbingHoles(b.fields,[],launch.value);
     const shots=[lane,...(adjacent===undefined?[]:[adjacent])].map(l=>{
         const vector=getDropVector(b.angle,l),path=traceDrop(grid,vector,holes);
-        return {lane:l,path,from:{r:vector.startR+vector.dr,c:vector.startC+vector.dc}};
+        const stop=path&&!path.absorbed?grid[path.r+vector.dr]?.[path.c+vector.dc]:null;
+        return {lane:l,path,stopId:stop?.val<0?stop.id:null,from:{r:vector.startR+vector.dr,c:vector.startC+vector.dc}};
     });
     return {...launch,shots};
 }
