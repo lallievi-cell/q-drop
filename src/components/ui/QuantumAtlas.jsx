@@ -42,7 +42,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
     const spec=selected?computePhaseSpec({p:selected.p,type:selected.type,anomalyId:selected.anomalyId??null}):null;
     const anomaly=selected?.anomalyId?ANOMALIES_DB.find(a=>a.id===selected.anomalyId):null;
     const number=new Intl.NumberFormat(lang);
-    const formatDelta=n=>n>0?'+'+number.format(n):number.format(n);
+    const formatDelta=n=>n===0?'—':n>0?'+'+number.format(n):number.format(n);
     const preview=selected?actions.previewRoute?.(selected.id):null;
     const disabled=busy||committing||!selected||preview?.ok===false;
     useEffect(()=>{title.current?.focus({preventScroll:true});},[]);
@@ -99,7 +99,7 @@ export default function QuantumAtlas({route,gold,relics,actions,onBack,busy}){
                         <dl className="atlas-metrics">
                             <div><dt><Crosshair size={13}/>{t('ui.target')}</dt><dd>{number.format(spec.target)}</dd><small>{formatDelta(spec.target-spec.canonicalTarget)}</small></div>
                             <div><dt><Hourglass size={13}/>{t('ui.moves')}</dt><dd>{number.format(spec.moves)}</dd><small>{formatDelta(spec.moves-spec.canonicalMoves)}</small></div>
-                            <div><dt><Coins size={13}/>{t('atlas.gold_delta')}</dt><dd data-delta={spec.routeGold<0?'negative':spec.routeGold>0?'positive':'neutral'}>{formatDelta(spec.routeGold)}</dd><small>{t('atlas.on_clear')}</small></div>
+                            <div><dt><Coins size={13}/>{t('atlas.gold_delta')}</dt><dd data-delta={spec.routeGold<0?'negative':spec.routeGold>0?'positive':'neutral'}>{spec.routeGold===0?'0':formatDelta(spec.routeGold)}</dd><small>{t('atlas.on_clear')}</small></div>
                         </dl>
                         {spec.extraWalls>0&&<p className="atlas-hint">{t('atlas.extra_walls',{count:spec.extraWalls})}</p>}
                         {preview?.ok===false&&<p role="alert" className="atlas-hint">{t('atlas.unavailable')}</p>}
