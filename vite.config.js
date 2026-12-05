@@ -32,11 +32,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      devOptions: {
-        enabled: true, // This is what allows testing offline in "npm run dev"
-        type: 'module'
-      },
+      registerType: 'prompt',
+      injectRegister: false,
+      devOptions: { enabled: false },
       manifest: {
         name: 'Q-DROP: Quantum Gravity',
         short_name: 'Q-DROP',
@@ -68,6 +66,9 @@ export default defineConfig({
         ]
       },
       workbox: {
+        skipWaiting: false,
+        clientsClaim: false,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
         runtimeCaching: [
           {
