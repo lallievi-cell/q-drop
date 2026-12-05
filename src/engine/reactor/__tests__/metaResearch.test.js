@@ -6,6 +6,7 @@ import {prepareProfileRun} from '../profileBridge.js';
 import {DRAFT_KEY,validDraft} from '../saveDraft.js';
 import {createInitialReactorDraft} from '../boardResolver.js';
 import {createContract} from '../contract.js';
+import {createReactorRuntime} from '../runtime.js';
 const configurationId='core_standard:equilibrium';
 function db(fragments=10,legacy=[]){
     const m=new Map([['qdrop_meta_save',JSON.stringify({unlockedRelics:legacy})]]);
@@ -87,5 +88,26 @@ describe('Mastery-funded permanent research',()=>{
         expect(readMetaResearch(s).balance).toBe(18);
         s.setItem(RECEIPT_PREFIX+'second',JSON.stringify({...old,runId:'second',mastery:{fusions:5,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0}}));
         expect(readMetaResearch(s)).toMatchObject({earned:35,balance:28,masteryEarned:15});
+    });
+});
+
+describe('Permanent logistics branch, exclusive starting capital',()=>{
+    it('requires actual paid prerequisites and applies only the selected tier',async()=>{
+        const s=db(30),locks=serialized(),legacy=s.getItem('qdrop_meta_save');
+        const options={runId:'logistics',seed:'logistics',configurationId,progressionMode:'random'};
+        const initial=prepareProfileRun(s,{seed:options.seed,configurationId});
+        expect(createReactorRuntime(s).initialize({...options,...initial.options,preparation:'prep_supply_3'}).error).toBe('preparation-locked');
+        expect((await purchaseMetaResearch(s,locks,'prep_supply_2')).error).toBe('locked');
+        expect((await purchaseMetaResearch(s,locks,'prep_supply_3')).error).toBe('locked');
+        for(const id of ['prep_supply','prep_supply_2','prep_supply_3'])expect((await purchaseMetaResearch(s,locks,id)).ok).toBe(true);
+        expect(readMetaResearch(s)).toMatchObject({spent:21,balance:9,unlocks:[],protocols:['prep_supply','prep_supply_2','prep_supply_3']});
+        expect((await purchaseMetaResearch(s,locks,'prep_supply_3')).replayed).toBe(true);
+        for(const [preparation,gold] of [['prep_supply',10],['prep_supply_2',40],['prep_supply_3',80]]){
+            const args=prepareProfileRun(s,{seed:options.seed,configurationId,preparation});expect(args.ok).toBe(true);
+            const started=createReactorRuntime(s).initialize({...options,...args.options});expect(started.ok).toBe(true);
+            expect(started.snapshot.encounter.wallet).toBe(gold);expect(started.snapshot.encounter.energy.start).toBe(25);
+            expect(createReactorRuntime(s).restore().snapshot).toEqual(started.snapshot);s.removeItem(DRAFT_KEY);
+        }
+        expect(s.getItem('qdrop_meta_save')).toBe(legacy);expect(readMetaResearch(s).balance).toBe(9);
     });
 });

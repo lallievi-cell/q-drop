@@ -9,6 +9,7 @@ import {projectReactorRun} from './runProjection.js';
 import {atlasCampaignId} from './atlas.js';
 import {readReactorProgress} from './progressionReceipts.js';
 import {projectEndgame,oathFor} from './endgame.js';
+import {readMetaUnlocks} from './metaResearch.js';
 
 export function createReactorRuntime(storage,{onResolutionError}={}){
     let current=null,feedback=null;
@@ -28,6 +29,11 @@ export function createReactorRuntime(storage,{onResolutionError}={}){
         project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
             try{
+                // New logistics tiers must be backed by the earned purchase journal.
+                if(['prep_supply_2','prep_supply_3'].includes(options.preparation)){
+                    const rights=readMetaUnlocks(storage);
+                    if(!rights.ok||!rights.protocols.includes(options.preparation))return {ok:false,error:rights.ok?'preparation-locked':rights.error};
+                }
                 if(oathFor(atlasCampaignId(options.atlasMode))){
                     const rights=projectEndgame(readReactorProgress(storage));
                     if(!rights.available||!rights.unlocked)return {ok:false,error:rights.available?'oath-locked':'oath-archive-unavailable'};

@@ -1,7 +1,7 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
 import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from '../atlas.js';
 describe('Natural repeated expedition progression',()=>{
     it('starts fresh, claims only real receipts and compares actual affordable purchases',async()=>{
@@ -117,5 +117,30 @@ describe('Power C earned battery scaling, matched against Balance B',()=>{
         expect(report.careers).toBe(configs.length*40);expect(report.runs).toBe(configs.length*240);
         writeFileSync('reactor-power-career.json',JSON.stringify({report,careers},null,2));
         console.log('REACTOR_POWER_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Logistics progression versus energy on Power C',()=>{
+    it('uses only earned logistics tiers and never equips them together with batteries',async()=>{
+        const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:'visible-greedy',runs:3,stage:'logistics-tune',atlasMode:POWER_CAREER_MODES[1]};
+        const careers=[];
+        for(const arm of LOGISTICS_ARMS)careers.push(await runCareerStudy({...opts,arm}));
+        expect(careers.every(c=>!c.error&&c.completed===3),JSON.stringify(careers.map(c=>({arm:c.arm,error:c.error})))).toBe(true);
+        const first=careers[0].rows[0];
+        for(const c of careers){expect(c.rows[0]).toMatchObject({cleared:first.cleared,score:first.score,preparation:'none'});}
+        const logistics=careers.find(c=>c.arm==='logistics-only');
+        expect(logistics.rows.some(r=>r.preparation.startsWith('prep_supply'))).toBe(true);
+        expect(logistics.rows.every(r=>r.unlockedAtStart.length===0&&r.metaPurchases.every(p=>p.id.startsWith('prep_supply')))).toBe(true);
+        expect(summarizeCareers(careers,LOGISTICS_ARMS)).toMatchObject({careers:4,runs:12,blocked:[]});
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_LOGISTICS_CAREER==='1')('compares logistics career arms',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        const careers=[];
+        for(const configurationId of configs)for(const policy of ['visible-greedy','visible-tactical'])for(let sequence=0;sequence<2;sequence++)for(const arm of LOGISTICS_ARMS)
+            careers.push(await runCareerStudy({sequence,configurationId,policy,arm,runs:6,atlasMode:POWER_CAREER_MODES[1],stage:'logistics-tune'}));
+        const report=summarizeCareers(careers,LOGISTICS_ARMS);
+        expect(report.careers).toBe(configs.length*16);expect(report.runs).toBe(configs.length*96);
+        writeFileSync('reactor-logistics-career.json',JSON.stringify({report,careers},null,2));
+        console.log('REACTOR_LOGISTICS_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
     },1200000);
 });
