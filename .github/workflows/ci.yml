@@ -375,3 +375,34 @@ jobs:
             ${{ runner.temp }}/before.json
             ${{ runner.temp }}/after.json
           retention-days: 30
+
+  reactor-preview-browser:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_QDROP_REACTOR_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Play a real Reactor sector in Chromium
+        run: node scripts/check-reactor-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-preview-screenshots
+          path: reactor-screenshots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reactor-preview-test-build
+          path: dist
+          retention-days: 7
