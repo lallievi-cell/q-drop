@@ -41,7 +41,7 @@ vi.mock('react', async importOriginal => {
 const silent = () => {};
 const sound = new Proxy({}, { get: () => silent });
 
-function createSession(core, seed, configurationId, profileMode='starter',routePolicy=null,captureTrace=false) {
+function createSession(core, seed, configurationId, profileMode='starter',routePolicy=null,captureTrace=false,turnEffectObserver=undefined) {
     // Capture real provider defaults once, so the harness follows new state fields.
     let defaults;
     function Capture() {
@@ -83,7 +83,7 @@ function createSession(core, seed, configurationId, profileMode='starter',routeP
         }
     }
     const spy = vi.spyOn(context, 'useGame').mockImplementation(() => ({
-        ...state, ...setters, expeditionBridge, sfx: sound, emitBoardEvent: silent, clearBoardEvents: silent,
+        ...state, ...setters, expeditionBridge, turnEffectObserver, sfx: sound, emitBoardEvent: silent, clearBoardEvents: silent,
         clearSavedRunState: silent,
         beginMasteryRun: (id) => { state.masteryRun = createMasteryRun(id, 'sim-' + seed, true); },
         recordMastery: event => { state.masteryRun = recordMasteryEvent(state.masteryRun, event); },
@@ -476,3 +476,54 @@ it.skipIf(!reactorLegacy)('exports frozen legacy semantic traces for Reactor reg
     writeFileSync(process.env.QDROP_REACTOR_LEGACY,JSON.stringify(rows,null,2));
     console.info('Reactor frozen legacy trace exports',JSON.stringify({core,rows:rows.length}));
 },900000);
+
+it('feeds real fusion and launch events to the isolated Reactor energy ledger without changing legacy state',async()=>{
+    const {shadowEnergy}=await import('../reactor/shadowEnergy.js');
+    const {createEnergy,settleEnergy}=await import('../reactor/energyLedger.js');
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const report=[];
+    for(const mode of ['ordinary','manual','wormhole','gadget']){
+        const events=[],session=createSession('core_standard','reactor-real-effects-'+mode,'core_standard:equilibrium','starter',null,false,e=>events.push(structuredClone(e)));
+        const {state,render,settle}=session;
+        try{
+            render().startRun({seed:'reactor-real-effects-'+mode});
+            const ids=['gravity_bounce','temporal_echo','recycler','combustion_engine',...(mode==='manual'?['giroscopio']:[])];
+            Object.assign(state,{blocks:[{id:'one-a',r:4,c:0,val:1},{id:'one-b',r:4,c:1,val:1}],nextPiece:1,
+                boardAngle:0,movesLeft:24,baseMoves:25,moveCounter:3,movesToGravityShift:mode==='manual'?1:5,
+                activeRelics:ids.map(id=>({id,level:3})),activeAnomaly:null,gridHazards:[],score:0,targetScore:1000000000,
+                reservedPiece:null,hasExchangedThisTurn:false,wormholeAvailable:true,gadgets:['disruptor'],activeGadget:null});
+            events.length=0;
+            let actions=render();
+            if(mode==='gadget'){
+                // Remove the blocker above a genuine connected three-piece group.
+                state.blocks.push({id:'one-c',r:4,c:2,val:1},{id:'laser-target',r:0,c:4,val:2});
+                actions.activateDisruptor();actions=render();
+                await settle(actions.triggerDisruptorOnTarget(0,4));
+            }else if(mode==='wormhole')await settle(actions.triggerWormholeDrop(4,2));
+            else{
+                actions=await settle(actions.handleDrop(2));
+                if(mode==='manual'){
+                    expect(state.isChoosingRotation).toBe(true);
+                    expect(events.some(e=>e.type==='boundary')).toBe(false);
+                    await settle(actions.setManualGravity('down'));
+                }
+            }
+            const before=settleEnergy(createEnergy(25),{kind:'launch',actionId:'before'}).energy;
+            const result=shadowEnergy(before,{kind:mode==='gadget'?'gadget':'launch',actionId:'p1:a2',events});
+            expect(result.boundary.phase).toBe(1);
+            expect(result.proposals.some(p=>p.sourceId==='combustion_engine'&&p.eligible)).toBe(true);
+            expect(result.proposals.some(p=>p.sourceId==='recycler')).toBe(true);
+            if(mode==='gadget'){
+                expect(result.energy).toEqual(before);
+                expect(result.records.every(x=>x.reason==='no-launch')).toBe(true);
+            }else{
+                expect(result.proposals.some(p=>p.sourceId==='temporal_echo')).toBe(true);
+                if(mode!=='wormhole')expect(result.proposals.some(p=>p.sourceId==='gravity_bounce')).toBe(true);
+                expect(result.energy.spent).toBe(2);expect(result.energy.used).toBe(2);
+                expect(result.records.filter(x=>x.accepted>0).map(x=>x.sourceId)).toEqual(['temporal_echo','recycler']);
+            }
+            report.push({mode,observations:events.length,proposals:result.proposals.length,paid:result.energy.used,legacyRemaining:result.boundary.legacyRemaining,v2Remaining:result.energy.current});
+        }finally{session.dispose();}
+    }
+    console.info('Reactor real engine shadow evidence',JSON.stringify(report));
+},60000);
