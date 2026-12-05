@@ -44,7 +44,7 @@ function Metric({label,value,detail,id}){
 function Meter({value,max}){
     return <div className="rx-meter" aria-hidden="true"><i style={{width:Math.min(100,100*value/max)+'%'}}/></div>;
 }
-function Board({snapshot,mode,disabled,onLane,onCell,t}){
+function Board({snapshot,mode,disabled,onLane,onCell,t,feedback}){
     const b=snapshot.board;
     const [aim,setAim]=useState(null);
     const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim):null;
@@ -54,7 +54,7 @@ function Board({snapshot,mode,disabled,onLane,onCell,t}){
         <div className="rx-lanes">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane" data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onPointerEnter={()=>setAim(i)} onPointerLeave={()=>setAim(null)} onFocus={()=>setAim(i)} onBlur={()=>setAim(null)} onClick={()=>{setAim(null);onLane(i);}} aria-label={t.lane+' '+(i+1)}>↓ <span>{i+1}</span></button>)}</div>
         <div className="rx-bezel"><div className="rx-grid" data-rx-board data-angle={b.angle}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
-            return <button key={i} type="button" className="rx-cell" data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<Piece value={x.val} frozen={x.isFrozen}/>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
+            return <button key={i} type="button" className="rx-cell" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
         })}</div></div>
     </div>;
 }
@@ -63,20 +63,24 @@ export default function ReactorPreview(){
     const [saved,setSaved]=useState(()=>readDraft(window.localStorage));
     const [snapshot,setSnapshot]=useState(null),[lang,setLang]=useState('it'),[seed,setSeed]=useState(''),[mode,setMode]=useState(null);
     const [error,setError]=useState(null),[selected,setSelected]=useState(null),[maintenance,setMaintenance]=useState([]);
+    const [feedback,setFeedback]=useState(null);
     const guard=useRef(false);
     const t=strings[lang];
     const project=snapshot?rt.project():null;
     const e=snapshot?.encounter,b=snapshot?.board,p=e?.portal;
     const home=import.meta.env.BASE_URL;
     function refresh(result){
-        let final=result;
+        let final=result,frames=rt.readFeedback()?[rt.readFeedback()]:[];
         // Domain status requests mandatory administrative actions; they use
         // their own staged journal command and no extra launch.
         for(let i=0;i<2&&final.ok;i++){
             const s=rt.read(),status=s?.encounter.status;
             if(!['shield','extract'].includes(status))break;
             final=rt.dispatch({kind:status==='shield'?'shield':'extract'},s.revision);
+            if(rt.readFeedback())frames.push(rt.readFeedback());
         }
+        setFeedback(final.ok&&frames.length?{...frames[0],revision:frames.at(-1).revision,
+            extracted:frames.some(f=>f.extracted),reward:frames.reduce((n,f)=>n+f.reward,0),shield:frames.some(f=>f.shield)}:null);
         setSnapshot(rt.read());
         setSaved(readDraft(window.localStorage));
         setError(final.ok||final.error==='rotation-required'?null:final.error);
@@ -115,7 +119,7 @@ export default function ReactorPreview(){
         if(x.val<0)setMaintenance([x.id]);
         else setMaintenance([...selectedMaintenance.filter(id=>b.blocks.find(z=>z.id===id)?.val>0),x.id].slice(-2));
     }
-    return <main className="rx-app" lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-screen={!snapshot?'start':terminal?'recap':shop?'shop':'playing'}>
+    return <main className="rx-app" lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-theme={e?.contract.anomalyId??e?.contract.type??"transit"} data-rx-screen={!snapshot?'start':terminal?'recap':shop?'shop':'playing'}>
         <div className="rx-shell">
             <header className="rx-header"><GameBrand className="rx-brand"/><div><h1>{t.title}</h1><p>{t.prototype}</p></div><div className="rx-header-actions"><button onClick={()=>setLang(lang==='it'?'en':'it')} aria-label="Language">{lang.toUpperCase()}</button><a href={home}>{t.home}</a></div></header>
             {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore())}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
@@ -125,7 +129,8 @@ export default function ReactorPreview(){
                 <>{saved.ok?<button className="rx-primary" data-rx-resume onClick={()=>run(()=>rt.restore())}>{t.resume}</button>:<p role="alert">{saved.error}</p>}<button onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></>}
             </section>:<>
             <nav className="rx-progress" aria-label="Expedition progress">{[1,2,3].map(i=><span key={i} data-state={i<project.phase||terminal&&project.sliceComplete?'done':i===project.phase?'current':'future'}>0{i}<i/></span>)}</nav>
-            <div className="rx-metrics"><Metric label={t.energy} value={e.energy.current+' / '+e.energy.start} id="energy" detail={<Meter value={e.energy.current} max={e.energy.start}/>}/><Metric label={t.score} value={number(e.score,lang)} id="score" detail={number(e.contract.target,lang)}/><Metric label={t.gold} value={number(project.wallet,lang)} id="gold"/></div>
+            <div className="rx-metrics"><Metric label={t.energy} value={e.energy.current+' / '+e.energy.start} id="energy" detail={<Meter value={e.energy.current} max={e.energy.start}/>}/><Metric label={t.score} value={number(e.score,lang)} id="score" detail={<><span className="rx-target">/ {number(e.contract.target,lang)}</span><Meter value={e.score} max={e.contract.target}/></>}/><Metric label={t.gold} value={number(project.wallet,lang)} id="gold"/></div>
+            {feedback&&(feedback.extracted||feedback.shield||feedback.kind==='enter')&&<div className="rx-event-strip" data-rx-feedback={feedback.revision} key={feedback.revision} role="status">{feedback.extracted?<><strong>{lang==='it'?'ESTRAZIONE CONFERMATA':'EXTRACTION CONFIRMED'}</strong><span>+{feedback.reward} G</span></>:feedback.shield?<strong>{t.shield}</strong>:<strong>{lang==='it'?'SALTO COMPLETATO':'JUMP COMPLETE'}</strong>}</div>}
             {terminal?<section className="rx-panel rx-recap"><h2>{project.sliceComplete?t.complete:t.lost}</h2><p>{t.limit}</p><div className="rx-recap-metrics"><Metric label={t.total} value={number(project.totalScore,lang)}/><Metric label={t.fragments} value={project.fragments}/><Metric label={t.gross} value={project.grossGold}/><Metric label={t.spent} value={project.spentGold}/></div><button className="rx-primary" onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></section>
             :shop?<div className="rx-shop">
                 <section className="rx-panel"><div className="rx-section-title"><h2>{t.shop}</h2><span>{t.clearReward} +{e.reward.breakdown.gold}</span></div><p>{t.skip} · {t.carry}: {e.reward.breakdown.carry}</p><div className="rx-offers">{shop.offers.map(o=><article key={o.id} className="rx-offer"><EntityVisual id={o.id} className="rx-art"/><div><h3>{names(o.id,lang)} · L{o.level}</h3><p>{effect(o.id,o.level,lang)}</p></div><button data-rx-buy={o.id} disabled={blocked||!o.available} onClick={()=>dispatch({kind:'buy',id:o.id})}>{o.level===1?t.buy:t.upgrade} · {o.price}</button></article>)}</div><button data-rx-reroll disabled={blocked||shop.rerollPrice===null||shop.wallet<shop.rerollPrice} onClick={()=>dispatch({kind:'reroll'})}>{t.reroll} {shop.rerollPrice??'—'}</button></section>
@@ -135,11 +140,19 @@ export default function ReactorPreview(){
                 {chosen&&<button className="rx-primary" data-rx-enter disabled={blocked} onClick={()=>{const command={kind:'enter',type:chosen.type,maintenance:selectedMaintenance,...(chosen.anomalyId?{anomalyId:chosen.anomalyId}:{})};dispatch(command);setSelected(null);setMaintenance([]);}}>{t.enter} · {t[routeKey(chosen)]}</button>}</section>
             </div>:<div className="rx-arena">
                 <div className="rx-instruments"><div><span>{t.next}</span><div className="rx-next" data-rx-next={mode==='joker'?0:b.nextPiece}><Piece value={mode==='joker'?0:b.nextPiece}/></div></div><div><span>{t.rotation}</span><strong data-rx="rotation">{b.rotationRemaining}</strong></div><div><span>{t.refunds}</span><strong>{e.energy.used}/{e.energy.budget}</strong></div>{e.contract.anomalyId&&<div className="rx-anomaly"><EntityVisual id={e.contract.anomalyId}/><strong>{t[e.contract.anomalyId]}</strong></div>}</div>
-                <Board snapshot={snapshot} mode={mode} disabled={blocked||!['playing','portal'].includes(e.status)} t={t} onLane={lane=>dispatch({kind:'launch',lane,rotation:null,...(mode==='joker'?{joker:true}:{})})} onCell={({r,c})=>dispatch({kind:'gadget',id:'disruptor',r,c})}/>
+                <Board snapshot={snapshot} feedback={feedback} mode={mode} disabled={blocked||!['playing','portal'].includes(e.status)} t={t} onLane={lane=>dispatch({kind:'launch',lane,rotation:null,...(mode==='joker'?{joker:true}:{})})} onCell={({r,c})=>dispatch({kind:'gadget',id:'disruptor',r,c})}/>
+                <div className="rx-action-readout" role="status" aria-live="polite">
+                    {feedback&&['launch','gadget'].includes(feedback.kind)?<div key={feedback.revision} className="rx-action-pulse" data-rx-feedback={feedback.revision}>
+                        {feedback.scoreDelta>0?<strong>+{number(feedback.scoreDelta,lang)} PT</strong>:<span>{lang==='it'?'Lancio risolto':'Action resolved'}</span>}
+                        {feedback.fusionCount>0&&<span>{feedback.maxMerge}× {lang==='it'?'FUSIONE':'MERGE'}{feedback.waveCount>1?' · '+feedback.waveCount+' '+(lang==='it'?'ONDE':'WAVES'):''}</span>}
+                        {feedback.refunds>0&&<span className="rx-refund">+{feedback.refunds} E</span>}
+                        {feedback.rotation!==null&&feedback.rotation!==0&&<span>↻ {Math.abs(feedback.rotation)}°</span>}
+                    </div>:<span>{lang==='it'?'Scegli una corsia per lanciare':'Choose a lane to launch'}</span>}
+                </div>
                 <div className="rx-dock"><button data-rx-laser aria-pressed={mode==='laser'} disabled={blocked||!snapshot.gadgets.charges.disruptor||Boolean(p&&p.gadgetsUsed>=2)} onClick={()=>setMode(mode==='laser'?null:'laser')}><EntityVisual id="disruptor"/>{t.laser} · {snapshot.gadgets.charges.disruptor}</button><button data-rx-joker aria-pressed={mode==='joker'} disabled={blocked||!snapshot.gadgets.charges.dark_matter} onClick={()=>setMode(mode==='joker'?null:'joker')}><EntityVisual id="dark_matter"/>{t.joker} · {snapshot.gadgets.charges.dark_matter}</button></div>
                 {mode==='laser'&&<p className="rx-hint" role="status">{t.selectLaser}</p>}
                 {snapshot.pending?.command.kind==='launch'&&snapshot.pending.command.rotation===null&&!error&&<section className="rx-panel rx-manual"><h2>{t.manual}</h2><div>{['up','left','down','right'].map(direction=><button key={direction} onClick={()=>run(()=>rt.chooseRotation(direction,snapshot.revision))}>{t[direction]}</button>)}</div></section>}
-                {p&&<section className="rx-portal" data-rx-portal><div className="rx-portal-ring" aria-hidden="true"/><div><h2>{t.portal}</h2><p>{t.overrun}: {number(e.score,lang)} / {number(p.extraTarget,lang)} · {t.bonus} {p.bonusEarned?'✓':'+15 G'}</p><small>{t.actions}: {4-p.launchesUsed} / {2-p.gadgetsUsed} · {t.carry}: {Math.min(8,Math.floor(e.energy.current/2))}</small></div><button className="rx-primary" data-rx-extract disabled={blocked} onClick={()=>dispatch({kind:'extract'})}>{t.extract}</button></section>}
+                {p&&<section className="rx-portal" data-rx-portal data-opened={feedback?.portalOpened?true:undefined}><div className="rx-portal-ring" aria-hidden="true"><i/><b/></div><div><h2>{t.portal}</h2><p>{t.overrun}: {number(e.score,lang)} / {number(p.extraTarget,lang)} · {t.bonus} {p.bonusEarned?'✓':'+15 G'}</p><small>{t.actions}: {4-p.launchesUsed} / {2-p.gadgetsUsed} · {t.carry}: {Math.min(8,Math.floor(e.energy.current/2))}</small></div><button className="rx-primary" data-rx-extract disabled={blocked} onClick={()=>dispatch({kind:'extract'})}>{t.extract}</button></section>}
             </div>}
             <section className="rx-loadout"><h2>{t.owned}</h2>{snapshot.relics.length?<div>{snapshot.relics.map(r=><span key={r.id} title={effect(r.id,r.level,lang)}><EntityVisual id={r.id}/>{names(r.id,lang)} L{r.level}</span>)}</div>:<p>{t.empty}</p>}</section>
             </>}
