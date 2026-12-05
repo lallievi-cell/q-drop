@@ -19,3 +19,9 @@ export function eclipseTarget(blocks,level,rng){
     const pool=candidates.filter(b=>b.val===min).sort((a,b)=>a.r-b.r||a.c-b.c||a.id.localeCompare(b.id));
     return pool[Math.floor(rng()*pool.length)];
 }
+
+// The resolver, journal command validator and commit guard must agree on
+// the pre-action snapshot. The final paused launch is still paused.
+export function requiresManualRotation(board,relics){
+    return board.stasisLaunches===0&&board.rotationRemaining===1&&relics.some(r=>r.id==='giroscopio'&&r.level===3);
+}

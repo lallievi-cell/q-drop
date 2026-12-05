@@ -13,7 +13,7 @@ import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './ma
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
 import {mirrorCap} from './physicalRelics.js';
-import {rotationInterval} from './temporalRelics.js';
+import {rotationInterval,requiresManualRotation} from './temporalRelics.js';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,wormholePair} from './rareRelics.js';
 import {phoenixCap} from './destructionRelics.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-24';
@@ -67,7 +67,7 @@ function validCommand(c,s){
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
     if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&legalReactorLane(b,s.seed,e.contract.phase,c.lane,s.relics)&&
         [null,'down','right','up','left'].includes(c.rotation)&&
-        (c.rotation===null||b.stasisLaunches===0&&b.rotationRemaining===1&&s.relics.some(r=>r.id==='giroscopio'&&r.level===3));
+        (c.rotation===null||requiresManualRotation(b,s.relics));
     if(c.kind==='gadget'&&c.id==='wormhole')return exact(c,['kind','id','first','second'])&&canActivate(s.gadgets,c.id,c.kind)&&Boolean(wormholePair(b.blocks,b.fields,c.first,c.second));
     if(c.kind==='gadget'&&['big_bang','time_stasis'].includes(c.id))return exact(c,['kind','id'])&&canActivate(s.gadgets,c.id,c.kind)&&(c.id==='big_bang'?b.blocks.length>=2:b.stasisLaunches===0);
     if(c.kind==='gadget'&&c.id==='supernova')return exact(c,['kind','id'])&&canActivate(s.gadgets,c.id,c.kind)&&supernovaTargets(b.blocks).length>0;
@@ -238,16 +238,16 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(typeof resolve==='function','Missing board resolver');
             const result=resolve(structuredClone(s),structuredClone(p.command));
             if(result?.needsRotation===true){
-                requireThat(p.command.kind==='launch'&&p.command.rotation===null&&s.board.stasisLaunches===0&&s.board.rotationRemaining===1&&s.relics.some(x=>x.id==='giroscopio'&&x.level===3),'Unexpected rotation prompt');
+                requireThat(p.command.kind==='launch'&&p.command.rotation===null&&requiresManualRotation(s.board,s.relics),'Unexpected rotation prompt');
                 return {...fail('rotation-required'),raw:r.raw};
             }
             requireThat(plain(result)&&validBoard(result.board,s.relics)&&plain(result.evidence),'Invalid resolution');
             board=result.board;
             const stasis=p.command.kind==='gadget'&&p.command.id==='time_stasis'?5:Math.max(0,s.board.stasisLaunches-Number(p.command.kind==='launch'));
-            requireThat(board.stasisLaunches===stasis&&(!s.board.stasisLaunches||board.rotationRemaining===s.board.rotationRemaining&&board.angle===s.board.angle),'Invalid stasis transition');
+            requireThat(board.stasisLaunches===stasis&&(!(s.board.stasisLaunches||p.command.kind==='gadget'&&p.command.id==='time_stasis')||board.rotationRemaining===s.board.rotationRemaining&&board.angle===s.board.angle),'Invalid stasis transition');
             requireThat(board.supernovaPhase===(p.command.kind==='gadget'&&p.command.id==='supernova'?s.encounter.contract.phase:s.board.supernovaPhase)&&board.launchCount===s.board.launchCount+Number(p.command.kind==='launch')&&
                 board.shieldUsed===s.board.shieldUsed&&board.bounceGoldEvents>=s.board.bounceGoldEvents&&board.combustionWalls>=s.board.combustionWalls&&board.pocketGoldEvents>=s.board.pocketGoldEvents&&board.surveyGold>=s.board.surveyGold&&board.diagonalGold>=s.board.diagonalGold&&board.scavengerGold>=s.board.scavengerGold&&board.bulldozerGold>=s.board.bulldozerGold&&board.thermalGold>=s.board.thermalGold&&board.resonanceGold>=s.board.resonanceGold&&board.crusherWalls>=s.board.crusherWalls&&board.phoenixRespawns>=s.board.phoenixRespawns&&board.apocalypseEvents>=s.board.apocalypseEvents&&board.apocalypseEvents-s.board.apocalypseEvents<=(p.command.kind==='launch'?1:0)&&board.mirrorClones>=s.board.mirrorClones&&board.mirrorClones-s.board.mirrorClones<=(p.command.kind==='launch'?2:0)&&(!s.board.superconductorUsed||board.superconductorUsed)&&(!s.board.metronomeUsed||board.metronomeUsed),'Invalid resolved counters');
-            if(p.command.kind==='launch'&&s.board.rotationRemaining===1&&s.relics.some(x=>x.id==='giroscopio'&&x.level===3))requireThat(p.command.rotation!==null,'Missing manual rotation');
+            if(p.command.kind==='launch'&&requiresManualRotation(s.board,s.relics))requireThat(p.command.rotation!==null,'Missing manual rotation');
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,

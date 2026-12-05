@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
-import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
+import {rotationInterval,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
@@ -88,7 +88,7 @@ export function resolveOpeningBoard(s){
     return resolveBoard(s,{kind:'opening'},nextActionId(s.encounter));
 }
 function resolveBoard(s,command,actionId){
-    const launching=command.kind==='launch',manual=launching&&s.board.stasisLaunches===0&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
+    const launching=command.kind==='launch',manual=launching&&requiresManualRotation(s.board,s.relics);
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
     const proposals=[],events=[],motion=[];
