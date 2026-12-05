@@ -29,6 +29,7 @@ import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
 import {signatureEncounter,planSignaturePulse} from './signatureEncounters.js';
 import {finalStagePulse} from './finalBoss.js';
+import {appendMotionFrame} from './motionCapture.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,campaignTerrainSchedule,terrainSeed,permanentFields,thermalReward} from './terrain.js';
 
 const rotations=[90,-90,180];
@@ -114,10 +115,10 @@ function resolveBoard(s,command,actionId){
     // never simulate a second game or draw RNG for visual effects.
     const capture=()=>({angle:b.angle,blocks:clean(b.blocks),fields:b.fields.map(f=>({...f}))});
     const frame=(kind,before,extra={})=>{
-        if(!launching&&command.kind!=='gadget'||motion.length>=12)return;
+        if(!launching&&command.kind!=='gadget')return;
         const after=capture();
         if(JSON.stringify(before)===JSON.stringify(after)&&!extra.effects?.length)return;
-        motion.push({kind,before,after,...extra});
+        appendMotionFrame(motion,{kind,before,after,...extra});
     };
     const settlePhysical=dir=>{
         b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{

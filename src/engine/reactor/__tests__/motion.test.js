@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent,destructionAccents,terrainTransitions,terrainAccents} from '../motion.js';
+import {appendMotionFrame} from '../motionCapture.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -186,7 +187,7 @@ describe('Committed rotation direction and thaw presentation',()=>{
 });
 
 describe('Committed destruction presentation',()=>{
-    const wall={...p,id:'wall',val:-3},weak={...p,id:'weak',c:2,val:-1},cube={...p,id:'cube',c:3,val:5},outside={...p,id:'outside',r:0,c:0,val:4};
+    const wall={...p,id:'wall',val:-3},weak={...p,id:'weak',c:2,val:-1},cube={...p,id:'cube',c:3,val:4},outside={...p,id:'outside',r:0,c:0,val:4};
     const frame={kind:'laser',before:{angle:90,blocks:[wall,weak,cube,outside]},after:{angle:90,blocks:[{...wall,val:-2},outside]},effects:[
         {type:'blast',r:4,c:2,values:{count:3}},{type:'wall-damaged',id:'wall',r:4,c:1,value:-2},{type:'wall-destroyed',id:'weak',r:4,c:2,source:'unstable_core'}]};
     it('distinguishes actual wall damage, destruction and removed positive blast targets',()=>{
@@ -238,5 +239,31 @@ describe('Committed terrain lifecycle and contact accents',()=>{
             {type:'hotzone',r:4,c:1,cells:[{r:4,c:0}],factor:2,gold:0}]};
         expect(terrainAccents(frame).map(a=>a.type)).toEqual(['ice','portal','hotzone']);
         expect(terrainTransitions(frame)).toEqual([]);
+    });
+});
+
+describe('Bounded committed motion capture',()=>{
+    const make=(i,kind='settle',extra={})=>({id:i,kind,before:{angle:0,blocks:[p]},after:{angle:0,blocks:[p]},...extra});
+    it('retains the first and last three frames and late critical rotation/terrain/contacts in order',()=>{
+        const all=Array.from({length:35},(_,i)=>make(i));
+        all[17]=make(17,'rotation',{delta:90,after:{angle:90,blocks:[p]}});
+        all[18]=make(18,'terrain');
+        all[22]=make(22,'settle',{effects:[{type:'mutation',r:4,c:1}]});
+        all[27]=make(27,'fusion',{wave:7,merges:[]});
+        all[30]=make(30,'terrain');
+        const raw=JSON.stringify(all),history=[];
+        for(const f of all){appendMotionFrame(history,f);expect(history.length).toBeLessThanOrEqual(12);}
+        expect(history.slice(0,3)).toEqual(all.slice(0,3));
+        expect(history.slice(-3)).toEqual(all.slice(-3));
+        expect(history.map(f=>f.id)).toEqual([...history.map(f=>f.id)].sort((a,b)=>a-b));
+        for(const i of [17,18,22,27,30])expect(history).toContain(all[i]);
+        expect(JSON.stringify(all)).toBe(raw);
+        for(const [mode,budget] of [['standard',850],['turbo',120]])expect(motionPlan(history,mode).reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(budget);
+        expect(motionPlan(history,'off')).toEqual([]);
+    });
+    it('preserves every frame in a short action without reordering or cloning',()=>{
+        const all=Array.from({length:12},(_,i)=>make(i)),history=[];
+        for(const f of all)appendMotionFrame(history,f);
+        expect(history).toEqual(all);expect(history.every((f,i)=>f===all[i])).toBe(true);
     });
 });
