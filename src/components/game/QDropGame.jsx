@@ -12,7 +12,7 @@ import GadgetDock from './GadgetDock';
 import GameOver from './GameOver';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { useTranslation } from '../../hooks/useTranslation';
-import { exportActiveRunRaw,readActiveRunStatus } from '../../utils/storage';
+import { exportActiveRunRaw,readActiveRunStatus,clearActiveRun } from '../../utils/storage';
 import { TARGETED_GADGETS } from '../../utils/constants';
 
 const GameRules = lazy(() => import('../ui/GameRules'));
@@ -89,11 +89,20 @@ const QDropGame = () => {
     },[expeditionEnabled,runRoute,gameState,isAnimating,expeditionError,actions]);
 
     const handleStartRun = useCallback((options) => {
-        const started=startRun(options);
+        let next=options||{};
+        if(expeditionEnabled){
+            const status=readActiveRunStatus();
+            if(status.status==='ready'||status.status==='expedition'&&status.snapshot.gameState!=='gameover'){
+                if(status.snapshot.phaseJournal?.receipt)return;
+                if(!window.confirm(lang==='it'?'Abbandonare la partita salvata e iniziarne una nuova?':'Abandon the saved run and start a new one?'))return;
+                next={...next,discardExisting:true};
+            }
+        }
+        const started=startRun(next);
         if (started!==false&&!hasSeenTutorial) {
             setIsTutorialActive(true);
         }
-    }, [startRun, hasSeenTutorial, setIsTutorialActive]);
+    }, [startRun, hasSeenTutorial, setIsTutorialActive,expeditionEnabled,lang]);
 
     const handleOpenRules = useCallback((fromState) => {
         setLastActiveState(fromState);
@@ -135,7 +144,7 @@ const QDropGame = () => {
 
     const effectiveShake = showEffects && screenShake && gameSettings?.screenShakeEnabled !== false;
 
-    const saveStatus=gameState==='menu'?readActiveRunStatus():null;
+    const saveStatus=gameState==='menu'||expeditionError?readActiveRunStatus():null;
     const recoveryRequired=Boolean(expeditionError)||(!showSplash&&['invalid','unsupported','unavailable'].includes(saveStatus?.status))||(!showSplash&&!expeditionEnabled&&saveStatus?.status==='expedition');
     if(recoveryRequired)return <main className="qdrop-app" data-recovery-required="true">
         <section className="qdrop-dialog" role="alert" style={{margin:'auto',maxWidth:420,padding:24}}>
@@ -148,6 +157,9 @@ const QDropGame = () => {
                 const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
                 const link=document.createElement('a');link.href=url;link.download='qdrop-active-recovery.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
             }}>{lang==='it'?'Esporta salvataggio':'Export save'}</button>
+            {['invalid','unsupported'].includes(saveStatus?.status)&&<button type="button" className="qdrop-button" onClick={()=>{
+                if(window.confirm(lang==='it'?'Eliminare definitivamente il salvataggio non leggibile?':'Permanently discard the unreadable save?')&&clearActiveRun({explicitDiscard:true}))window.location.reload();
+            }}>{lang==='it'?'Elimina salvataggio':'Discard save'}</button>}
         </section>
     </main>;
     return (
