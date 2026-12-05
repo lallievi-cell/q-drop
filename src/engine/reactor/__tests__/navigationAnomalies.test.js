@@ -16,9 +16,9 @@ function high(s){s.board.blocks=[cube('a',4,0,10),cube('b',4,1,10)];s.board.angl
 function boss(anomalyId,configurationId='core_standard:equilibrium',relics=[]){
     const db=storage(),s=high(createInitialReactorDraft({runId:'anomaly-audit',seed:'anomaly-audit',configurationId,relics}));
     const first=act(db,initializeDraft(db,s),shot(2)),shop=act(db,first,{kind:'extract'}),p2=act(db,shop,{kind:'enter',type:'transit',maintenance:[]});
-    const second=act(db,initializeDraft(db,high(p2.snapshot)),shot(2)),ready=act(db,second,{kind:'extract'});
+    const phaseTwoDb=storage(),second=act(phaseTwoDb,initializeDraft(phaseTwoDb,high(p2.snapshot)),shot(2)),ready=act(phaseTwoDb,second,{kind:'extract'});
     expect(projectReactorRun(ready.snapshot).routeOffers.map(x=>x.anomalyId)).toContain(anomalyId);
-    return act(db,ready,{kind:'enter',type:'boss',anomalyId,maintenance:[]}).snapshot;
+    return act(phaseTwoDb,ready,{kind:'enter',type:'boss',anomalyId,maintenance:[]}).snapshot;
 }
 function clock(s,spent){s.board.launchCount=spent;s.encounter.energy.spent=spent;s.encounter.energy.current=s.encounter.energy.start-spent;}
 describe('Real P3 navigation anomalies',()=>{
