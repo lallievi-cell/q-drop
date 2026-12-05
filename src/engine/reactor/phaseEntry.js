@@ -51,7 +51,7 @@ function planPhaseOpening(s,command,next){
     return result;
 }
 export function quarryFeasible(s){
-    if(s.encounter.contract.phase!==3||s.encounter.status!=='shop'||atlasLimit(s.atlasMode)!==4)return false;
+    if(s.encounter.contract.phase!==3||s.encounter.status!=='shop'||atlasLimit(s.atlasMode)<4)return false;
     try{
         const command={kind:'enter',type:'quarry',maintenance:[]};
         const next=nextEncounter(s.encounter,{expectedRevision:s.encounter.revision,type:'quarry'});

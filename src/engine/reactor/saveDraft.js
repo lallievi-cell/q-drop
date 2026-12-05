@@ -28,7 +28,7 @@ import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery} from './masteryProgress.js';
 import {routeMissionEvidence} from './routeIdentity.js';
-import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
+import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
 import {validQuarryBoard,quarrySurvivors,quarryDestruction} from './quarry.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-33';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
@@ -45,7 +45,7 @@ const boardKeys=['blocks','fields','rotationHazard','navigationMode','navigation
 const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','research','progressionMode','preparation','atlasMode','mastery','market','history','pending'];
 function validBoard(b,relics=[]){
     if(!exact(b,boardKeys)||!validTerrain(b.fields)||![null,'portal','ice'].includes(b.rotationHazard)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
-        !validNavigation(b)||!count(b.intervalIndex)||b.intervalIndex>Math.floor(b.launchCount/2)||!count(b.coreWallGold)||b.coreWallGold>36||b.coreWallGold%12!==0||!count(b.stasisLaunches)||b.stasisLaunches>5||!count(b.supernovaPhase)||b.supernovaPhase>4||!count(b.phoenixRespawns)||b.phoenixRespawns>4||!count(b.apocalypseEvents)||b.apocalypseEvents>2||!count(b.mirrorClones)||b.mirrorClones>3||!count(b.crusherWalls)||b.crusherWalls>30||!count(b.overdriveTurns)||b.overdriveTurns>5||!count(b.superconductorTurns)||b.superconductorTurns>3||!bool(b.superconductorUsed)||b.superconductorUsed&&b.superconductorTurns!==0||!count(b.resonanceGold)||b.resonanceGold>50||!bool(b.metronomeUsed)||!count(b.thermalGold)||b.thermalGold>70||!count(b.scavengerGold)||b.scavengerGold>45||!count(b.bulldozerGold)||b.bulldozerGold>75||!count(b.diagonalGold)||b.diagonalGold>20||!count(b.twinDropCounter)||b.twinDropCounter>4||!uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
+        !validNavigation(b)||!count(b.intervalIndex)||b.intervalIndex>Math.floor(b.launchCount/2)||!count(b.coreWallGold)||b.coreWallGold>36||b.coreWallGold%12!==0||!count(b.stasisLaunches)||b.stasisLaunches>5||!count(b.supernovaPhase)||b.supernovaPhase>6||!count(b.phoenixRespawns)||b.phoenixRespawns>4||!count(b.apocalypseEvents)||b.apocalypseEvents>2||!count(b.mirrorClones)||b.mirrorClones>3||!count(b.crusherWalls)||b.crusherWalls>30||!count(b.overdriveTurns)||b.overdriveTurns>5||!count(b.superconductorTurns)||b.superconductorTurns>3||!bool(b.superconductorUsed)||b.superconductorUsed&&b.superconductorTurns!==0||!count(b.resonanceGold)||b.resonanceGold>50||!bool(b.metronomeUsed)||!count(b.thermalGold)||b.thermalGold>70||!count(b.scavengerGold)||b.scavengerGold>45||!count(b.bulldozerGold)||b.bulldozerGold>75||!count(b.diagonalGold)||b.diagonalGold>20||!count(b.twinDropCounter)||b.twinDropCounter>4||!uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
         !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>8||![null,-90,90,180].includes(b.nextRotationDelta)||
         !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2||!count(b.productiveRotations)||b.productiveRotations>2||!bool(b.driftUsed)||!bool(b.reserveRecalled)||!bool(b.reservePromoted)||!bool(b.nextPromoted)||!count(b.pocketGoldEvents)||b.pocketGoldEvents>2||b.reservedPiece===null&&(b.reserveRecalled||b.reservePromoted))return false;
     return b.blocks.every(x=>exact(x,[...blockKeys,...contactFlags.filter(k=>Object.hasOwn(x,k)),...(Object.hasOwn(x,'parallaxFrost')?['parallaxFrost']:[])])&&contactFlags.every(k=>!Object.hasOwn(x,k)||x[k]===true)&&(!Object.hasOwn(x,'parallaxFrost')||count(x.parallaxFrost)&&x.parallaxFrost<b.launchCount&&x.isFrozen&&b.navigationMode==='parallax')&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
@@ -111,14 +111,14 @@ export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
             !validReactorConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
-            s.encounter.contract.phase>atlasLimit(s.atlasMode)||(s.encounter.contract.phase===3?!PILOT_BOSS_ANOMALIES.includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
+            s.encounter.contract.phase>atlasLimit(s.atlasMode)||(s.encounter.contract.phase%3===0?!PILOT_BOSS_ANOMALIES.includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
             s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!==reactorCoreRules(s.configurationId).coreId||
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
         if(reactorCoreRules(s.configurationId).starterBulldozer&&!s.initialRelics.some(r=>r.id==='bulldozer'))return false;
         if(s.research!==null&&!validResearchSnapshot(s.research,s.seed,s.configurationId))return false;
-        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
+        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
         const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none')return false;
         if(!['practice','random'].includes(s.progressionMode)||s.progressionMode==='random'&&(!s.research||JSON.stringify(s.initialRelics)!==JSON.stringify(reactorStarterRelics(s.configurationId,[]))))return false;
         const phase=s.encounter.contract.phase;
@@ -126,10 +126,11 @@ export function validDraft(s){
         const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
         const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId,s.research);
         if(JSON.stringify(ledger.relics)!==JSON.stringify(s.relics))return false;
-        if(phase===4&&!ledger.rareChoice){
+        if(phase>=4&&!ledger.rareChoices[3]){
             const prior=s.history[2],owned=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<3),clears,s.configurationId,s.research).relics;
             if(researchRareDraft({seed:s.seed,phase:3,anomalyId:prior.contract.anomalyId,relics:owned}).length)return false;
         }
+        if(s.market.some(a=>a.phase>=atlasLimit(s.atlasMode)&&a.kind!=='claim-rare'))return false;
         if(!validMasteryTotals(s.mastery,s.revision)||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
         const phaseLoadout=s.encounter.status==='shop'?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research).relics:s.relics;
         if(!validBoard(s.board,phaseLoadout)||!validQuarryBoard(s)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
@@ -324,7 +325,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             }
             const formations=actionEvents.filter(e=>e.type==='wall-form');
             requireThat(formations.length<=1&&formations.every(e=>s.encounter.contract.anomalyId==='petrifying'&&due&&delta!==0&&
-                e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&e.values.value===-1&&
+                e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&(s.encounter.contract.phase>=5?[-1,-2].includes(e.values.value):e.values.value===-1)&&
                 !s.board.blocks.some(x=>x.id===e.id)),'Invalid Petrifying formation receipt');
             const shifts=actionEvents.filter(e=>e.type==='seismic-shift'),decays=actionEvents.filter(e=>e.type==='mutant-decay');
             requireThat(shifts.length<=1&&shifts.every(e=>s.encounter.contract.anomalyId==='seismic'&&p.command.kind==='launch'&&board.launchCount%3===0&&safeId(e.id)&&coord(e.r)&&coord(e.c)&&coord(e.values?.to?.r)&&coord(e.values?.to?.c)&&Math.abs(e.r-e.values.to.r)+Math.abs(e.c-e.values.to.c)===1&&e.values.source==='seismic'),'Invalid Seismic receipt');

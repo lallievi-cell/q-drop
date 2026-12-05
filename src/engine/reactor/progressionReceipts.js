@@ -14,9 +14,9 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const runIdOk=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 export function validTerminalReceipt(r){
     return Boolean(r&&Object.keys(r).length===(Object.hasOwn(r,'mastery')?12:11)&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
-        count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=4&&
-        (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?r.cleared===4:r.cleared<4)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=300&&
-        count(r.fragments)&&(r.outcome==='sector-clear'?r.fragments>=10&&r.fragments<=16:r.outcome==='checkpoint-clear'?r.fragments>=15&&r.fragments<=23:r.cleared===3?r.fragments>=10&&r.fragments<=17:r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
+        count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=6&&
+        (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6].includes(r.cleared):r.cleared<6)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=300&&
+        count(r.fragments)&&(r.cleared>=3?r.fragments>=10+5*(r.cleared-3)&&r.fragments<=10+5*(r.cleared-3)+2*r.cleared+Number(r.outcome==='lost'):r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
 }
 export function terminalReceipt(s){
     if(!validDraft(s)||s.pending||s.progressionMode!=='random'||!s.research||!runIdOk(s.runId))return null;
@@ -29,7 +29,7 @@ export function terminalReceipt(s){
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
     const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
-        outcome:lost?'lost':project.cleared===4?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery)};
+        outcome:lost?'lost':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery)};
     return validTerminalReceipt(receipt)?receipt:null;
 }
 // Compare values rather than insertion order, including all receipt fields.
@@ -57,7 +57,7 @@ export function readReactorProgress(storage){
             receipts.push(r);fragments+=r.fragments;if(!count(fragments))return {ok:false,error:'invalid-receipt'};
             for(const id of r.discoveries)discoveries.add(id);
             const record=records[r.configurationId]??={runs:0,sectorClears:0,bestPhase:0,bestScore:0};
-            record.runs++;record.sectorClears+=Number(r.cleared>=3);record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
+            record.runs++;record.sectorClears+=Math.floor(r.cleared/3);record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
         }
         // A concurrent tab may add/change receipts during enumeration. Do
         // not expose a silently partial balance as authoritative.

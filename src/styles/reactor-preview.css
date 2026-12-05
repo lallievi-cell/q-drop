@@ -657,3 +657,6 @@
 .rx-app .rx-quarry-mark{position:absolute;right:4px;top:3px;color:#ffe5a7;font-size:12px;line-height:1;text-shadow:0 1px 3px #241308,0 0 6px #f4a74b;pointer-events:none}
 .rx-app .rx-route-objective[data-rx-route-mission=quarry]{border-color:#b58656aa;background:linear-gradient(90deg,#51352299,#201b1a);color:#f0d7b8}
 @media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="4"]:has(.rx-route-objective) .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 365px)))}}
+
+/* Forge second boss shares the compact boss HUD budget with the first. */
+@media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="6"] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 375px)))}.rx-app[data-rx-phase="6"][data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(150px,calc(100dvh - 445px)))}}

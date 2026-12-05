@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
@@ -7,6 +7,7 @@ import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {projectReactorRun} from '../runProjection.js';
 import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress} from '../progressionReceipts.js';
+import {legalReactorLane} from '../navigation.js';
 import {quarryFeasible} from '../phaseEntry.js';
 import {quarrySurvivors,quarryDestruction,QUARRY_IDS} from '../quarry.js';
 const configurationId='core_standard:equilibrium';
@@ -20,10 +21,10 @@ function prepare(db,s){
     db.removeItem(DRAFT_KEY);const r=initializeDraft(db,t);expect(r.ok,r.error).toBe(true);return r;
 }
 function extract(db,s){return act(db,act(db,prepare(db,s),shot),{kind:'extract'});}
-function startBoss(anomalyId){
+function startBoss(anomalyId,mode=FORGE_ATLAS){
     let seed,research;
     for(let i=0;i<100;i++){seed='forge-'+anomalyId+'-'+i;research=buildResearchSnapshot({seed,configurationId});if(atlasDestinations(seed,3,{mode:FORGE_ATLAS,research}).some(r=>r.anomalyId===anomalyId))break;}
-    const db=storage(),s=createInitialReactorDraft({runId:'forge-'+anomalyId,seed,configurationId,research,atlasMode:FORGE_ATLAS,progressionMode:'random'});
+    const db=storage(),s=createInitialReactorDraft({runId:'forge-'+anomalyId,seed,configurationId,research,atlasMode:mode,progressionMode:'random'});
     const p1=extract(db,s),p2=act(db,p1,{kind:'enter',type:'transit',maintenance:[]}),clear2=extract(db,p2.snapshot);
     const p3=act(db,clear2,{kind:'enter',type:'boss',anomalyId,maintenance:[]});
     return {db,extracted:extract(db,p3.snapshot)};
@@ -99,5 +100,45 @@ describe('Quarry feasible frontier and marked wall receipts',()=>{
         expect(quarryDestruction(s,{kind:'shield'},after,events)).toBe(0);
         expect(quarryDestruction({...s,encounter:{...s.encounter,portal:{}}},{kind:'gadget'},after,events)).toBe(0);
         expect(quarryDestruction(s,{kind:'launch'},after,[])).toBe(0);
+    });
+});
+
+describe('Complete Forge checkpoint P1–P6',()=>{
+    function nearClear(db,s){
+        const t=structuredClone(s);
+        t.board.blocks=[cube('a',4,0,10),cube('b',4,1,10)];t.board.angle=0;t.board.nextPiece=10;t.board.maxBlock=10;
+        t.encounter.score=t.encounter.contract.target-1;
+        db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,t);expect(ready.ok,ready.error).toBe(true);
+        return act(db,act(db,ready,shot),{kind:'extract'});
+    }
+    it('opens a real second workshop, keeps rare ownership, and finalizes an independent second boss draft and receipt',()=>{
+        const {db,extracted}=startBoss('kinetic',FORGE_COMPLETE_ATLAS),claimed=act(db,extracted,{kind:'claim-rare',id:'time_stasis'});
+        const entered=act(db,claimed,{kind:'enter',type:'transit',maintenance:[]}),p4=nearClear(db,entered.snapshot);
+        expect(terminalReceipt(p4.snapshot)).toBeNull();
+        const shop=projectReactorRun(p4.snapshot).shop;expect(shop).not.toBeNull();
+        expect(projectReactorRun(p4.snapshot).routeOffers.map(o=>o.type)).toContain('transit');
+        const p5=act(db,p4,{kind:'enter',type:'transit',maintenance:[]});
+        expect(p5.snapshot.encounter.contract.target).toBe(7500);
+        const clear5=nearClear(db,p5.snapshot),offers=projectReactorRun(clear5.snapshot).routeOffers;
+        expect(offers).toHaveLength(2);expect(offers.every(o=>o.type==='boss'&&o.anomalyId!=='kinetic')).toBe(true);
+        // Select a boss that does not conceal or gate the prepared launch.
+        const chosen=offers.find(o=>!['gatekeeper','event_horizon'].includes(o.anomalyId))??offers[0];
+        const p6=act(db,clear5,{kind:'enter',type:'boss',anomalyId:chosen.anomalyId,maintenance:[]});
+        expect(p6.snapshot.encounter.contract.target).toBe(14000);
+        const s=structuredClone(p6.snapshot);s.board.blocks=[];s.board.nextPiece=10;s.board.maxBlock=10;s.encounter.score=s.encounter.contract.target-1;
+        // A single real fusion at a legal lane; avoid central black hole/gate.
+        const phase6=structuredClone(s);
+        phase6.board.angle=0;
+        const lane=[0,1,2,3,4].find(l=>legalReactorLane(phase6.board,phase6.seed,6,l,phase6.relics)&&!(chosen.anomalyId==='event_horizon'&&l===2));
+        phase6.board.blocks=[cube('x',4,lane,10),cube('y',3,lane,10)];
+        db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,phase6);expect(ready.ok,ready.error).toBe(true);
+        const end=act(db,act(db,ready,{...shot,lane}),{kind:'extract'});
+        expect(terminalReceipt(end.snapshot)).toBeNull();
+        const rare=readRareDraft(end.snapshot).offers[0];expect(rare).toBeTruthy();expect(rare).not.toBe('time_stasis');
+        const final=act(db,end,{kind:'claim-rare',id:rare}),r=terminalReceipt(final.snapshot);
+        expect(final.snapshot.market.filter(a=>a.kind==='claim-rare').map(a=>a.phase)).toEqual([3,6]);
+        expect(r).toMatchObject({outcome:'checkpoint-clear',cleared:6});
+        expect(r.fragments).toBeGreaterThanOrEqual(25);expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
+        expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:2,bestPhase:6});
     });
 });

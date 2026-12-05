@@ -4,7 +4,7 @@ import {MASTERY_RULES,MASTERY_METRICS,MASTERY_REWARDS} from '../mastery';
 import {count} from './rules.js';
 import {wallDestructionPolicy} from './economyRelics.js';
 export const emptyReactorMastery=()=>Object.fromEntries(MASTERY_METRICS.map(k=>[k,0]));
-export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=24);
+export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=48);
 export function advanceReactorMastery(previous,{kind,overrun=false,events=[],acquisitions=[]}){
     const next={...previous};
     if(kind==='buy'){
