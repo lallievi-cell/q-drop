@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,FORGE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
@@ -7,6 +7,8 @@ import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {projectReactorRun} from '../runProjection.js';
 import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress} from '../progressionReceipts.js';
+import {quarryFeasible} from '../phaseEntry.js';
+import {quarrySurvivors,quarryDestruction,QUARRY_IDS} from '../quarry.js';
 const configurationId='core_standard:equilibrium';
 const storage=()=>{const m=new Map();return {get length(){return m.size;},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
 const cube=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
@@ -60,5 +62,42 @@ describe('First Forge encounter with actual boss reward handoff',()=>{
         expect(claimTerminalReceipt(db,{runId:receipt.runId,revision:receipt.revision}).ok).toBe(true);
         expect(claimTerminalReceipt(db,{runId:receipt.runId,revision:receipt.revision}).replayed).toBe(true);
         expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:1,bestPhase:4});
+    });
+});
+
+describe('Quarry feasible frontier and marked wall receipts',()=>{
+    it('uses the same opening planner in preview and entry, keeps IDs, pays 15G per real destruction',()=>{
+        const {db,extracted}=startBoss('kinetic'),claimed=act(db,extracted,{kind:'claim-rare',id:'time_stasis'}),before=JSON.stringify(claimed.snapshot);
+        expect(quarryFeasible(claimed.snapshot)).toBe(true);
+        const offers=projectReactorRun(claimed.snapshot).routeOffers;
+        expect(offers.map(r=>r.type)).toContain('quarry');expect(JSON.stringify(claimed.snapshot)).toBe(before);
+        const entered=act(db,claimed,{kind:'enter',type:'quarry',maintenance:[]}),p4=entered.snapshot;
+        expect(quarrySurvivors(p4.board).map(b=>b.id).sort()).toEqual([...QUARRY_IDS]);
+        expect(p4.board.blocks.filter(b=>b.val<0)).toHaveLength(4);
+        const wall=quarrySurvivors(p4.board)[0];
+        const lasered=act(db,entered,{kind:'gadget',id:'disruptor',r:wall.r,c:wall.c});
+        expect(lasered.snapshot.encounter.markedWalls).toBe(1);expect(quarrySurvivors(lasered.snapshot.board)).toHaveLength(1);
+        expect(projectReactorRun(lasered.snapshot).routeMission.progress).toBe(1);
+        const forged=structuredClone(lasered.snapshot);forged.encounter.markedWalls=2;expect(validDraft(forged)).toBe(false);
+        // Keep surviving marked wall in a prepared board; a genuine triple
+        // ten singularity destroys all stone walls during the paid launch.
+        const s=structuredClone(lasered.snapshot),last=quarrySurvivors(s.board)[0];
+        s.board.blocks=[{...last,r:1,c:4},cube('a',4,0,10),cube('b',4,1,10)];s.board.angle=0;s.board.nextPiece=10;s.board.maxBlock=10;
+        db.removeItem(DRAFT_KEY);const ready=initializeDraft(db,s);expect(ready.ok,ready.error).toBe(true);
+        const finished=act(db,act(db,ready,shot),{kind:'extract'});
+        expect(finished.snapshot.encounter.markedWalls).toBe(2);expect(finished.snapshot.encounter.reward.breakdown.route).toBe(30);
+        expect(readDraft(db).snapshot).toEqual(finished.snapshot);
+    });
+    it('fails closed on full geometry, does not consume RNG or expose positions, excludes non-real and overrun events',()=>{
+        const {db,extracted}=startBoss('kinetic'),claimed=act(db,extracted,{kind:'claim-rare',id:'time_stasis'});
+        const crowded=structuredClone(claimed.snapshot);
+        crowded.board.blocks=Array.from({length:25},(_,i)=>cube('filled-'+i,Math.floor(i/5),i%5,8));
+        const bytes=JSON.stringify(crowded);expect(quarryFeasible(crowded)).toBe(false);expect(availableAtlasDestinations(crowded).map(r=>r.type)).not.toContain('quarry');expect(JSON.stringify(crowded)).toBe(bytes);
+        const entered=act(db,claimed,{kind:'enter',type:'quarry',maintenance:[]}),s=entered.snapshot,wall=quarrySurvivors(s.board)[0],after={...s.board,blocks:s.board.blocks.filter(b=>b.id!==wall.id)},events=[{type:'wall-destroyed',id:wall.id,source:'laser'}];
+        expect(quarryDestruction(s,{kind:'gadget'},after,events)).toBe(1);
+        expect(quarryDestruction(s,{kind:'opening'},after,events)).toBe(0);
+        expect(quarryDestruction(s,{kind:'shield'},after,events)).toBe(0);
+        expect(quarryDestruction({...s,encounter:{...s.encounter,portal:{}}},{kind:'gadget'},after,events)).toBe(0);
+        expect(quarryDestruction(s,{kind:'launch'},after,[])).toBe(0);
     });
 });

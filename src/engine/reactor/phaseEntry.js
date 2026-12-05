@@ -10,6 +10,9 @@ import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
 import {atlasLimit} from './atlas.js';
+import {nextEncounter} from './encounter.js';
+import {legalReactorLane} from './navigation.js';
+import {QUARRY_IDS,quarrySurvivors} from './quarry.js';
 
 // Campaign boundary planner: ordinary routes and original boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
@@ -17,6 +20,11 @@ import {atlasLimit} from './atlas.js';
 export function resolvePhaseTwoEntry(s,command,next){
     requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase<atlasLimit(s.atlasMode)&&next.contract.phase===s.encounter.contract.phase+1&&
         next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
+    return planPhaseOpening(s,command,next);
+}
+// Pure preview and real entry share exactly the same cleanup, RNG, wall
+// placement and opening cascades. Preview does not expose positions or draws.
+function planPhaseOpening(s,command,next){
     const rng=createSeededRng(s.board.rngState),dir=getGravityDir(s.board.angle),ids=new Set(command.maintenance);
     const maintained=s.board.blocks.flatMap(b=>{
         if(!ids.has(b.id))return [{...b}];
@@ -30,11 +38,23 @@ export function resolvePhaseTwoEntry(s,command,next){
     });
     const blocks=prepared.blocks.map(block=>{const cleaned=cleanTerrainBlock({...block,parallaxFrost:undefined});if(!s.relics.some(r=>r.id==='sniper'&&r.level===3))delete cleaned.isSniperPromoted;return cleaned;});
     const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
-    const eligibleWalls=prepared.wallCells.filter(c=>next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2);
+    const quarry=next.contract.type==='quarry',reset=phaseReset(s.relics,next.contract.anomalyId,s.configurationId);
+    const eligibleWalls=prepared.wallCells.filter(c=>(next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2)&&(!quarry||!reset.fields.some(f=>f.r===c.r&&f.c===c.c)));
+    if(quarry)requireThat(prepared.hasOpenEntry&&eligibleWalls.length>=count+2,'Quarry geometry unavailable');
     if(count&&eligibleWalls.length){
-        const cells=shuffleArray(eligibleWalls,rng).slice(0,count);
-        for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
+        const cells=shuffleArray(eligibleWalls,rng).slice(0,count+(quarry?2:0));
+        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?QUARRY_IDS[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
-    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
-    return resolveOpeningBoard({...s,encounter:next,board,pending:null});
+    const board={...s.board,blocks,...reset,rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
+    const result=resolveOpeningBoard({...s,encounter:next,board,pending:null});
+    if(quarry)requireThat(quarrySurvivors(result.board).length===2&&[0,1,2,3,4].some(l=>legalReactorLane(result.board,s.seed,4,l,s.relics))&&result.evidence.score<next.contract.target,'Quarry opening unavailable');
+    return result;
+}
+export function quarryFeasible(s){
+    if(s.encounter.contract.phase!==3||s.encounter.status!=='shop'||atlasLimit(s.atlasMode)!==4)return false;
+    try{
+        const command={kind:'enter',type:'quarry',maintenance:[]};
+        const next=nextEncounter(s.encounter,{expectedRevision:s.encounter.revision,type:'quarry'});
+        planPhaseOpening(s,command,next);return true;
+    }catch{return false;}
 }

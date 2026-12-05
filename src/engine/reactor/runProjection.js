@@ -4,7 +4,7 @@ import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
 import {projectBossMission} from './bossMissions.js';
 import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
-import {atlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
+import {availableAtlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
 
 // Read-only projection for the future UI. A P3 extraction ends the vertical
 // slice, not the full P12 expedition. Fragments are run-local accounting only.
@@ -15,7 +15,7 @@ export function projectReactorRun(s){
     const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId,s.research);
     const rareDraft=readRareDraft(s),rarePending=Boolean(rareDraft?.offers.length),limit=atlasLimit(s.atlasMode);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
-    const routes=e.status==='shop'&&p<limit&&!rarePending?atlasDestinations(s.seed,p+1,{mode:s.atlasMode,research:s.research}):[];
+    const routes=e.status==='shop'&&p<limit&&!rarePending?availableAtlasDestinations(s):[];
     const atlas=atlasFrontier(s,{reveal:!rarePending});
     const routeOffers=routes.map(({type,anomalyId,...identity})=>{
         const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});

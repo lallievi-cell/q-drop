@@ -28,7 +28,8 @@ import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery} from './masteryProgress.js';
 import {routeMissionEvidence} from './routeIdentity.js';
-import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,atlasLimit,seededAtlas} from './atlas.js';
+import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
+import {validQuarryBoard,quarrySurvivors,quarryDestruction} from './quarry.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-33';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -74,7 +75,7 @@ function validCommand(c,s){
         const nextPhase=e.contract.phase+1;
         return e.status==='shop'&&nextPhase<=atlasLimit(s.atlasMode)&&!readRareDraft(s)?.offers.length&&
             exact(c,nextPhase%3===0?['kind','type','maintenance','anomalyId']:['kind','type','maintenance'])&&
-            routeAdmitted(s,nextPhase,c.type,c.anomalyId??null)&&validMaintenance(b.blocks,c.type,c.maintenance);
+            availableAtlasDestinations(s).some(r=>r.type===c.type&&r.anomalyId===(c.anomalyId??null))&&validMaintenance(b.blocks,c.type,c.maintenance);
     }
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
@@ -131,7 +132,7 @@ export function validDraft(s){
         }
         if(!validMasteryTotals(s.mastery,s.revision)||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
         const phaseLoadout=s.encounter.status==='shop'?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research).relics:s.relics;
-        if(!validBoard(s.board,phaseLoadout)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
+        if(!validBoard(s.board,phaseLoadout)||!validQuarryBoard(s)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
         if(s.gadgets.supernovaUsed!==Boolean(s.board.supernovaPhase)||s.board.supernovaPhase>s.encounter.contract.phase||
             s.board.supernovaPhase&&!s.gadgets.rareOwned.includes('supernova')||s.gadgets.rareUses.supernova!==Number(s.board.supernovaPhase===s.encounter.contract.phase))return false;
         if(s.board.stasisLaunches&&!s.gadgets.rareUses.time_stasis)return false;
@@ -152,7 +153,7 @@ export function validDraft(s){
         if(badSpecialCounters(s.board,phaseLoadout,threshold,s.configurationId,anomalyId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
-            if(!validEncounter(e)||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop')||!routeAdmitted(s,i+1,e.contract.type,e.contract.anomalyId))return false;
+            if(!validEncounter(e)||e.contract.type!=='quarry'&&e.markedWalls!==0||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop')||!routeAdmitted(s,i+1,e.contract.type,e.contract.anomalyId))return false;
             const missionRule=bossMission(e.contract.anomalyId);
             if(missionRule&&e.mission!==(missionRule.atExtraction?['shop','victory'].includes(e.status)&&e.energy.current>=2:e.bossProgress.length===missionRule.target))return false;
             // Purchases after extraction belong to the following encounter,
@@ -260,6 +261,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(plain(result)&&validBoard(result.board,s.relics)&&plain(result.evidence)&&result.board.launchCount===0&&result.board.supernovaPhase===s.board.supernovaPhase&&result.board.stasisLaunches===0&&
                 result.board.shieldUsed===next.shieldUsed,'Invalid phase preparation');
             board=result.board;
+            requireThat(next.contract.type!=='quarry'||quarrySurvivors(board).length===2&&hasEntry(board,s.seed,4,s.relics),'Invalid Quarry opening');
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
             requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[],s.configurationId),'Invalid phase counter reset');
@@ -267,7 +269,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
             const opening=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',
-                eventFragments:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
+                eventFragments:0,markedWalls:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             encounter=opening.encounter;events=result.events??[];records=opening.records;
             offeredGold=result.evidence.eventGold??0;creditedGold=opening.creditedGold;creditedFragments=opening.creditedFragments;
             board={...board,shieldUsed:encounter.shieldUsed};
@@ -358,8 +360,9 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const missionFusions=actionEvents.filter(e=>e.type==='fusion');
             if(missionRule?.id==='event_horizon')requireThat(missionFusions.every(e=>Array.isArray(e.cells)&&e.cells.length===e.size&&e.cells.every(c=>coord(c.r)&&coord(c.c))&&new Set(e.cells.map(c=>c.r+':'+c.c)).size===e.size),'Invalid Horizon fusion coordinates');
             if(missionRule?.id==='mutant')requireThat(missionFusions.every(e=>piece(e.resultValue)&&e.resultValue>=e.value),'Invalid Mutant fusion result');
-            const mission=missionRule?!missionRule.atExtraction&&bossProgress.length===missionRule.target:routeMissionEvidence(s,p.command,actionEvents,board);
-            encounter=settleEncounter(s.encounter,{...result.evidence,mission,bossProgress,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
+            const markedWalls=quarryDestruction(s,p.command,board,actionEvents);
+            const mission=s.encounter.contract.type==='quarry'?s.encounter.markedWalls+markedWalls===2:missionRule?!missionRule.atExtraction&&bossProgress.length===missionRule.target:routeMissionEvidence(s,p.command,actionEvents,board);
+            encounter=settleEncounter(s.encounter,{...result.evidence,markedWalls,mission,bossProgress,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             records=encounter.records;events=result.events??[];motion=result.motion??[];
             offeredGold=result.evidence.eventGold??0;offeredFragments=result.evidence.eventFragments??0;

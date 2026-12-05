@@ -4,6 +4,7 @@ import {createSeededRng,shuffleArray,hashSeed} from '../prng';
 import {PILOT_BOSS_ANOMALIES} from './anomalyLoadout.js';
 import {ordinaryPilotRoutes} from './routeIdentity.js';
 import {requireThat} from './rules.js';
+import {quarryFeasible} from './phaseEntry.js';
 export const SEEDED_ATLAS='seeded-v1';
 export const OPEN_ATLAS='open';
 export const ATLAS_VERSION='reactor-atlas-v1';
@@ -26,14 +27,24 @@ export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={})
 }
 export function routeAdmitted(s,phase,type,anomalyId=null){
     if(phase===1)return type==='transit'&&anomalyId===null;
+    // Historical admission permits either original side route or feasible
+    // Quarry replacement. Exact live admission is enforced at staging.
+    if(phase===4&&s.atlasMode===FORGE_ATLAS&&type==='quarry'&&anomalyId===null)return true;
     return atlasDestinations(s.seed,phase,{mode:s.atlasMode,research:s.research}).some(r=>r.type===type&&r.anomalyId===anomalyId);
+}
+export function availableAtlasDestinations(s){
+    const phase=s.encounter.contract.phase+1;
+    if(s.encounter.status!=='shop'||phase>atlasLimit(s.atlasMode))return [];
+    const routes=atlasDestinations(s.seed,phase,{mode:s.atlasMode,research:s.research});
+    if(phase===4&&quarryFeasible(s))routes[0]={type:'quarry',anomalyId:null,lane:-1,nodeId:ATLAS_VERSION+':p4:quarry'};
+    return routes;
 }
 // Public view of the current available frontier only. Later encounters are
 // silhouettes: no boss IDs, random draws, or enemy mechanics revealed.
 export function atlasFrontier(s,{reveal=true}={}){
     const phase=s.encounter.contract.phase;
     if(!seededAtlas(s.atlasMode))return null;
-    const routes=reveal&&phase<atlasLimit(s.atlasMode)&&s.encounter.status==='shop'?atlasDestinations(s.seed,phase+1,{mode:s.atlasMode,research:s.research}):[];
+    const routes=reveal&&phase<atlasLimit(s.atlasMode)&&s.encounter.status==='shop'?availableAtlasDestinations(s):[];
     return {version:ATLAS_VERSION,fingerprint:hashSeed(JSON.stringify([ATLAS_VERSION,s.seed,phase,routes])).toString(16).padStart(8,'0'),
         visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:e.status==='shop'})),
         next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase===1?[{phase:3,kind:'boss'}]:[]};
