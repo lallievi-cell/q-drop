@@ -257,3 +257,13 @@ describe('Ascent E visible investment policy',()=>{
         for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
     },1200000);
 });
+
+describe('Committed entry pressure evidence',()=>{
+    it('distinguishes an opening loss, a crowded inherited board and a later grid loss',()=>{
+        const rows=[{phase:2,entry:{occupied:25,openLanes:0},launches:0},{phase:2,entry:{occupied:22,openLanes:2},launches:5},{phase:2,entry:{occupied:10,openLanes:4},launches:15}].map(({phase,entry,launches})=>({
+            status:'lost',phase,cleared:1,entryPressure:{1:{occupied:1,openLanes:5},2:entry},
+            phaseOutcomes:{2:{reason:'grid',score:900,target:2000,energy:3,occupancy:25,wallCount:4,normalCount:2,rareCount:0,finalBreaks:0,terminalPressure:{launches}}}
+        }));
+        expect(diagnosePhaseFailures(rows)[1]).toMatchObject({entered:3,entryEvidence:3,meanEntryOccupancy:19,gridLossOrigins:{opening:1,'crowded-entry':1,developed:1,unknown:0}});
+    });
+});

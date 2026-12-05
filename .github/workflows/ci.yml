@@ -10,12 +10,17 @@ on:
         type: choice
         options: [none, tune, holdout]
         default: none
+      reactor_history:
+        description: 'Replay historical Reactor candidate comparison matrices'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 # A newer candidate supersedes an unfinished check on the same PR.
-# Manual studies remain independent. Every latest candidate still runs all gates.
+# Manual studies remain independent. Current regressions and active candidate
+# studies run on every PR update; historical comparison matrices are opt-in.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -451,7 +456,7 @@ jobs:
           retention-days: 30
 
   reactor-length-comparison:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -481,7 +486,7 @@ jobs:
           retention-days: 30
 
   reactor-target-study:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -511,7 +516,7 @@ jobs:
           retention-days: 30
 
   reactor-career-study:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -538,7 +543,7 @@ jobs:
           retention-days: 30
 
   reactor-growth-study:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -565,7 +570,7 @@ jobs:
           retention-days: 30
 
   reactor-late-balance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -592,7 +597,7 @@ jobs:
           retention-days: 30
 
   reactor-late-career:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -619,7 +624,7 @@ jobs:
           retention-days: 30
 
   reactor-power-career:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -646,7 +651,7 @@ jobs:
           retention-days: 30
 
   reactor-logistics-career:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -673,7 +678,7 @@ jobs:
           retention-days: 30
 
   reactor-strategy-career:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -700,7 +705,7 @@ jobs:
           retention-days: 30
 
   reactor-synergy-market:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -722,7 +727,7 @@ jobs:
           retention-days: 30
 
   reactor-visible-pilot:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    if: github.event_name == 'workflow_dispatch' && inputs.reactor_history == true && github.ref_name == 'qdrop/reactor-v2-foundations'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

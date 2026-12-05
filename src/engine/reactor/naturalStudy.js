@@ -14,6 +14,7 @@ import {canActivate} from './gadgets.js';
 import {RELICS_DB} from '../../utils/constants';
 import {terminalReceipt,claimTerminalReceipt} from './progressionReceipts.js';
 import {prepareProfileRun} from './profileBridge.js';
+import {boardPressure,classifyGridLoss} from './boardPressure.js';
 import {chooseVisiblePilot,choosePilotPurchase,choosePilotRoute,choosePilotInvestment} from './visiblePilot.js';
 export const STUDY_VERSION='reactor-natural-baseline-v1';
 export const STUDY_POLICIES=Object.freeze(['random-legal','visible-greedy']);
@@ -128,7 +129,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
     const research=career?prepared.options?.research:buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
     const options={runId:career?.runId??'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(career?prepared.options:profile==='prepared'?{preparation:'prep_energy_2'}:{})};
     let result=career&&!prepared.ok?{ok:false,error:prepared.error}:rt.initialize(options),actions=0,lastReserve=null,command=null;
-    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={},gadgetUses={laser:0,joker:0},investmentActions=[];
+    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={},gadgetUses={laser:0,joker:0},investmentActions=[],entryPressure={};
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
@@ -137,10 +138,11 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
             counts,phaseActions,routeChoices,purchases,gadgetUses:{...gadgetUses},investmentActions,finalRelics:s?.relics??[],lastCommand:command,
-            ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?(terminalReceipt(s)?.fragments??[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0)):0}:{})};
+            ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,entryPressure,fragments:s?(terminalReceipt(s)?.fragments??[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0)):0}:{})};
     };
     try{
         if(!result.ok)return row('blocked',result.error);
+        if(comparison){const initial=rt.read();entryPressure[1]=boardPressure(initial);}
         while(actions<maxActions){
             const s=rt.read(),e=s.encounter,phase=e.contract.phase;
             if(['shop','victory'].includes(e.status)){
@@ -178,11 +180,12 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
             }
             if(comparison){
                 const next=result.snapshot,after=next.encounter,feedback=rt.readFeedback(),q=track(after.contract.phase);
+                if(command.kind==='enter')entryPressure[after.contract.phase]=boardPressure(next);
                 q.maxWalls=Math.max(q.maxWalls,next.board.blocks.filter(b=>b.val<0).length);q.maxOccupancy=Math.max(q.maxOccupancy,next.board.blocks.length);
                 if(command.kind==='enter'||actions===0)for(const wall of next.board.blocks.filter(b=>b.val<0))q.entryWalls[wall.val]=(q.entryWalls[wall.val]??0)+1;
                 if(feedback?.rotation){q.rotations++;for(const f of next.board.fields)q.fieldSnapshots[f.type]=(q.fieldSnapshots[f.type]??0)+1;}
                 for(const contact of feedback?.terrainContacts??[])q.contacts[contact]=(q.contacts[contact]??0)+1;
-                if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length,reason:after.reason,occupancy:next.board.blocks.length,energyStart:after.energy.start,rareCount:next.relics.filter(r=>MARKET_RARE_IDS.includes(r.id)).length,normalCount:next.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).length,finalBreaks:after.finalBreaks?.length??0};
+                if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length,reason:after.reason,occupancy:next.board.blocks.length,energyStart:after.energy.start,rareCount:next.relics.filter(r=>MARKET_RARE_IDS.includes(r.id)).length,normalCount:next.relics.filter(r=>MARKET_NORMAL_IDS.includes(r.id)).length,finalBreaks:after.finalBreaks?.length??0,terminalPressure:boardPressure(next)};
             }
             if(command.kind==='gadget'&&command.id==='disruptor')gadgetUses.laser++;
             if(command.kind==='launch'&&command.joker===true)gadgetUses.joker++;
@@ -342,6 +345,9 @@ export function diagnosePhaseFailures(rows){
             causes:Object.fromEntries(['energy','grid','shield-failed'].map(reason=>[reason,outcomes.filter(o=>o.reason===reason).length])),
             meanTargetRatio:mean(outcomes,o=>o.score/o.target),nearMisses:outcomes.filter(o=>o.score/o.target>=.8).length,
             meanEnergyRemaining:mean(outcomes,o=>o.energy),meanOccupancy:mean(outcomes,o=>o.occupancy),meanWalls:mean(outcomes,o=>o.wallCount),
-            meanNormalRelics:mean(outcomes,o=>o.normalCount),meanRareRelics:mean(outcomes,o=>o.rareCount),meanFinalBreaks:mean(outcomes,o=>o.finalBreaks)};
+            meanNormalRelics:mean(outcomes,o=>o.normalCount),meanRareRelics:mean(outcomes,o=>o.rareCount),meanFinalBreaks:mean(outcomes,o=>o.finalBreaks),
+            ...(entered.every(r=>r.entryPressure?.[phase])?{entryEvidence:entered.length,meanEntryOccupancy:mean(entered,r=>r.entryPressure[phase].occupied),meanEntryLanes:mean(entered,r=>r.entryPressure[phase].openLanes),
+                meanFailedEntryOccupancy:mean(failed,r=>r.entryPressure[phase].occupied),meanFailedEntryLanes:mean(failed,r=>r.entryPressure[phase].openLanes),
+                gridLossOrigins:Object.fromEntries(['opening','crowded-entry','developed','unknown'].map(kind=>[kind,failed.filter(r=>r.phaseOutcomes[phase].reason==='grid'&&classifyGridLoss(r.entryPressure[phase],r.phaseOutcomes[phase].terminalPressure)===kind).length]))}: {})};
     });
 }
