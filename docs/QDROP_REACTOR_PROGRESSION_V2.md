@@ -35,3 +35,6 @@ Terminal receipt exact identity, archive scan consistency, conflict display and 
 
 ### M3.8c1 candidate Observatory
 Spendable V2 fragments now fund original research constellation nodes through a serialized journal; candidate price max(2,ceil(V1 cost/50)). A purchase changes only subsequent run eligibility, not initial equipment. Existing V1 unlocks remain free inherited rights. Advanced nodes clearly disclose that P4+ is not yet playable. UI uses original archive/relic artwork, not a generic shop. No permanent energy/score bonuses yet, no final cost or session-length calibration. Browser without Web Locks cannot purchase. No public deploy.
+
+### M3.8c2 candidate preparation
+One equipped starting protocol only: Battery I (+1 E on P1, 2 fragments), Battery II (+2 E total on P1, 5 fragments after I), or Orbital Supplies (+10 G initially, 3 fragments). None is valid. These are candidate parameters, not tuned outcomes. Carry-cap protocol postponed until later encounter caps provide meaningful advantage. No score bonus, no V1 upgrade conversion, no stacking. Ownership paid from same V2 journal; frozen run loadout.

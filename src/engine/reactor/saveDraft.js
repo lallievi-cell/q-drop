@@ -25,7 +25,8 @@ import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,w
 import {phoenixCap} from './destructionRelics.js';
 import {bossMission,advanceBossProgress} from './bossMissions.js';
 import {validResearchSnapshot} from './marketResearch.js';
-export const DRAFT_SCHEMA='reactor-v5-draft-29';
+import {preparationFor} from './preparation.js';
+export const DRAFT_SCHEMA='reactor-v5-draft-30';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -37,7 +38,7 @@ const safeId=x=>token(x)&&!['__proto__','prototype','constructor'].includes(x);
 const fail=error=>({ok:false,error});
 const blockKeys=['id','r','c','val','isFrozen'];
 const boardKeys=['blocks','fields','rotationHazard','navigationMode','navigation','surveyGold','coreWallGold','intervalIndex','diagonalGold','scavengerGold','bulldozerGold','thermalGold','resonanceGold','crusherWalls','mirrorClones','phoenixRespawns','supernovaPhase','stasisLaunches','apocalypseEvents','overdriveTurns','superconductorTurns','superconductorUsed','metronomeUsed','twinDropCounter','angle','rngState','nextPiece','reservedPiece','launchCount','rotationRemaining','nextRotationDelta','streak','maxBlock','runMultiplier','shieldUsed','bounceGoldEvents','combustionWalls','productiveRotations','reserveRecalled','reservePromoted','nextPromoted','pocketGoldEvents'];
-const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','research','progressionMode','market','history','pending'];
+const keys=['schema','version','runId','seed','revision','configurationId','encounter','board','gadgets','relics','initialRelics','research','progressionMode','preparation','market','history','pending'];
 function validBoard(b,relics=[]){
     if(!exact(b,boardKeys)||!validTerrain(b.fields)||![null,'portal','ice'].includes(b.rotationHazard)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
         !validNavigation(b)||!count(b.intervalIndex)||b.intervalIndex>Math.floor(b.launchCount/2)||!count(b.coreWallGold)||b.coreWallGold>36||b.coreWallGold%12!==0||!count(b.stasisLaunches)||b.stasisLaunches>5||!count(b.supernovaPhase)||b.supernovaPhase>3||!count(b.phoenixRespawns)||b.phoenixRespawns>4||!count(b.apocalypseEvents)||b.apocalypseEvents>2||!count(b.mirrorClones)||b.mirrorClones>3||!count(b.crusherWalls)||b.crusherWalls>30||!count(b.overdriveTurns)||b.overdriveTurns>5||!count(b.superconductorTurns)||b.superconductorTurns>3||!bool(b.superconductorUsed)||b.superconductorUsed&&b.superconductorTurns!==0||!count(b.resonanceGold)||b.resonanceGold>50||!bool(b.metronomeUsed)||!count(b.thermalGold)||b.thermalGold>70||!count(b.scavengerGold)||b.scavengerGold>45||!count(b.bulldozerGold)||b.bulldozerGold>75||!count(b.diagonalGold)||b.diagonalGold>20||!count(b.twinDropCounter)||b.twinDropCounter>4||!uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
@@ -111,6 +112,7 @@ export function validDraft(s){
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
         if(reactorCoreRules(s.configurationId).starterBulldozer&&!s.initialRelics.some(r=>r.id==='bulldozer'))return false;
         if(s.research!==null&&!validResearchSnapshot(s.research,s.seed,s.configurationId))return false;
+        const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none')return false;
         if(!['practice','random'].includes(s.progressionMode)||s.progressionMode==='random'&&(!s.research||JSON.stringify(s.initialRelics)!==JSON.stringify(reactorStarterRelics(s.configurationId,[]))))return false;
         const phase=s.encounter.contract.phase;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
@@ -145,7 +147,7 @@ export function validDraft(s){
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
             const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears,s.configurationId,s.research).relics;
-            if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId)||e.contract.modifiers.accumulatorLevel!==0||e.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
+            if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId)||e.contract.modifiers.accumulatorLevel!==0||(e.contract.modifiers.initialBoost??0)!==protocol.energy||e.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
                 e.reward&&e.reward.inputs.investor!==reactorEconomy(s.configurationId).investor)return false;
             // Bind every reward to encounter-time ownership, not the next build.
             if(e.reward&&e.reward.inputs.contractLevel!==(phaseRelics.find(r=>r.id==='golden_contract')?.level??0))return false;
@@ -165,9 +167,9 @@ export function validDraft(s){
             validCommand(p.command,s)&&p.actionId===pendingId(s,p.command);
     }catch{return false;}
 }
-export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice'}){
+export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice',preparation='none'}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
-        encounter,board:{fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,encounter.contract.anomalyId),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),research,progressionMode,market:[],history:[],pending:null};
+        encounter,board:{fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,encounter.contract.anomalyId),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),research,progressionMode,preparation,market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){

@@ -3,6 +3,7 @@
 import {CONSTELLATIONS_DB,CORE_RESEARCH,RELICS_DB} from '../../utils/constants';
 import {readReactorProgress} from './progressionReceipts.js';
 import {DRAFT_KEY} from './saveDraft.js';
+import {PREPARATIONS} from './preparation.js';
 export const RESEARCH_JOURNAL_KEY='qdrop_reactor_research_v1';
 export const RESEARCH_LOCK='qdrop-reactor-research-v1';
 const legacyKey='qdrop_meta_save',meta=new Map(RELICS_DB.filter(r=>r.isUnlockable).map(r=>[r.id,r]));
@@ -16,6 +17,7 @@ export const researchGroups=Object.freeze(CONSTELLATIONS_DB.map(tree=>{
     });
     return Object.freeze({id:tree.id,nameKey:tree.nameKey,descKey:tree.descKey,specialization:tree.specialization,nodes:make(tree.nodes),special:make(CORE_RESEARCH[tree.specialization]??[])});
 }));
+for(const p of PREPARATIONS)projects.set(p.id,p);
 export const getMetaProject=id=>projects.get(id)??null;
 const canonical=ids=>[...new Set(ids)].sort();
 const empty=()=>({version:1,purchases:[]});
@@ -26,10 +28,10 @@ function parseJournal(raw){
     for(const entry of j.purchases){
         const p=getMetaProject(entry?.id);
         if(!p||Object.keys(entry).length!==3||entry.cost!==p.cost||typeof entry.legacyPrerequisite!=='boolean'||owned.has(p.id)||
-           (!p.requires?entry.legacyPrerequisite:entry.legacyPrerequisite===owned.has(p.requires)))throw new Error('Invalid research receipt');
+           (!p.requires?entry.legacyPrerequisite:entry.legacyPrerequisite===owned.has(p.requires))||(!meta.has(p.id)&&entry.legacyPrerequisite))throw new Error('Invalid research receipt');
         owned.add(p.id);spent+=entry.cost;
     }
-    return {journal:j,unlocks:canonical([...owned]),spent};
+    return {journal:j,purchased:canonical([...owned]),unlocks:canonical([...owned].filter(id=>meta.has(id))),protocols:canonical([...owned].filter(id=>!meta.has(id))),spent};
 }
 function readLegacyRights(storage){
     const raw=storage.getItem(legacyKey);if(raw===null)return [];
@@ -43,15 +45,15 @@ export function readMetaResearch(storage){
         if(!progress.ok)return {ok:false,error:progress.error};
         if(parsed.spent>progress.fragments)return {ok:false,error:'research-overspent'};
         if(storage.getItem(RESEARCH_JOURNAL_KEY)!==raw)return {ok:false,error:'research-changed'};
-        return {ok:true,...parsed,inherited,owned:canonical([...inherited,...parsed.unlocks]),earned:progress.fragments,balance:progress.fragments-parsed.spent,raw};
+        return {ok:true,...parsed,inherited,owned:canonical([...inherited,...parsed.purchased]),earned:progress.fragments,balance:progress.fragments-parsed.spent,raw};
     }catch{return {ok:false,error:'research-invalid'};}
 }
 // A run without a V2 research journal does not require an archive scan.
 // When a journal exists, fail closed if its earned currency cannot be checked.
 export function readMetaUnlocks(storage){
     try{
-        if(storage.getItem(RESEARCH_JOURNAL_KEY)===null)return {ok:true,unlocks:[]};
-        const result=readMetaResearch(storage);return result.ok?{ok:true,unlocks:result.unlocks}:result;
+        if(storage.getItem(RESEARCH_JOURNAL_KEY)===null)return {ok:true,unlocks:[],protocols:[]};
+        const result=readMetaResearch(storage);return result.ok?{ok:true,unlocks:result.unlocks,protocols:result.protocols}:result;
     }catch{return {ok:false,error:'research-invalid'};}
 }
 export function metaProjectState(state,id){
@@ -72,7 +74,7 @@ export async function purchaseMetaResearch(storage,locks,id){
         const status=metaProjectState(state,id);
         if(status==='inherited'||status==='researched')return {ok:true,replayed:true,state};
         if(status!=='available')return {ok:false,error:status};
-        const entry={id,cost:p.cost,legacyPrerequisite:Boolean(p.requires&&!state.unlocks.includes(p.requires))};
+        const entry={id,cost:p.cost,legacyPrerequisite:Boolean(p.requires&&!state.purchased.includes(p.requires))};
         const journal={version:1,purchases:[...state.journal.purchases,entry]},raw=JSON.stringify(journal);
         if(storage.getItem(RESEARCH_JOURNAL_KEY)!==state.raw||storage.getItem(DRAFT_KEY)!==null)return {ok:false,error:'research-changed'};
         storage.setItem(RESEARCH_JOURNAL_KEY,raw);

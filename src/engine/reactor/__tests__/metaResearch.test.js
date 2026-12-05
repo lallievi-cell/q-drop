@@ -3,7 +3,9 @@ import {RELICS_DB} from '../../../utils/constants';
 import {researchGroups,getMetaProject,readMetaResearch,metaProjectState,purchaseMetaResearch,RESEARCH_JOURNAL_KEY} from '../metaResearch.js';
 import {RECEIPT_PREFIX} from '../progressionReceipts.js';
 import {prepareProfileRun} from '../profileBridge.js';
-import {DRAFT_KEY} from '../saveDraft.js';
+import {DRAFT_KEY,validDraft} from '../saveDraft.js';
+import {createInitialReactorDraft} from '../boardResolver.js';
+import {createContract} from '../contract.js';
 const configurationId='core_standard:equilibrium';
 function db(fragments=10,legacy=[]){
     const m=new Map([['qdrop_meta_save',JSON.stringify({unlockedRelics:legacy})]]);
@@ -46,5 +48,29 @@ describe('V2 research economy candidate',()=>{
         s.setItem=write;expect((await purchaseMetaResearch(s,locks,'architect')).ok).toBe(true);
         expect(readMetaResearch(s).journal.purchases[0].legacyPrerequisite).toBe(true);expect(s.getItem('qdrop_meta_save')).toBe(before);
         s.setItem(RESEARCH_JOURNAL_KEY,'{');expect(readMetaResearch(s).ok).toBe(false);expect(prepareProfileRun(s,{seed:'bad',configurationId}).ok).toBe(false);
+    });
+});
+
+describe('Bounded permanent starting preparation',()=>{
+    it('uses the same fragment journal, respects prerequisites and never grants multiple bonuses',async()=>{
+        const s=db(),locks=serialized();
+        expect((await purchaseMetaResearch(s,locks,'prep_energy_2')).error).toBe('locked');
+        expect(prepareProfileRun(s,{seed:'locked',configurationId,preparation:'prep_energy_1'}).error).toBe('preparation-locked');
+        for(const id of ['prep_energy_1','prep_energy_2','prep_supply'])expect((await purchaseMetaResearch(s,locks,id)).ok).toBe(true);
+        expect(readMetaResearch(s)).toMatchObject({balance:0,unlocks:[],protocols:['prep_energy_1','prep_energy_2','prep_supply']});
+        for(const [preparation,energy,gold] of [['none',25,0],['prep_energy_1',26,0],['prep_energy_2',27,0],['prep_supply',25,10]]){
+            const args=prepareProfileRun(s,{seed:'prepared',configurationId,preparation});expect(args.ok).toBe(true);
+            expect(args.options.research.unlockedRelics).toEqual([]);
+            const draft=createInitialReactorDraft({runId:'prep-run',seed:'prepared',...args.options,progressionMode:'random'});
+            expect(validDraft(draft)).toBe(true);expect(draft.encounter.energy.start).toBe(energy);expect(draft.encounter.wallet).toBe(gold);
+            const mods=draft.encounter.contract.modifiers;
+            expect(createContract({phase:2,type:'transit',carryIn:0,modifiers:mods}).energy.start).toBe(createContract({phase:2,type:'transit'}).energy.start);
+            if(preparation==='prep_energy_2'){const forged=structuredClone(draft);forged.preparation='none';expect(validDraft(forged)).toBe(false);}
+        }
+        expect(prepareProfileRun(s,{seed:'bad',configurationId,preparation:['prep_energy_1','prep_supply']}).ok).toBe(false);
+    });
+    it('never applies a protocol to the restricted comparison pilot or silently accepts an excessive energy boost',()=>{
+        expect(()=>createInitialReactorDraft({runId:'invalid-prep',seed:'bad',preparation:'prep_energy_2'})).toThrow();
+        expect(()=>createContract({phase:1,type:'transit',modifiers:{initialBoost:3}})).toThrow();
     });
 });

@@ -4,7 +4,7 @@ export function createContract({phase,type,anomalyId=null,carryIn=0,modifiers={}
     const rule=validateRoute(phase,type,anomalyId),energy=entryEnergy({phase,type,anomalyId,carryIn,modifiers});
     return Object.freeze({phase,type,anomalyId,target:pct(TARGETS[phase],rule.targetPercent,true),energy,
         baseGold:pct(baseGold(phase),rule.baseGoldPercent),extraWalls:rule.extraWalls,
-        modifiers:Object.freeze({accumulatorLevel:modifiers.accumulatorLevel??0,merchant:modifiers.merchant??false})});
+        modifiers:Object.freeze({accumulatorLevel:modifiers.accumulatorLevel??0,merchant:modifiers.merchant??false,...(modifiers.initialBoost?{initialBoost:modifiers.initialBoost}:{})})});
 }
 export function extractionReward(contract,{energy,portal,mission=false,markedWalls=0,contractLevel=0,investor=false,wallet=0,
     baseGadgets=0,baseGadgetsConsumed=0,overrunLevel=0}){

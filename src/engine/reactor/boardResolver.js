@@ -22,6 +22,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
+import {preparationFor} from './preparation.js';
 import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentFields,thermalReward} from './terrain.js';
@@ -60,13 +61,14 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
     throw new Error('Gravity safety limit');
 };
 
-export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice'}){
-    let encounter=createEncounter({modifiers:reactorContractModifiers(configurationId)});
+export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION,research=null,progressionMode='practice',preparation='none'}){
+    const protocol=preparationFor(preparation);requireThat(protocol&&(research||preparation==='none'),'Invalid preparation');
+    let encounter=createEncounter({wallet:protocol.gold,modifiers:{...reactorContractModifiers(configurationId),...(protocol.energy?{initialBoost:protocol.energy}:{})}});
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
     relics=reactorStarterRelics(configurationId,relics);
     const blocks=core.initialWalls.map(([r,c],i)=>({id:'configuration-wall-'+i,r,c,val:-1,isFrozen:false}));
-    return createDraft({runId,seed,encounter,relics,configurationId,research,progressionMode,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+    return createDraft({runId,seed,encounter,relics,configurationId,research,progressionMode,preparation,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
         board:{blocks,navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId,configurationId),
             nextRotationDelta:core.rotationDelta,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }

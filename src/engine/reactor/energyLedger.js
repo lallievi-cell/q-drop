@@ -30,11 +30,13 @@ export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={}}){
     requireThat(count(carryIn)&&carryIn<=11,'Invalid incoming carry');
     const limit=carryLimit(modifiers);
     requireThat(phase!==1||carryIn===0,'Initial carry must be zero');
+    const initialBoost=modifiers.initialBoost??0;
+    requireThat(count(initialBoost)&&initialBoost<=2,'Invalid initial energy boost');
     const photonic=anomalyId==='photonic';
-    const recharge=phase===1?base:base-Math.floor(base/6);
+    const recharge=phase===1?base+initialBoost:base-Math.floor(base/6);
     const carryUsed=phase===1?0:Math.min(carryIn,limit,Math.floor(base/(photonic?5:3)));
     const routeEnergy=phase===1||photonic?0:rule.energy;
-    const maximum=phase===1?base:photonic?base+Math.floor(base/6):base+4;
+    const maximum=phase===1?base+initialBoost:photonic?base+Math.floor(base/6):base+4;
     const start=clamp(recharge+carryUsed+routeEnergy,pct(base,75,true),maximum);
     return Object.freeze({base,recharge,carryIn,carryUsed,routeEnergy,maximum,start});
 }

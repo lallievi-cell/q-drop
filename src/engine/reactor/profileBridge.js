@@ -6,6 +6,7 @@ import {CORE_CONFIGURATIONS,getBaseConfiguration,getConfiguration,canEquipConfig
 import {normalizeMastery,masteryLevel} from '../mastery';
 import {buildResearchSnapshot} from './marketResearch.js';
 import {readMetaUnlocks} from './metaResearch.js';
+import {preparationAllowed} from './preparation.js';
 import {validReactorConfiguration,STANDARD_CONFIGURATION} from './coreLoadout.js';
 export const LEGACY_PROFILE_KEY='qdrop_meta_save';
 const cores=[...new Set(CORE_CONFIGURATIONS.map(x=>x.coreId))];
@@ -48,11 +49,12 @@ export function readReactorProfile(storage){
         try{return {status:'ready',profile:projectLegacyProfile(saved)};}catch{return {status:'invalid',profile:null};}
     }catch{return {status:'unavailable',profile:null};}
 }
-export function prepareProfileRun(storage,{seed,configurationId}){
+export function prepareProfileRun(storage,{seed,configurationId,preparation='none'}){
     const read=readReactorProfile(storage),profile=read.profile;
     if(!profile)return {ok:false,error:'profile-unavailable',read};
     const requested=configurationId??profile.selectedConfiguration??STANDARD_CONFIGURATION;
     if(!getConfiguration(requested)||!profile.configurations.some(c=>c.id===requested&&c.available))return {ok:false,error:'configuration-locked',read};
     const meta=readMetaUnlocks(storage);if(!meta.ok)return {ok:false,error:meta.error,read};
-    return {ok:true,read,options:{configurationId:requested,research:buildResearchSnapshot({seed,configurationId:requested,unlockedRelics:[...profile.unlockedRelics,...meta.unlocks]})}};
+    if(!preparationAllowed(preparation,meta.protocols))return {ok:false,error:'preparation-locked',read};
+    return {ok:true,read,options:{configurationId:requested,preparation,research:buildResearchSnapshot({seed,configurationId:requested,unlockedRelics:[...profile.unlockedRelics,...meta.unlocks]})}};
 }

@@ -580,3 +580,20 @@
 .rx-app .rx-observatory button:focus-visible{outline:2px solid #e5f7fc;outline-offset:2px}
 @media(max-width:600px){.rx-app .rx-observatory-content{grid-template-columns:1fr;padding:0 10px 12px;gap:12px}.rx-app .rx-research-detail{grid-row:1}.rx-app .rx-research-display{height:106px}.rx-app .rx-research-display .qdrop-relic-image{width:94px;height:94px}.rx-app .rx-observatory-hero{padding:12px}.rx-app .rx-observatory-title img{width:52px;height:52px}.rx-app .rx-research-groups{padding:0 8px}.rx-app .rx-research-node{min-height:54px}}
 @media(prefers-reduced-motion:reduce){.rx-app .rx-research-detail[data-unlock-pulse=true] .rx-research-display{animation:none}}
+
+.rx-app .rx-preparation-choice{display:grid;gap:5px;margin:0;padding:8px;min-width:0;border:1px solid #53657680;border-radius:6px}
+.rx-app .rx-preparation-choice legend{color:#a6dedb;font-size:11px;padding:0 4px}
+.rx-app .rx-preparation-choice small{font-size:10px;color:#a3b6c4}
+.rx-app .rx-protocols{margin:0 14px;padding:14px;border:1px solid #617986;background:linear-gradient(130deg,#203b49,#10202b 65%);border-radius:8px 18px 8px 8px;display:grid;gap:12px}
+.rx-app .rx-protocols header small{font-size:10px;letter-spacing:.13em;color:#8fd9df;font-weight:700}
+.rx-app .rx-protocols header h3{margin:4px 0;font-size:20px;color:#e3edf3}
+.rx-app .rx-protocols header p,.rx-app .rx-protocols>p{font-size:12px;line-height:1.4;margin:0;color:#c2d3de}
+.rx-app .rx-protocol-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rx-app .rx-protocol-card{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;padding:10px;border:1px solid #59717e;border-radius:6px;background:#101e2a}
+.rx-app .rx-protocol-card .qdrop-relic-image{width:44px;height:44px;filter:drop-shadow(0 0 8px #80c4d533)}
+.rx-app .rx-protocol-card div:not(.qdrop-relic-image){display:grid;gap:3px;min-width:0}
+.rx-app .rx-protocol-card strong{font-size:12px;line-height:1.2;color:#dce7ee;overflow-wrap:anywhere}
+.rx-app .rx-protocol-card b{font-size:19px;color:#e5c285}.rx-app .rx-protocol-card small{font-size:10px;color:#a3b6c4}
+.rx-app .rx-protocol-card button{grid-column:1/-1;min-height:40px;font-size:11px}
+.rx-app .rx-protocol-card[data-state=researched]{border-color:#7fd9b6}.rx-app .rx-protocol-card[data-state=locked]{border-color:#435866}
+@media(max-width:600px){.rx-app .rx-protocols{margin:0 10px;padding:10px}.rx-app .rx-protocol-grid{grid-template-columns:1fr}.rx-app .rx-protocol-card{grid-template-columns:44px minmax(0,1fr) minmax(72px,auto)}.rx-app .rx-protocol-card button{grid-column:auto}}
