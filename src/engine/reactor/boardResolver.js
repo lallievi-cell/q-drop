@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
-import {reactorFusions,fusionModifiers} from './fusionRules.js';
+import {reactorFusions,fusionModifiers,fusionWalls,singularityArea,diagonalBonus} from './fusionRules.js';
 import {drawNextPiece,resolveStreak} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
 import {calculateStreakMultiplier} from '../../utils/constants';
@@ -147,6 +147,12 @@ function resolveBoard(s,command,actionId){
                 if(rules.thawed.length&&level(s,'permafrost')>=2)emit('double_frost',{r:center.r,c:center.c,values:{relic:'permafrost',count:rules.thawed.length}});
                 if(rules.refreeze)refreezeRequested=true;
                 if(heat.cells.length){addGold(heat.gold);emit('hotzone',{r:center.r,c:center.c,...heat});}
+                if(rules.diagonalGold){
+                    const bonus=diagonalBonus(heat.gold,b.diagonalGold);
+                    if(bonus){b.diagonalGold+=bonus;addGold(bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}
+                }
+                if(rules.paradox)emit('paradox',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
+                if(rules.paradoxTriple)emit('paradox_triple',{r:center.r,c:center.c,values:{relic:'mobius_strip'}});
                 score=add(score,points);
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
@@ -162,11 +168,8 @@ function resolveBoard(s,command,actionId){
                         if(walls.length){removeWall(walls[Math.floor(rng()*walls.length)],'combustion_engine',false);b.combustionWalls++;combustionHit=true;}
                     }
                 }
-                const walls=new Set();
-                for(const block of f.group)for(const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){
-                    const wall=grid[block.r+dr]?.[block.c+dc];
-                    if(wall&&wall.val<0&&!wall.isDestroyed)walls.add(wall);
-                }
+                const mobius=level(s,'mobius_strip');
+                const walls=fusionWalls(f.group,b.blocks,grid,mobius,rules.paradoxTriple);
                 for(const block of f.group)if(block!==center)block.isDestroyed=true;
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
@@ -182,12 +185,9 @@ function resolveBoard(s,command,actionId){
                 }
                 if(val>=10){
                     score=add(score,5000);
-                    for(const block of b.blocks){
-                        if(block.isDestroyed)continue;
-                        if(Math.abs(block.r-center.r)<=1&&Math.abs(block.c-center.c)<=1||block.val===-1){
-                            if(block.val<0)removeWall(block,'singularity',false);
-                            else block.isDestroyed=true;
-                        }
+                    for(const block of singularityArea(b.blocks,center,mobius)){
+                        if(block.val<0)removeWall(block,'singularity',false);
+                        else block.isDestroyed=true;
                     }
                     if(!s.encounter.portal)b.runMultiplier=Math.min(6,b.runMultiplier+1);
                     emit('singularity',{id:center.id,r:center.r,c:center.c});

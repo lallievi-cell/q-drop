@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
-import {reactorFusions} from '../fusionRules.js';
+import {reactorFusions,wrappedCell,fusionWalls,diagonalBonus,singularityArea} from '../fusionRules.js';
+import {buildGrid} from '../../grid';
 import {motionPlan} from '../motion.js';
 const fresh=relics=>createInitialReactorDraft({runId:'fusion-rules',seed:'fusion-rules',relics});
 const cube=(id,r,c,val,isFrozen=false)=>({id,r,c,val,isFrozen});
@@ -66,5 +67,67 @@ describe('Reactor fusion-rule family A',()=>{
         expect(motionPlan(done.feedback.motion).flatMap(f=>f.originalEvents).some(e=>e.key==='double_frost')).toBe(true);
         b.fail(true);expect(commit(b,pb).error).toBe('storage-write');b.fail(false);
         expect(commit(b,readDraft(b)).raw).toBe(done.raw);
+    });
+});
+
+
+describe('Reactor fusion-rule family B: diagonal and toroidal geometry',()=>{
+    it('requires actual diagonal geometry, doubles score and only the group thermal gold at levels 2/3',()=>{
+        for(const lv of [0,1,2,3]){
+            const s=fresh(lv?[{id:'diagonal',level:lv}]:[]);
+            s.board.blocks=[cube('left',4,0,1),cube('right',4,2,1),cube('wall',4,1,-3)];
+            s.board.fields=[{type:'hotzone',r:4,c:0}];
+            const done=play(s,1);
+            expect(done.snapshot.encounter.score).toBe(lv===0?0:lv===1?375:750);
+            expect(done.snapshot.encounter.wallet).toBe(lv===0?0:lv===1?10:20);
+            expect(done.snapshot.board.diagonalGold).toBe(lv>=2?10:0);
+        }
+    });
+    it('limits diagonal extra gold independently of wallet and other group rewards',()=>{
+        expect(diagonalBonus(30,0)).toBe(20);expect(diagonalBonus(10,17)).toBe(3);expect(diagonalBonus(10,20)).toBe(0);
+        const s=fresh([{id:'diagonal',level:2}]);s.board.diagonalGold=17;
+        s.board.blocks=[cube('left',4,0,1),cube('right',4,2,1),cube('wall',4,1,-3)];
+        s.board.fields=[{type:'hotzone',r:4,c:0}];
+        const done=play(s,1);expect(done.snapshot.board.diagonalGold).toBe(20);expect(done.snapshot.encounter.wallet).toBe(13);
+        const invalid=fresh([]);invalid.board.diagonalGold=1;expect(validDraft(invalid)).toBe(false);
+    });
+    it('wraps horizontal seams at L1, vertical seams only L2+, with no duplicate group IDs',()=>{
+        const x=[cube('a',4,0,1),cube('b',4,4,1),cube('c',4,3,1)];
+        const y=[cube('a',0,2,1),cube('b',4,2,1),cube('c',3,2,1)];
+        for(const lv of [0,1,2,3]){
+            const relics=lv?[{id:'mobius_strip',level:lv}]:[];
+            const fx=reactorFusions(structuredClone(x),'down',relics,[],null).fusions;
+            const fy=reactorFusions(structuredClone(y),'right',relics,[],null).fusions;
+            expect(fx.length).toBe(lv?1:0);expect(fy.length).toBe(lv>=2?1:0);
+            for(const q of [...fx,...fy]){expect(q.isParadox).toBe(true);expect(new Set(q.group.map(b=>b.id)).size).toBe(3);}
+        }
+    });
+    it('applies paradox multiplier only to genuine wrapped groups; one damage per wall per group',()=>{
+        for(const lv of [1,2,3]){
+            const s=fresh([{id:'mobius_strip',level:lv}]);
+            s.board.blocks=[cube('a',4,0,1),cube('b',4,4,1),cube('near',4,2,-3),cube('far',3,3,-3),cube('support',4,3,8)];
+            const done=play(s,1);
+            expect(done.snapshot.encounter.score).toBe(lv===3?225:75);
+            expect(done.snapshot.board.blocks.find(b=>b.id==='near').val).toBe(-2);
+            expect(done.snapshot.board.blocks.find(b=>b.id==='far').val).toBe(lv===3?-2:-3);
+            const effects=done.feedback.motion.flatMap(f=>f.effects??[]);
+            expect(effects.filter(e=>e.type==='wall-damaged'&&e.id==='near')).toHaveLength(1);
+            expect(motionPlan(done.feedback.motion).flatMap(f=>f.originalEvents).some(e=>e.key==='paradox_triple')).toBe(lv===3);
+        }
+    });
+    it('deduplicates wall adjacency and global targets, and wraps singularity area without duplicate cells',()=>{
+        const a=cube('a',4,0,1),b=cube('b',4,4,-3),c=cube('c',0,0,-2),d=cube('d',2,2,-3),blocks=[a,b,c,d];
+        expect(wrappedCell(5,-1,1)).toBeNull();expect(wrappedCell(5,-1,2)).toEqual({r:0,c:4});
+        expect(fusionWalls([a],blocks,buildGrid(blocks),1,false).map(x=>x.id)).toEqual(['b']);
+        expect(new Set(fusionWalls([a],blocks,buildGrid(blocks),3,true).map(x=>x.id))).toEqual(new Set(['b','c','d']));
+        expect(singularityArea(blocks,a,2).map(x=>x.id)).toEqual(['a','b','c']);
+    });
+    it('composes wrapped diagonal and frost with minimum-group rules without duplicate consumption',()=>{
+        const s=fresh([{id:'diagonal',level:2},{id:'mobius_strip',level:3},{id:'permafrost',level:2},{id:'discount',level:1}]);
+        s.board.blocks=[cube('a',4,4,1,true),cube('b',4,1,1)];
+        const done=play(s,0);
+        // Horizontal seam connects all three; no actual diagonal in this group.
+        expect(done.snapshot.encounter.score).toBe(450);
+        expect(done.snapshot.board.blocks.map(b=>b.val)).toEqual([2]);
     });
 });

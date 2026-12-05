@@ -203,3 +203,7 @@ Parent 73b84a6 CI 47515463158 lint/unit tests and six legacy trace jobs passed; 
 
 ### M3.1a — Fusion-rule family A (2026-12-05)
 Parent bcd8865 CI 47515775646 all 10 applicable jobs SUCCESS, including full lint/test/build/home/browser/PWA and six legacy traces. Candidate admits Micro-Gravity, Critical Mass, Permafrost as fixture-owned only (19/58 admitted). Canonical minimum groups and precision precedence; V2 critical factors/promotion, genuine frost doubling and one-refreeze cap across action, original frost optics and source provenance. Tests for exact score, frozen/stasis, conflicts, deterministic write failure. No schema change, no shop expansion/main release. New CI pending; next M3.1b Diagonal/Möbius, then Assimilation/Sequencer, contract fallback and comparative human QA still open.
+
+
+### M3.1b — Diagonal/Möbius fusion geometry (2026-12-05)
+Parent 753f271 CI 47516739807 lint, npm test, build and six legacy trace jobs passed; browser/home/provider still running at initial check. Candidate admits Diagonal and Möbius as fixtures (21/58 admitted), canonical geometry, bounded diagonal gold, true paradox score and deduplicated wrapped/global wall hits plus wrapped singularity area. Schema 14. Original event optics; Magnet L3 synergy explicitly pending. Tests added, new CI not certified; next M3.1c Assimilation/Sequencer and overlap audit, then combined build tests. No public deploy.

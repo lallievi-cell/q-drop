@@ -26,7 +26,7 @@ export function originalImpactEvents(frame){
             const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
             impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));
         }else if(event.type==='twin')impacts.push(projected(event,'twin',{lanes:event.values.lanes.map(q=>({from:pos(q.from,angle),to:pos(q.to,angle)}))}));
-        else if(['precision','breach','thaw','double_frost'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(['precision','breach','thaw','double_frost','paradox','paradox_triple','gold_double'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
         else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
     }
