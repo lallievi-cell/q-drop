@@ -126,7 +126,7 @@ export function validDraft(s){
         if(reactorCoreRules(s.configurationId).starterBulldozer&&!s.initialRelics.some(r=>r.id==='bulldozer'))return false;
         if(s.research!==null&&!validResearchSnapshot(s.research,s.seed,s.configurationId))return false;
         if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
-        const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none')return false;
+        const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none'||(s.gadgets.controlLevel??0)!==(protocol.control??0))return false;
         if(!['practice','random'].includes(s.progressionMode)||s.progressionMode==='random'&&(!s.research||JSON.stringify(s.initialRelics)!==JSON.stringify(reactorStarterRelics(s.configurationId,[]))))return false;
         const phase=s.encounter.contract.phase;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
@@ -290,7 +290,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             encounter=opening.encounter;events=result.events??[];records=opening.records;
             offeredGold=result.evidence.eventGold??0;creditedGold=opening.creditedGold;creditedFragments=opening.creditedFragments;
             board={...board,shieldUsed:encounter.shieldUsed};
-            gadgets=createGadgetLedger({coreId:reactorCoreRules(s.configurationId).coreId,rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
+            gadgets=createGadgetLedger({coreId:reactorCoreRules(s.configurationId).coreId,controlLevel:preparationFor(s.preparation).control??0,rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
             history=[...history,s.encounter];
         }else if(p.command.kind==='extract'){
             encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets),investor:reactorEconomy(s.configurationId).investor,contractLevel:s.relics.find(r=>r.id==='golden_contract')?.level??0});

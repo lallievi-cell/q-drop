@@ -30,7 +30,7 @@ export function createReactorRuntime(storage,{onResolutionError}={}){
         initialize(options){
             try{
                 // New logistics tiers must be backed by the earned purchase journal.
-                if(['prep_supply_2','prep_supply_3'].includes(options.preparation)){
+                if(['prep_supply_2','prep_supply_3','prep_control_1','prep_control_2'].includes(options.preparation)){
                     const rights=readMetaUnlocks(storage);
                     if(!rights.ok||!rights.protocols.includes(options.preparation))return {ok:false,error:rights.ok?'preparation-locked':rights.error};
                 }

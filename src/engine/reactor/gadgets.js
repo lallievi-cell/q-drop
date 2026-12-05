@@ -3,12 +3,14 @@ import {count,requireThat} from './rules.js';
 export const RARE_ACTIVES=Object.freeze(['unstable_core','supernova','wormhole','big_bang','time_stasis']);
 const CORES=Object.freeze(['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy']);
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
-export function createGadgetLedger({coreId,phaseTunerLevel=0,condensatoreLevel=0,rareOwned=[],supernovaUsed=false}){
-    requireThat(CORES.includes(coreId)&&count(phaseTunerLevel)&&phaseTunerLevel<=3&&count(condensatoreLevel)&&condensatoreLevel<=3&&
+// Bonus charges are not base charges: courage and core identity stay unchanged.
+const controlInitial=(coreId,tuner,level)=>({disruptor:Math.min(3,Number(coreId!=='core_caliber')+Math.min(2,tuner)+(coreId==='core_caliber'?0:level)),dark_matter:Number(coreId!=='core_cartographer')+(coreId==='core_caliber'?level:0)});
+export function createGadgetLedger({coreId,phaseTunerLevel=0,condensatoreLevel=0,rareOwned=[],supernovaUsed=false,controlLevel=0}){
+    requireThat(CORES.includes(coreId)&&count(controlLevel)&&controlLevel<=2&&count(phaseTunerLevel)&&phaseTunerLevel<=3&&count(condensatoreLevel)&&condensatoreLevel<=3&&
         Array.isArray(rareOwned)&&rareOwned.every(id=>RARE_ACTIVES.includes(id))&&new Set(rareOwned).size===rareOwned.length&&typeof supernovaUsed==='boolean','Invalid gadget loadout');
     const base={disruptor:Number(coreId!=='core_caliber'),dark_matter:Number(coreId!=='core_cartographer')};
-    const initial={disruptor:Math.min(3,base.disruptor+Math.min(2,phaseTunerLevel)),dark_matter:base.dark_matter};
-    const ledger={coreId,phaseTunerLevel,condensatoreLevel,rareOwned:[...rareOwned].sort(),supernovaUsed,
+    const initial=controlInitial(coreId,phaseTunerLevel,controlLevel);
+    const ledger={coreId,phaseTunerLevel,condensatoreLevel,...(controlLevel?{controlLevel}:{}),rareOwned:[...rareOwned].sort(),supernovaUsed,
         base,initial,charges:{...initial},baseUsed:{disruptor:0,dark_matter:0},recharges:{tuner:0,condensatore:0,tracker:0},
         tunerProgress:0,rareUses:Object.fromEntries(RARE_ACTIVES.map(id=>[id,0])),unstableCooldown:0};
     requireThat(validGadgets(ledger),'Invalid initial gadget ledger');return ledger;
@@ -20,10 +22,12 @@ export function validGadgets(g){
         !exact(g.charges,['disruptor','dark_matter'])||!exact(g.baseUsed,['disruptor','dark_matter'])||
         !exact(g.recharges,['tuner','condensatore','tracker'])||!exact(g.rareUses,RARE_ACTIVES)||
         !count(g.tunerProgress)||g.tunerProgress>2||!count(g.unstableCooldown)||g.unstableCooldown>2)return false;
-    const baseLaser=Number(g.coreId!=='core_caliber'),baseJoker=Number(g.coreId!=='core_cartographer');
-    if(g.base.disruptor!==baseLaser||g.base.dark_matter!==baseJoker||g.initial.disruptor!==Math.min(3,baseLaser+Math.min(2,g.phaseTunerLevel))||g.initial.dark_matter!==baseJoker)return false;
+    const level=g.controlLevel??0;
+    if(!count(level)||level>2||Object.hasOwn(g,'controlLevel')&&level===0)return false;
+    const baseLaser=Number(g.coreId!=='core_caliber'),baseJoker=Number(g.coreId!=='core_cartographer'),initial=controlInitial(g.coreId,g.phaseTunerLevel,level);
+    if(g.base.disruptor!==baseLaser||g.base.dark_matter!==baseJoker||g.initial.disruptor!==initial.disruptor||g.initial.dark_matter!==initial.dark_matter)return false;
     for(const id of ['disruptor','dark_matter']){
-        if(!count(g.charges[id])||g.charges[id]>(id==='disruptor'?3:1)||!count(g.baseUsed[id])||g.baseUsed[id]>g.base[id])return false;
+        if(!count(g.charges[id])||g.charges[id]>(id==='disruptor'?3:Math.max(1,initial.dark_matter))||!count(g.baseUsed[id])||g.baseUsed[id]>g.base[id])return false;
     }
     const jokerCap=[0,1,2,2][g.condensatoreLevel];
     if(!count(g.recharges.tuner)||g.recharges.tuner>(g.phaseTunerLevel===3?2:0)||

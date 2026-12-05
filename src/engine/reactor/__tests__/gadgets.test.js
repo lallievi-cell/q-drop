@@ -46,3 +46,23 @@ describe('Reactor candidate gadget accounting',()=>{
         expect(validGadgets({...g,charges:{...g.charges,disruptor:4}})).toBe(false);
     });
 });
+
+describe('Quantum control, bounded non-base charges',()=>{
+    it('adds only the core-compatible charges, preserves courage and caps tuner stacking',()=>{
+        for(const level of [1,2])for(const coreId of ['core_standard','core_caliber','core_cartographer','core_heavy','core_chaotic','core_greedy']){
+            const base=fresh({coreId}),g=fresh({coreId,controlLevel:level});
+            expect(g.base).toEqual(base.base);expect(g.controlLevel).toBe(level);
+            expect(g.initial.disruptor).toBe(Math.min(3,base.initial.disruptor+(coreId==='core_caliber'?0:level)));
+            expect(g.initial.dark_matter).toBe(base.initial.dark_matter+(coreId==='core_caliber'?level:0));
+            expect(validGadgets({...g,controlLevel:0})).toBe(false);
+            expect(baseGadgetUse(g)).toEqual(baseGadgetUse(base));
+            expect(fresh({coreId,controlLevel:level,phaseTunerLevel:3}).initial.disruptor).toBeLessThanOrEqual(3);
+        }
+        let g=fresh({coreId:'core_caliber',controlLevel:2,condensatoreLevel:3});
+        g=consumeGadget(g,{id:'dark_matter',kind:'launch'});expect(g.charges.dark_matter).toBe(2);
+        expect(rechargeGadgets(g,{kind:'launch',jokerTriggered:true}).credited.condensatore).toBe(0);
+        g=consumeGadget(g,{id:'dark_matter',kind:'launch'});g=consumeGadget(g,{id:'dark_matter',kind:'launch'});
+        expect(canActivate(g,'dark_matter','launch')).toBe(false);
+        expect(rechargeGadgets(g,{kind:'launch',jokerTriggered:true}).ledger.charges.dark_matter).toBe(1);
+    });
+});

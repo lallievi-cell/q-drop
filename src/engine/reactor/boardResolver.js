@@ -73,7 +73,7 @@ export function createInitialReactorDraft({runId,seed,relics=[],configurationId=
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
     relics=reactorStarterRelics(configurationId,relics);
     const blocks=core.initialWalls.map(([r,c],i)=>({id:'configuration-wall-'+i,r,c,val:-1,isFrozen:false}));
-    return createDraft({runId,seed,encounter,relics,configurationId,research,progressionMode,preparation,atlasMode,gadgets:createGadgetLedger({coreId:core.coreId,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
+    return createDraft({runId,seed,encounter,relics,configurationId,research,progressionMode,preparation,atlasMode,gadgets:createGadgetLedger({coreId:core.coreId,controlLevel:protocol.control??0,rareOwned:admittedRareActives(relics),phaseTunerLevel:relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
         board:{blocks,navigationMode:core.coreId==='core_cartographer'?'beacon':null,angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:core.initialReserve,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId,configurationId),
             nextRotationDelta:core.rotationDelta,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
@@ -143,7 +143,7 @@ function resolveBoard(s,command,actionId){
     const phoenix=level(s,'phoenix'),apocalypse=level(s,'apocalypse'),revivalAttempted=new Set();
     const originalIds=new Set(b.blocks.map(x=>x.id));
     let apocalypseUsed=false;
-    const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
+    const canRechargeJoker=launching&&condenser>0&&(s.gadgets.charges.dark_matter-Number(command.joker===true)===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentFields(thermal,s.encounter.contract.anomalyId);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{

@@ -93,7 +93,10 @@ describe('Mastery-funded permanent research',()=>{
 
 describe('Permanent logistics branch, exclusive starting capital',()=>{
     it('requires actual paid prerequisites and applies only the selected tier',async()=>{
-        const s=db(30),locks=serialized(),legacy=s.getItem('qdrop_meta_save');
+        const s=db(10),locks=serialized(),legacy=s.getItem('qdrop_meta_save');
+        const receipt=JSON.parse(s.getItem(RECEIPT_PREFIX+'earned'));
+        for(const runId of ['earned-two','earned-three'])s.setItem(RECEIPT_PREFIX+runId,JSON.stringify({...receipt,runId}));
+        expect(readMetaResearch(s).earned).toBe(30);
         const options={runId:'logistics',seed:'logistics',configurationId,progressionMode:'random'};
         const initial=prepareProfileRun(s,{seed:options.seed,configurationId});
         expect(createReactorRuntime(s).initialize({...options,...initial.options,preparation:'prep_supply_3'}).error).toBe('preparation-locked');
@@ -109,5 +112,24 @@ describe('Permanent logistics branch, exclusive starting capital',()=>{
             expect(createReactorRuntime(s).restore().snapshot).toEqual(started.snapshot);s.removeItem(DRAFT_KEY);
         }
         expect(s.getItem('qdrop_meta_save')).toBe(legacy);expect(readMetaResearch(s).balance).toBe(9);
+    });
+});
+
+describe('Earned quantum control preparation',()=>{
+    it('requires both purchases, excludes bonus energy/gold and binds the ledger to the selected protocol',async()=>{
+        const s=db(10),locks=serialized(),receipt=JSON.parse(s.getItem(RECEIPT_PREFIX+'earned'));
+        s.setItem(RECEIPT_PREFIX+'control-funds',JSON.stringify({...receipt,runId:'control-funds'}));
+        const seed='control-test',base=prepareProfileRun(s,{seed,configurationId});
+        expect(createReactorRuntime(s).initialize({runId:'locked-control',seed,...base.options,preparation:'prep_control_2'}).error).toBe('preparation-locked');
+        expect((await purchaseMetaResearch(s,locks,'prep_control_2')).error).toBe('locked');
+        for(const id of ['prep_control_1','prep_control_2'])expect((await purchaseMetaResearch(s,locks,id)).ok).toBe(true);
+        expect(readMetaResearch(s).balance).toBe(8);
+        for(const core of ['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']){
+            const args=prepareProfileRun(s,{seed,configurationId:core,preparation:'prep_control_2'});expect(args.ok).toBe(true);
+            const r=createReactorRuntime(s).initialize({runId:'control',seed,...args.options,progressionMode:'random'});expect(r.ok).toBe(true);
+            expect(r.snapshot.gadgets.controlLevel).toBe(2);expect(r.snapshot.encounter.wallet).toBe(0);
+            expect(validDraft({...r.snapshot,preparation:'none'})).toBe(false);
+            expect(createReactorRuntime(s).restore().snapshot).toEqual(r.snapshot);s.removeItem(DRAFT_KEY);
+        }
     });
 });
