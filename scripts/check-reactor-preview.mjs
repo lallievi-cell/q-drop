@@ -417,9 +417,10 @@ try{
         assert.equal(await fx.evaluate(k=>localStorage.getItem(k),key),committedRare);
     }
     // Real blast with all three material outcomes and a surviving untouched cube.
+    // Unstable Core only destroys positive values 1–4; a 5 is immune.
     const impactFixture=structuredClone(blank);
     impactFixture.relics=[{id:'unstable_core',level:1}];impactFixture.initialRelics=structuredClone(impactFixture.relics);impactFixture.gadgets.rareOwned=['unstable_core'];
-    impactFixture.board.blocks=[piece('reinforced',1,-3),piece('weak',2,-1),piece('numeric',3,5),piece('outside',4,8)];impactFixture.board.maxBlock=8;impactFixture.board.nextPiece=7;
+    impactFixture.board.blocks=[piece('reinforced',1,-3),piece('weak',2,-1),piece('numeric',3,4),piece('outside',4,8)];impactFixture.board.maxBlock=8;impactFixture.board.nextPiece=7;
     await fx.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture:impactFixture});
     await fx.reload();await fx.locator('[data-rx-resume]').click();
     await fx.evaluate(()=>{window.__destructionSeen=[];new MutationObserver(()=>{for(const e of document.querySelectorAll('[data-rx-destruction]'))window.__destructionSeen.push([e.dataset.rxDestruction,e.dataset.rxDestructionSource,Number(e.dataset.rxDestructionDepth),Number(e.dataset.rxWallRemaining)]);}).observe(document.body,{subtree:true,childList:true});});
