@@ -36,7 +36,7 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
     const rng=createSeededRng(seed);
     return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard'}),
         board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:5,
-            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0}});
+            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0}});
 }
 
 export function resolveReactorBoard(s,command){
@@ -64,6 +64,7 @@ function resolveBoard(s,command,actionId){
     const removeWall=(wall,source,fragment=true)=>{
         if(wall.isDestroyed||wall.val>=0)return;
         wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source});
+        if(level(s,'multiplier')===3&&source==='fusion')score=add(score,500);
         if(fragment)eventFragments=add(eventFragments,1);
     };
     const resolveWaves=(dir,rotation)=>{
@@ -75,7 +76,7 @@ function resolveBoard(s,command,actionId){
             const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],[]));
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
-            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier;
+            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
             b.streak++;
             const grid=buildGrid(b.blocks);
             for(const f of fusions){
@@ -152,10 +153,12 @@ function resolveBoard(s,command,actionId){
                 delta=directions[command.rotation]-((b.angle%360+360)%360);
                 if(delta>180)delta-=360;if(delta<=-180)delta+=360;
             }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
-            b.angle+=delta;b.rotationRemaining=5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
+            b.angle+=delta;b.rotationRemaining=s.encounter.contract.anomalyId==='kinetic'?2:5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
             emit('rotation',{delta,angle:b.angle});
+            const beforeRotationWaves=waves;
             resolveWaves(getGravityDir(b.angle),delta%360!==0);
+            if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
         b.streak=resolveStreak({streak:b.streak,fusionOccurred:fused,activeRelics:[],shieldActive:false,capTurns:0}).streak;
@@ -172,5 +175,5 @@ function resolveBoard(s,command,actionId){
         eventFragments=0;
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
-    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,mission:launching&&s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)},events};
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events};
 }
