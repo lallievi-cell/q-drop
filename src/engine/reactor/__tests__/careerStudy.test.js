@@ -1,8 +1,9 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,STRATEGY_ARMS,runCareerStudy,summarizeCareers,summarizeLateCareers,summarizeStrategies} from '../careerStudy.js';
-import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from '../atlas.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,STRATEGY_ARMS,ASCENT_CAREER_ARMS,ASCENT_CAREER_STAGES,summarizeAscentCareers,runCareerStudy,summarizeCareers,summarizeLateCareers,summarizeStrategies} from '../careerStudy.js';
+import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_ASCENT_ATLAS} from '../atlas.js';
+import {INVESTMENT_POLICY} from '../naturalStudy.js';
 describe('Natural repeated expedition progression',()=>{
     it('starts fresh, claims only real receipts and compares actual affordable purchases',async()=>{
         const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:'visible-greedy',runs:3};
@@ -168,5 +169,34 @@ describe('Matched exclusive progression strategies',()=>{
         expect(report.careers).toBe(configs.length*28);expect(report.runs).toBe(configs.length*168);
         writeFileSync('reactor-strategy-career.json',JSON.stringify({report,careers},null,2));
         console.log('REACTOR_STRATEGY_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Ascent E earned progression careers',()=>{
+    it('compares identical first runs and authentic exclusive preparations',async()=>{
+        const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:INVESTMENT_POLICY,runs:2,stage:ASCENT_CAREER_STAGES[0],atlasMode:P14_ASCENT_ATLAS};
+        const careers=[];
+        for(const arm of ASCENT_CAREER_ARMS)careers.push(await runCareerStudy({...opts,arm}));
+        expect(careers.every(c=>!c.error&&c.completed===2),JSON.stringify(careers.map(c=>({arm:c.arm,error:c.error})))).toBe(true);
+        const first=careers[0].rows[0];
+        for(const c of careers){
+            expect(c.rows[0]).toMatchObject({cleared:first.cleared,score:first.score,preparation:'none',unlockedAtStart:[]});
+            for(const r of c.rows)expect(r.totalEarned-r.totalSpent).toBe(r.balanceAfter);
+        }
+        expect(summarizeAscentCareers(careers)[opts.stage]).toMatchObject({careers:4,runs:8,completeGroups:1,blocked:[]});
+        expect(()=>summarizeAscentCareers(careers.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_ASCENT_CAREER==='1')('compares earned Ascent careers with deliberate investment',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        expect(configs.length).toBeGreaterThan(0);
+        const careers=[];
+        for(const configurationId of configs)for(const stage of ASCENT_CAREER_STAGES)for(const arm of ASCENT_CAREER_ARMS)
+            careers.push(await runCareerStudy({sequence:0,configurationId,policy:INVESTMENT_POLICY,arm,runs:6,atlasMode:P14_ASCENT_ATLAS,stage}));
+        const reports=summarizeAscentCareers(careers);
+        writeFileSync('reactor-ascent-career.json',JSON.stringify({reports,careers},null,2));
+        for(const [stage,report] of Object.entries(reports)){
+            console.log('REACTOR_ASCENT_CAREER_REPORT',JSON.stringify({stage,...report}));
+            expect(report.blocked).toEqual([]);expect(report.runs).toBe(configs.length*24);
+        }
     },1200000);
 });

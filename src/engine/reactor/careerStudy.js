@@ -1,6 +1,6 @@
 // Repeated-run economy diagnostic. No manufactured receipts or profile rights.
-import {runNaturalStudy} from './naturalStudy.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS} from './atlas.js';
+import {runNaturalStudy,PILOT_POLICY,INVESTMENT_POLICY} from './naturalStudy.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_ASCENT_ATLAS} from './atlas.js';
 import {readMetaResearch,metaProjectState,purchaseMetaResearch,researchGroups,getMetaProject} from './metaResearch.js';
 import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profileBridge.js';
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
@@ -12,6 +12,8 @@ export const LATE_CAREER_MODES=Object.freeze([P14_FINALE_ATLAS,P14_BALANCE_ATLAS
 export const POWER_CAREER_MODES=Object.freeze([P14_BALANCE_ATLAS,P14_POWER_ATLAS]);
 export const LOGISTICS_ARMS=Object.freeze(['save','battery-only','logistics-only','logistics-first']);
 export const STRATEGY_ARMS=Object.freeze(['save','battery-only','logistics-only','control-only','battery-first','logistics-first','control-first']);
+export const ASCENT_CAREER_ARMS=Object.freeze(['save','battery-first','logistics-first','control-first']);
+export const ASCENT_CAREER_STAGES=Object.freeze(['ascent-career-tune','ascent-career-holdout']);
 export const CAREER_CONFIGS=Object.freeze(['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']);
 const researchOrder=Object.freeze([...new Set(['discount','recycler','condensatore','permafrost','precision_chuck','survey_tracker',...researchGroups.flatMap(g=>[...g.nodes,...g.special].map(p=>p.id))])]);
 const batteryOrder=['prep_energy_1','prep_energy_2'];
@@ -92,14 +94,15 @@ async function spend(db,lock,arm){
     return bought;
 }
 export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy'}){
-    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:stage==='strategy-tune'?STRATEGY_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:['logistics-tune','strategy-tune'].includes(stage)?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune','strategy-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
+    const ascent=ASCENT_CAREER_STAGES.includes(stage);
+    assert(CAREER_CONFIGS.includes(configurationId)&&(ascent?ASCENT_CAREER_ARMS:stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:stage==='strategy-tune'?STRATEGY_ARMS:LATE_CAREER_ARMS).includes(arm)&&(ascent?[PILOT_POLICY,INVESTMENT_POLICY]:['random-legal','visible-greedy','visible-tactical']).includes(policy)&&(ascent?[P14_ASCENT_ATLAS]:stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:['logistics-tune','strategy-tune'].includes(stage)?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune','strategy-tune',...ASCENT_CAREER_STAGES].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
             const start=readMetaResearch(db),archive=readReactorProgress(db);
             assert(start.ok&&archive.ok&&archive.receipts.length===i&&db.getItem(DRAFT_KEY)===null,'Invalid career start');
-            const preparation=controlArm(arm)?equipControl(start):logisticsArm(arm)?equipSupply(start):equip(start),seed=(stage==='strategy-tune'?'career-strategy-tune-v1-':stage==='logistics-tune'?'career-logistics-tune-v1-':stage==='legacy'?'career-tune-v1-':stage==='power-tune'?'career-power-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
+            const preparation=controlArm(arm)?equipControl(start):logisticsArm(arm)?equipSupply(start):equip(start),seed=(ascent?stage+'-v1-':stage==='strategy-tune'?'career-strategy-tune-v1-':stage==='logistics-tune'?'career-logistics-tune-v1-':stage==='legacy'?'career-tune-v1-':stage==='power-tune'?'career-power-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
             const prepared=prepareProfileRun(db,{seed,configurationId,preparation});
             assert(prepared.ok,'career-profile:'+prepared.error);
             const row=runNaturalStudy({seed,configurationId,policy,comparison:true,atlasMode,career:{storage:db,runId,preparation}});
@@ -210,4 +213,25 @@ export function summarizeStrategies(careers){
             meanPurchases:mean(pairs,x=>x.r.purchases.length),prepared:pairs.filter(x=>x.r.preparation!=='none').length};
     });
     return {...report,studyVersion:'reactor-strategies-v1',completeGroups:complete.length,comparisons};
+}
+
+// Compare persistent careers, not synthetic fully researched profiles. Report
+// first wins separately from average clears and do not pool tune/holdout.
+export function summarizeAscentCareers(careers){
+    assert(careers.length>0&&careers.every(c=>ASCENT_CAREER_STAGES.includes(c.stage)&&c.atlasMode===P14_ASCENT_ATLAS),'Invalid Ascent career set');
+    const mean=(xs,fn)=>xs.length?xs.reduce((n,x)=>n+fn(x),0)/xs.length:null;
+    return Object.fromEntries([...new Set(careers.map(c=>c.stage))].map(stage=>{
+        const selected=careers.filter(c=>c.stage===stage),report=summarizeCareers(selected,ASCENT_CAREER_ARMS),groups=new Map();
+        for(const c of selected){const k=JSON.stringify([c.sequence,c.configurationId,c.policy,c.requested]),g=groups.get(k)??new Map();g.set(c.arm,c);groups.set(k,g);}
+        const complete=[...groups.values()].filter(g=>[...g.values()].every(c=>!c.error&&c.completed===c.requested));
+        const firstWin=c=>c.rows.find(r=>r.status==='victory')?.index??null;
+        const outcomes=ASCENT_CAREER_ARMS.map(arm=>{
+            const cs=complete.map(g=>g.get(arm)),pairs=complete.flatMap(g=>g.get(arm).rows.slice(1).map((r,i)=>({r,base:g.get('save').rows[i+1]}))),wins=cs.filter(c=>firstWin(c)!==null);
+            return {arm,n:cs.length,winningCareers:wins.length,victories:cs.reduce((n,c)=>n+c.rows.filter(r=>r.status==='victory').length,0),meanFirstWin:mean(wins,firstWin),
+                firstRunWins:cs.filter(c=>firstWin(c)===1).length,postFirstDelta:mean(pairs,x=>x.r.cleared-x.base.cleared),
+                meanBest:mean(cs,c=>Math.max(...c.rows.map(r=>r.cleared))),meanFinalBalance:mean(cs,c=>c.rows.at(-1).balanceAfter),
+                meanFinalOwned:mean(cs,c=>c.rows.at(-1).ownedAfter.length),preparedRuns:cs.reduce((n,c)=>n+c.rows.filter(r=>r.preparation!=='none').length,0)};
+        });
+        return [stage,{...report,completeGroups:complete.length,outcomes}];
+    }));
 }
