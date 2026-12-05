@@ -3,6 +3,8 @@
 // shop, route graph and meta receipts must be added before enabling in App.
 import {count,requireThat} from './rules.js';
 import {validateEconomyReceipts} from './economyReceipts.js';
+import {validOwnedRefunds} from './energyLedger.js';
+import {validPhaseBoundary} from './phaseCounters.js';
 import {validEncounter,nextActionId,settleEncounter,settleShield,settleReserve,extractEncounter,nextEncounter} from './encounter.js';
 import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger,rechargeGadgets,realRotation} from './gadgets.js';
 import {portalActionAllowed} from './portal.js';
@@ -122,6 +124,10 @@ export function validDraft(s){
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
             if(!validEncounter(e)||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop'))return false;
+            // Purchases after extraction belong to the following encounter,
+            // even while the current snapshot is still in the shop.
+            const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears).relics;
+            if(!validOwnedRefunds(e.energy,phaseRelics))return false;
             // Golden Contract is fixture-only in this pilot: its level cannot
             // change in market history. Bind every receipt to actual ownership.
             if(e.reward&&e.reward.inputs.contractLevel!==(s.initialRelics.find(r=>r.id==='golden_contract')?.level??0))return false;
@@ -222,6 +228,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             board=result.board;
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
+            requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[]),'Invalid phase counter reset');
             validateEconomyReceipts(s.board,board,s.relics,result,{kind:'opening'});
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');

@@ -55,6 +55,14 @@ export function validEnergy(e){
     return sum===e.used&&e.spent<=e.start+e.used+e.shieldGranted&&
         e.current===e.start-e.spent+e.used+e.shieldGranted;
 }
+// Save history must bind actual credits to the level owned during that encounter.
+export function validOwnedRefunds(e,relics){
+    if(!validEnergy(e))return false;
+    return Object.entries(e.refundBySource).every(([id,n])=>{
+        const level=relics.find(r=>r.id===id)?.level??0;
+        return level>0&&n<=REFUND_SOURCES[id].caps[level-1];
+    });
+}
 export function settleEnergy(e,{actionId,kind,proposals=[]}){
     requireThat(validEnergy(e),'Invalid energy ledger');
     requireThat(idOk(actionId)&&['launch','gadget','opening'].includes(kind)&&Array.isArray(proposals)&&proposals.length<=512,'Invalid energy action');
