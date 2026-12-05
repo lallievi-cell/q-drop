@@ -223,7 +223,7 @@ jobs:
           retention-days: 30
 
   expedition-provider:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -253,7 +253,7 @@ jobs:
           retention-days: 7
 
   expedition-pwa:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -285,7 +285,7 @@ jobs:
           retention-days: 7
 
   atlas-smoke:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition' && contains(github.event.pull_request.title, '[atlas-smoke]')
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations') && contains(github.event.pull_request.title, '[atlas-smoke]')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
