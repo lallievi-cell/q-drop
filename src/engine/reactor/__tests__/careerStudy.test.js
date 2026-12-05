@@ -264,7 +264,9 @@ describe('Independent earned Echo validation',()=>{
             careers.push(await runCareerStudy({sequence:1,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,echoStudy:'comparison'}));
         writeFileSync('reactor-echo-holdout.json',JSON.stringify({careers},null,2));
         const failures=careers.filter(c=>c.error||c.completed!==c.requested).map(c=>({configurationId:c.configurationId,stage:c.stage,arm:c.arm,error:c.error,completed:c.completed,requested:c.requested,last:c.rows.at(-1)}));
-        if(failures.length)console.log('REACTOR_ECHO_HOLDOUT_FAILURES',JSON.stringify(failures));
+        if(failures.length)console.log('REACTOR_ECHO_HOLDOUT_FAILURES',JSON.stringify(failures.map(f=>({...f,last:f.last?{...f.last,resolutionEvidence:undefined}:null}))));
+        // Full deterministic reproduction evidence remains in the uploaded artifact.
+        for(const [i,f] of failures.entries())if(f.last?.resolutionEvidence)writeFileSync('reactor-echo-holdout-repro-'+i+'.json',JSON.stringify(f.last.resolutionEvidence,null,2));
         const report=summarizeEchoHoldout(careers);
         console.log('REACTOR_ECHO_HOLDOUT_REPORT',JSON.stringify(report));
         writeFileSync('reactor-echo-holdout.json',JSON.stringify({report,careers},null,2));

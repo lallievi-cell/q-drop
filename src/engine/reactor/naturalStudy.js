@@ -2,6 +2,7 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
+import {resolveReactorBoard} from './boardResolver.js';
 import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS,atlasCampaignId} from './atlas.js';
 import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
@@ -133,8 +134,15 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
+        // On a blocked transaction only, retain the exact staged input and a
+        // pure diagnostic replay. Never change or commit this evidence.
+        let resolutionEvidence=null;
+        if(status==='blocked'&&error==='resolution-error'&&s?.pending&&['launch','gadget','opening'].includes(s.pending.command.kind)){
+            try{const replay=resolveReactorBoard(structuredClone(s),structuredClone(s.pending.command));resolutionEvidence={before:s,afterBoard:replay.board,events:replay.events,evidence:replay.evidence};}
+            catch(error){resolutionEvidence={before:s,replayError:String(error?.message??error)};}
+        }
         const cleared=s?s.history.length+Number(['shop','victory'].includes(e.status)):0;
-        return {seed,configurationId,policy,profile,status,error,...(status==='blocked'&&resolutionDetail?{resolutionDetail}:{}),cleared,phase:e?.contract.phase??0,actions,
+        return {seed,configurationId,policy,profile,status,error,...(status==='blocked'&&resolutionDetail?{resolutionDetail}:{}),...(resolutionEvidence?{resolutionEvidence}:{}),cleared,phase:e?.contract.phase??0,actions,
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
             counts,phaseActions,routeChoices,purchases,gadgetUses:{...gadgetUses},investmentActions,finalRelics:s?.relics??[],lastCommand:command,

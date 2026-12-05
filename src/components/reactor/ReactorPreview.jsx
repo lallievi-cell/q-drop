@@ -352,7 +352,7 @@ export default function ReactorPreview(){
     const receipt=terminal&&!choosingRare&&snapshot?terminalReceipt(snapshot):null;
     const receiptState=receiptClaimState(progress,receipt),claimed=receiptState==='claimed';
     const conquestRecap=projectConquestRecap(progress,receipt,receiptState);
-    const echoEligible=claimed&&receipt?.campaignId===atlasCampaignId(P14_ASCENT_ATLAS)&&receipt.outcome==='victory'&&!echoActive;
+    const echoEligible=claimed&&receipt?.campaignId===atlasCampaignId(P14_ASCENT_ATLAS)&&receipt.outcome==='victory'&&!echoActive&&echoRecords.ok&&!echoRecords.records.some(r=>r.sourceRunId===receipt.runId);
     const echoRecorded=echoState.ok&&echoRecords.ok&&echoRecords.records.some(r=>r.sourceRunId===echoState.plan.source.runId&&r.rules===echoState.plan.rules);
     const echoAvailable=echoState.ok||echoHandoff.ok;
     const echoStages=echoState.ok?echoState.plan.stages:[];
