@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "stage": "first vector art direction; not final raster illustration approval",
+  "totalBytes": 64153,
+  "assets": [
+    {
+      "path": "src/assets/art/atlas/transit.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "d4f70f865c69284ce6f45824a55af2d4625db5ca",
+      "bytes": 2129,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/atlas/shelter.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "4a486261a14bce4666efc0a95c533140aefcb552",
+      "bytes": 2114,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/atlas/overload.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "488c45b0a0c7ee7cf6c37a92b3948fafd06b5485",
+      "bytes": 2116,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/atlas/drift.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "1c29ca6279d6e4aa53a13320e74a185fb7e5312c",
+      "bytes": 2234,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/atlas/quarry.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "00ab51ad6911533e6e421a8ee451a80601b7e2a6",
+      "bytes": 2201,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/atlas/boss.svg",
+      "width": 192,
+      "height": 192,
+      "kind": "route",
+      "gitBlobSha": "5aa00039e799fd270d9d3d51bc790d578141e483",
+      "bytes": 2136,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "transparent"
+    },
+    {
+      "path": "src/assets/art/sectors/fracture.svg",
+      "width": 1280,
+      "height": 720,
+      "kind": "environment-landscape",
+      "gitBlobSha": "b7740745655c2fc6d4df74a3a4ad5f02e75100c1",
+      "bytes": 7025,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/fracture-portrait.svg",
+      "width": 600,
+      "height": 1024,
+      "kind": "environment-portrait",
+      "gitBlobSha": "a3754c3f363f66d6e21b60758e7fe1f6703a51b2",
+      "bytes": 5132,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/forge.svg",
+      "width": 1280,
+      "height": 720,
+      "kind": "environment-landscape",
+      "gitBlobSha": "288b6ae771a7b5d7140ae240e321328833cc5003",
+      "bytes": 7445,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/forge-portrait.svg",
+      "width": 600,
+      "height": 1024,
+      "kind": "environment-portrait",
+      "gitBlobSha": "0413ea10b3d65e025bad000679cb51fd3ff777d4",
+      "bytes": 5306,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/probability.svg",
+      "width": 1280,
+      "height": 720,
+      "kind": "environment-landscape",
+      "gitBlobSha": "08beaf0e81abaaea19a2ce31c911b5d9cc102122",
+      "bytes": 7912,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/probability-portrait.svg",
+      "width": 600,
+      "height": 1024,
+      "kind": "environment-portrait",
+      "gitBlobSha": "9bd14ed835e8cca71e8287e3eee14ea30bb318c9",
+      "bytes": 6084,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/entropy.svg",
+      "width": 1280,
+      "height": 720,
+      "kind": "environment-landscape",
+      "gitBlobSha": "86c246b74a08e072daffaf71ca20ffad9cd3ee05",
+      "bytes": 7248,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    },
+    {
+      "path": "src/assets/art/sectors/entropy-portrait.svg",
+      "width": 600,
+      "height": 1024,
+      "kind": "environment-portrait",
+      "gitBlobSha": "62115ade0bd9ebde2b9f0d85eea930d596e86c70",
+      "bytes": 5071,
+      "provenance": "Original hand-authored vector composition for Q-DROP; no external image sources",
+      "background": "opaque"
+    }
+  ]
+}
