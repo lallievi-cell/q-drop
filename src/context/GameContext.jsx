@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
 import { useBoardEvents } from '../hooks/useBoardEvents';
 import {
     loadMetaSave,
@@ -10,8 +10,9 @@ import {
     loadActiveRun,
     saveActiveRun,
     clearActiveRun,
-    normalizeRunCounters,
+    normalizeRunCounters, readActiveRunStatus, DEFAULT_META, DEFAULT_STATS,
 } from '../utils/storage';
+import { createExpeditionRuntime } from '../engine/expeditionRuntime';
 import { createSeededRng, hashSeed, nextSeededState } from '../engine/prng';
 import { INITIAL_NAVIGATION, restoreNavigation, precisionRules } from '../engine/navigation';
 import { purchaseResearch, restoreRunResearch } from '../engine/research';
@@ -38,7 +39,7 @@ const createEmptySessionStats = () => ({
     maxStreakReached: 0,
 });
 
-export const GameProvider = ({ children, sfx }) => {
+export const GameProvider = ({ children, sfx, expeditionEnabled=false }) => {
     const initialMeta = useMemo(() => loadMetaSave(), []);
     const initialStats = useMemo(() => loadStatsSave(), []);
     const initialSettings = useMemo(() => loadSettingsSave(), []);
@@ -211,6 +212,39 @@ export const GameProvider = ({ children, sfx }) => {
 
     // Global Persistent Records
     const [persistentStats, setPersistentStats] = useState(() => initialStats);
+    const [expeditionError,setExpeditionError]=useState(null);
+    const expeditionRuntime=useMemo(()=>createExpeditionRuntime({
+        storage:{
+            getItem:key=>globalThis.localStorage.getItem(key),
+            setItem:(key,value)=>globalThis.localStorage.setItem(key,value),
+            removeItem:key=>globalThis.localStorage.removeItem(key),
+        },
+        metaDefaults:DEFAULT_META,statsDefaults:DEFAULT_STATS,
+        onError:setExpeditionError,
+        onProfile:(meta,stats)=>{
+            setResearchWallet(wallet=>({...wallet,quantumFragments:meta.quantumFragments,
+                coreMastery:normalizeMastery(meta.coreMastery),configurationProgress:normalizeConfigurationProgress(meta.configurationProgress),
+                discoveredRelics:meta.discoveredRelics||[]}));
+            setPersistentStats(stats);
+        },
+    }),[]);
+    const expeditionBridge=useMemo(()=>expeditionEnabled?{
+        enabled:true,
+        readRoute:expeditionRuntime.readRoute,
+        canStart:expeditionRuntime.canStart,
+        isBlocked:expeditionRuntime.isBlocked,
+        beginRun:({seed,enabled})=>expeditionRuntime.beginRun({seed,enabled,runId:masteryRunRef.current?.runId}),
+        clearPhase:expeditionRuntime.clearPhase,
+        stageEntry:expeditionRuntime.stageEntry,
+        adoptEntry:expeditionRuntime.adoptEntry,
+        abort:expeditionRuntime.abort,
+    }:undefined,[expeditionEnabled,expeditionRuntime]);
+    useEffect(()=>{
+        if(!expeditionEnabled)return;
+        const listener=event=>{if(event.key==='qdrop_active_run'||event.key===null)expeditionRuntime.checkExternalChange();};
+        window.addEventListener('storage',listener);
+        return ()=>window.removeEventListener('storage',listener);
+    },[expeditionEnabled,expeditionRuntime]);
 
     const setQuantumFragments = useCallback(update => setResearchWallet(wallet => ({
         ...wallet, quantumFragments: applyUpdate(update, wallet.quantumFragments),
@@ -232,6 +266,7 @@ export const GameProvider = ({ children, sfx }) => {
 
     // Persist Meta-Progression
     useEffect(() => {
+        if(expeditionRuntime.readRoute())return;
         saveMetaSave({
             quantumFragments,
             unlockedCores,
@@ -245,12 +280,12 @@ export const GameProvider = ({ children, sfx }) => {
             coreMastery, configurationProgress,
             hasSeenTutorial,
         });
-    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, configurationProgress, hasSeenTutorial,equippedConfigurations]);
+    }, [quantumFragments, unlockedCores, selectedCore, unlockedRelics, metaUpgrades, discoveredRelics, seenDiscoveries, claimedDiscoveries, coreMastery, configurationProgress, hasSeenTutorial,equippedConfigurations,expeditionRuntime]);
 
     // Persist Stats
     useEffect(() => {
-        saveStatsSave(persistentStats);
-    }, [persistentStats]);
+        if(!expeditionRuntime.readRoute())saveStatsSave(persistentStats);
+    }, [persistentStats,expeditionRuntime]);
 
     // Persist Settings & Sync Audio Volumes
     useEffect(() => {
@@ -264,26 +299,7 @@ export const GameProvider = ({ children, sfx }) => {
         }
     }, [gameSettings, sfx]);
 
-    // Persist Active Run when idle in 'playing' or 'shop'
-    useEffect(() => {
-        if (isTutorialActive || isChoosingRotation || isAnimating) return;
-        if (gameState === 'gameover') {
-            const run = masteryRunRef.current;
-            if (run?.eligible) {
-                if (run.completed) return;
-                const finished = recordMasteryEvent(run, { type: 'finish', score });
-                if (saveActiveRun({ gameState, masteryRun: finished,runLoadout,corePhaseState:corePhaseRef.current })) {
-                    masteryRunRef.current = finished;
-                    commitMastery(finished,runLoadout);
-                }
-            } else clearActiveRun();
-            return;
-        }
-        if ((gameState === 'playing' || gameState === 'shop') && !isAnimating) {
-            const run = masteryRunRef.current;
-            const checkpoint = run ? { ...run, bestScore: Math.max(run.bestScore, Math.max(0, Math.floor(score))) } : null;
-            masteryRunRef.current = checkpoint;
-            const saved = saveActiveRun({
+    const makeRunSnapshot=useCallback(checkpoint=>({
                 masteryRun: checkpoint,
                 runLoadout,corePhaseState:corePhaseRef.current,
                 gameState,
@@ -332,23 +348,65 @@ export const GameProvider = ({ children, sfx }) => {
                 isDailyRun,
                 rngState: rngStateRef.current,
                 runCounters: { ...runCountersRef.current },
-            });
-            if (saved) commitMastery(checkpoint,runLoadout);
-        }
-    }, [
-        isTutorialActive, isChoosingRotation, isAnimating, gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
+            }), [
+        gameState, blocks, phase, quarryRoute, navigation, alternateAnomaly, score, targetScore, movesLeft,
         baseMoves, gold, boardAngle, movesToGravityShift, nextPiece, reservedPiece, reservedPieceGlow,
         activeRelics, shopOffer, runRelicPool, legacyResearch, gadgets, gadgetCooldowns, activeAnomaly, pendingAnomaly,
         pendingRareDraft, moveCounter, wormholeAvailable, entropicShieldUsed, phaseScoreMultiplier,
         twinDropCounter, launchStreak, maxBlockReached, hasExchangedThisTurn, isNextPiecePromoted,
         nextRotationDelta, forcedRotation, stasisMovesLeft, overdriveMovesLeft, totalWallsDestroyed, rerollCost,
-        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, commitMastery,runLoadout,
+        lastEarnedGold, gridHazards, sessionStats, selectedCore, runFragmentsEarned, runSeed, isDailyRun, runLoadout
     ]);
+    // Expedition commits in a layout effect at a settled render, before the
+    // next user event. No legacy autosave or profile write can race the journal.
+    useLayoutEffect(()=>{
+        if(!expeditionEnabled||!expeditionRuntime.readRoute()||isTutorialActive||isChoosingRotation||isAnimating||
+            !['playing','shop','gameover'].includes(gameState)||expeditionRuntime.isBlocked())return;
+        const run=masteryRunRef.current;
+        let checkpoint=run?{...run,bestScore:Math.max(run.bestScore,Math.max(0,Math.floor(score)))}:null;
+        if(gameState==='gameover'&&checkpoint&&!checkpoint.completed)checkpoint=recordMasteryEvent(checkpoint,{type:'finish',score});
+        const result=expeditionRuntime.settle({...makeRunSnapshot(checkpoint),gameOverReason});
+        if(result.ok&&!result.pending&&!result.unchanged){
+            masteryRunRef.current=checkpoint;
+            setMasteryRun(checkpoint);
+        }
+    },[expeditionEnabled,expeditionRuntime,isTutorialActive,isChoosingRotation,isAnimating,gameState,score,makeRunSnapshot,gameOverReason]);
+
+    // Original Classic persistence path remains passive.
+    useEffect(()=>{
+        if(expeditionRuntime.readRoute()||isTutorialActive||isChoosingRotation||isAnimating)return;
+        if(gameState==='gameover'){
+            const run=masteryRunRef.current;
+            if(run?.eligible){
+                if(run.completed)return;
+                const finished=recordMasteryEvent(run,{type:'finish',score});
+                if(saveActiveRun({gameState,masteryRun:finished,runLoadout,corePhaseState:corePhaseRef.current})){
+                    masteryRunRef.current=finished;
+                    commitMastery(finished,runLoadout);
+                }
+            }else clearActiveRun();
+            return;
+        }
+        if(gameState==='playing'||gameState==='shop'){
+            const run=masteryRunRef.current;
+            const checkpoint=run?{...run,bestScore:Math.max(run.bestScore,Math.max(0,Math.floor(score)))}:null;
+            masteryRunRef.current=checkpoint;
+            if(saveActiveRun(makeRunSnapshot(checkpoint)))commitMastery(checkpoint,runLoadout);
+        }
+    },[expeditionRuntime,isTutorialActive,isChoosingRotation,isAnimating,gameState,score,runLoadout,commitMastery,makeRunSnapshot]);
 
     const resumeSavedRun = useCallback(() => {
-        const snapshot = loadActiveRun();
+        const status=readActiveRunStatus();
+        let snapshot;
+        if(status.status==='expedition'&&expeditionEnabled){
+            const recovered=expeditionRuntime.restore();
+            if(!recovered.ok)return false;
+            snapshot=recovered.snapshot;
+            setExpeditionError(null);
+        }else snapshot=loadActiveRun();
         if (!snapshot) return false;
         setRunLoadout(snapshot.runLoadout);
+        setGameOverReason(snapshot.gameOverReason||'moves');
         corePhaseRef.current = snapshot.corePhaseState;
         masteryRunRef.current = snapshot.masteryRun;
         setMasteryRun(snapshot.masteryRun);
@@ -417,23 +475,21 @@ export const GameProvider = ({ children, sfx }) => {
         clearBoardEvents();
         setGameState(snapshot.gameState);
         return true;
-    }, [sfx, initRunRng, clearBoardEvents, setScore, setGold, setDiscoveredRelics]);
+    }, [sfx, initRunRng, clearBoardEvents, setScore, setGold, setDiscoveredRelics,expeditionRuntime,expeditionEnabled]);
 
     const clearSavedRunState = useCallback(() => {
         clearActiveRun();
     }, []);
 
     const earnFragments = useCallback((amount) => {
-        setQuantumFragments((prev) => prev + amount);
+        if(!expeditionRuntime.readRoute())setQuantumFragments((prev) => prev + amount);
         setRunFragmentsEarned((prev) => prev + amount);
-    }, [setQuantumFragments]);
+    }, [setQuantumFragments,expeditionRuntime]);
 
     const updatePersistentStats = useCallback((newStats) => {
-        setPersistentStats((prev) => ({
-            ...prev,
-            ...newStats,
-        }));
-    }, []);
+        if(expeditionRuntime.stageStats(newStats,persistentStats))return;
+        setPersistentStats((prev) => ({...prev,...newStats}));
+    }, [expeditionRuntime,persistentStats]);
 
     const unlockCore = useCallback((coreId, cost) => {
         if (quantumFragments >= cost && !unlockedCores.includes(coreId)) {
@@ -520,6 +576,7 @@ export const GameProvider = ({ children, sfx }) => {
         runSeed, setRunSeed, isDailyRun, setIsDailyRun, initRunRng, nextRand, copyRunRng,
         // Active Run Persistence
         resumeSavedRun, clearSavedRunState,
+        expeditionBridge,expeditionError,expeditionEnabled,runRoute:expeditionRuntime.readRoute(),
         readRunCounter, writeRunCounter, resetRunCounters,
     };
 
