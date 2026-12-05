@@ -1371,6 +1371,7 @@ export const useGameEngine = () => {
 
             setLastEarnedGold(totalEarned);
             setGold(g => g + totalEarned);
+            setSessionStats(stats=>({...stats,totalGoldEarned:stats.totalGoldEarned+totalEarned}));
 
             // Reset Reroll Cost at the start of a new phase
             setRerollCost(10);
@@ -1490,6 +1491,7 @@ export const useGameEngine = () => {
                 isBounceTriggered = true;
                 if (bounceLvl === 3) {
                     setGold(g => g + 10);
+                    setSessionStats(stats=>({...stats,totalGoldEarned:stats.totalGoldEarned+10}));
                 }
             }
         }
