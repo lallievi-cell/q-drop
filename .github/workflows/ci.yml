@@ -362,6 +362,7 @@ jobs:
           git fetch --depth=1 origin 36c249cddb1dfbd94335f0e99bbed74e55f8075d
           git worktree add --detach "$RUNNER_TEMP/qdrop-v1" 36c249cddb1dfbd94335f0e99bbed74e55f8075d
           cp src/engine/__tests__/runBalance.test.js "$RUNNER_TEMP/qdrop-v1/src/engine/__tests__/runBalance.test.js"
+          cp -R src/engine/reactor "$RUNNER_TEMP/qdrop-v1/src/engine/reactor"
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/qdrop-v1/node_modules"
           (cd "$RUNNER_TEMP/qdrop-v1" && QDROP_REACTOR_LEGACY="$RUNNER_TEMP/before.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces")
           QDROP_REACTOR_LEGACY="$RUNNER_TEMP/after.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces"
