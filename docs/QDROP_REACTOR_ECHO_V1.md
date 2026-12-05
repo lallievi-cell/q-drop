@@ -1,0 +1,16 @@
+# Echo expedition — internal design contract, v1 candidate
+
+Echo is an optional bounded continuation after a claimed standard Ascent E victory. It must not extend or rewrite the 14-phase campaign, its immutable receipt, mastery, conquest or fragment accounting. This milestone implements the isolated handoff only, not playable Echo encounters.
+
+## Handoff
+Require a valid committed random Ascent E P14 victory, final rare selection completed, exact matching archived receipt and current source run ID/revision/raw. Freeze the entire source draft under a distinct local-storage key. Same source capture is idempotent; another source cannot overwrite it. Validate source and receipt on read, even after normal draft is discarded. Preserve board, terrain, rotation, reserve, upcoming piece, RNG state, gadget ledger, owned relic levels, frozen research, preparation and wallet. Original score/fragments remain separate. Existing local-client trust boundary, not cryptographic anti-cheat.
+
+## Candidate encounter plan
+Three encounters; target = ceil(canonical Ascent E P14 target * 1.10/1.25/1.45). Themes: Forge echo, Probability echo, Entropy echo. Provisional parameters, not calibrated gameplay. Exact entry cleaning, energy allocation, gadget recharge, terrain rotation and final challenge contract remain to be implemented. No extra fragments, mastery, conquest seals or research rewards.
+
+## Next implementation gates
+1. Independent Echo runtime/action journal and immutable source binding; explicit resume/discard; quota and stale-write failures do not mutate source or normal archive.
+2. Reuse real board resolver and legal movement, reserve, relic and terrain behavior, with explicit phase-boundary reset and validation. No fresh ordinary run disguised as continuation.
+3. Three actual encounters with bounded deterministic replay; own score/record and terminal state; no extra currency.
+4. Natural matched studies from authentically won campaigns; calibrated targets/energy and real Chromium handoff, play, reload, completion and return.
+5. Expose continuation CTA only when playable and verified. Preserve previous save schemas and current live V1.

@@ -15,6 +15,7 @@ import {campaignForId,ascentFamily} from '../campaignLayout.js';
 import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
+import {captureEchoHandoff,readEchoHandoff,ECHO_HANDOFF_KEY} from '../echoHandoff.js';
 import {readMarket} from '../market.js';
 import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -344,6 +345,10 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
         expect(s.market.filter(a=>a.kind==='buy').map(a=>a.phase)).toEqual(layout.phases.filter(q=>q.inserted).map(q=>q.phase));
         expect(rankThreeProof(r)).toBe(false);
         for(const c of [{kind:'enter',type:'transit',maintenance:[]},{kind:'reroll'},shot,{kind:'extract'},{kind:'claim-rare',id:'time_stasis'}])expect(stage(db,current,c).ok).toBe(false);
+        if(atlasMode===P14_ASCENT_ATLAS){
+            expect(captureEchoHandoff(db,{expectedRaw:readDraft(db).raw,runId:r.runId,revision:r.revision}).error).toBe('echo-victory-unclaimed');
+            expect(db.getItem(ECHO_HANDOFF_KEY)).toBeNull();
+        }
         expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).ok).toBe(true);
         expect(claimTerminalReceipt(db,{runId:r.runId,revision:r.revision}).replayed).toBe(true);
         expect(readReactorProgress(db).campaignRecords[campaignId][configurationId]).toMatchObject({runs:1,victories:1,sectorClears:4,bestPhase:layout.length});
@@ -361,7 +366,18 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(createReactorRuntime(db).restore().snapshot).toEqual(started.snapshot);
         }
         if(atlasMode===P14_ASCENT_ATLAS){
-            const progress=readReactorProgress(db);
+            const progress=readReactorProgress(db),sourceRaw=readDraft(db).raw,request={expectedRaw:sourceRaw,runId:r.runId,revision:r.revision};
+            expect(captureEchoHandoff(db,{...request,revision:r.revision+1}).error).toBe('stale-draft');
+            const captured=captureEchoHandoff(db,request);
+            expect(captured).toMatchObject({ok:true,replayed:false,plan:{source:{runId:r.runId,revision:r.revision,configurationId},build:{board:s.board,relics:s.relics,gadgets:s.gadgets,research:s.research,preparation:s.preparation,wallet:s.encounter.wallet},campaignScore:r.score,campaignFragments:r.fragments}});
+            expect(captured.plan.stages.map(q=>q.target)).toEqual([110,125,145].map(p=>Math.ceil(layout.phases[13].target*p/100)));
+            expect(captureEchoHandoff(db,request)).toEqual({...captured,replayed:true});
+            expect(readEchoHandoff(db).plan).toEqual(captured.plan);
+            expect(readDraft(db).raw).toBe(sourceRaw);
+            expect(readReactorProgress(db)).toEqual(progress);
+            const detached=storage();detached.setItem(ECHO_HANDOFF_KEY,captured.raw);
+            expect(readEchoHandoff(detached).error).toBe('echo-victory-unclaimed');
+            detached.setItem(ECHO_HANDOFF_KEY,'{broken');expect(readEchoHandoff(detached).error).toBe('invalid-echo-handoff');
             expect(projectEndgame(progress,campaignId)).toMatchObject({unlocked:true,highestRank:0});
             expect(projectEndgame(progress).unlocked).toBe(false);
             if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));
@@ -373,6 +389,8 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             const started=createReactorRuntime(db).initialize(options);
             expect(started.ok).toBe(true);
             expect(createReactorRuntime(db).restore().snapshot).toEqual(started.snapshot);
+            expect(readEchoHandoff(db).plan).toEqual(captured.plan);
+            expect(captureEchoHandoff(db,{expectedRaw:readDraft(db).raw,runId:started.snapshot.runId,revision:started.snapshot.revision}).error).toBe('echo-ineligible');
         }
         if([P14_ASCENT_VOID_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)){
             expect(s.history.slice(2).every(e=>e.reward.breakdown.carry===0)).toBe(true);
