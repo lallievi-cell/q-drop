@@ -27,14 +27,18 @@ try{
                 if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
                 const metrics=await page.evaluate(()=>{
                     const a=document.querySelector('.rx-app'),board=document.querySelector('[data-rx-board]');
+                    a.scrollTop=0;
                     const controls=[...a.querySelectorAll('button:not(:disabled),a,input')];
                     return {overflow:a.scrollWidth-a.clientWidth,bodyOverflow:document.documentElement.scrollWidth-innerWidth,
                         board:board?{w:board.getBoundingClientRect().width,h:board.getBoundingClientRect().height}:null,
+                        essential:[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-laser],[data-rx-joker],[data-rx-extract]')].map(x=>({name:x.className,top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom})),
                         clipped:controls.filter(x=>{const r=x.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||r.width<1||r.height<1;}).map(x=>x.textContent)};
                 });
                 assert.ok(metrics.overflow<=1&&metrics.bodyOverflow<=1,JSON.stringify({name,width,height,lang,metrics}));
                 assert.deepEqual(metrics.clipped,[],JSON.stringify({name,width,height,lang}));
-                if(metrics.board)assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');
+                if(metrics.board){assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');
+                    assert.ok(metrics.essential.every(x=>x.top>=-1&&x.bottom<=height+1),JSON.stringify({name,width,height,lang,essential:metrics.essential}));
+                }
                 await saveShot(name+'-'+width+'x'+height+'-'+lang);
             }
         }
@@ -82,7 +86,8 @@ try{
         const before=await revision();
         await page.locator('[data-rx-lane="'+lane+'"]').click();
         assert.notEqual(await revision(),before);launched++;
-        if(launched===4){const saved=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),saved);}
+        if(await screen()==='playing')assert.equal(await page.locator('.rx-action-readout [data-rx-feedback]').count(),1,'Missing committed feedback');
+        if(launched===4){await saveShot('actual-four-launches-390x844-it');const saved=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),saved);}
     }
     assert.equal(await screen(),'recap');assert.ok(launched>0&&shops>=1&&portalSeen&&bought>0,{launched,shops,portalSeen,bought});
     await layout('recap');
