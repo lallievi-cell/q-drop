@@ -897,3 +897,39 @@
 .rx-app .rx-workshop-v2[hidden]{display:none}
 @media(min-width:700px){.rx-app .rx-workshop-v2:not([data-rx-gateway]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.rx-app .rx-workshop-v2 .rx-workshop-stock{grid-column:2;grid-row:2}.rx-app .rx-workshop-v2 .rx-showcase{grid-column:1;grid-row:2/span 2;grid-template-rows:clamp(140px,29vh,235px) auto}.rx-app .rx-workshop-v2 .rx-workshop-build{grid-column:2;grid-row:3}}
 @media(max-width:350px){.rx-app .rx-workshop-v2{padding:7px;gap:7px}.rx-app .rx-workshop-v2 .rx-stock-option{gap:3px;padding:4px 2px}.rx-app .rx-stock .qdrop-stock-name{font-size:10px}.rx-app .rx-purchase-preview>div{padding:5px}.rx-app .rx-purchase-preview dd{font-size:11px}}
+
+/* M7c.5 — research is a durable archive, not a random shop. */
+.rx-app .rx-observatory{gap:10px}
+.rx-app .rx-observatory-hero{gap:10px;padding:12px}
+.rx-app .rx-research-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 12px}
+.rx-app .rx-research-overview>div{display:grid;gap:4px;padding:8px;border:1px solid #536e7c77;border-radius:4px 9px 4px 4px;background:linear-gradient(145deg,#233845,#101b25)}
+.rx-app .rx-research-overview small{color:#b4cad3;font-size:10px}
+.rx-app .rx-research-overview strong{color:#f0d7a7;font:700 15px/1.1 ui-monospace,monospace}
+.rx-app .rx-research-completion{display:grid;grid-template-columns:1fr auto;gap:5px;margin:0 12px;padding:8px;color:#c4d9e3;font-size:11px;border:1px solid #526c7c70;background:#0d1b27;border-radius:5px}
+.rx-app .rx-research-completion>b{color:#a7e8d2}
+.rx-app .rx-research-completion>[role=progressbar]{grid-column:1/-1;height:6px;border-radius:3px;background:#253846;overflow:hidden}
+.rx-app .rx-research-completion i,.rx-app .rx-research-group-meter i{display:block;height:100%;background:linear-gradient(90deg,#67cbb3,#c3efe5);border-radius:3px}
+.rx-app .rx-research-group-meter{width:85%;height:3px;overflow:hidden;background:#354956;border-radius:2px}
+.rx-app .rx-research-group-meter i{background:var(--branch)}
+.rx-app .rx-constellation{padding:10px;border:1px solid #56727e70;border-radius:7px;background:radial-gradient(ellipse at 30% 0%,color-mix(in srgb,var(--research-accent) 9%,#11212d),#0d1924 70%)}
+.rx-app .rx-constellation-progress{display:flex;justify-content:space-between;font-size:10px;color:#b9c9d4;padding-top:7px}
+.rx-app .rx-constellation-progress b{color:var(--research-accent)}
+.rx-app .rx-research-node{min-height:62px}
+.rx-app .rx-research-node[data-state=researched],.rx-app .rx-research-node[data-state=inherited]{border-left:3px solid #78d5ba}
+.rx-app .rx-research-node[data-state=available]{border-left:3px solid var(--research-accent)}
+.rx-app .rx-research-node[data-state=unaffordable],.rx-app .rx-research-node[data-state=locked]{border-left:3px solid #536675}
+.rx-app .rx-research-node-label .rx-research-node-status{color:#c3d6e0;line-height:1.15}
+.rx-app .rx-research-node[data-state=researched] .rx-research-node-status,.rx-app .rx-research-node[data-state=inherited] .rx-research-node-status{color:#9ce1ce}
+.rx-app .rx-research-detail-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.rx-app .rx-research-status{font-size:10px;color:#bcd1dd;padding:3px 6px;border:1px solid #6b8190;border-radius:3px}
+.rx-app .rx-research-detail[data-state=researched] .rx-research-status,.rx-app .rx-research-detail[data-state=inherited] .rx-research-status{color:#9ce1ce;border-color:#76b9a2}
+.rx-app .rx-research-effect b{color:var(--research-accent)}
+.rx-app .rx-research-purchase{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+.rx-app .rx-research-purchase>div{padding:7px;border:1px solid #536d7c88;background:#0e1b25;border-radius:4px}
+.rx-app .rx-research-purchase dt{font-size:10px;color:#b6c8d3}
+.rx-app .rx-research-purchase dd{margin:4px 0 0;color:#e5c285;font:700 14px/1.1 ui-monospace,monospace}
+.rx-app .rx-protocol-itinerary{display:block;margin-top:5px;color:#c4e0e0!important}
+.rx-app .rx-protocol-card[data-equipped=true]{border-color:#9ce1ce;box-shadow:inset 0 0 0 1px #9ce1ce66}
+.rx-app .rx-protocol-status{color:#a8e1cf!important}
+.rx-app[data-vfx=off] .rx-research-detail[data-unlock-pulse=true] .rx-research-display,.rx-app[data-page-hidden=true] .rx-research-detail[data-unlock-pulse=true] .rx-research-display{animation:none}
+@media(max-width:600px){.rx-app .rx-observatory-content{gap:9px}.rx-app .rx-research-detail{grid-row:1;scroll-margin-block:8px}.rx-app .rx-research-display{height:94px}.rx-app .rx-research-display .qdrop-relic-image{width:85px;height:85px}.rx-app .rx-research-detail{padding:10px;gap:7px}.rx-app .rx-research-overview>div{padding:6px}.rx-app .rx-research-groups button{min-height:66px}}

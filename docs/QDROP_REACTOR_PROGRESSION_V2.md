@@ -86,3 +86,6 @@ Scarcity: P4+ floor(75% of already route-adjusted extraction base gold); all bon
 
 ### M8.3 — late campaign tuning B
 Natural Finale A bottleneck: 72 runs, 33 clear P6, 11 P8, 4 P9, none P10+. Preserve P1–5 targets; new isolated Balance B reduces subsequent Finale A targets to 90/85/75/70/65/60/55/50/45%. All non-target mechanics frozen. Compare 72 matched tune +72 matched holdout pairs, separate reports; prepared traversal only confirms structural terminal path. Not selectable or an oath unlock source until promotion decision. CI pending, no production change.
+
+### M7c.5 — research archive presentation
+Distinct inherited/researched/available/locked/unaffordable states, earned/spent ledger and progress, actual projected balance, prerequisites and selected-itinerary protocol descriptions. P14 sustained battery rules now correctly shown (P4+, Photonic half, 48 cap); P12/P16 first phase only. Research remains a pool unlock, not guaranteed starting equipment; existing journal/rights/costs unchanged. Pending CI and visual review.
