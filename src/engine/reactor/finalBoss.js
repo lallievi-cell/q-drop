@@ -1,14 +1,14 @@
 // Final encounter only. Three damage barriers on a single energy/board
 // ledger; no new shop, recharge, RNG clock or reward between stages.
 // The selected original anomaly remains the boss's aspect throughout.
-import {P14_FINALE_CAMPAIGN_ID} from './campaignLayout.js';
+import {finaleCampaign} from './campaignLayout.js';
 import {count,pct} from './rules.js';
 const stages=Object.freeze([
     Object.freeze({id:'crucible',it:'Nucleo instabile',en:'Unstable core',percent:35,detailIt:'Calore e corrosione',detailEn:'Heat and corrosion'}),
     Object.freeze({id:'interference-chamber',it:'Frattura quantistica',en:'Quantum fracture',percent:70,detailIt:'Prisma e scambio',detailEn:'Prism and exchange'}),
     Object.freeze({id:'tidal-well',it:'Collasso gravitazionale',en:'Gravitational collapse',percent:100,detailIt:'Buchi nero e bianco',detailEn:'Black and white holes'})
 ]);
-export const isFinalBoss=c=>c.campaignId===P14_FINALE_CAMPAIGN_ID&&c.phase===14&&c.type==='boss';
+export const isFinalBoss=c=>finaleCampaign(c.campaignId)&&c.phase===14&&c.type==='boss';
 export function finalBossPreview(c){
     return isFinalBoss(c)?{it:'Nucleo dell’Entropia',en:'Entropy Core',stages:stages.map(s=>({...s,threshold:pct(c.target,s.percent,true)}))}:null;
 }

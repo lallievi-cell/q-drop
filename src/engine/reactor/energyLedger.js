@@ -1,6 +1,7 @@
 import {coreRefundLevel} from './coreLoadout.js';
 import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat} from './rules.js';
 import {campaignBudget,campaignRoute,sustainedBatteryCampaign} from './campaignLayout.js';
+import {voidCarryBlocked} from './endgame.js';
 
 // Each source has one identity and one ceiling. Eligibility is supplied by the
 // deterministic resolver; the ledger independently enforces amounts, priorities
@@ -26,6 +27,10 @@ export function carryLimit({accumulatorLevel=0,merchant=false}={}){
 export function exitCarry(remaining,modifiers={}){
     return Math.min(carryLimit(modifiers),Math.floor(integer(remaining)/2));
 }
+export function campaignExitCarry(energy,contract){
+    const normal=exitCarry(energy,contract.modifiers);
+    return voidCarryBlocked(contract.campaignId,contract.phase)?0:normal;
+}
 export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={},campaignId}){
     const rule=campaignRoute(phase,type,anomalyId,campaignId),base=campaignBudget(phase,anomalyId,campaignId);
     requireThat(count(carryIn)&&carryIn<=11,'Invalid incoming carry');
@@ -39,6 +44,7 @@ export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={},ca
     // no altered rules in old saves. Photonic uses half the normal boost.
     const sustained=sustainedBatteryCampaign(campaignId)&&phase>=4?initialBoost*(photonic?1:2):0;
     const recharge=phase===1?base+initialBoost:base-Math.floor(base/6)+sustained;
+    requireThat(!voidCarryBlocked(campaignId,phase-1)||carryIn===0,'Void oath carry prohibited');
     const carryUsed=phase===1?0:Math.min(carryIn,limit,Math.floor(base/(photonic?5:3)));
     const routeEnergy=phase===1||photonic?0:rule.energy;
     const maximum=Math.min(48,(phase===1?base+initialBoost:photonic?base+Math.floor(base/6):base+4)+sustained);

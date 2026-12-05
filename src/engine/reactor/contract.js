@@ -1,6 +1,6 @@
 import {pct,requireThat,count,add,REACTOR_RULES} from './rules.js';
 import {campaignForId,campaignPhase,campaignRoute,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
-import {entryEnergy,exitCarry} from './energyLedger.js';
+import {entryEnergy,campaignExitCarry} from './energyLedger.js';
 import {sectorMission} from './sectorMissions.js';
 export function createContract({phase,type,anomalyId=null,carryIn=0,modifiers={},campaignId}){
     const row=campaignPhase(phase,campaignId),rule=campaignRoute(phase,type,anomalyId,campaignId),energy=entryEnergy({phase,type,anomalyId,carryIn,modifiers,campaignId});
@@ -24,5 +24,5 @@ export function extractionReward(contract,{energy,portal,mission=false,markedWal
     const overrun=portal.bonusEarned?REACTOR_RULES.extraBonus+5*overrunLevel:0;
     const gold=[contract.baseGold,route,relic,courage,interest,overrun].reduce(add,0);
     const fragments=(contract.phase===firstBoss?10:contract.phase>firstBoss?5:0)+Number(contractLevel===3);
-    return {base:contract.baseGold,route,relic,courage,interest,overrun,gold,fragments,carry:exitCarry(energy,contract.modifiers)};
+    return {base:contract.baseGold,route,relic,courage,interest,overrun,gold,fragments,carry:campaignExitCarry(energy,contract)};
 }

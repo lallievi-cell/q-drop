@@ -77,3 +77,6 @@ Target A improves some later clears without changing first boss attainment (172/
 
 ### M6b7e — sustained battery A
 Career baseline: 648 valid runs; early purchases around run 1.3, roughly 16 owned nodes by run8, no consistent improvement vs saving. Test existing battery rights in isolated Growth A campaign: exact Target A target curve, first sector unchanged, P4+ ordinary/boss non-Photonic +2/+4 starting recharge and capacity for I/II, Photonic +1/+2, cap48. No bonus without equipped battery, no new pricing, no automatic save migration. Match 81 careers to previous seed sequences and spending policies. This isolates a reliable source of permanent power from catalog access; not a new default or final design. Existing preview text remains accurate for selectable old modes.
+
+### M8.1 — Void oath
+A registered Finale A victory unlocks optional P14 Void trial, separate immutable campaign/receipt records. No transfer at extraction P3+, incoming carry must be zero P4+, all other rules and reward rates unchanged. Archive-derived first-victory gate, distinct records and cosmetic seal, no new grind or local unlock flag. Practice cannot earn receipts. Preview only; prepared traversal and browser gate checks pending CI. Additional oath conditions and endless mode not yet built.

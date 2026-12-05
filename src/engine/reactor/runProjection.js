@@ -7,6 +7,7 @@ import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
 import {availableAtlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
 import {campaignForId,campaignPhase} from './campaignLayout.js';
 import {signatureEncounter} from './signatureEncounters.js';
+import {oathFor} from './endgame.js';
 import {finalBossPreview,projectFinalBoss} from './finalBoss.js';
 
 // Read-only projection. Earlier modes end at their own checkpoint; the
@@ -29,7 +30,7 @@ export function projectReactorRun(s){
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
     const totalSpent=market.spent.reduce(add,0),totalSales=market.sales.reduce(add,0);
     const campaignId=e.contract.campaignId,layout=campaignForId(campaignId),signature=signatureEncounter(e.contract.type,p,campaignId),finalBoss=projectFinalBoss(e);
-    return {phase:p,...(signature?{signatureEncounter:signature}:{}),...(finalBoss?{finalBoss}:{}),...(campaignId?{campaignId,phaseCount:layout.length,bossPhases:[...layout.bossPhases],sector:campaignPhase(p,campaignId).sector,masteryCheckpointPhase:layout.masteryCheckpoint}:{}),status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
+    return {phase:p,...(oathFor(campaignId)?{oath:oathFor(campaignId)}:{}),...(signature?{signatureEncounter:signature}:{}),...(finalBoss?{finalBoss}:{}),...(campaignId?{campaignId,phaseCount:layout.length,bossPhases:[...layout.bossPhases],sector:campaignPhase(p,campaignId).sector,masteryCheckpointPhase:layout.masteryCheckpoint}:{}),status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
         portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlas?{atlas}:{}),shop,routeOffers,rareDraft};

@@ -6,6 +6,9 @@ import {resolvePhaseTwoEntry} from './phaseEntry.js';
 import {readDraft,initializeDraft,stageDraft,chooseDraftRotation,commitDraft} from './saveDraft.js';
 import {readMarket} from './market.js';
 import {projectReactorRun} from './runProjection.js';
+import {P14_VOID_ATLAS} from './atlas.js';
+import {readReactorProgress} from './progressionReceipts.js';
+import {projectEndgame} from './endgame.js';
 
 export function createReactorRuntime(storage){
     let current=null,feedback=null;
@@ -24,7 +27,13 @@ export function createReactorRuntime(storage){
         readMarket:()=>current?readMarket(current.snapshot):null,
         project:()=>current?projectReactorRun(current.snapshot):null,
         initialize(options){
-            try{return publish(initializeDraft(storage,createInitialReactorDraft(options)));}
+            try{
+                if(options.atlasMode===P14_VOID_ATLAS){
+                    const rights=projectEndgame(readReactorProgress(storage));
+                    if(!rights.available||!rights.unlocked)return {ok:false,error:rights.available?'oath-locked':'oath-archive-unavailable'};
+                }
+                return publish(initializeDraft(storage,createInitialReactorDraft(options)));
+            }
             catch{return {ok:false,error:'invalid-initial'};}
         },
         restore(){
