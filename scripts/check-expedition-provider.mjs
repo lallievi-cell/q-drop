@@ -48,6 +48,25 @@ try{
         }
     }
     assert.equal(artBytes,manifest.totalBytes);assert.ok(artBytes<=1572864);
+    const renderManifest=JSON.parse(await readFile('src/assets/art/expedition-rendered/manifest.json','utf8'));
+    let renderedBytes=0;
+    for(const a of renderManifest.assets){
+        const bytes=await readFile('src/assets/art/expedition-rendered/'+a.name);renderedBytes+=bytes.length;
+        assert.equal(bytes.length,a.bytes,a.name+' byte count');
+        assert.equal(createHash('sha256').update(bytes).digest('hex'),a.sha256,a.name+' integrity');
+        const info=await sharp(bytes).metadata();assert.equal(info.width,a.width);assert.equal(info.height,a.height);
+        if(a.kind!=='environment'){
+            const {data,info:raw}=await sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+            const alpha=(x,y)=>data[(y*raw.width+x)*4+3];
+            assert.equal(alpha(0,0),0,a.name+' transparent corner');
+            if(a.kind==='chassis')assert.equal(alpha(raw.width>>1,raw.height>>1),0,a.name+' transparent gameplay aperture');
+            let visible=0;for(let i=3;i<data.length;i+=4)if(data[i]>=200)visible++;
+            assert.ok(visible>1000,a.name+' visible artwork');
+        }
+    }
+    assert.equal(renderedBytes,renderManifest.totalBytes);
+    assert.ok(renderedBytes<=1572864);
+    await writeFile('expedition-screenshots/render-manifest.json',JSON.stringify(renderManifest,null,2));
     browser=await chromium.launch();
     const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
