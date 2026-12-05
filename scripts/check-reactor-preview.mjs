@@ -68,6 +68,10 @@ try{
     for(let i=0;i<170;i++){
         const s=await screen();
         if(s==='recap')break;
+        if(s==='draft'){
+            await layout('rare-draft');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);
+            await page.locator('[data-rx-rare]').first().click();assert.equal(await screen(),'recap');continue;
+        }
         if(s==='shop'){
             shops++;
             if(shops===1){await layout('shop');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
@@ -94,6 +98,7 @@ try{
     const result=JSON.parse(await raw());
     assert.equal(result.encounter.contract.phase,3,'Expected actual third encounter reached');
     assert.equal(result.encounter.status,'shop','Expected successful third extraction');
+    assert.equal(result.market.filter(a=>a.kind==='claim-rare').length,1);
     assert.deepEqual(errors,[]);
     const classicKeys=await page.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key);
     assert.deepEqual(classicKeys,[],'Preview must not touch the main profile');
