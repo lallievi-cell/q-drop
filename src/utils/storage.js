@@ -4,12 +4,13 @@ import { emptyMastery, normalizeMastery, normalizeMasteryRun, reconcileMastery }
 import { getBaseConfiguration, legacyRunLoadout, normalizeRunLoadout, normalizeEquippedConfigurations } from '../engine/coreConfigurations';
 import { emptyConfigurationProgress,normalizeConfigurationProgress,reconcileConfigurationProgress } from '../engine/configurationProgress';
 import { normalizeCorePhaseState } from '../engine/coreEffects';
+import { decodeExpeditionSave,CLASSIC_ROUTE,EXPEDITION_SAVE_VERSION } from '../engine/expeditionSave';
 
 const META_KEY = 'qdrop_meta_save';
 const STATS_KEY = 'qdrop_stats_save';
 const SETTINGS_KEY = 'qdrop_settings_save';
 const ACTIVE_RUN_KEY = 'qdrop_active_run';
-export const ACTIVE_RUN_VERSION = 3;
+export const ACTIVE_RUN_VERSION = EXPEDITION_SAVE_VERSION;
 
 export function normalizeRunCounters(saved) {
     const count = key => Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? saved[key] : 0;
@@ -96,19 +97,58 @@ function normalizeMeta(saved) {
     return meta;
 }
 
+// The runtime still uses Classic only in this integration slice. Expose status
+// explicitly so a future Expedition provider can recover instead of interpreting
+// an unsupported/corrupt snapshot as a missing save.
+export function readActiveRunStatus() {
+    try {
+        const raw=localStorage.getItem(ACTIVE_RUN_KEY);
+        if(raw===null)return {status:'missing'};
+        let parsed;
+        try{parsed=JSON.parse(raw);}catch{return {status:'invalid',raw,error:'invalid-json'};}
+        const decoded=decodeExpeditionSave(parsed);
+        if(!decoded.ok)return {status:decoded.error==='version'?'unsupported':'invalid',raw,error:decoded.error};
+        const snapshot={...decoded.snapshot,runCounters:normalizeRunCounters(decoded.snapshot.runCounters)};
+        if(snapshot.runRoute.mode==='expedition')return {status:'expedition',raw,snapshot,sourceVersion:parsed.version};
+        return {status:snapshot.gameState==='gameover'?'terminal':'ready',raw,snapshot,sourceVersion:parsed.version};
+    } catch {return {status:'unavailable'};}
+}
+export function exportActiveRunRaw() {
+    try{return localStorage.getItem(ACTIVE_RUN_KEY);}catch{return null;}
+}
+function blocksLegacyWrite(status) {
+    return ['expedition','invalid','unsupported','unavailable'].includes(status);
+}
+// Profile writes from the legacy provider are intentionally blocked while an
+// Expedition checkpoint exists. The journal adapter owns those writes until
+// the provider is upgraded to reconcile and adopt journal state.
+function legacyProfileWrite(key,value) {
+    const status=readActiveRunStatus().status;
+    if(status==='expedition'||status==='unavailable')return false;
+    try{
+        const raw=localStorage.getItem(key);
+        const old=raw===null?null:JSON.parse(raw);
+        if(raw!==null&&(!old||typeof old!=='object'||Array.isArray(old)))return false;
+        const next=old?.expeditionReceipts?{...value,expeditionReceipts:old.expeditionReceipts}:value;
+        return safeWriteJson(key,next);
+    }catch{return false;}
+}
 export function loadMetaSave() {
     const meta = normalizeMeta(safeReadJson(META_KEY));
-    const pending = safeReadJson(ACTIVE_RUN_KEY);
-    if ([2, ACTIVE_RUN_VERSION].includes(pending?.version)) meta.coreMastery = reconcileMastery(meta.coreMastery, pending.masteryRun);
-    if(pending?.version===ACTIVE_RUN_VERSION)meta.configurationProgress=reconcileConfigurationProgress(meta.configurationProgress,pending.runLoadout,pending.masteryRun);
+    const status=readActiveRunStatus();
+    if(!['ready','terminal'].includes(status.status))return meta;
+    const pending=status.snapshot,version=status.sourceVersion;
+    if ([2,3,4].includes(version)) meta.coreMastery = reconcileMastery(meta.coreMastery, pending.masteryRun);
+    if([3,4].includes(version))meta.configurationProgress=reconcileConfigurationProgress(meta.configurationProgress,pending.runLoadout,pending.masteryRun);
     return meta;
 }
 
 export function saveMetaSave(metaState) {
-    if (!safeWriteJson(META_KEY, metaState)) return false;
-    const pending = safeReadJson(ACTIVE_RUN_KEY);
-    const needsConfigReceipt=pending?.version===ACTIVE_RUN_VERSION&&normalizeRunLoadout(pending.runLoadout)?.mode==='random'&&pending.masteryRun?.eligible;
-    if (pending?.gameState === 'gameover' && metaState.coreMastery?.receipts?.[pending.masteryRun?.runId]?.completed && (!needsConfigReceipt||metaState.configurationProgress?.receipts?.[pending.masteryRun.runId]?.completed)) clearActiveRun();
+    if (!legacyProfileWrite(META_KEY, metaState)) return false;
+    const status=readActiveRunStatus(),pending=status.snapshot;
+    if(status.status!=='terminal')return true;
+    const needsConfigReceipt=[3,4].includes(status.sourceVersion)&&normalizeRunLoadout(pending.runLoadout)?.mode==='random'&&pending.masteryRun?.eligible;
+    if (metaState.coreMastery?.receipts?.[pending.masteryRun?.runId]?.completed && (!needsConfigReceipt||metaState.configurationProgress?.receipts?.[pending.masteryRun.runId]?.completed)) clearActiveRun();
     return true;
 }
 
@@ -118,7 +158,7 @@ export function loadStatsSave() {
 }
 
 export function saveStatsSave(stats) {
-    safeWriteJson(STATS_KEY, stats);
+    return legacyProfileWrite(STATS_KEY,stats);
 }
 
 export function loadSettingsSave() {
@@ -131,28 +171,28 @@ export function saveSettingsSave(settings) {
 }
 
 export function loadActiveRun() {
-    const parsed = safeReadJson(ACTIVE_RUN_KEY);
-    if (!parsed || (parsed.gameState !== 'playing' && parsed.gameState !== 'shop')) {
-        return null;
-    }
-    // Unversioned snapshots are the legacy format; do not silently load a future format.
-    if (parsed.version !== undefined && ![1,2, ACTIVE_RUN_VERSION].includes(parsed.version)) return null;
-    const runLoadout = parsed.version === ACTIVE_RUN_VERSION ? normalizeRunLoadout(parsed.runLoadout) : legacyRunLoadout(parsed.selectedCore || 'core_standard',parsed.isDailyRun);
-    if (!runLoadout) return null;
-    return { ...parsed, selectedCore:runLoadout.coreId, version: ACTIVE_RUN_VERSION, runLoadout, corePhaseState:normalizeCorePhaseState(parsed.corePhaseState), runCounters: normalizeRunCounters(parsed.runCounters), masteryRun: normalizeMasteryRun(parsed.masteryRun) };
+    const result=readActiveRunStatus();
+    return result.status==='ready'?result.snapshot:null;
 }
 
 export function saveActiveRun(snapshot) {
+    if(blocksLegacyWrite(readActiveRunStatus().status)||snapshot.runRoute?.mode==='expedition')return false;
     const runLoadout = snapshot.runLoadout ? normalizeRunLoadout(snapshot.runLoadout) : legacyRunLoadout(snapshot.selectedCore || snapshot.masteryRun?.coreId || 'core_standard',snapshot.isDailyRun);
     if (!runLoadout) return false;
-    return safeWriteJson(ACTIVE_RUN_KEY, { ...snapshot, selectedCore:runLoadout.coreId, version: ACTIVE_RUN_VERSION, runLoadout, corePhaseState:normalizeCorePhaseState(snapshot.corePhaseState), runCounters: normalizeRunCounters(snapshot.runCounters), masteryRun: normalizeMasteryRun(snapshot.masteryRun), savedAt: Date.now() });
+    const saved={...snapshot,selectedCore:runLoadout.coreId,version:ACTIVE_RUN_VERSION,runLoadout,
+        runRoute:CLASSIC_ROUTE,phaseJournal:null,corePhaseState:normalizeCorePhaseState(snapshot.corePhaseState),
+        runCounters:normalizeRunCounters(snapshot.runCounters),masteryRun:normalizeMasteryRun(snapshot.masteryRun),savedAt:Date.now()};
+    return safeWriteJson(ACTIVE_RUN_KEY,saved);
 }
 
-export function clearActiveRun() {
+export function clearActiveRun({explicitDiscard=false}={}) {
     try {
+        if(!explicitDiscard&&blocksLegacyWrite(readActiveRunStatus().status))return false;
         localStorage.removeItem(ACTIVE_RUN_KEY);
+        return true;
     } catch (e) {
         console.error('Failed to clear active run', e);
+        return false;
     }
 }
 
