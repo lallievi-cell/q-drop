@@ -93,7 +93,6 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
                         </button>
                     ) : <span className="qdrop-phase phase-indicator">{t('ui.phase')} {phase}</span>}
                 </div>
-                {runRoute?.mode==='expedition'&&<div className="atlas-hud-location" title={t('atlas.sector.'+themeForPhase(phase))+' · '+t('atlas.route.'+runRoute.activeNode.type+'.name')}><span>{t('atlas.sector',{sector:sectorForPhase(phase)})}</span><strong>{t(sectorForPhase(phase)>4?'atlas.sector.deep':'atlas.sector.'+themeForPhase(phase))}</strong></div>}
                 <div className="qdrop-arena-tools">
                     <button type="button" onClick={onOpenRules} className="qdrop-button qdrop-icon-button qdrop-quiet-button" aria-label={t('main.rules')} title={t('main.rules')}>
                         <BookOpen size={18} aria-hidden="true" />
@@ -112,7 +111,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             <div className="qdrop-scoreboard">
                 <div className="qdrop-objective">
-                    <span className="qdrop-label">{t(phase === QUARRY.phase && quarryRoute ? 'route.quarry' : 'ui.target')}</span>
+                    <span className="qdrop-label atlas-target-label">{t(phase === QUARRY.phase && quarryRoute ? 'route.quarry' : 'ui.target')}{runRoute?.mode==='expedition'&&<span className="atlas-hud-location" title={t('atlas.sector.'+themeForPhase(phase))+' · '+t('atlas.route.'+runRoute.activeNode.type+'.name')}><span>{t('atlas.sector',{sector:sectorForPhase(phase)})}</span><strong>{t(sectorForPhase(phase)>4?'atlas.sector.deep':'atlas.sector.'+themeForPhase(phase))}</strong></span>}</span>
                     <div className="qdrop-score-line">
                         <strong className="qdrop-score qdrop-number score-indicator">
                             {showEffects ? (
