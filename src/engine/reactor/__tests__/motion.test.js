@@ -1,0 +1,127 @@
+import {describe,it,expect} from 'vitest';
+import {motionPlan,reactorCue,originalImpactEvents} from '../motion.js';
+const p={id:'a',r:4,c:1,val:2,isFrozen:false};
+describe('Pure motion and audio projection',()=>{
+    it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
+        const frames=[{kind:'launch',id:'a',lane:1,before:{angle:0,blocks:[]},after:{angle:0,blocks:[p]}},
+            {kind:'rotation',delta:90,before:{angle:0,blocks:[p]},after:{angle:90,blocks:[p]}}];
+        const raw=JSON.stringify(frames),plan=motionPlan(frames);
+        expect(plan[0].sprites[0]).toMatchObject({from:{r:-1,c:1},to:{r:4,c:1},value:2});
+        expect(plan[1].delta).toBe(90);expect(plan[1].sprites[0].from).toEqual({r:4,c:1});
+        expect(motionPlan(frames,'off')).toEqual([]);
+        expect(motionPlan([...frames,...frames,...frames],'turbo').reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(120);
+        expect(JSON.stringify(frames)).toBe(raw);
+    });
+    it('moves consumed fusion pieces to the real center, retaining original cube value',()=>{
+        const q={...p,id:'b',c:2},center={...p,val:3};
+        const plan=motionPlan([{kind:'fusion',before:{angle:0,blocks:[p,q]},after:{angle:0,blocks:[center]},
+            merges:[{ids:['a','b'],centerId:'a',r:4,c:1,value:2,points:75}]}]);
+        expect(plan[0].sprites.find(x=>x.id==='b')).toMatchObject({removed:true,from:{r:4,c:2},to:{r:4,c:1},value:2});
+        expect(plan[0].impacts).toEqual([{r:4,c:1,value:2,points:75}]);
+    });
+    it('composes bounded original synth cues from committed evidence, not proposed refunds',()=>{
+        expect(reactorCue(null)).toEqual([]);
+        expect(reactorCue({kind:'launch',refunds:0,fusionCount:0})).toHaveLength(1);
+        const cue=reactorCue({kind:'launch',refunds:2,fusionCount:2,waveCount:3,rotation:90,portalOpened:true,extracted:true,singularity:true,shield:true});
+        expect(cue.length).toBeLessThanOrEqual(10);
+        expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+    });
+});
+
+describe('Original optical effect adapter',()=>{
+    it('uses spatially correct fusion, fracture, laser and singularity effects at the frame angle',()=>{
+        const frame={kind:'fusion',wave:2,before:{angle:90,blocks:[p]},after:{angle:90,blocks:[]},
+            merges:[{ids:['a'],centerId:'a',r:4,c:1,value:10,points:500}],
+            effects:[{type:'wall-damaged',r:3,c:1,value:-2},{type:'wall-destroyed',r:4,c:3,source:'combustion_engine'},
+                {type:'laser',r:0,c:0},{type:'singularity',r:4,c:1},{type:'reserve-growth',value:3}]};
+        const raw=JSON.stringify(frame);
+        expect(originalImpactEvents(frame)).toEqual([
+            {r:1,c:0,key:'fusion',values:{value:10,points:500,combo:2}},
+            {r:1,c:1,key:'fracture',values:{value:-2}},
+            {r:3,c:0,key:'combustion',values:{relic:'combustion_engine'}},
+            {r:0,c:4,key:'laser',values:{}},
+        ]);
+        expect(motionPlan([frame])[0].singularity).toEqual([{r:1,c:0}]);
+        expect(JSON.stringify(frame)).toBe(raw);
+    });
+});
+
+describe('Original field presentation',()=>{
+    it('projects contact effects and thermal transfer sources in the actual frame orientation',()=>{
+        const frame={kind:'settle',before:{angle:90,blocks:[p],fields:[{type:'nebula',r:4,c:1}]},after:{angle:90,blocks:[]},
+            effects:[{type:'mutation',r:4,c:1,values:{before:6,after:2}},{type:'absorb',r:3,c:1,values:{value:2}},{type:'hotzone',r:4,c:1,factor:9,gold:20,cells:[{r:4,c:1},{r:4,c:2}]}]};
+        expect(originalImpactEvents(frame)).toEqual([{r:1,c:0,key:'mutation',values:{before:6,after:2}},{r:1,c:1,key:'absorb',values:{value:2}},
+            {r:1,c:0,key:'hotzone',values:{factor:9,gold:20,cells:[{r:1,c:0},{r:2,c:0}]}}]);
+        expect(motionPlan([frame])[0].fields).toEqual([{r:1,c:0,type:'nebula'}]);
+    });
+});
+
+it('projects prism, repulsor, white hole and exchange endpoints for original transfer artwork',()=>{
+    const frame={kind:'settle',before:{angle:90,blocks:[]},after:{angle:90,blocks:[]},effects:[
+        {type:'refract',r:2,c:2,values:{to:{r:1,c:2},before:4,after:3,fragment:3}},
+        {type:'repulse',r:2,c:2,values:{dx:-1,dy:0}},
+        {type:'emission',r:1,c:2,values:{from:{r:2,c:2},value:1}},
+        {type:'exchange',r:2,c:2,values:{toR:4,toC:0}},
+    ]};
+    expect(originalImpactEvents(frame)).toEqual([
+        {r:2,c:2,key:'refract',values:{to:{r:2,c:3},before:4,after:3,fragment:3}},
+        {r:2,c:2,key:'repulse',values:{dx:0,dy:-1}},
+        {r:2,c:3,key:'emission',values:{from:{r:2,c:2},value:1}},
+        {r:2,c:2,key:'exchange',values:{toR:0,toC:0}},
+    ]);
+});
+
+
+it('preserves actual bent gravity paths, spawned origins and teleport identities in committed motion',()=>{
+    const q={id:'b',r:0,c:1,val:4,isFrozen:false},spawn={id:'new',r:3,c:3,val:2,isFrozen:false};
+    const frame={kind:'settle',before:{angle:0,blocks:[q]},after:{angle:0,blocks:[{...q,r:4,c:0},spawn]},
+        routes:[{id:'b',points:[{r:0,c:1},{r:2,c:1},{r:2,c:0},{r:4,c:0}]}],
+        effects:[{type:'emission',id:'new',r:3,c:3,values:{from:{r:2,c:3},value:2}}]};
+    const sprites=motionPlan([frame])[0].sprites;
+    expect(sprites.find(s=>s.id==='b').path).toEqual([{r:0,c:1},{r:2,c:1},{r:2,c:0},{r:4,c:0}]);
+    expect(sprites.find(s=>s.id==='new')).toMatchObject({from:{r:2,c:3},to:{r:3,c:3}});
+    const swap={kind:'settle',before:{angle:0,blocks:[q,spawn]},after:{angle:0,blocks:[{...q,r:3,c:3},{...spawn,r:0,c:1}]},
+        effects:[{type:'exchange',r:0,c:1,values:{toR:3,toC:3},ids:['b','new']}]};
+    expect(motionPlan([swap])[0].sprites.every(s=>s.teleport)).toBe(true);
+});
+it('uses original hazard pitch contours with cancellable bounded gain',()=>{
+    const cues=reactorCue({kind:'launch',terrainContacts:['mutation','absorb','exchange','freeze']});
+    expect(cues).toContainEqual({freq:760,to:1240,duration:.28,offset:.10,volume:.09,type:'sine'});
+    expect(cues).toContainEqual({freq:100,to:22,duration:.70,offset:.08,volume:.10,type:'sawtooth'});
+    expect(cues).toContainEqual({freq:600,to:320,duration:.20,offset:.10,volume:.09,type:'square'});
+    expect(cues.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+});
+
+it('projects simultaneous twin trajectories from independent launch lanes with original transfer endpoints',()=>{
+    const a={id:'a',r:4,c:1,val:2,isFrozen:false},b={id:'b',r:3,c:2,val:2,isFrozen:false};
+    const frame={kind:'launch',id:'a',lane:1,launchLanes:[{id:'a',lane:1},{id:'b',lane:2}],before:{angle:0,blocks:[]},after:{angle:0,blocks:[a,b]},
+        effects:[{type:'twin',r:4,c:1,values:{lanes:[{from:{r:0,c:1},to:{r:4,c:1}},{from:{r:0,c:2},to:{r:3,c:2}}]}}]};
+    const step=motionPlan([frame])[0];expect(step.sprites.map(s=>s.from)).toEqual([{r:-1,c:1},{r:-1,c:2}]);
+    expect(step.originalEvents[0]).toMatchObject({key:'twin',values:{lanes:frame.effects[0].values.lanes}});
+});
+
+
+describe('Rare audiovisual projection',()=>{
+    it('uses committed rare events and the actual transformed coordinates and promotion values',()=>{
+        const a={id:'a',r:4,c:0,val:4,isFrozen:false};
+        const frame={kind:'settle',before:{angle:90,blocks:[a]},after:{angle:90,blocks:[{...a,val:5}]},effects:[
+            {type:'rare-upgrade',id:'a',r:4,c:0,values:{relic:'supernova',value:5}},
+            {type:'blast',r:4,c:0,values:{relic:'unstable_core'}},
+            {type:'big_bang',r:2,c:2,ids:[],values:{relic:'big_bang'}},
+            {type:'stasis_start',r:2,c:2,values:{relic:'time_stasis'}}
+        ]};
+        const before=JSON.stringify(frame),step=motionPlan([frame])[0];
+        expect(step.sprites[0]).toMatchObject({value:4,nextValue:5});
+        expect(step.rareFx).toEqual([{type:'blast',r:0,c:0},{type:'big_bang',r:2,c:2},{type:'stasis_start',r:2,c:2}]);
+        expect(motionPlan([frame],'off')).toEqual([]);expect(JSON.stringify(frame)).toBe(before);
+    });
+    it('prioritizes distinct original rare cue contours over generic gadget sound and bounds every phrase',()=>{
+        const cases=[['blast',95,38],['supernova',300*Math.pow(1.05946,4),300*Math.pow(1.05946,4)*1.06],['big_bang',110,55],['wormhole',600,320],['stasis_start',800,800],['stasis_end',1200,1200],['sacrifice',300*Math.pow(1.05946,12),300*Math.pow(1.05946,12)*1.06],['paradox_boost',760,1240]];
+        for(const [event,freq,to] of cases){
+            const cue=reactorCue({kind:'gadget',rareEffects:[event],terrainContacts:event==='wormhole'?['exchange']:[]});
+            expect(cue[0]).toMatchObject({freq,to});expect(cue.filter(x=>x.freq===600&&x.to===320)).toHaveLength(event==='wormhole'?1:0);
+            expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+        }
+        expect(reactorCue({kind:'gadget',rareEffects:cases.map(x=>x[0]),fusionCount:3,waveCount:8,portalOpened:true}).length).toBeLessThanOrEqual(10);
+    });
+});

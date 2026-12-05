@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# A newer candidate supersedes an unfinished check on the same PR.
+# Manual studies remain independent. Every latest candidate still runs all gates.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -223,7 +229,7 @@ jobs:
           retention-days: 30
 
   expedition-provider:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -253,7 +259,7 @@ jobs:
           retention-days: 7
 
   expedition-pwa:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -285,7 +291,7 @@ jobs:
           retention-days: 7
 
   atlas-smoke:
-    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition' && contains(github.event.pull_request.title, '[atlas-smoke]')
+    if: github.event_name == 'pull_request' && (github.head_ref == 'qdrop/quantum-expedition' || github.head_ref == 'qdrop/reactor-v2-foundations') && contains(github.event.pull_request.title, '[atlas-smoke]')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -337,3 +343,72 @@ jobs:
           name: atlas-smoke-report
           path: atlas-smoke-report.*
           retention-days: 30
+
+  reactor-legacy-traces:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare semantic traces to published frozen V1
+        shell: bash
+        env:
+          QDROP_REACTOR_CORE: ${{ matrix.core }}
+        run: |
+          git fetch --depth=1 origin 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          git worktree add --detach "$RUNNER_TEMP/qdrop-v1" 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          cp src/engine/__tests__/runBalance.test.js "$RUNNER_TEMP/qdrop-v1/src/engine/__tests__/runBalance.test.js"
+          cp -R src/engine/reactor "$RUNNER_TEMP/qdrop-v1/src/engine/reactor"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/qdrop-v1/node_modules"
+          (cd "$RUNNER_TEMP/qdrop-v1" && QDROP_REACTOR_LEGACY="$RUNNER_TEMP/before.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces")
+          QDROP_REACTOR_LEGACY="$RUNNER_TEMP/after.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8")));assert.equal(a.length,108);assert.deepEqual(a,b);console.log("108 exact frozen legacy trace matches");' "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-legacy-${{ matrix.core }}
+          path: |
+            ${{ runner.temp }}/before.json
+            ${{ runner.temp }}/after.json
+          retention-days: 30
+
+  reactor-preview-browser:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_QDROP_REACTOR_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Play a real Reactor sector in Chromium
+        run: node scripts/check-reactor-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-preview-screenshots
+          path: reactor-screenshots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reactor-preview-test-build
+          path: dist
+          retention-days: 7

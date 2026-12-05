@@ -1,0 +1,55 @@
+import {useEffect,useRef,useState} from 'react';
+import {BoardImpacts} from '../effects/BoardFeedback';
+import SingularityLens from '../effects/SingularityLens';
+import BlockVisual from '../game/BlockVisual';
+import {HazardVisual} from '../game/HazardVisual';
+
+// Actual gravity paths are provided by the resolver, never reconstructed
+// from RNG or guessed from the final board. CSS fallback stays linear.
+function MotionCube({sprite:s,ms}){
+    const node=useRef(null);
+    useEffect(()=>{
+        if(s.path.length<3||s.teleport||!node.current?.animate)return;
+        const lengths=s.path.slice(1).map((p,i)=>Math.hypot(p.r-s.path[i].r,p.c-s.path[i].c));
+        const total=lengths.reduce((sum,n)=>sum+n,0);
+        if(!total)return;
+        let distance=0;
+        const keys=s.path.map((p,i)=>{
+            if(i)distance+=lengths[i-1];
+            const last=i===s.path.length-1;
+            return {offset:last?1:distance/total,transform:'translate('+((p.c-s.from.c)*100)+'%, '+((p.r-s.from.r)*100)+'%)'+(last&&s.removed?' scale(.48)':''),opacity:last&&s.removed?0:1};
+        });
+        const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
+        return ()=>animation.cancel();
+    },[s,ms]);
+    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined}
+        style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
+        <BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>
+    </span>;
+}
+
+// Authoritative final board is already persisted. This is a disposable
+// overlay. It cannot grant rewards, change RNG or issue gameplay commands.
+export default function ReactorMotionLayer({steps,onFinish}){
+    const [index,setIndex]=useState(0);
+    const step=steps[index];
+    useEffect(()=>{
+        if(!step)return;
+        const timer=window.setTimeout(()=>{
+            if(index+1>=steps.length)onFinish();
+            else setIndex(i=>i+1);
+        },step.ms);
+        return ()=>window.clearTimeout(timer);
+    },[index,step,steps.length,onFinish]);
+    if(!step)return null;
+    return <div className="rx-motion-layer" data-rx-motion-stage={step.kind} aria-hidden="true">
+        <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
+            {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
+            {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
+            {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
+            <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={step.fields} relics={[]}/>
+            {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}
+            {step.singularity.map((cell,i)=><SingularityLens key={i} cell={cell}/>)}
+        </div>
+    </div>;
+}

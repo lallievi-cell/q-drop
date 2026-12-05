@@ -1,0 +1,39 @@
+import {preparePhaseBoard} from '../phaseBoard';
+import {getGravityDir} from '../grid';
+import {shuffleArray} from '../prng';
+import {applyGravityStep} from '../gravity';
+import {createSeededRng} from '../prng';
+import {requireThat} from './rules.js';
+import {validDraft,validMaintenance} from './saveDraft.js';
+import {resolveOpeningBoard} from './boardResolver.js';
+import {cleanTerrainBlock} from './terrain.js';
+import {phaseReset} from './phaseCounters.js';
+import {reactorWallCount} from './coreLoadout.js';
+
+// Restricted P2/P3 planner: ordinary routes and original boss anomalies.
+// Reuses canonical cleanup and physical gravity; maintenance never grants
+// wall/fusion rewards. Opening cascades are real resolver events.
+export function resolvePhaseTwoEntry(s,command,next){
+    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&[1,2].includes(s.encounter.contract.phase)&&next.contract.phase===s.encounter.contract.phase+1&&
+        next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
+    const rng=createSeededRng(s.board.rngState),dir=getGravityDir(s.board.angle),ids=new Set(command.maintenance);
+    const maintained=s.board.blocks.flatMap(b=>{
+        if(!ids.has(b.id))return [{...b}];
+        if(b.val< -1)return [{...b,val:b.val+1}];
+        return [];
+    });
+    let passes=0;
+    const prepared=preparePhaseBoard(maintained,dir,rng,(blocks,gravity)=>{
+        requireThat(++passes<=25,'Entry gravity safety limit');
+        return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
+    });
+    const blocks=prepared.blocks.map(block=>{const cleaned=cleanTerrainBlock({...block,parallaxFrost:undefined});if(!s.relics.some(r=>r.id==='sniper'&&r.level===3))delete cleaned.isSniperPromoted;return cleaned;});
+    const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
+    const eligibleWalls=prepared.wallCells.filter(c=>next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2);
+    if(count&&eligibleWalls.length){
+        const cells=shuffleArray(eligibleWalls,rng).slice(0,count);
+        for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
+    }
+    const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
+    return resolveOpeningBoard({...s,encounter:next,board,pending:null});
+}

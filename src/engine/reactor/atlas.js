@@ -1,0 +1,36 @@
+// Versioned route graph. Dedicated deterministic stream; never read board
+// RNG, wallet, research ownership, reroll count, or performance.
+import {createSeededRng,shuffleArray,hashSeed} from '../prng';
+import {PILOT_BOSS_ANOMALIES} from './anomalyLoadout.js';
+import {ordinaryPilotRoutes} from './routeIdentity.js';
+import {requireThat} from './rules.js';
+export const SEEDED_ATLAS='seeded-v1';
+export const OPEN_ATLAS='open';
+export const ATLAS_VERSION='reactor-atlas-v1';
+export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={}){
+    requireThat(typeof seed==='string'&&[2,3].includes(phase)&&[OPEN_ATLAS,SEEDED_ATLAS].includes(mode),'Invalid atlas request');
+    const boss=phase===3;
+    const all=boss?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):
+        ordinaryPilotRoutes(research).map(type=>({type,anomalyId:null}));
+    if(mode===OPEN_ATLAS)return all;
+    requireThat(research!==null,'Seeded atlas requires curated run');
+    const rng=createSeededRng(JSON.stringify([ATLAS_VERSION,seed,phase]));
+    const selected=boss?shuffleArray(all,rng).slice(0,2):[...shuffleArray(all.filter(r=>r.type!=='transit'),rng).slice(0,2),all[0]];
+    const ordered=boss?selected:[selected[0],selected[2],selected[1]];
+    const lanes=boss?[-1,1]:[-1,0,1];
+    return ordered.map((r,i)=>({...r,lane:lanes[i],nodeId:ATLAS_VERSION+':p'+phase+':'+(r.anomalyId??r.type)}));
+}
+export function routeAdmitted(s,phase,type,anomalyId=null){
+    if(phase===1)return type==='transit'&&anomalyId===null;
+    return atlasDestinations(s.seed,phase,{mode:s.atlasMode,research:s.research}).some(r=>r.type===type&&r.anomalyId===anomalyId);
+}
+// Public view of the current available frontier only. Later encounters are
+// silhouettes: no boss IDs, random draws, or enemy mechanics revealed.
+export function atlasFrontier(s){
+    const phase=s.encounter.contract.phase;
+    if(s.atlasMode!==SEEDED_ATLAS)return null;
+    const routes=phase<3&&s.encounter.status==='shop'?atlasDestinations(s.seed,phase+1,{mode:s.atlasMode,research:s.research}):[];
+    return {version:ATLAS_VERSION,fingerprint:hashSeed(JSON.stringify([ATLAS_VERSION,s.seed,phase,routes])).toString(16).padStart(8,'0'),
+        visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:e.status==='shop'})),
+        next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase===1?[{phase:3,kind:'boss'}]:[]};
+}

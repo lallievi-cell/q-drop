@@ -1,0 +1,140 @@
+// Pure presentation projection. Real frame coordinates originate in the
+// committed resolver. No RNG, scoring or durable state modifications.
+import {mapBoardToVisualCoords} from '../grid';
+const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130,terrain:140};
+const pos=(block,angle)=>mapBoardToVisualCoords(block.r,block.c,angle);
+const equal=(a,b)=>a.r===b.r&&a.c===b.c;
+
+// Translate actual Reactor events into the original BoardFeedback contract.
+// Never invent an impact at a surviving cube's eventual position.
+export function originalImpactEvents(frame){
+    const angle=frame.after.angle;
+    const projected=(cell,key,values)=>({...pos(cell,angle),key,values});
+    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.combo??frame.wave??1,...(merge.relics?.length?{relics:merge.relics}:{})}));
+    for(const event of frame.effects??[]){
+        if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
+        if(event.type==='wall-destroyed'){
+            // Absorption and corrosion already have their own original effect.
+            if(!['blackhole','corrosive'].includes(event.source))impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
+        }
+        else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
+        else if(event.type==='cascade-emission')impacts.push(projected(event,'emission',event.values));
+        else if((event.type==='tuner-ready'||event.type==='tracker-ready'))impacts.push(projected(event,'laser_ready',event.values));
+        else if(event.type==='joker_ready'||event.type==='streak_shield')impacts.push(projected(event,event.type,event.values));
+        else if(['corner','edge','resonance_gold'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='resonance-fragment')impacts.push(projected(event,'fragments',event.values));
+        else if(['overdrive','overcharge'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='crusher-bonus')impacts.push(projected(event,'shatter',event.values));
+        else if(['ballast','crush','sealed','neutralize','triple'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='sniper-upgrade')impacts.push(projected(event,'upgrade',event.values));
+        else if(event.type==='sniper-points')impacts.push(projected(event,'points',event.values));
+        else if(['quake','transform','resonance'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='eclipse')impacts.push(projected(event,'eclipse',event.values));
+        else if(event.type==='eclipse-upgrade')impacts.push(projected(event,'mutation',event.values));
+        else if(['rebirth','apocalypse','apocalypse_bonus'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='apocalypse-remove')impacts.push(projected(event,'points',event.values));
+        else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
+        else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
+        else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
+        else if(event.type==='wall-form')impacts.push(projected(event,'wall_form',event.values));
+        else if(event.type==='seismic-shift')impacts.push(projected(event,'quake',event.values));
+        else if(event.type==='mutant-decay')impacts.push(projected(event,'decay',event.values));
+        else if(['blast','paradox_boost','supernova','sacrifice','big_bang','stasis_start','stasis_end'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='rare-upgrade')impacts.push(projected(event,'upgrade',event.values));
+        else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
+        else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
+        else if(['duplicate','attract'].includes(event.type))impacts.push(projected(event,event.type,{...event.values,from:pos(event.values.from,angle)}));
+        else if(event.type==='impact')impacts.push(projected(event,'impact',event.values));
+        else if(event.type==='refract')impacts.push(projected(event,'refract',{...event.values,to:pos(event.values.to,angle)}));
+        else if(event.type==='emission')impacts.push(projected(event,'emission',{...event.values,from:pos(event.values.from,angle)}));
+        else if(event.type==='exchange'){
+            const to=pos({r:event.values.toR,c:event.values.toC},angle);
+            impacts.push(projected(event,'exchange',{...event.values,toR:to.r,toC:to.c}));
+        }else if(event.type==='repulse'){
+            const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
+            impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));
+        }else if(event.type==='twin')impacts.push(projected(event,'twin',{lanes:event.values.lanes.map(q=>({from:pos(q.from,angle),to:pos(q.to,angle)}))}));
+        else if(['precision','breach','thaw','double_frost','paradox','paradox_triple','gold_double','assimilation','straight'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle)),...(event.relic?{relic:event.relic}:{})}));
+    }
+    return impacts;
+}
+export function motionPlan(frames,mode='standard'){
+    if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
+    const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
+    const total=selected.reduce((sum,f)=>sum+(duration[f.kind]??100),0);
+    return selected.map(f=>{
+        const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
+        const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
+        const rotating=f.kind==='rotation'&&f.delta!==0;
+        const launchLanes=new Map((f.launchLanes??[]).map(q=>[q.id,q.lane]));
+        const routes=new Map();
+        for(const route of f.routes??[]){
+            const previous=routes.get(route.id)??[];
+            const points=route.points.map(c=>pos(c,f.after.angle));
+            routes.set(route.id,[...previous,...points].filter((c,i,all)=>i===0||!equal(c,all[i-1])));
+        }
+        const emitted=new Map((f.effects??[]).filter(e=>['emission','duplicate'].includes(e.type)&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
+        const teleporting=new Set((f.effects??[]).filter(e=>['exchange','big_bang'].includes(e.type)).flatMap(e=>e.ids??[]));
+        const promoted=new Set((f.effects??[]).filter(e=>e.type==='rare-upgrade').map(e=>e.id));
+        const rareFx=(f.effects??[]).filter(e=>['big_bang','stasis_start','stasis_end','blast'].includes(e.type)).map(e=>({type:e.type,...pos(e,f.after.angle)}));
+        const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
+            const a=old.get(id),b=next.get(id),m=merging.get(id);
+            const route=routes.get(id)??[];
+            const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
+            const from=a?pos(a,f.before.angle):f.kind==='launch'&&(launchLanes.has(id)||id===f.id)?{r:-1,c:launchLanes.get(id)??f.lane}:route[0]??emitted.get(id)??to;
+            const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
+            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),frozen:(a??b).isFrozen,from,to:rotating?from:to,
+                path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
+        });
+        return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
+            delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
+            fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
+            rareFx,originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
+    });
+}
+// Cancellable WebAudio phrases use the existing original sound engine's
+// scheduled oscillator mixer; limit voices and never invoke on resume.
+export function reactorCue(f){
+    if(!f)return [];
+    const tones=[];
+    const note=(freq,to,duration,offset,volume,type='sine')=>tones.push({freq,to,duration,offset,volume,type});
+    if(f.kind==='launch')note(170,65,.14,0,.10,'triangle');
+    const rare=new Set(f.rareEffects??[]);
+    const mergeTone=combo=>{const freq=Math.min(3000,300*Math.pow(1.05946,combo*4));note(freq,freq*1.06,.28,0,.10);note(freq*1.5,freq*1.5,.25,0,.09,'triangle');if(combo>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.22,.055,.07);};
+    // Distinct V1 pitch contours, scheduled through the cancellable mixer.
+    if(rare.has('blast')){note(95,38,.25,0,.10,'square');note(140,45,.18,0,.08,'sawtooth');}
+    if(rare.has('supernova'))mergeTone(1);
+    if(rare.has('big_bang'))note(110,55,.45,0,.09,'sawtooth');
+    if(rare.has('wormhole'))note(600,320,.20,0,.09,'square');
+    if(rare.has('stasis_start')){note(800,800,.10,0,.05);note(1200,1200,.15,.04,.05);}
+    if(rare.has('stasis_end')){note(1200,1200,.10,0,.05);note(800,800,.15,.04,.05);}
+    if(rare.has('sacrifice'))mergeTone(3);
+    if(rare.has('paradox_boost'))note(760,1240,.28,.10,.09);
+    if(f.kind==='gadget'&&!rare.size){note(95,38,.22,0,.10,'square');note(340,160,.06,.02,.035,'triangle');}
+    if(f.kind==='reserve')note(620,760,.09,0,.045);
+    if(f.fusionCount){
+        const freq=Math.min(3000,300*Math.pow(1.05946,Math.min(f.waveCount,12)*4));
+        note(freq,freq*1.06,.22,.11,.095);note(freq*1.5,freq*1.5,.20,.12,.065,'triangle');
+        if(f.waveCount>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.16,.19,.04);
+    }
+    // Original V1 pitch contours, with bounded gain/duration and cancellable scheduling.
+    if(f.terrainContacts?.includes('mutation'))note(760,1240,.28,.10,.09,'sine');
+    if(f.terrainContacts?.some(k=>k==='corrode'||k==='erode'))note(210,80,.18,.12,.05,'sawtooth');
+    if(f.terrainContacts?.includes('absorb'))note(100,22,.70,.08,.10,'sawtooth');
+    if(f.terrainContacts?.includes('hotzone'))note(620,930,.18,.12,.055,'triangle');
+    if(f.terrainContacts?.includes('refract'))note(660,1080,.18,.1,.045,'triangle');
+    if(f.terrainContacts?.includes('repulse'))note(180,420,.15,.1,.05,'triangle');
+    if(f.terrainContacts?.includes('emission'))note(330,760,.22,.1,.05);
+    if(f.terrainContacts?.includes('exchange')&&!rare.has('wormhole'))note(600,320,.20,.10,.09,'square');
+    if(f.terrainContacts?.includes('freeze')){note(1200,1200,.10,.10,.05);note(1000,1000,.20,.10,.05,'triangle');}
+    if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
+    if(f.refunds)note(800,1200,.16,.24,.055);
+    if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}
+    if(f.portalOpened){note(440,660,.16,.31,.06);note(659,880,.22,.43,.075);}
+    if(f.extracted||f.kind==='claim-rare'){note(440,440,.14,.08,.07);note(554,554,.14,.18,.07);note(659,659,.25,.28,.08);}
+    if(f.kind==='buy'||f.kind==='reroll'){note(350,350,.10,0,.07);note(700,700,.17,.07,.07);}
+    if(f.shield)note(320,800,.23,.05,.06,'triangle');
+    return tones.slice(0,10);
+}

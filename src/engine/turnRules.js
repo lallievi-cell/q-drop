@@ -38,11 +38,11 @@ export function fusionPriority(fusion) {
     return fusion.isAssimilation ? score * 0.5 : score;
 }
 
-export function selectNonOverlappingFusions(candidates) {
+export function selectNonOverlappingFusions(candidates, priority = fusionPriority) {
     const targetedBlockIds = new Set();
     const fusions = [];
     // Stable sort preserves existing candidate order on ties; do not mutate inputs.
-    for (const fusion of [...candidates].sort((a, b) => fusionPriority(b) - fusionPriority(a))) {
+    for (const fusion of [...candidates].sort((a, b) => priority(b) - priority(a))) {
         if (fusion.group.some(block => targetedBlockIds.has(block.id))) continue;
         fusions.push(fusion);
         fusion.group.forEach(block => targetedBlockIds.add(block.id));
