@@ -53,7 +53,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
         if(!batches.has(key))batches.set(key,researchOffer({seed,configurationId,research,nextPhase:phase+1,rerolls,relics,wallet}));
         return batches.get(key);
     };
-    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
+    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=4,'Invalid market history');
     requireThat(!research||initialRelics.every(r=>!MARKET_RARE_IDS.includes(r.id)||r.level===1),'Invalid curated rare level');
     let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null,acquisitions=new Set();
     const bossOffers=()=>research?researchRareDraft({seed,phase:3,anomalyId:clears[2].contract.anomalyId,relics}):rareOffer(seed,relics);

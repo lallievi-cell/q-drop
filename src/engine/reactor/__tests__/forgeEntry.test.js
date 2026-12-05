@@ -1,0 +1,64 @@
+import {describe,it,expect} from 'vitest';
+import {atlasDestinations,FORGE_ATLAS,SEEDED_ATLAS} from '../atlas.js';
+import {buildResearchSnapshot} from '../marketResearch.js';
+import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
+import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} from '../saveDraft.js';
+import {resolvePhaseTwoEntry} from '../phaseEntry.js';
+import {projectReactorRun} from '../runProjection.js';
+import {readRareDraft} from '../market.js';
+import {terminalReceipt,claimTerminalReceipt,readReactorProgress} from '../progressionReceipts.js';
+const configurationId='core_standard:equilibrium';
+const storage=()=>{const m=new Map();return {get length(){return m.size;},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+const cube=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
+const shot={kind:'launch',lane:2,rotation:null};
+const stage=(db,r,command)=>stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});
+function act(db,r,c){const p=stage(db,r,c);expect(p.ok,JSON.stringify({c,error:p.error,phase:r.snapshot.encounter.contract.phase,status:r.snapshot.encounter.status})).toBe(true);const done=commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry,resolveReserve});expect(done.ok,JSON.stringify({c,error:done.error})).toBe(true);return done;}
+function prepare(db,s){
+    const t=structuredClone(s);t.board.blocks=[cube('a',4,0,10),cube('b',4,1,10)];t.board.angle=0;t.board.nextPiece=10;t.board.maxBlock=10;
+    db.removeItem(DRAFT_KEY);const r=initializeDraft(db,t);expect(r.ok,r.error).toBe(true);return r;
+}
+function extract(db,s){return act(db,act(db,prepare(db,s),shot),{kind:'extract'});}
+function startBoss(anomalyId){
+    let seed,research;
+    for(let i=0;i<100;i++){seed='forge-'+anomalyId+'-'+i;research=buildResearchSnapshot({seed,configurationId});if(atlasDestinations(seed,3,{mode:FORGE_ATLAS,research}).some(r=>r.anomalyId===anomalyId))break;}
+    const db=storage(),s=createInitialReactorDraft({runId:'forge-'+anomalyId,seed,configurationId,research,atlasMode:FORGE_ATLAS,progressionMode:'random'});
+    const p1=extract(db,s),p2=act(db,p1,{kind:'enter',type:'transit',maintenance:[]}),clear2=extract(db,p2.snapshot);
+    const p3=act(db,clear2,{kind:'enter',type:'boss',anomalyId,maintenance:[]});
+    return {db,extracted:extract(db,p3.snapshot)};
+}
+describe('First Forge encounter with actual boss reward handoff',()=>{
+    it('preserves seeded P2/P3 destinations, gates P4 behind the rare claim, activates Stasis in P4 and keeps old receipt frozen',()=>{
+        const {db,extracted}=startBoss('kinetic'),s=extracted.snapshot;
+        for(const phase of [2,3])expect(atlasDestinations(s.seed,phase,{mode:FORGE_ATLAS,research:s.research})).toEqual(atlasDestinations(s.seed,phase,{mode:SEEDED_ATLAS,research:s.research}));
+        expect(projectReactorRun(s).sliceComplete).toBe(false);expect(projectReactorRun(s).routeOffers).toEqual([]);
+        expect(terminalReceipt(s)).toBeNull();expect(stage(db,extracted,{kind:'enter',type:'transit',maintenance:[]}).ok).toBe(false);
+        expect(readRareDraft(s).offers[0]).toBe('time_stasis');
+        const claimed=act(db,extracted,{kind:'claim-rare',id:'time_stasis'});
+        expect(claimed.snapshot.encounter).toEqual(s.encounter);expect(claimed.snapshot.gadgets).toEqual(s.gadgets);
+        expect(terminalReceipt(claimed.snapshot)).toBeNull();expect(projectReactorRun(claimed.snapshot).routeOffers).toHaveLength(3);
+        const entered=act(db,claimed,{kind:'enter',type:'transit',maintenance:[]}),p4=entered.snapshot;
+        expect(p4.encounter.contract.phase).toBe(4);expect(p4.encounter.contract.target).toBe(4000);
+        expect(p4.encounter.contract.energy.carryIn).toBe(s.encounter.reward.breakdown.carry);
+        expect(p4.history[2]).toEqual(s.encounter);expect(p4.board.reservedPiece).toBe(s.board.reservedPiece);expect(p4.board.angle).toBe(s.board.angle);
+        expect(p4.relics).toContainEqual({id:'time_stasis',level:1});expect(p4.gadgets.rareOwned).toContain('time_stasis');
+        expect(p4.board.blocks.filter(b=>b.val<0)).toHaveLength(2);
+        expect(validDraft(p4)).toBe(true);expect(readDraft(db).snapshot).toEqual(p4);
+        const stasis=act(db,entered,{kind:'gadget',id:'time_stasis'});
+        expect(stasis.snapshot.gadgets.rareUses.time_stasis).toBe(1);expect(stasis.snapshot.board.stasisLaunches).toBe(5);
+        expect(stasis.snapshot.encounter.energy.spent).toBe(0);
+        expect(validDraft({...p4,atlasMode:SEEDED_ATLAS})).toBe(false);
+    });
+    it('preserves the P3 reward in the final P4 archive and forbids a second sector receipt',()=>{
+        const {db,extracted}=startBoss('photonic');
+        const claimed=act(db,extracted,{kind:'claim-rare',id:'temporal_echo'}),entered=act(db,claimed,{kind:'enter',type:'transit',maintenance:[]});
+        expect(entered.snapshot.relics).toContainEqual({id:'temporal_echo',level:1});
+        const final=extract(db,entered.snapshot),p=projectReactorRun(final.snapshot),receipt=terminalReceipt(final.snapshot);
+        expect(p.sliceComplete).toBe(true);expect(p.cleared).toBe(4);expect(p.routeOffers).toEqual([]);
+        expect(receipt).toMatchObject({outcome:'checkpoint-clear',cleared:4,fragments:p.fragments});
+        expect(receipt.fragments).toBeGreaterThanOrEqual(15);
+        expect(stage(db,final,{kind:'enter',type:'transit',maintenance:[]}).ok).toBe(false);
+        expect(claimTerminalReceipt(db,{runId:receipt.runId,revision:receipt.revision}).ok).toBe(true);
+        expect(claimTerminalReceipt(db,{runId:receipt.runId,revision:receipt.revision}).replayed).toBe(true);
+        expect(readReactorProgress(db).records[configurationId]).toMatchObject({runs:1,sectorClears:1,bestPhase:4});
+    });
+});

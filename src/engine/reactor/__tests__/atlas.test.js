@@ -46,7 +46,12 @@ describe('Versioned deterministic curated Atlas',()=>{
         const bought=act(db,shop,{kind:'buy',id:before.shop.offers.find(o=>o.available).id}),rerolled=act(db,bought,{kind:'reroll'});
         expect(projectReactorRun(rerolled.snapshot).routeOffers).toEqual(routes);
         expect(atlasFrontier(readDraft(db).snapshot)).toEqual(before.atlas);
-        const entry=act(db,rerolled,{kind:'enter',type:'transit',maintenance:[]});
+        // Keep the forced triple-ten P2 fixture neutral. The purchased item may
+        // change group size or promotion rules; its acquisition and resale
+        // are still real committed transactions in the tested history.
+        const sold=act(db,rerolled,{kind:'sell',id:bought.snapshot.market.find(a=>a.kind==='buy').id});
+        expect(projectReactorRun(sold.snapshot).routeOffers).toEqual(routes);
+        const entry=act(db,sold,{kind:'enter',type:'transit',maintenance:[]});
         expect(entry.snapshot.encounter.contract.type).toBe('transit');
         expect(routeAdmitted(entry.snapshot,2,forbidden)).toBe(false);
         const db2=storage(),p2=act(db2,act(db2,initializeDraft(db2,high(entry.snapshot)),shot),{kind:'extract'});

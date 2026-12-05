@@ -4,7 +4,7 @@ import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
 import {projectBossMission} from './bossMissions.js';
 import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
-import {atlasDestinations,atlasFrontier} from './atlas.js';
+import {atlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
 
 // Read-only projection for the future UI. A P3 extraction ends the vertical
 // slice, not the full P12 expedition. Fragments are run-local accounting only.
@@ -13,8 +13,10 @@ export function projectReactorRun(s){
     const e=s.encounter,p=e.contract.phase;
     const encounters=[...s.history,e];
     const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId,s.research);
+    const rareDraft=readRareDraft(s),rarePending=Boolean(rareDraft?.offers.length),limit=atlasLimit(s.atlasMode);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
-    const routes=e.status==='shop'&&p<3?atlasDestinations(s.seed,p+1,{mode:s.atlasMode,research:s.research}):[];
+    const routes=e.status==='shop'&&p<limit&&!rarePending?atlasDestinations(s.seed,p+1,{mode:s.atlasMode,research:s.research}):[];
+    const atlas=atlasFrontier(s,{reveal:!rarePending});
     const routeOffers=routes.map(({type,anomalyId,...identity})=>{
         const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});
         return {type,anomalyId,...identity,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed,...(s.research?{mission:ordinaryRouteMission(type,p+1),pointsPerEnergy:Math.ceil(contract.target/contract.energy.start)}:{})};
@@ -22,8 +24,8 @@ export function projectReactorRun(s){
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
     const totalSpent=market.spent.reduce(add,0),totalSales=market.sales.reduce(add,0);
-    return {phase:p,status:e.status,sliceComplete:p===3&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
+    return {phase:p,status:e.status,sliceComplete:p===limit&&e.status==='shop',cleared:encounters.filter(x=>x.status==='shop').length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
-        portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlasFrontier(s)?{atlas:atlasFrontier(s)}:{}),shop,routeOffers,rareDraft:readRareDraft(s)};
+        portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlas?{atlas}:{}),shop,routeOffers,rareDraft};
 }

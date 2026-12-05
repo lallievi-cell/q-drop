@@ -638,3 +638,16 @@
 .rx-app .rx-atlas-unknown{border-style:dashed;color:#8ba0b0;background:#101b25}.rx-app .rx-atlas-unknown>svg{padding:5px}
 .rx-app .rx-atlas-node-energy{font-size:9px;line-height:1.15;color:#e5c285;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rx-app .rx-map[data-rx-atlas-mode=seeded-v1] .atlas-node-name{max-width:102px;white-space:normal;text-align:center;line-height:1.12}
+
+/* Forge entry — preserve the original sector environment art and transition
+   language. This is the first encounter, not yet the complete sector. */
+.rx-app[data-sector-theme=forge]{--rx-ink:#f3c28d;--rx-line:#74523b;--rx-panel:#211b19ed;background:linear-gradient(180deg,#1d1312d9,#120e14e8 80%),url('../assets/art/sectors/forge.svg') center top/cover fixed}
+.rx-app .rx-chart[data-rx-forge=true]{--sector-ink:#f0b879;--sector-dark:#483222;--sector-panel:#211b19}
+.rx-app .rx-forge-gateway{position:relative;isolation:isolate;overflow:hidden;min-height:210px;border:1px solid #bd8a5780;border-radius:8px 18px 8px 8px;background:#1f1715;display:flex;align-items:end}
+.rx-app .rx-forge-gateway>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.rx-app .rx-forge-gateway:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#140e12f5 4%,#1d1416aa 48%,transparent 100%);z-index:-1}
+.rx-app .rx-forge-gateway>div{display:grid;gap:8px;padding:14px;width:100%}
+.rx-app .rx-forge-gateway small{color:#f2bf87;letter-spacing:.13em;font-weight:700;font-size:10px}
+.rx-app .rx-forge-gateway h3{color:#f5e1c8;font-size:23px;line-height:1.05}
+.rx-app .rx-forge-gateway p{color:#e0cfc5;font-size:12px;line-height:1.4}
+.rx-app .rx-forge-gateway .rx-rare-receipt{background:#211b24d9;border:1px solid #b492c966;padding:6px;border-radius:6px}

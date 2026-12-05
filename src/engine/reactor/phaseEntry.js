@@ -9,12 +9,13 @@ import {resolveOpeningBoard} from './boardResolver.js';
 import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
+import {atlasLimit} from './atlas.js';
 
-// Restricted P2/P3 planner: ordinary routes and original boss anomalies.
+// Campaign boundary planner: ordinary routes and original boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
 // wall/fusion rewards. Opening cascades are real resolver events.
 export function resolvePhaseTwoEntry(s,command,next){
-    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&[1,2].includes(s.encounter.contract.phase)&&next.contract.phase===s.encounter.contract.phase+1&&
+    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase<atlasLimit(s.atlasMode)&&next.contract.phase===s.encounter.contract.phase+1&&
         next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
     const rng=createSeededRng(s.board.rngState),dir=getGravityDir(s.board.angle),ids=new Set(command.maintenance);
     const maintained=s.board.blocks.flatMap(b=>{

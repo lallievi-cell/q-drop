@@ -7,8 +7,12 @@ import {requireThat} from './rules.js';
 export const SEEDED_ATLAS='seeded-v1';
 export const OPEN_ATLAS='open';
 export const ATLAS_VERSION='reactor-atlas-v1';
+// v2 opens the first Forge encounter while preserving v1's P2/P3 draws.
+export const FORGE_ATLAS='seeded-v2';
+export const atlasLimit=mode=>mode===FORGE_ATLAS?4:3;
+export const seededAtlas=mode=>[SEEDED_ATLAS,FORGE_ATLAS].includes(mode);
 export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={}){
-    requireThat(typeof seed==='string'&&[2,3].includes(phase)&&[OPEN_ATLAS,SEEDED_ATLAS].includes(mode),'Invalid atlas request');
+    requireThat(typeof seed==='string'&&Number.isInteger(phase)&&phase>=2&&phase<=atlasLimit(mode)&&[OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS].includes(mode),'Invalid atlas request');
     const boss=phase===3;
     const all=boss?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):
         ordinaryPilotRoutes(research).map(type=>({type,anomalyId:null}));
@@ -26,10 +30,10 @@ export function routeAdmitted(s,phase,type,anomalyId=null){
 }
 // Public view of the current available frontier only. Later encounters are
 // silhouettes: no boss IDs, random draws, or enemy mechanics revealed.
-export function atlasFrontier(s){
+export function atlasFrontier(s,{reveal=true}={}){
     const phase=s.encounter.contract.phase;
-    if(s.atlasMode!==SEEDED_ATLAS)return null;
-    const routes=phase<3&&s.encounter.status==='shop'?atlasDestinations(s.seed,phase+1,{mode:s.atlasMode,research:s.research}):[];
+    if(!seededAtlas(s.atlasMode))return null;
+    const routes=reveal&&phase<atlasLimit(s.atlasMode)&&s.encounter.status==='shop'?atlasDestinations(s.seed,phase+1,{mode:s.atlasMode,research:s.research}):[];
     return {version:ATLAS_VERSION,fingerprint:hashSeed(JSON.stringify([ATLAS_VERSION,s.seed,phase,routes])).toString(16).padStart(8,'0'),
         visited:[...s.history,s.encounter].map(e=>({phase:e.contract.phase,type:e.contract.type,anomalyId:e.contract.anomalyId,cleared:e.status==='shop'})),
         next:routes.map(r=>({nodeId:r.nodeId,lane:r.lane})),unknown:phase===1?[{phase:3,kind:'boss'}]:[]};
