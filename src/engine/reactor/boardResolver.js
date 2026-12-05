@@ -71,7 +71,19 @@ function resolveBoard(s,command,actionId){
     const launching=command.kind==='launch',manual=launching&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
     if(manual&&command.rotation===null)return {needsRotation:true};
     const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
-    const proposals=[],events=[];
+    const proposals=[],events=[],motion=[];
+    // Bounded presentation-only history. Capture actual resolved positions,
+    // never simulate a second game or draw RNG for visual effects.
+    const capture=()=>({angle:b.angle,blocks:clean(b.blocks)});
+    const frame=(kind,before,extra={})=>{
+        if(!launching&&command.kind!=='gadget'||motion.length>=12)return;
+        const after=capture();
+        if(JSON.stringify(before)===JSON.stringify(after))return;
+        motion.push({kind,before,after,...extra});
+    };
+    const settlePhysical=dir=>{
+        const before=capture();b.blocks=physicalSettle(b.blocks,dir,rng);frame('settle',before);
+    };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
@@ -86,7 +98,7 @@ function resolveBoard(s,command,actionId){
         if(fragment)eventFragments=add(eventFragments,1);
     };
     const resolveWaves=(dir,rotation)=>{
-        b.blocks=physicalSettle(b.blocks,dir,rng);
+        settlePhysical(dir);
         const seen=new Set();
         for(;;){
             const key=signature(b.blocks);
@@ -96,7 +108,7 @@ function resolveBoard(s,command,actionId){
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
             const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
             b.streak++;
-            const grid=buildGrid(b.blocks);
+            const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[];
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
@@ -107,6 +119,7 @@ function resolveBoard(s,command,actionId){
                 const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier);
                 score=add(score,points);
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation});
+                merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points});
                 if(n>=6)eventFragments=add(eventFragments,1);
                 if(slingshot===3&&n>=4)propose('slingshot',1);
                 const recycler=level(s,'recycler');
@@ -154,7 +167,8 @@ function resolveBoard(s,command,actionId){
                     else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val});}
                 }
             }
-            b.blocks=physicalSettle(b.blocks.filter(x=>!x.isDestroyed),dir,rng);
+            frame('fusion',beforeWave,{merges,wave:waves});
+            b.blocks=b.blocks.filter(x=>!x.isDestroyed);settlePhysical(dir);
         }
     };
     if(launching){
@@ -170,7 +184,9 @@ function resolveBoard(s,command,actionId){
         b.nextPiece=drawNextPiece(currentMax,[],rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
+        const beforeLaunch=capture();
         b.blocks.push({id,r:path.r,c:path.c,val:value,isFrozen:false});
+        frame('launch',beforeLaunch,{id,lane:command.lane});
         b.maxBlock=Math.max(b.maxBlock,value);
         emit('launch',{id,lane:command.lane,value,r:path.r,c:path.c});
         resolveWaves(getGravityDir(b.angle),false);
@@ -181,9 +197,10 @@ function resolveBoard(s,command,actionId){
                 delta=directions[command.rotation]-((b.angle%360+360)%360);
                 if(delta>180)delta-=360;if(delta<=-180)delta+=360;
             }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
+            const beforeRotation=capture();
             b.angle+=delta;b.rotationRemaining=s.encounter.contract.anomalyId==='kinetic'?2:5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
-            emit('rotation',{delta,angle:b.angle});
+            emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
             resolveWaves(getGravityDir(b.angle),delta%360!==0);
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
@@ -198,15 +215,16 @@ function resolveBoard(s,command,actionId){
     }else if(command.kind==='gadget'){
         const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
         requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
+        const beforeLaser=capture();
         if(target.val<0)removeWall(target,'laser',false);
         else target.isDestroyed=true;
         emit('laser',{id:target.id});
-        b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{id:target.id});
         resolveWaves(getGravityDir(b.angle),false);
     }else{
         resolveWaves(getGravityDir(b.angle),false);
         eventFragments=0;
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
-    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events};
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,mission:launching&&(s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)||s.encounter.contract.anomalyId==='kinetic'&&b.productiveRotations>=2)},events,motion};
 }

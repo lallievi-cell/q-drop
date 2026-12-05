@@ -1,0 +1,48 @@
+// Pure presentation projection. Real frame coordinates originate in the
+// committed resolver. No RNG, scoring or durable state modifications.
+import {mapBoardToVisualCoords} from '../grid';
+const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130};
+const pos=(block,angle)=>mapBoardToVisualCoords(block.r,block.c,angle);
+const equal=(a,b)=>a.r===b.r&&a.c===b.c;
+export function motionPlan(frames,mode='standard'){
+    if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
+    const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
+    const total=selected.reduce((sum,f)=>sum+(duration[f.kind]??100),0);
+    return selected.map(f=>{
+        const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
+        const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
+        const rotating=f.kind==='rotation'&&f.delta!==0;
+        const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
+            const a=old.get(id),b=next.get(id),m=merging.get(id);
+            const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):pos(a,f.before.angle);
+            const from=a?pos(a,f.before.angle):id===f.id&&f.kind==='launch'?{r:-1,c:f.lane}:to;
+            return {id,value:(a??b).val,frozen:(a??b).isFrozen,from,to:rotating?from:to,
+                removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
+        });
+        return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
+            delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points}))};
+    });
+}
+// Cancellable WebAudio phrases use the existing original sound engine's
+// scheduled oscillator mixer; limit voices and never invoke on resume.
+export function reactorCue(f){
+    if(!f)return [];
+    const tones=[];
+    const note=(freq,to,duration,offset,volume,type='sine')=>tones.push({freq,to,duration,offset,volume,type});
+    if(f.kind==='launch')note(170,65,.14,0,.10,'triangle');
+    if(f.kind==='gadget'){note(95,38,.22,0,.10,'square');note(340,160,.06,.02,.035,'triangle');}
+    if(f.kind==='reserve')note(620,760,.09,0,.045);
+    if(f.fusionCount){
+        const freq=Math.min(3000,300*Math.pow(1.05946,Math.min(f.waveCount,12)*4));
+        note(freq,freq*1.06,.22,.11,.095);note(freq*1.5,freq*1.5,.20,.12,.065,'triangle');
+        if(f.waveCount>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.16,.19,.04);
+    }
+    if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
+    if(f.refunds)note(800,1200,.16,.24,.055);
+    if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}
+    if(f.portalOpened){note(440,660,.16,.31,.06);note(659,880,.22,.43,.075);}
+    if(f.extracted||f.kind==='claim-rare'){note(440,440,.14,.08,.07);note(554,554,.14,.18,.07);note(659,659,.25,.28,.08);}
+    if(f.kind==='buy'||f.kind==='reroll'){note(350,350,.10,0,.07);note(700,700,.17,.07,.07);}
+    if(f.shield)note(320,800,.23,.05,.06,'triangle');
+    return tones.slice(0,10);
+}

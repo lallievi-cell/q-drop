@@ -167,4 +167,34 @@ try{
     assert.equal(await fault.locator('.rx-action-readout [data-rx-feedback]').count(),0);
     await faultContext.close();
     console.log('Reactor browser quota recovery: one launch committed, exact stable reload, no duplicated feedback');
+    const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
+    const animated=await motionContext.newPage();const motionErrors=[];animated.on('pageerror',e=>motionErrors.push(e.message));
+    await animated.goto(url);await animated.locator('[data-rx-start]').click();
+    // A real direct board tap, not a lane rail shortcut.
+    await animated.locator('[data-rx-cell="2"]').click();
+    await animated.locator('[data-rx-motion-stage="launch"]').waitFor({state:'visible'});
+    const committed=await animated.evaluate(k=>localStorage.getItem(k),key);
+    assert.equal(JSON.parse(committed).board.launchCount,1);
+    assert.equal(await animated.locator('[data-rx-lane]:not(:disabled)').count(),0);
+    await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+    assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),committed);
+    await animated.keyboard.press('2');
+    await animated.locator('[data-rx-motion-stage]').waitFor({state:'visible'});
+    await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+    assert.equal(await animated.evaluate(k=>JSON.parse(localStorage.getItem(k)).board.launchCount,key),2);
+    // Session motion switch and sound opt-in cannot mutate the run.
+    const stableMotion=await animated.evaluate(k=>localStorage.getItem(k),key);
+    await animated.locator('[data-rx-motion-mode]').click();await animated.locator('[data-rx-motion-mode]').click();
+    assert.equal(await animated.locator('.rx-app').getAttribute('data-rx-motion'),'off');
+    await animated.locator('[data-rx-sound]').click();
+    assert.equal(await animated.locator('[data-rx-sound]').getAttribute('aria-pressed'),'true');
+    assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),stableMotion);
+    await animated.locator('[data-rx-lane="3"]').click();
+    assert.equal(await animated.locator('[data-rx-motion-stage]').count(),0);
+    await animated.reload();await animated.locator('[data-rx-resume]').click();
+    assert.equal(await animated.locator('[data-rx-motion-stage]').count(),0);
+    assert.equal(await animated.locator('[data-rx-sound]').getAttribute('aria-pressed'),'false');
+    assert.deepEqual(motionErrors,[]);
+    await motionContext.close();
+    console.log('Reactor direct board input, keyboard, committed physical motion and session AV controls passed');
 }finally{await browser?.close();server.kill();}

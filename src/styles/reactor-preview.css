@@ -68,7 +68,7 @@
 .rx-grid{aspect-ratio:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:4px;background:#08121b}
 .rx-app .rx-cell{min-width:0;min-height:0;position:relative;display:grid;place-items:center;border:1px solid #344d59;border-radius:5px;padding:0;background:#142631 url('../assets/art/board/socket.webp') center/100% 100%}
 .rx-app .rx-cell:disabled{opacity:1}
-.rx-app .rx-cell:not(:disabled){border-color:#ee9ea3;box-shadow:inset 0 0 0 1px #e2959b}
+.rx-app [data-targeting=true] .rx-cell:not(:disabled){border-color:#ee9ea3;box-shadow:inset 0 0 0 1px #e2959b}
 .rx-cell .qdrop-piece-unit,.rx-next .qdrop-piece-unit,.rx-joker{display:block;position:absolute;inset:3px;width:auto;height:auto}
 .rx-cell .qdrop-piece-face,.rx-next .qdrop-piece-face{width:100%;height:100%;display:grid;place-items:center;position:absolute;inset:0}
 .rx-cell .qdrop-piece-inscription,.rx-next .qdrop-piece-inscription{font-size:clamp(15px,5vw,25px);font-weight:850}
@@ -261,7 +261,7 @@
 .rx-app .rx-grid.qdrop-wells{gap:0;background:#0a1113}
 .rx-app .rx-cell.qdrop-well{margin:var(--cell-gap);border:0;border-radius:9px;background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 45%,transparent),#10192355),url('../assets/art/board/socket.webp') center/100% 100%}
 .rx-app .rx-cell.qdrop-well[data-landing=true]{outline:1px dashed #b6f4ee;outline-offset:-1px}
-.rx-app .rx-cell.qdrop-well:not(:disabled){outline:1px solid #ee9ea3;outline-offset:-1px}
+.rx-app [data-targeting=true] .rx-cell.qdrop-well:not(:disabled){outline:1px solid #ee9ea3;outline-offset:-1px}
 .rx-cell .qdrop-piece-inscription{font-size:clamp(18px,52cqi,55px);line-height:.86}
 .rx-cell .qdrop-piece-unit{inset:3px}
 .rx-app .rx-dock.qdrop-dock .qdrop-button{min-height:44px;background:linear-gradient(112deg,#2c3943,#1c2732 51%,#161e27);border-left:2px solid var(--tool-light);justify-content:flex-start;font-weight:650}
@@ -418,3 +418,25 @@
     .rx-app .rx-dock.qdrop-dock{margin:0;min-height:0}
     .rx-app .rx-action-readout{min-height:20px;padding:1px 3px}
 }
+
+/* Committed choreography: the final board remains the source of truth.
+   Original cube faces move in a clipped, disposable presentation layer. */
+.rx-grid.qdrop-wells{position:relative;touch-action:manipulation}
+.rx-grid[data-motion-active=true] .rx-cell .rx-piece-wrap,.rx-grid[data-motion-active=true] .rx-ghost{visibility:hidden}
+.rx-motion-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3;isolation:isolate}
+.rx-motion-tray{position:absolute;inset:0}
+.rx-motion-cube{position:absolute;width:20%;height:20%;animation:rx-real-travel var(--rx-ms) cubic-bezier(.22,.72,.3,1) both}
+.rx-motion-cube .qdrop-piece-unit{display:block;position:absolute;inset:calc(var(--cell-gap,3px) + 3px);width:auto;height:auto}
+.rx-motion-cube .qdrop-piece-face{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%}
+.rx-motion-cube[data-removed=true]{animation-name:rx-real-consume}
+.rx-motion-tray[data-turn=true]{animation:rx-real-turn var(--rx-ms) cubic-bezier(.42,.05,.28,1) both;transform-origin:center}
+.rx-motion-impact{animation-duration:var(--rx-ms)!important}
+.rx-motion-impact b{position:absolute;left:50%;top:0;transform:translate(-50%,-90%);white-space:nowrap;color:#fff4d8;font:800 13px/1 var(--qdrop-display,system-ui);text-shadow:0 1px 5px #000}
+@keyframes rx-real-travel{from{transform:translate(0,0)}to{transform:translate(var(--rx-dx),var(--rx-dy))}}
+@keyframes rx-real-consume{0%{transform:translate(0,0);opacity:1}75%{opacity:.9}100%{transform:translate(var(--rx-dx),var(--rx-dy)) scale(.48);opacity:0}}
+@keyframes rx-real-turn{0%{transform:rotate(0)}50%{transform:rotate(calc(var(--rx-turn)*.5)) scale(.75)}100%{transform:rotate(var(--rx-turn))}}
+.rx-app .rx-presentation-settings{display:flex;justify-content:center;gap:6px;margin:6px 0}
+.rx-app .rx-presentation-settings button{font-size:10px;min-height:32px}
+.rx-app[data-rx-motion=off] *, .rx-app[data-rx-motion=off] *::before,.rx-app[data-rx-motion=off] *::after{animation:none!important;transition:none!important}
+.rx-app[data-rx-motion=turbo] .rx-piece-wrap{animation-duration:120ms}
+@media(prefers-reduced-motion:reduce){.rx-motion-layer{display:none}}

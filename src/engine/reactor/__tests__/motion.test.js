@@ -1,0 +1,29 @@
+import {describe,it,expect} from 'vitest';
+import {motionPlan,reactorCue} from '../motion.js';
+const p={id:'a',r:4,c:1,val:2,isFrozen:false};
+describe('Pure motion and audio projection',()=>{
+    it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
+        const frames=[{kind:'launch',id:'a',lane:1,before:{angle:0,blocks:[]},after:{angle:0,blocks:[p]}},
+            {kind:'rotation',delta:90,before:{angle:0,blocks:[p]},after:{angle:90,blocks:[p]}}];
+        const raw=JSON.stringify(frames),plan=motionPlan(frames);
+        expect(plan[0].sprites[0]).toMatchObject({from:{r:-1,c:1},to:{r:4,c:1},value:2});
+        expect(plan[1].delta).toBe(90);expect(plan[1].sprites[0].from).toEqual({r:4,c:1});
+        expect(motionPlan(frames,'off')).toEqual([]);
+        expect(motionPlan([...frames,...frames,...frames],'turbo').reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(120);
+        expect(JSON.stringify(frames)).toBe(raw);
+    });
+    it('moves consumed fusion pieces to the real center, retaining original cube value',()=>{
+        const q={...p,id:'b',c:2},center={...p,val:3};
+        const plan=motionPlan([{kind:'fusion',before:{angle:0,blocks:[p,q]},after:{angle:0,blocks:[center]},
+            merges:[{ids:['a','b'],centerId:'a',r:4,c:1,value:2,points:75}]}]);
+        expect(plan[0].sprites.find(x=>x.id==='b')).toMatchObject({removed:true,from:{r:4,c:2},to:{r:4,c:1},value:2});
+        expect(plan[0].impacts).toEqual([{r:4,c:1,value:2,points:75}]);
+    });
+    it('composes bounded original synth cues from committed evidence, not proposed refunds',()=>{
+        expect(reactorCue(null)).toEqual([]);
+        expect(reactorCue({kind:'launch',refunds:0,fusionCount:0})).toHaveLength(1);
+        const cue=reactorCue({kind:'launch',refunds:2,fusionCount:2,waveCount:3,rotation:90,portalOpened:true,extracted:true,singularity:true,shield:true});
+        expect(cue.length).toBeLessThanOrEqual(10);
+        expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+    });
+});

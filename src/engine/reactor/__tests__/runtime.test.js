@@ -81,3 +81,32 @@ describe('Committed-only presentation feedback',()=>{
         }
     });
 });
+
+describe('Committed physical motion frames',()=>{
+    it('records actual landing, group, gravity and rotation frames without changing the saved schema',()=>{
+        const db=storage(),rt=createReactorRuntime(db);rt.initialize(options);
+        const seen=new Set();
+        for(let i=0;i<15;i++){
+            const before=rt.read();if(before.encounter.status!=='playing')break;
+            const result=rt.dispatch(launch(i%5),before.revision);if(!result.ok)continue;
+            const feedback=rt.readFeedback();
+            expect(feedback.motion.length).toBeLessThanOrEqual(12);
+            for(const f of feedback.motion){
+                seen.add(f.kind);
+                expect(f.before.blocks.length).toBeLessThanOrEqual(25);
+                expect(f.after.blocks.length).toBeLessThanOrEqual(25);
+                if(f.kind==='launch'){
+                    expect(f.before.blocks.some(x=>x.id===f.id)).toBe(false);
+                    expect(f.after.blocks.find(x=>x.id===f.id)).toBeDefined();
+                }
+                if(f.kind==='fusion')for(const merge of f.merges){
+                    expect(merge.ids.every(id=>f.before.blocks.some(x=>x.id===id))).toBe(true);
+                    expect(merge.points).toBeGreaterThan(0);
+                }
+                if(f.kind==='rotation')expect(f.after.angle-f.before.angle).toBe(f.delta);
+            }
+            expect(JSON.parse(db.getItem(DRAFT_KEY)).motion).toBeUndefined();
+        }
+        expect(seen.has('launch')).toBe(true);expect(seen.has('rotation')).toBe(true);
+    });
+});

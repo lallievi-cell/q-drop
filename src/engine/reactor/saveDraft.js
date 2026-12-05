@@ -152,7 +152,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
     if(!p)return fail('no-pending-command');
     try{
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
-        let events=[],records=[];
+        let events=[],records=[],motion=[];
         const localRevision=s.encounter.revision;
         if(p.command.kind==='reserve'){
             requireThat(typeof resolveReserve==='function','Missing reserve resolver');
@@ -209,7 +209,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
-            records=encounter.records;events=result.events??[];encounter=encounter.encounter;
+            records=encounter.records;events=result.events??[];motion=result.motion??[];encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
             else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
@@ -228,6 +228,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             extracted:p.command.kind==='extract',reward:p.command.kind==='extract'?encounter.reward.breakdown.gold:0,
             shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
             changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
-            launchId:events.find(e=>e.type==='launch')?.id??null}};
+            launchId:events.find(e=>e.type==='launch')?.id??null,
+            motion:structuredClone(motion),singularity:events.some(e=>e.type==='singularity')}};
     }catch{return fail('resolution-error');}
 }

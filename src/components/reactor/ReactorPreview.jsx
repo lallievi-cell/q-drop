@@ -1,4 +1,7 @@
-import {useState,useRef,useEffect} from 'react';
+import {useState,useRef,useEffect,useCallback} from 'react';
+import ReactorMotionLayer from './ReactorMotionLayer';
+import {motionPlan,reactorCue} from '../../engine/reactor/motion.js';
+import {sfx} from '../../utils/soundEngine';
 import {createReactorRuntime} from '../../engine/reactor/runtime.js';
 import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
 import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell} from '../../engine/grid.js';
@@ -49,7 +52,7 @@ function Metric({label,value,detail,id}){
 function Meter({value,max}){
     return <div className="rx-meter" aria-hidden="true"><i style={{width:Math.min(100,100*value/max)+'%'}}/></div>;
 }
-function Board({snapshot,mode,disabled,onLane,onCell,t,feedback}){
+function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionEnd}){
     const b=snapshot.board;
     const [aim,setAim]=useState(null);
     const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim):null;
@@ -57,10 +60,10 @@ function Board({snapshot,mode,disabled,onLane,onCell,t,feedback}){
     const displayed=new Map(b.blocks.map(x=>{const p=mapBoardToVisualCoords(x.r,x.c,b.angle);return [p.r*5+p.c,x];}));
     return <div className="rx-board-wrap qdrop-board game-interaction-zone">
         <div className="rx-lanes qdrop-launch-rail">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane qdrop-launch-key" data-aimed={aim===i} data-blocked={isEntryBlocked(b.blocks,b.angle,i)} data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onPointerEnter={()=>setAim(i)} onPointerLeave={()=>setAim(null)} onFocus={()=>setAim(i)} onBlur={()=>setAim(null)} onClick={()=>{setAim(null);onLane(i);}} aria-label={t.lane+' '+(i+1)}><span className="qdrop-launch-mark"><span>{i+1}</span>{isEntryBlocked(b.blocks,b.angle,i)?<LockKeyhole size={12}/>:<ChevronDown size={15}/>}</span></button>)}</div>
-        <div className="rx-bezel qdrop-board-bezel" data-imminent={b.rotationRemaining<=1} data-anomaly={snapshot.encounter.contract.anomalyId??undefined} data-targeting={mode==="laser"}><div className="qdrop-board-window"><div className="rx-grid qdrop-wells" data-rx-board data-angle={b.angle}>{Array.from({length:25},(_,i)=>{
+        <div className="rx-bezel qdrop-board-bezel" data-imminent={b.rotationRemaining<=1} data-anomaly={snapshot.encounter.contract.anomalyId??undefined} data-targeting={mode==="laser"}><div className="qdrop-board-window"><div className="rx-grid qdrop-wells" data-rx-board data-angle={b.angle} data-motion-active={Boolean(motion)||undefined}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
-            return <button key={i} type="button" className="rx-cell qdrop-well" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
-        })}</div></div></div>
+            return <button key={i} type="button" className="rx-cell qdrop-well" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode!=='laser')setAim(i%5);}} onPointerLeave={()=>setAim(null)} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
+        })}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
     </div>;
 }
 export default function ReactorPreview(){
@@ -69,6 +72,8 @@ export default function ReactorPreview(){
     const [snapshot,setSnapshot]=useState(null),[lang,setLang]=useState('it'),[seed,setSeed]=useState(''),[mode,setMode]=useState(null);
     const [error,setError]=useState(null),[selected,setSelected]=useState(null),[maintenance,setMaintenance]=useState([]);
     const [feedback,setFeedback]=useState(null);
+    const [motion,setMotion]=useState(null),[motionMode,setMotionMode]=useState('standard'),[sound,setSound]=useState(false);
+    const endMotion=useCallback(()=>setMotion(null),[]);
     const [exhibit,setExhibit]=useState(null);
     const [atlasOpen,setAtlasOpen]=useState(false);
     const guard=useRef(false);
@@ -76,7 +81,7 @@ export default function ReactorPreview(){
     const project=snapshot?rt.project():null;
     const e=snapshot?.encounter,b=snapshot?.board,p=e?.portal;
     const home=import.meta.env.BASE_URL;
-    function refresh(result){
+    function refresh(result,silent){
         let final=result,frames=rt.readFeedback()?[rt.readFeedback()]:[];
         // Domain status requests mandatory administrative actions; they use
         // their own staged journal command and no extra launch.
@@ -86,18 +91,30 @@ export default function ReactorPreview(){
             final=rt.dispatch({kind:status==='shield'?'shield':'extract'},s.revision);
             if(rt.readFeedback())frames.push(rt.readFeedback());
         }
-        setFeedback(final.ok&&frames.length?{...frames[0],revision:frames.at(-1).revision,
-            extracted:frames.some(f=>f.extracted),reward:frames.reduce((n,f)=>n+f.reward,0),shield:frames.some(f=>f.shield)}:null);
+        const committed=final.ok&&frames.length?{...frames[0],revision:frames.at(-1).revision,
+            extracted:frames.some(f=>f.extracted),reward:frames.reduce((n,f)=>n+f.reward,0),shield:frames.some(f=>f.shield)}:null;
+        setFeedback(committed);
+        const status=rt.read()?.encounter.status;
+        const steps=!silent&&committed&&['playing','portal'].includes(status)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?
+            motionPlan(committed.motion,motionMode):[];
+        setMotion(steps.length?{steps,revision:committed.revision}:null);
+        if(!silent&&sound&&committed&&!document.hidden){
+            try{
+                if(committed.kind==='enter')sfx.playAtlasJump(rt.read().encounter.contract.type,400);
+                else sfx.atlasCue(reactorCue(committed));
+            }catch{/* Audio is optional; never affect the committed game. */}
+        }
         if(final.ok&&rt.read()?.encounter.status!=='shop')setAtlasOpen(false);
         setSnapshot(rt.read());
         setSaved(readDraft(window.localStorage));
         setError(final.ok||final.error==='rotation-required'?null:final.error);
         setMode(null);
     }
-    function run(fn){
-        if(guard.current)return;
+    function run(fn,silent=false){
+        if(guard.current||motion)return;
         guard.current=true;
-        try{refresh(fn());}catch{setError('runtime-error');}
+        if(sound&&!silent){try{sfx.init();}catch{/* optional */}}
+        try{refresh(fn(),silent);}catch{setError('runtime-error');}
         finally{guard.current=false;}
     }
     function dispatch(command){if(!snapshot||error)return;run(()=>rt.dispatch(command,snapshot.revision));}
@@ -116,7 +133,7 @@ export default function ReactorPreview(){
         const href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
         const a=document.createElement('a');a.href=href;a.download='qdrop-reactor-draft.json';a.click();URL.revokeObjectURL(href);
     }
-    const blocked=Boolean(error||snapshot?.pending);
+    const blocked=Boolean(error||snapshot?.pending||motion);
     const terminal=project?.sliceComplete||e?.status==='gameover';
     const rareDraft=project?.rareDraft,choosingRare=Boolean(rareDraft?.offers.length);
     const shop=project?.shop;
@@ -132,6 +149,10 @@ export default function ReactorPreview(){
     useEffect(()=>{
         function keydown(ev){
             if(ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey||ev.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;
+            if(/^[1-5]$/.test(ev.key)){
+                const lane=document.querySelector('[data-rx-lane="'+(Number(ev.key)-1)+'"]');
+                if(lane&&!lane.disabled){ev.preventDefault();lane.click();}
+            }
             if(ev.key.toLowerCase()==='r'){
                 const control=document.querySelector('[data-rx-reserve]');
                 if(control&&!control.disabled){ev.preventDefault();control.click();}
@@ -140,14 +161,19 @@ export default function ReactorPreview(){
         window.addEventListener('keydown',keydown);
         return ()=>window.removeEventListener('keydown',keydown);
     },[]);
-    return <main className="rx-app qdrop-app" data-sector-theme="fracture" data-scene={snapshot&& !terminal&&!shop?"playing":undefined} data-vfx="on" lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-theme={e?.contract.anomalyId??e?.contract.type??"transit"} data-rx-screen={!snapshot?'start':choosingRare?'draft':terminal?'recap':shop?(atlasOpen?'atlas':'shop'):'playing'}>
+    useEffect(()=>{
+        const stop=()=>{if(document.hidden){sfx.stopAtlasCue();endMotion();}};
+        document.addEventListener('visibilitychange',stop);
+        return ()=>{document.removeEventListener('visibilitychange',stop);sfx.stopAtlasCue();};
+    },[endMotion]);
+    return <main className="rx-app qdrop-app" data-rx-motion={motionMode} data-sector-theme="fracture" data-scene={snapshot&& !terminal&&!shop?"playing":undefined} data-vfx={motionMode==="off"?"off":"on"} lang={lang} data-rx-phase={project?.phase??0} data-rx-revision={snapshot?.revision??0} data-rx-status={e?.status??"start"} data-rx-theme={e?.contract.anomalyId??e?.contract.type??"transit"} data-rx-screen={!snapshot?'start':choosingRare?'draft':terminal?'recap':shop?(atlasOpen?'atlas':'shop'):'playing'}>
         <div className="qdrop-room" aria-hidden="true"/><div className="rx-shell">
             <header className="rx-header"><GameBrand className="rx-brand"/><div><h1>{t.title}</h1><p>{t.prototype}</p></div><div className="rx-header-actions"><button onClick={()=>setLang(lang==='it'?'en':'it')} aria-label="Language">{lang.toUpperCase()}</button><a href={home}>{t.home}</a></div></header>
-            {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore())}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
+            {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore(),true)}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
             {!snapshot?<section className="rx-panel rx-start">
                 <div className="rx-emblem" aria-hidden="true"><img src={transitArt} alt=""/></div><h2>{t.intro}</h2><p>{t.isolated}</p>
                 {saved.error==='missing'?<><label htmlFor="rx-seed">{t.seed}</label><input id="rx-seed" value={seed} onChange={ev=>setSeed(ev.target.value)} maxLength={120}/><button className="rx-primary" data-rx-start onClick={start}>{t.start}</button></>:
-                <>{saved.ok?<button className="rx-primary" data-rx-resume onClick={()=>run(()=>rt.restore())}>{t.resume}</button>:<p role="alert">{saved.error}</p>}<button onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></>}
+                <>{saved.ok?<button className="rx-primary" data-rx-resume onClick={()=>run(()=>rt.restore(),true)}>{t.resume}</button>:<p role="alert">{saved.error}</p>}<button onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></>}
             </section>:<>
             <nav className="rx-progress" aria-label="Expedition progress">{[1,2,3].map(i=><span key={i} data-state={i<project.phase||terminal&&project.sliceComplete?'done':i===project.phase?'current':'future'}>0{i}<i/></span>)}</nav>
             <div className="rx-metrics"><Metric label={t.energy} value={e.energy.current+' / '+e.energy.start} id="energy" detail={<Meter value={e.energy.current} max={e.energy.start}/>}/><Metric label={t.score} value={number(e.score,lang)} id="score" detail={<><span className="rx-target">/ {number(e.contract.target,lang)}</span><Meter value={e.score} max={e.contract.target}/></>}/><Metric label={t.gold} value={number(project.wallet,lang)} id="gold"/></div>
@@ -175,7 +201,7 @@ export default function ReactorPreview(){
                 {chosen&&<button className="rx-primary" data-rx-enter disabled={blocked} onClick={()=>{const command={kind:'enter',type:chosen.type,maintenance:selectedMaintenance,...(chosen.anomalyId?{anomalyId:chosen.anomalyId}:{})};dispatch(command);setSelected(null);setMaintenance([]);setAtlasOpen(false);}}>{t.enter} · {t[routeKey(chosen)]}</button>}</section>
             </div>:<div className="rx-arena">
                 <div className="rx-instruments"><div className="qdrop-piece-pair rx-piece-pair"><div className="qdrop-piece-slot next-piece-indicator"><span className="qdrop-label">{t.next}</span><div className="rx-next qdrop-hud-piece" data-rx-next={mode==='joker'?0:b.nextPiece}><Piece value={mode==='joker'?0:b.nextPiece}/></div></div><button type="button" className={"qdrop-piece-slot reserve-indicator"+(b.reservePromoted?" qdrop-reserve-promoted":"")} data-recalled={b.reserveRecalled||undefined} data-rx-reserve={b.reservedPiece??''} aria-label={t.swap} aria-keyshortcuts="R" title={t.swap+' (R)'} disabled={blocked||mode!==null||!['playing','portal'].includes(e.status)} onClick={()=>dispatch({kind:'reserve'})}><span className="qdrop-label">{t.reserve}</span><span className={'rx-next qdrop-hud-piece'+(b.reservedPiece===null?' qdrop-empty-piece':'')}>{b.reservedPiece===null?'–':<Piece value={b.reservedPiece}/>}</span></button></div><div className="rx-turn-instrument"><span className="qdrop-rotation-dial" style={{'--turn-charge':100*(1-b.rotationRemaining/(e.contract.anomalyId==='kinetic'?2:5))+'%'}} aria-hidden="true"><RotateCw size={17}/></span><div><span>{t.rotation}</span><strong data-rx="rotation">{b.rotationRemaining}</strong></div></div><div><span>{t.refunds}</span><strong>{e.energy.used}/{e.energy.budget}</strong></div>{e.contract.anomalyId&&<div className="rx-anomaly"><EntityVisual id={e.contract.anomalyId}/><strong>{t[e.contract.anomalyId]}</strong></div>}</div>
-                <Board snapshot={snapshot} feedback={feedback} mode={mode} disabled={blocked||!['playing','portal'].includes(e.status)} t={t} onLane={lane=>dispatch({kind:'launch',lane,rotation:null,...(mode==='joker'?{joker:true}:{})})} onCell={({r,c})=>dispatch({kind:'gadget',id:'disruptor',r,c})}/>
+                <Board snapshot={snapshot} feedback={feedback} motion={motion} onMotionEnd={endMotion} mode={mode} disabled={blocked||!['playing','portal'].includes(e.status)} t={t} onLane={lane=>dispatch({kind:'launch',lane,rotation:null,...(mode==='joker'?{joker:true}:{})})} onCell={({r,c})=>dispatch({kind:'gadget',id:'disruptor',r,c})}/>
                 <div className="rx-action-readout" role="status" aria-live="polite">
                     {feedback&&['launch','gadget'].includes(feedback.kind)?<div key={feedback.revision} className="rx-action-pulse" data-rx-feedback={feedback.revision}>
                         {feedback.scoreDelta>0?<strong>+{number(feedback.scoreDelta,lang)} PT</strong>:<span>{lang==='it'?'Lancio risolto':'Action resolved'}</span>}
@@ -191,7 +217,10 @@ export default function ReactorPreview(){
             </div>}
             <section className="rx-loadout"><h2>{t.owned}</h2>{snapshot.relics.length?<div>{snapshot.relics.map(r=><span key={r.id} title={effect(r.id,r.level,lang)}><RelicIcon id={r.id} unframed className="rx-owned-art"/>{names(r.id,lang)} L{r.level}</span>)}</div>:<p>{t.empty}</p>}</section>
             </>}
-            <footer>{t.isolated}</footer>
+            <footer><div className="rx-presentation-settings" aria-label={lang==='it'?'Impostazioni audiovisive':'Audio and motion settings'}>
+                <button type="button" data-rx-sound aria-pressed={sound} onClick={()=>{if(sound)sfx.stopAtlasCue();else{try{sfx.init();}catch{/* optional */}}setSound(!sound);}}>{lang==='it'?'Audio':'Sound'} {sound?'ON':'OFF'}</button>
+                <button type="button" data-rx-motion-mode onClick={()=>{endMotion();setMotionMode(motionMode==='standard'?'turbo':motionMode==='turbo'?'off':'standard');}}>{lang==='it'?'Movimento':'Motion'} · {motionMode==='off'?'OFF':motionMode==='turbo'?'TURBO':lang==='it'?'NORMALE':'STANDARD'}</button>
+            </div>{t.isolated}</footer>
         </div>
     </main>;
 }
