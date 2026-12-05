@@ -10,12 +10,12 @@ assert.equal(new Set(data.map(r=>[r.configurationId,r.profile,r.policy,r.phase,r
 const coverage=shards.reduce((a,s)=>{for(const k of Object.keys(a))a[k]+=s.coverage[k];return a;},{unreached:0,unavailable:0,paired:0});
 assert.equal(coverage.paired,data.length);
 const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
-// Cluster bootstrap: repeated route tests within a run seed/config/profile
+// Cluster bootstrap: repeated route tests sharing a seed across configurations/profiles
 // must not be treated as independent phase observations.
 function clusterCI(rows,metric){
     const clusters=new Map();
     for(const row of rows){
-        const id=[row.seed,row.configurationId,row.profile,row.policy].join('|');
+        const id=row.seed;
         const cluster=clusters.get(id)||[];cluster.push(metric(row));clusters.set(id,cluster);
     }
     const units=[...clusters.values()].map(a=>[a.reduce((s,n)=>s+n,0),a.length]);
@@ -47,7 +47,7 @@ const report={method:'identical deterministic post-shop prefix replay, exact con
 writeFileSync(output,JSON.stringify(report,null,2));
 const fmt=x=>x===null?'n/a':x.toFixed(2);
 const ci=x=>x?x.map(fmt).join(', '):'n/a';
-const lines=['# Atlas matched-route interventions','','Paired comparisons from identical shop states, feasible routes only. Clusters: seed/configuration/profile/shot policy. Gold is incremental earned gold even on loss, not remaining wallet. Bot study, not human evidence.','','| Route | Pairs | Transit clear | Alternative clear | Δ clear pp (95% CI) | Δ gold (95% CI) |','|---|---:|---:|---:|---|---|'];
+const lines=['# Atlas matched-route interventions','','Paired comparisons from identical shop states, feasible routes only. Clusters: seed (shared across configurations, profiles and policies); only 12 distinct seeds, so interpret cautiously. Gold is incremental earned gold even on loss, not remaining wallet. Bot study, not human evidence.','','| Route | Pairs | Transit clear | Alternative clear | Δ clear pp (95% CI) | Δ gold (95% CI) |','|---|---:|---:|---:|---|---|'];
 for(const [type,r] of Object.entries(routes))lines.push('| '+[type,r.pairs,fmt(r.transitClear===null?null:100*r.transitClear)+'%',fmt(r.alternateClear===null?null:100*r.alternateClear)+'%',fmt(r.survivalDeltaPP)+' ['+ci(r.survivalCI95)+']',fmt(r.goldDelta)+' ['+ci(r.goldCI95)+']'].join(' | ')+' |');
 lines.push('','Coverage: '+JSON.stringify(coverage)+'.','Minimum 200 feasible pairs/type is a coverage goal, not automatic balance approval.');
 writeFileSync(output.replace(/\.json$/,'.md'),lines.join('\n')+'\n');
