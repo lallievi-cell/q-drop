@@ -995,3 +995,21 @@
 @keyframes rx-fusion-shard{0%,42%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(0)}57%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) translateY(calc(-1 * var(--fx-radius) * 8)) scale(.45)}}
 .rx-app[data-rx-motion=turbo] .rx-fusion-accent{--fx-radius:40%}
 @media(prefers-reduced-motion:reduce){.rx-fusion-accent{display:none}}
+
+/* M7d.2 — committed gravity shift: same angle and budget, clear direction.
+   The tray is still the actual old positions; counter-rotate only inscriptions
+   so numbers and wall hardware remain readable without inventing motion. */
+.rx-motion-tray[data-turn=true]{animation-timing-function:cubic-bezier(.42,.05,.28,1)}
+@keyframes rx-real-turn{0%{transform:rotate(0) scale(1)}50%{transform:rotate(calc(var(--rx-turn)*.5)) scale(.79)}100%{transform:rotate(var(--rx-turn)) scale(1)}}
+.rx-motion-tray[data-turn=true] .qdrop-upright{animation:rx-turn-upright var(--rx-ms) cubic-bezier(.42,.05,.28,1) both;transform-origin:center}
+@keyframes rx-turn-upright{from{transform:rotate(0)}to{transform:rotate(var(--rx-counter-turn))}}
+.rx-motion-tray[data-turn=true] .rx-motion-cube[data-turn-thawed=true] .qdrop-piece-ice{animation:rx-turn-thaw var(--rx-ms) ease-out both}
+@keyframes rx-turn-thaw{0%,20%{opacity:1}80%,100%{opacity:0}}
+.rx-turn-feedback{position:absolute;inset:0;pointer-events:none;z-index:6;isolation:isolate}
+.rx-turn-rim{position:absolute;inset:2%;border-radius:8px;border:2px solid #e8c28c;box-shadow:inset 0 0 12px #e6be7955,0 0 10px #e6be7944;animation:rx-turn-rim var(--rx-ms) ease-out both}
+.rx-turn-chip{position:absolute;left:50%;top:7%;display:flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #e6c18a;border-radius:4px 10px 4px 4px;background:#15232bea;color:#ffe1ab;font:800 clamp(10px,3vw,15px)/1 ui-monospace,monospace;transform:translateX(-50%);animation:rx-turn-chip var(--rx-ms) ease-out both}
+.rx-turn-chip svg{flex:none;color:#f6cb90}
+.rx-turn-feedback[data-full=false] .rx-turn-rim{display:none}
+@keyframes rx-turn-rim{0%{opacity:0}24%,65%{opacity:.82}100%{opacity:0}}
+@keyframes rx-turn-chip{0%{opacity:.65;transform:translate(-50%,-4px)}22%,76%{opacity:1;transform:translate(-50%,0)}100%{opacity:.2;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.rx-turn-feedback{display:none}}

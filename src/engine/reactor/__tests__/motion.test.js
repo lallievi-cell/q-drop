@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {motionPlan,reactorCue,originalImpactEvents,fusionAccents} from '../motion.js';
+import {motionPlan,reactorCue,originalImpactEvents,fusionAccents,rotationAccent} from '../motion.js';
 const p={id:'a',r:4,c:1,val:2,isFrozen:false};
 describe('Pure motion and audio projection',()=>{
     it('uses the real visible launch lane and gravity mapping, bounded durations, no state writes',()=>{
@@ -160,5 +160,27 @@ describe('Committed fusion intensity and promotion reveal',()=>{
             expect(plan).toHaveLength(12);expect(plan.reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(mode==='turbo'?120:850);
         }
         expect(motionPlan([f],'off')).toEqual([]);
+    });
+});
+
+describe('Committed rotation direction and thaw presentation',()=>{
+    it('uses the exact signed angle, real endpoint and frozen state without modifying a frame',()=>{
+        for(const delta of [-180,-90,90,180,270]){
+            const before={...p,isFrozen:true},after={...p,isFrozen:false};
+            const frame={kind:'rotation',delta,before:{angle:270,blocks:[before],fields:[]},after:{angle:270+delta,blocks:[after],fields:[]}};
+            const raw=JSON.stringify(frame),step=motionPlan([frame])[0];
+            expect(step.turn).toEqual({delta,direction:delta>0?'cw':'ccw',degrees:Math.abs(delta),fromAngle:270,toAngle:((270+delta)%360+360)%360,full:true});
+            expect(step.sprites[0]).toMatchObject({from:{r:3,c:4},to:{r:3,c:4},frozen:true,turnThawed:true,path:[]});
+            expect(motionPlan([frame],'turbo')[0].turn.full).toBe(false);
+            expect(JSON.stringify(frame)).toBe(raw);
+        }
+    });
+    it('never signals a non-rotation or adds duration',()=>{
+        const frame={kind:'rotation',delta:0,before:{angle:0,blocks:[p]},after:{angle:0,blocks:[p]}};
+        expect(rotationAccent(frame)).toBeNull();expect(motionPlan([frame])[0].turn).toBeNull();
+        expect(rotationAccent({...frame,delta:360})).toBeNull();
+        expect(rotationAccent({...frame,kind:'settle',delta:90})).toBeNull();
+        expect(rotationAccent({...frame,delta:90},'off')).toBeNull();
+        expect(motionPlan(Array(12).fill({...frame,delta:90,after:{angle:90,blocks:[p]}})).reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(850);
     });
 });

@@ -434,3 +434,6 @@ Read-only helper uses canonical offers and existing capacity rules; accurate lev
 
 ### M7d.1 — committed fusion presentation
 Original impact effects retained. Actual frame merge value/group/wave selects deterministic bounded halo/shards; actual promoted survivor revealed within same frame. Turbo no shards, off no motion, no added lock/duration/RNG/gameplay. Unit and real prepared Chromium Sequencer checks pending new CI.
+
+### M7d.2 — actual gravity shift
+Signed real rotation angle/direction overlay, counter-rotation of inscriptions, actual thaw fade, no fake turn for zero or full-circle no-op, turbo simplified. Existing physical paths and motion budget unchanged; prepared browser and pure tests pending. No new state or gameplay.

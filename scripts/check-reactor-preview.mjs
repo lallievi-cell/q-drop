@@ -215,8 +215,21 @@ try{
     assert.equal(await animated.locator('[data-rx-motion-stage]').count(),0);
     assert.equal(await animated.locator('[data-rx-sound]').getAttribute('aria-pressed'),'false');
     assert.deepEqual(motionErrors,[]);
-    await motionContext.close();
-    console.log('Reactor direct board input, keyboard, committed physical motion and session AV controls passed');
+    // Prepared valid nonzero rotation; observe actual signed delta before the disposable overlay disappears.
+    await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
+    await animated.reload();await animated.locator('[data-rx-resume]').click();
+    await animated.evaluate(()=>{window.__turnObserved=[];new MutationObserver(()=>{for(const e of document.querySelectorAll('[data-rx-turn-direction]'))window.__turnObserved.push([e.dataset.rxTurnDirection,Number(e.dataset.rxTurnDegrees),Number(e.dataset.rxTurnFrom),Number(e.dataset.rxTurnTo),Boolean(document.querySelector('[data-turn-thawed=true]'))]);}).observe(document.body,{subtree:true,childList:true});});
+    const beforeTurn=await animated.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    await animated.locator('[data-rx-lane="2"]').click();await animated.waitForFunction(()=>window.__turnObserved.length>0);
+    await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+    const turnedRaw=await animated.evaluate(k=>localStorage.getItem(k),key),turned=JSON.parse(turnedRaw);
+    const angle=n=>((n%360)+360)%360;
+    assert.equal(turned.board.angle,beforeTurn.board.angle+90);
+    assert.ok((await animated.evaluate(()=>window.__turnObserved)).some(([direction,degrees,from,to,thawed])=>direction==='cw'&&degrees===90&&from===angle(beforeTurn.board.angle)&&to===angle(turned.board.angle)&&thawed));
+    assert.equal(turned.board.blocks.some(b=>b.isFrozen),false);
+    await animated.reload();await animated.locator('[data-rx-resume]').click();assert.equal(await animated.locator('[data-rx-turn-direction]').count(),0);assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),turnedRaw);
+    assert.deepEqual(motionErrors,[]);await motionContext.close();
+    console.log('Reactor direct board input, keyboard, committed physical motion, rotation and session AV controls passed');
     // Real contact animation in an isolated deterministic fixture. Observe
     // the DOM while the action runs rather than rely on a screenshot race.
     const contactContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});

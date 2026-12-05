@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {RotateCw,RotateCcw} from 'lucide-react';
 import {BoardImpacts} from '../effects/BoardFeedback';
 import SingularityLens from '../effects/SingularityLens';
 import BlockVisual from '../game/BlockVisual';
@@ -22,7 +23,7 @@ function MotionCube({sprite:s,ms}){
         const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
         return ()=>animation.cancel();
     },[s,ms]);
-    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value}
+    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value} data-turn-thawed={s.turnThawed||undefined}
         style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
         {s.fusionResult?<><span className="rx-fusion-before"><BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/></span><span className="rx-fusion-after"><BlockVisual value={s.fusionResult.value} frozen={s.fusionResult.frozen}/></span></>:<BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>}
     </span>;
@@ -43,7 +44,7 @@ export default function ReactorMotionLayer({steps,onFinish}){
     },[index,step,steps.length,onFinish]);
     if(!step)return null;
     return <div className="rx-motion-layer" data-rx-motion-stage={step.kind} aria-hidden="true">
-        <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
+        <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg','--rx-counter-turn':-step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
             {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
             {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
             {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
@@ -52,5 +53,6 @@ export default function ReactorMotionLayer({steps,onFinish}){
             {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}
             {step.singularity.map((cell,i)=><SingularityLens key={i} cell={cell}/>)}
         </div>
+        {step.turn&&<div key={'turn-'+index} className="rx-turn-feedback" data-rx-turn-direction={step.turn.direction} data-rx-turn-degrees={step.turn.degrees} data-rx-turn-from={step.turn.fromAngle} data-rx-turn-to={step.turn.toAngle} data-full={step.turn.full} style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg'}}><span className="rx-turn-rim"/><span className="rx-turn-chip">{step.turn.direction==='cw'?<RotateCw size={17}/>:<RotateCcw size={17}/>}<b>{step.turn.degrees}°</b></span></div>}
     </div>;
 }
