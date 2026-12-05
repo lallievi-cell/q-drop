@@ -1,0 +1,164 @@
+// Deterministic Reactor board resolver, restricted M1 slice. It shares the
+// existing grid, gravity, fusion detection, scoring curve and seeded RNG
+// primitives. It is NOT a complete extraction of the legacy hook: unsupported
+// cores, anomalies, relics, gadgets and rotations must fail closed.
+import {buildGrid,getDropVector,getGravityDir,traceDrop} from '../grid';
+import {applyGravityStep} from '../gravity';
+import {findFusions} from '../fusions';
+import {selectNonOverlappingFusions,drawNextPiece,resolveStreak} from '../turnRules';
+import {getBlockBaseValuePoints} from '../scoring';
+import {calculateStreakMultiplier} from '../../utils/constants';
+import {createSeededRng} from '../prng';
+import {REACTOR_RULES,add,requireThat} from './rules.js';
+import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
+import {createGadgetLedger} from './gadgets.js';
+import {createDraft,validDraft} from './saveDraft.js';
+
+const directions={down:0,right:90,up:180,left:270};
+const rotations=[90,-90,180];
+const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(({id,r,c,val,isFrozen})=>({id,r,c,val,isFrozen:Boolean(isFrozen)}));
+const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
+const mergeFactor=n=>n>=6?3:n===5?2:n===4?1.5:1;
+const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
+const physicalSettle=(blocks,dir,rng)=>{
+    const seen=new Set();
+    for(let i=0;i<25;i++){
+        const key=signature(blocks);
+        requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
+        if(!applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:[],rng}).moved)return clean(blocks);
+    }
+    throw new Error('Gravity safety limit');
+};
+
+export function createInitialReactorDraft({runId,seed,relics=[]}){
+    let encounter=createEncounter();
+    encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
+    const rng=createSeededRng(seed);
+    return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard'}),
+        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:5,
+            nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0}});
+}
+
+export function resolveReactorBoard(s,command){
+    requireThat(validDraft(s)&&s.pending&&JSON.stringify(command)===JSON.stringify(s.pending.command)&&
+        ['launch','gadget'].includes(command.kind),'Unsupported board command');
+    const launching=command.kind==='launch',manual=launching&&s.board.rotationRemaining===1&&level(s,'giroscopio')===3;
+    if(manual&&command.rotation===null)return {needsRotation:true};
+    const b=structuredClone(s.board),rng=createSeededRng(b.rngState);
+    const proposals=[],events=[],actionId=s.pending.actionId;
+    let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false;
+    const propose=(sourceId,amount,eligible=true)=>{
+        proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
+    };
+    const emit=(type,values)=>events.push({type,...values});
+    const addGold=n=>{eventGold=add(eventGold,n);};
+    const removeWall=(wall,source,fragment=true)=>{
+        if(wall.isDestroyed||wall.val>=0)return;
+        wall.isDestroyed=true;emit('wall-destroyed',{id:wall.id,source});
+        if(fragment)eventFragments=add(eventFragments,1);
+    };
+    const resolveWaves=(dir,rotation)=>{
+        b.blocks=physicalSettle(b.blocks,dir,rng);
+        const seen=new Set();
+        for(;;){
+            const key=signature(b.blocks);
+            requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
+            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],[]));
+            if(!fusions.length)return;
+            requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
+            const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier;
+            b.streak++;
+            const grid=buildGrid(b.blocks);
+            for(const f of fusions){
+                // Simultaneous candidates are selected on the same board.
+                // A singularity can remove a later candidate: do not score
+                // already destroyed pieces a second time.
+                if(f.group.some(x=>x.isDestroyed))continue;
+                const n=f.group.length,val=f.val,center=f.center;
+                const slingshot=rotation?level(s,'slingshot'):0;
+                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier);
+                score=add(score,points);
+                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation});
+                if(n>=6)eventFragments=add(eventFragments,1);
+                if(slingshot===3&&n>=4)propose('slingshot',1);
+                const recycler=level(s,'recycler');
+                if(recycler&&(center.r===0||center.r===4||center.c===0||center.c===4)&&rng()<[0,.25,.5,1][recycler])propose('recycler',1);
+                const combustion=level(s,'combustion_engine');
+                if(combustion&&n>=3&&(val===1||combustion>=2&&val===2)){
+                    propose('combustion_engine',combustion===3?2:1);
+                    if(combustion===3&&launching&&!combustionHit&&b.combustionWalls<2){
+                        const walls=b.blocks.filter(x=>x.val<0&&!x.isDestroyed);
+                        if(walls.length){removeWall(walls[Math.floor(rng()*walls.length)],'combustion_engine',false);b.combustionWalls++;combustionHit=true;}
+                    }
+                }
+                const walls=new Set();
+                for(const block of f.group)for(const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){
+                    const wall=grid[block.r+dr]?.[block.c+dc];
+                    if(wall&&wall.val<0&&!wall.isDestroyed)walls.add(wall);
+                }
+                for(const block of f.group)if(block!==center)block.isDestroyed=true;
+                center.val=Math.min(10,val+1);b.maxBlock=Math.max(b.maxBlock,center.val);
+                if(val>=10){
+                    score=add(score,5000);
+                    for(const block of b.blocks){
+                        if(block.isDestroyed)continue;
+                        if(Math.abs(block.r-center.r)<=1&&Math.abs(block.c-center.c)<=1||block.val===-1){
+                            if(block.val<0)removeWall(block,'singularity',false);
+                            else block.isDestroyed=true;
+                        }
+                    }
+                    if(!s.encounter.portal)b.runMultiplier=Math.min(6,b.runMultiplier+1);
+                    emit('singularity',{id:center.id});
+                }
+                for(const wall of walls){
+                    if(wall.isDestroyed)continue;
+                    if(wall.val===-1)removeWall(wall,'fusion');
+                    else{wall.val++;emit('wall-damaged',{id:wall.id,value:wall.val});}
+                }
+            }
+            b.blocks=physicalSettle(b.blocks.filter(x=>!x.isDestroyed),dir,rng);
+        }
+    };
+    if(launching){
+        const path=traceDrop(buildGrid(b.blocks),getDropVector(b.angle,command.lane));
+        requireThat(path,'Blocked entry');
+        const bounce=level(s,'gravity_bounce');
+        if(bounce&&path.cellsTraveled>=4&&rng()<[0,.3,.6,1][bounce]){
+            propose('gravity_bounce',1);
+            if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold(10);}
+        }
+        const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
+        const value=b.nextPiece;
+        b.nextPiece=drawNextPiece(currentMax,[],rng);
+        const id='reactor-'+actionId.replaceAll(':','-')+'-launch';
+        requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
+        b.blocks.push({id,r:path.r,c:path.c,val:value,isFrozen:false});
+        b.maxBlock=Math.max(b.maxBlock,value);
+        emit('launch',{id,lane:command.lane,value,r:path.r,c:path.c});
+        resolveWaves(getGravityDir(b.angle),false);
+        b.launchCount++;b.rotationRemaining--;
+        if(b.rotationRemaining===0){
+            let delta;
+            if(manual){
+                delta=directions[command.rotation]-((b.angle%360+360)%360);
+                if(delta>180)delta-=360;if(delta<=-180)delta+=360;
+            }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
+            b.angle+=delta;b.rotationRemaining=5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
+            if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
+            emit('rotation',{delta,angle:b.angle});
+            resolveWaves(getGravityDir(b.angle),delta%360!==0);
+        }
+        if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
+        b.streak=resolveStreak({streak:b.streak,fusionOccurred:fused,activeRelics:[],shieldActive:false,capTurns:0}).streak;
+    }else{
+        const target=b.blocks.find(x=>x.r===command.r&&x.c===command.c);
+        requireThat(command.id==='disruptor'&&target,'Unsupported gadget');
+        if(target.val<0)removeWall(target,'laser',false);
+        else target.isDestroyed=true;
+        emit('laser',{id:target.id});
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+        resolveWaves(getGravityDir(b.angle),false);
+    }
+    b.rngState=rng.getState();b.blocks=clean(b.blocks);
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals},events};
+}
