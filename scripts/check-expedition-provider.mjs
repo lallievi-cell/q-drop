@@ -183,10 +183,12 @@ try{
                 const overlaps=shop?elements.flatMap((a,i)=>elements.slice(i+1).filter(b=>{
                     const x=bounds(a),y=bounds(b);return Math.min(x.right,y.right)-Math.max(x.x,y.x)>3&&Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y)>3;
                 })).length:0;
-                return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,root:bounds(root),count:elements.length,
+                const overflow=[...root.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,12).map(e=>({class:e.getAttribute('class'),right:e.getBoundingClientRect().right}));
+                return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,root:bounds(root),count:elements.length,overflow,
                     overlaps,buttons:buttons.map(bounds),missingArt:[...root.querySelectorAll('img')].filter(i=>!i.complete||!i.naturalWidth).length};
             },{shop});
-            assert.ok(layout.scrollWidth<=width+1,theme+' '+width+' horizontal overflow');
+            await vp.screenshot({path:'expedition-screenshots/'+f.kind+'-'+theme+'-'+width+'x'+height+'.png'});
+            assert.ok(layout.scrollWidth<=width+1,f.kind+' '+theme+' '+width+' horizontal overflow '+JSON.stringify(layout.overflow));
             assert.ok(layout.root.x>=-1&&layout.root.right<=width+1,theme+' root overflow');
             assert.equal(layout.missingArt,0,theme+' missing art');
             if(shop){
@@ -195,7 +197,6 @@ try{
             }else{
                 assert.equal(layout.count,25);assert.equal(layout.buttons.length,5);
             }
-            await vp.screenshot({path:'expedition-screenshots/'+f.kind+'-'+theme+'-'+width+'x'+height+'.png'});
         }
         assert.deepEqual(issues,[],theme+' uncaught browser errors');
         out.push({case:'controlled '+f.kind+' '+theme,viewports:sizes.length,ok:true});
