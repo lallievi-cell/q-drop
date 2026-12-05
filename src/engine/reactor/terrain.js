@@ -44,8 +44,8 @@ export function planThermalFields(blocks,phase,rng){
 // administrative purge and phase cleanup for the lifetime of that cube.
 // Omit false flags so untouched legacy-style blocks keep their compact shape.
 export const contactFlags=Object.freeze(['isMutated','isCorroded','isPrismed']);
-export function cleanTerrainBlock({id,r,c,val,isFrozen,isMutated,isCorroded,isPrismed}){
-    return {id,r,c,val,isFrozen:Boolean(isFrozen),...(isMutated?{isMutated:true}:{}),...(isCorroded?{isCorroded:true}:{}),...(isPrismed?{isPrismed:true}:{})};
+export function cleanTerrainBlock({id,r,c,val,isFrozen,isMutated,isCorroded,isPrismed,parallaxFrost}){
+    return {id,r,c,val,isFrozen:Boolean(isFrozen),...(isMutated?{isMutated:true}:{}),...(isCorroded?{isCorroded:true}:{}),...(isPrismed?{isPrismed:true}:{}),...(isFrozen&&Number.isSafeInteger(parallaxFrost)?{parallaxFrost}:{})};
 }
 
 

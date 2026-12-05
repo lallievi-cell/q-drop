@@ -3,7 +3,8 @@
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getDropVector,getGravityDir,traceDrop,absorbingHoles} from '../grid';
-import {applyGravityStep} from '../gravity';
+import {applyGravityStep,mutateInNebula} from '../gravity';
+import {reactorLanePlan,primarySignal} from './navigation.js';
 import {findFusions} from '../fusions';
 import {selectNonOverlappingFusions,drawNextPiece,resolveStreak} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
@@ -189,6 +190,8 @@ function resolveBoard(s,command,actionId){
         }
     };
     if(launching){
+        const lanePlan=reactorLanePlan(b,s.seed,s.encounter.contract.phase);
+        requireThat(lanePlan.gate!==command.lane,'Gated entry');
         const value=command.joker===true?0:b.nextPiece;
         const path=traceDrop(buildGrid(b.blocks),getDropVector(b.angle,command.lane),absorbingHoles(b.fields,[],value));
         requireThat(path,'Blocked entry');
@@ -211,6 +214,14 @@ function resolveBoard(s,command,actionId){
             b.blocks=b.blocks.filter(x=>x.id!==id);
             emit('absorb',{r:path.r,c:path.c,values:{value}});
             frame('settle',beforeAbsorb,{effects:events.slice(start)});
+        }else if(['beacon','parallax'].includes(b.navigationMode)){
+            const beforeSignal=capture(),start=events.length,piece=b.blocks.find(x=>x.id===id);
+            if(b.fields.some(f=>f.type==='nebula'&&f.r===piece.r&&f.c===piece.c)){
+                const mutation=mutateInNebula(piece,false,rng);
+                if(mutation)emit(mutation.key,{r:mutation.r,c:mutation.c,values:mutation.values});
+            }
+            events.push(...primarySignal(b,piece,command.lane,lanePlan));
+            frame('settle',beforeSignal,{effects:events.slice(start)});
         }
         resolveWaves(getGravityDir(b.angle),false);
         b.launchCount++;b.rotationRemaining--;

@@ -32,7 +32,7 @@ describe('Original board field and special piece inventory',()=>{
         expect(Object.keys(FIELD_COVERAGE)).toHaveLength(10);
         expect(fieldType('portal_a')).toBe('portal');expect(fieldType('portal_b')).toBe('portal');
         expect(BOARD_SPECIAL_COVERAGE.portal_a).toBe('missing');expect(BOARD_SPECIAL_COVERAGE.portal_b).toBe('missing');
-        expect(BOARD_SPECIAL_COVERAGE.beacon).toBe('missing');expect(BOARD_SPECIAL_COVERAGE.gate_shutter).toBe('missing');
+        expect(BOARD_SPECIAL_COVERAGE.beacon).toBe('fixture');expect(BOARD_SPECIAL_COVERAGE.gate_shutter).toBe('fixture');
         expect(FIELD_COVERAGE.hotzone).toBe('fixture');expect(FIELD_COVERAGE.stasis).toBe('fixture');
         expect(Object.values(FIELD_COVERAGE).filter(x=>x==='missing')).toHaveLength(0);
     });

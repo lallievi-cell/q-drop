@@ -45,6 +45,6 @@ export const FIELD_COVERAGE=Object.freeze({
 });
 export const BOARD_SPECIAL_COVERAGE=Object.freeze({
     joker:'restricted',wall_stone:'restricted',wall_armour:'fixture',wall_obsidian:'fixture',
-    frozen_piece:'fixture',singularity:'restricted',beacon:'missing',gate_shutter:'missing',
+    frozen_piece:'fixture',singularity:'restricted',beacon:'fixture',gate_shutter:'fixture',
     portal_a:'missing',portal_b:'missing',twin_drop:'missing',precision_pair:'missing',
 });

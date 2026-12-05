@@ -7,6 +7,7 @@ import {requireThat} from './rules.js';
 import {validDraft,validMaintenance} from './saveDraft.js';
 import {resolveOpeningBoard} from './boardResolver.js';
 import {cleanTerrainBlock} from './terrain.js';
+import {newNavigation} from './navigation.js';
 
 // Restricted P2/P3 planner: three ordinary routes and two boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
@@ -25,12 +26,12 @@ export function resolvePhaseTwoEntry(s,command,next){
         requireThat(++passes<=25,'Entry gravity safety limit');
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
-    const blocks=prepared.blocks.map(cleanTerrainBlock);
+    const blocks=prepared.blocks.map(block=>cleanTerrainBlock({...block,parallaxFrost:undefined}));
     if(next.contract.phase===3&&prepared.wallCells.length){
         const cell=shuffleArray(prepared.wallCells,rng)[0];
         blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
-    const board={...s.board,blocks,fields:[],rotationHazard:null,rngState:rng.getState(),launchCount:0,rotationRemaining:next.contract.anomalyId==='kinetic'?2:5,streak:0,
+    const board={...s.board,blocks,fields:[],rotationHazard:null,navigationMode:null,navigation:newNavigation(),rngState:rng.getState(),launchCount:0,rotationRemaining:next.contract.anomalyId==='kinetic'?2:5,streak:0,
         bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,nextPromoted:false,pocketGoldEvents:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});
 }

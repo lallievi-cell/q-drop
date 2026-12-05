@@ -232,4 +232,26 @@ try{
     await contact.screenshot({path:'reactor-screenshots/original-nebula-after-contact-390x844-it.png'});
     assert.deepEqual(contactErrors,[]);await contactContext.close();
     console.log('Original nebula optical effect observed during committed contact animation');
+    const navContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const nav=await navContext.newPage();await nav.goto(url);await nav.locator('[data-rx-start]').click();
+    const initial=await nav.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    for(const mode of ['gatekeeper','beacon']){
+        const fixture=structuredClone(initial);fixture.board.navigationMode=mode;
+        await nav.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
+        await nav.reload();await nav.locator('[data-rx-resume]').click();
+        if(mode==='gatekeeper'){
+            const gate=nav.locator('[data-rx-gated=true]');assert.equal(await gate.count(),1);assert.equal(await gate.isDisabled(),true);
+            assert.equal(await nav.locator('.qdrop-gate-shutter').count(),1);
+            const before=await nav.evaluate(k=>localStorage.getItem(k),key);
+            const lane=Number(await gate.getAttribute('data-rx-lane'));await nav.keyboard.press(String(lane+1));
+            assert.equal(await nav.evaluate(k=>localStorage.getItem(k),key),before);
+        }else{
+            assert.equal(await nav.locator('.qdrop-beacon-pad').count(),1);
+            await nav.screenshot({path:'reactor-screenshots/original-beacon-fixture-390x844-it.png'});
+            await nav.locator('[data-rx-beacon=true]').click();
+            const after=await nav.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(after.board.navigation.captures,1);
+            assert.equal(await nav.locator('.qdrop-beacon-pad').count(),0);
+        }
+    }
+    await navContext.close();
 }finally{await browser?.close();server.kill();}
