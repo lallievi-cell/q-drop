@@ -1,6 +1,6 @@
 import {coreRefundLevel} from './coreLoadout.js';
 import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat} from './rules.js';
-import {campaignBudget,campaignRoute,sustainedBatteryCampaign} from './campaignLayout.js';
+import {campaignBudget,campaignRoute,batteryRechargeBonus} from './campaignLayout.js';
 import {voidCarryBlocked} from './endgame.js';
 
 // Each source has one identity and one ceiling. Eligibility is supplied by the
@@ -42,7 +42,7 @@ export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={},ca
     // Growth A: the already-owned, single equipped battery additionally
     // supplies later encounters. No bonus without it, no first-sector change,
     // no altered rules in old saves. Photonic uses half the normal boost.
-    const sustained=sustainedBatteryCampaign(campaignId)&&phase>=4?initialBoost*(photonic?1:2):0;
+    const sustained=batteryRechargeBonus(campaignId,phase,initialBoost,photonic);
     const recharge=phase===1?base+initialBoost:base-Math.floor(base/6)+sustained;
     requireThat(!voidCarryBlocked(campaignId,phase-1)||carryIn===0,'Void oath carry prohibited');
     const carryUsed=phase===1?0:Math.min(carryIn,limit,Math.floor(base/(photonic?5:3)));

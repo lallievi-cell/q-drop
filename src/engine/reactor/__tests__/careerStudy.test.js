@@ -1,7 +1,7 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
 import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from '../atlas.js';
 describe('Natural repeated expedition progression',()=>{
     it('starts fresh, claims only real receipts and compares actual affordable purchases',async()=>{
@@ -97,5 +97,25 @@ describe('Current P14 permanent growth isolation',()=>{
         console.log('REACTOR_LATE_CAREER_REPORT',JSON.stringify(report));
         expect(report.blocked).toEqual([]);
         expect(report.runs).toBe(configs.length*240);
+    },1200000);
+});
+
+describe('Power C earned battery scaling, matched against Balance B',()=>{
+    it('keeps unprepared careers identical across both power identities',async()=>{
+        const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:'visible-greedy',runs:2,stage:'power-tune',arm:'save'};
+        const a=await runCareerStudy({...opts,atlasMode:POWER_CAREER_MODES[0]}),b=await runCareerStudy({...opts,atlasMode:POWER_CAREER_MODES[1]});
+        expect(a.error).toBeNull();expect(b.error).toBeNull();expect(a.completed).toBe(2);expect(b.completed).toBe(2);
+        expect(a.rows.map(r=>[r.cleared,r.score,r.paidLaunches,r.totalEarned])).toEqual(b.rows.map(r=>[r.cleared,r.score,r.paidLaunches,r.totalEarned]));
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_POWER_CAREER==='1')('compares power C earned growth',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        const careers=[];
+        for(const configurationId of configs)for(const policy of ['visible-greedy','visible-tactical'])for(let sequence=0;sequence<2;sequence++)
+            for(const atlasMode of POWER_CAREER_MODES)for(const arm of LATE_CAREER_ARMS)
+                careers.push(await runCareerStudy({sequence,configurationId,policy,arm,runs:6,atlasMode,stage:'power-tune'}));
+        const report=summarizeLateCareers(careers,{campaignModes:POWER_CAREER_MODES,stage:'power-tune'});
+        expect(report.careers).toBe(configs.length*40);expect(report.runs).toBe(configs.length*240);
+        writeFileSync('reactor-power-career.json',JSON.stringify({report,careers},null,2));
+        console.log('REACTOR_POWER_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
     },1200000);
 });

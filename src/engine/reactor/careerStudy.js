@@ -1,6 +1,6 @@
 // Repeated-run economy diagnostic. No manufactured receipts or profile rights.
 import {runNaturalStudy} from './naturalStudy.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS} from './atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS} from './atlas.js';
 import {readMetaResearch,metaProjectState,purchaseMetaResearch,researchGroups,getMetaProject} from './metaResearch.js';
 import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profileBridge.js';
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
@@ -9,6 +9,7 @@ export const CAREER_VERSION='reactor-career-v1';
 export const CAREER_ARMS=Object.freeze(['save','battery-first','research-first']);
 export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-only','battery-first','research-first']);
 export const LATE_CAREER_MODES=Object.freeze([P14_FINALE_ATLAS,P14_BALANCE_ATLAS]);
+export const POWER_CAREER_MODES=Object.freeze([P14_BALANCE_ATLAS,P14_POWER_ATLAS]);
 export const CAREER_CONFIGS=Object.freeze(['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']);
 const researchOrder=Object.freeze([...new Set(['discount','recycler','condensatore','permafrost','precision_chuck','survey_tracker',...researchGroups.flatMap(g=>[...g.nodes,...g.special].map(p=>p.id))])]);
 const batteryOrder=['prep_energy_1','prep_energy_2'];
@@ -65,14 +66,14 @@ async function spend(db,lock,arm){
     return bought;
 }
 export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy'}){
-    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
+    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
             const start=readMetaResearch(db),archive=readReactorProgress(db);
             assert(start.ok&&archive.ok&&archive.receipts.length===i&&db.getItem(DRAFT_KEY)===null,'Invalid career start');
-            const preparation=equip(start),seed=(stage==='legacy'?'career-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
+            const preparation=equip(start),seed=(stage==='legacy'?'career-tune-v1-':stage==='power-tune'?'career-power-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
             const prepared=prepareProfileRun(db,{seed,configurationId,preparation});
             assert(prepared.ok,'career-profile:'+prepared.error);
             const row=runNaturalStudy({seed,configurationId,policy,comparison:true,atlasMode,career:{storage:db,runId,preparation}});
@@ -137,11 +138,11 @@ export function summarizeCareers(careers,arms=CAREER_ARMS){
 
 // Compare each campaign separately; the five arms isolate permanent battery
 // power from increased market variety and actual combinations of purchases.
-export function summarizeLateCareers(careers){
+export function summarizeLateCareers(careers,{campaignModes=LATE_CAREER_MODES,stage='late-tune'}={}){
     const mean=(xs,fn)=>xs.length?xs.reduce((n,x)=>n+fn(x),0)/xs.length:null;
-    assert(careers.length>0&&careers.every(c=>c.stage==='late-tune'&&LATE_CAREER_MODES.includes(c.atlasMode)),'Invalid late career set');
+    assert(careers.length>0&&careers.every(c=>c.stage===stage&&campaignModes.includes(c.atlasMode)),'Invalid late career set');
     const key=c=>JSON.stringify([c.sequence,c.configurationId,c.policy,c.arm,c.requested]);
-    const modes=LATE_CAREER_MODES.map(atlasMode=>{
+    const modes=campaignModes.map(atlasMode=>{
         const rows=careers.filter(c=>c.atlasMode===atlasMode);
         assert(rows.length>0,'Missing late career mode');
         const report=summarizeCareers(rows,LATE_CAREER_ARMS);

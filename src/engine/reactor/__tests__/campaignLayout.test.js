@@ -1,8 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_TARGET_PERCENT,P14_FINALE_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,P14_BALANCE_PERCENT} from '../campaignLayout.js';
+import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_TARGET_PERCENT,P14_FINALE_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,P14_BALANCE_PERCENT,P14_POWER_CAMPAIGN_ID,batteryRechargeBonus} from '../campaignLayout.js';
 import {TARGETS,canonicalBudget,baseGold,pct,ROUTES} from '../rules.js';
 import {createContract} from '../contract.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,atlasDestinations} from '../atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,atlasDestinations} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft} from '../boardResolver.js';
 import {validDraft} from '../saveDraft.js';
@@ -167,5 +167,31 @@ describe('Late curve B: isolated target-only adjustment',()=>{
         const a=createInitialReactorDraft({...opts,atlasMode:P14_FINALE_ATLAS}),b=createInitialReactorDraft({...opts,atlasMode:P14_BALANCE_ATLAS});
         expect(validDraft(a)).toBe(true);expect(validDraft(b)).toBe(true);
         expect(validDraft({...b,atlasMode:P14_FINALE_ATLAS})).toBe(false);
+    });
+});
+
+describe('Immutable Power C battery curve',()=>{
+    it('changes only the equipped battery recharge and capacity, preserving the absolute cap',()=>{
+        expect(campaignForId(P14_POWER_CAMPAIGN_ID)).toEqual(campaignForId(P14_BALANCE_CAMPAIGN_ID));
+        for(const row of campaignForId(P14_POWER_CAMPAIGN_ID).phases)for(const level of [0,1,2]){
+            const phase=row.phase,factor=phase===1?0:phase<=3?1:phase<=6?2:phase<=10?3:4;
+            for(const anomalyId of row.boss?['kinetic','photonic']:[null]){
+                const photonic=anomalyId==='photonic',args={phase,type:row.boss?'boss':'transit',anomalyId,modifiers:{initialBoost:level}};
+                const a=createContract({...args,campaignId:P14_BALANCE_CAMPAIGN_ID}),b=createContract({...args,campaignId:P14_POWER_CAMPAIGN_ID});
+                const boost=photonic?Math.floor(level*factor/2):level*factor,old=phase>=4?level*(photonic?1:2):0;
+                expect(batteryRechargeBonus(P14_POWER_CAMPAIGN_ID,phase,level,photonic)).toBe(boost);
+                expect(b.energy.recharge-a.energy.recharge).toBe(boost-old);
+                expect(b.energy.start).toBeGreaterThanOrEqual(a.energy.start);expect(b.energy.maximum).toBeLessThanOrEqual(48);
+                expect(b.target).toBe(a.target);expect(b.baseGold).toBe(a.baseGold);expect(b.extraWalls).toBe(a.extraWalls);
+                if(level===0)expect(b.energy).toEqual(a.energy);
+            }
+        }
+    });
+    it('binds the new identity to its own saved contracts',()=>{
+        const seed='power-c-contract',configurationId='core_standard:equilibrium',research=buildResearchSnapshot({seed,configurationId,unlockedRelics:[]});
+        const opts={runId:'power-c',seed,configurationId,research,progressionMode:'random',preparation:'prep_energy_2'};
+        const a=createInitialReactorDraft({...opts,atlasMode:P14_BALANCE_ATLAS}),b=createInitialReactorDraft({...opts,atlasMode:P14_POWER_ATLAS});
+        expect(validDraft(a)).toBe(true);expect(validDraft(b)).toBe(true);
+        expect(validDraft({...b,atlasMode:P14_BALANCE_ATLAS})).toBe(false);
     });
 });
