@@ -251,7 +251,7 @@ const ROUTES={
 };
 function routeExhibit(id){
     const [theme,accent]=ROUTES[id],t={...THEMES[theme],accent},s=new Scene(768,768,t,THEMES[theme].seed);
-    s.f=660;s.cx=384;s.cy=375;
+    s.f=1040;s.cx=384;s.cy=381;
     const metal=material('#576c77',0,.26),dark=material('#26303a',0,.45),light=material('#95acb4',0,.19),emit=material(accent,.72,.24);
     const center=[0,0,6.8];
     // Isometric plinth: rotated camera-facing chassis with segmented conduit
@@ -325,7 +325,7 @@ function routeExhibit(id){
     // Render shadow behind objects, no opaque background; mesh faces sorted
     // independently. Corner alpha remains exactly zero.
     const geometry=s.faces.sort((a,b)=>b.z-a.z).map(x=>x.svg).join('');
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768"><defs><radialGradient id="shadow"><stop stop-color="#000914" stop-opacity=".85"/><stop offset="1" stop-color="#000914" stop-opacity="0"/></radialGradient></defs><ellipse cx="384" cy="572" rx="226" ry="78" fill="url(#shadow)"/>'+geometry+'</svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768"><defs><radialGradient id="shadow"><stop stop-color="#000914" stop-opacity=".85"/><stop offset="1" stop-color="#000914" stop-opacity="0"/></radialGradient></defs><ellipse cx="384" cy="676" rx="302" ry="78" fill="url(#shadow)"/>'+geometry+'</svg>';
 }
 
 async function encode(svg,width,height,budget,seed,alpha=false){
