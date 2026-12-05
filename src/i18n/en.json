@@ -1001,5 +1001,10 @@
   "pwa.downloading": "Downloading update…",
   "pwa.offline": "Cannot check while offline",
   "pwa.error": "Updates unavailable",
-  "pwa.unsupported": "Web mode"
+  "pwa.unsupported": "Web mode",
+  "atlas.gold_change": "Gold change",
+  "atlas.pressure": "Required pace",
+  "atlas.points_move": "pts/move",
+  "atlas.vs_standard": "Vs. transit",
+  "atlas.pressure_help": "Points per available move, rounded up. This comparison excludes walls, anomalies, bonuses and move refunds."
 }
