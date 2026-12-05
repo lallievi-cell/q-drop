@@ -1,0 +1,97 @@
+# Q-DROP 2.0 — Mandatory original-feature parity ledger
+**5 December 2026 — audit and release gate, not a completion certificate.**
+Baseline: live Classic and Expedition V1, including original artwork and the 18 core configurations. Reactor is a separate rule version and must retain the meaningful gameplay identity, not necessarily every obsolete energy/reward formula. All intentional rule changes must match the approved GDD and be visible in descriptions. A feature is NOT complete merely because its artwork, database entry, observer, isolated ledger, or fixture exists.
+
+## Release criteria
+- Every original catalog entry and each applicable level/configuration has a real deterministic resolver, validated persistent state, legal UI access (including unlock/ownership), correct descriptions, and tests for interacting effects, edge cases, recovery, caps and replay.
+- No unsupported/inert offer, silently dropped feature, unannounced replacement or grant to main profile. V1 saves and behavior remain untouched. Existing visual components/materials are minimum quality baseline; compare actual V1/V2 screenshots in both languages and sizes, inspect motion and audio on real devices, not merely CSS or static renders.
+- A restricted prototype may explicitly omit features; it is not the final product. No full beta release while catalog parity, profile receipts, gameplay completeness, regression, browser and visual gates are open. Check actual machine-readable coverage.js and tests. Do not mark anything verified without evidence.
+
+## Catalog snapshot
+States: missing = not admitted in Reactor; fixture = isolated/seeded resolver only (no ordinary acquisition), incomplete audit; restricted = ordinary shop or active restricted resolver, not full parity; reward-only = draft after P3, effect cannot be used in normal current slice. No item is certified full parity. All 58 rows refer to candidate GDD rules, not a claim of implementation.
+
+| ID / original name | Coverage now | Intended V2 behavior | Required interaction / validation |
+|---|---|---|---|
+| survey_coil · Bobina | missing | M: promozione faro fino a 2/3/4, no doppia promozione Explorer | real capture, no phantom |
+| survey_tracker · Tracciante | missing | R: 3/5/7 oro per capture, una ogni 3 lanci, cap 12/20/28 fase | dedup capture, non entra in refund |
+| counterweight · Contrappeso | fixture | M: copia riserva da fusione immediata, cap3/4/5 | reserve lock Entropica |
+| precision_chuck · Mandrino | missing | M/R: limiti attuali 2/3/4, Calibro 4/5/6; cooldown>=3 salvo Frequency esplicita, verifica max | no doppia coppia |
+| multiplier · Catalizzatore | restricted | R: +.5/1/1.5x additivo; L3 muro +500 solo distruzione reale, cap 2 eventi/lancio | composizione score |
+| golden_contract · Contratto Aureo | missing | H/R: +12/25/45 clear; L3 +1 F pre/at extraction, una volta | no premio apertura/overrun duplicato |
+| bulldozer · Schiacciasassi | missing | R: +15 oro muro, L2 +5 per strato non letale, L3 spawn [1–2]; cap oro 45/60/75 fase; purge esclusa | ID muro, Heavy synergy |
+| discount · Micro-Gravità | missing | M: coppie fino a 1/2/3, precedenza Massa Critica/precisione definita | overlapping fusion |
+| scavenger · Cercatore | missing | H/R: 20/40/40% su fusione reale, +5/+5/+15, cap 20/35/45 oro, L3 max1 F fase condiviso; niente F overrun | seeded RNG, no opening farm |
+| twin_drop · Doppio Lancio | missing | M: 5/3/3 lanci, L3 +1 pezzo, cella valida, un solo costo energia | no duplicazione cella |
+| recycler · Riciclatore | restricted | H/R: 25/50/100% per fusione bordo, max1 proposta/lancio e 3/4/5 crediti per fase, L3 pulizia hazard adiacenti | budget condiviso, no free gadget refund |
+| permafrost · Gelo Perenne | missing | M: frozen fusion, L2 ×2, L3 refreeze max una per azione | no catena infinita |
+| condensatore · Condensatore | missing | H/R: gruppo4+ 15/30/30%, L3 6+ garantito, max 1/2/2 ricariche per fase; Joker capacity1 | cap e no free gadget farm |
+| metronomo · Metronomo | missing | R: streak .4/.6/.6x incremento per lancio produttivo, L3 uno shield streak per fase; non cresce da azioni vuote | streak vs overrun |
+| dimensional_pocket · Tasca Dimensionale | fixture | R: 30/60/100% crescita per lancio accettato, cap6/8/10; L3 +15 oro max2/phase su fusione immediata | reserve lock, no per-frame growth |
+| thermal_core · Cuore Termico | missing | R: hotzone centro, L2 +20, L3 angoli; cap oro hotzone da questa reliquia 30/50/70 fase | coordinate ruotate, dedup |
+| gravity_bounce · Rimbalzo | restricted | H/R: 30/60/100% se 4+ celle, rimborso costo gruppo free, max2/3/4 crediti fase; L3 +10 oro max2 eventi fase | overlap Echo, launch debit |
+| architect · Architetto | missing | R: angoli ×3; L2 bordi ×1.5; L3 bordi ×2 e +2 promozione cap10; un center, score cap policy | corners not both border/angle |
+| critical_mass · Massa Critica | missing | R: 4 pezzi, ×2/3/3, L3 +2 livello; nessuna fusione impossibile per fallback del contratto | conflict Micro/Precision |
+| combustion_engine · Motore | restricted | H/R: L1 gruppo>=3 livello1 +1; L2 anche 2 +1; L3 +2 e 1 muro casuale max1/azione, 3/4/5 crediti fase, effetti muro max2/fase | multi-group/refund loop |
+| quake · Terremoto | missing | M/R: rotazione rimuove 1 [1]/tutti [1] riga bassa/L3 converte 1 muro in [1]; no bonus manutenzione, azione reale | 180°, 0° no trigger |
+| last_breath · Ultimo Respiro | missing | H/D: E pre-lancio <=5 ×1.5/2/2, L2 <=3 ×2.5, L3 <=3 ×3, E=1 ×4; usa E pre-azione, non live in cascata, solo lanci e preportal | no ×30 / no volontaria overrun abuse |
+| ballast · Zavorra | missing | M: heavy 6+/5+/5+, L3 schiaccia [1] +1 cap10 | gravity termination |
+| time_warp · Dilatazione | missing | M: 6/8/8 lanci, Kinetic L3=5, precedenza anomaly e core rules esplicita | interval deterministic |
+| capitalist · Capitalismo | missing | H/R: +.1/.2/.3x per 40 oro pre-action, cap +2/+4/+6x (non +10/20/35); snapshot gold | hoarding vs shopping |
+| giroscopio · Giroscopio | fixture | M: preview, ±90°, direzione, non stack Deriva, nessuna rotazione extra | action resume in manual |
+| slingshot · Fionda | fixture | H/R: rotazione ×3/5/5, L3 1 refund su mega-merge da rotazione max2/phase, solo costo consumato | manual/automatic same action |
+| sniper · Cecchino | missing | M/R: 4+ celle, promozione 1–4, 3×3 L2, L3 ×3 promosso e sigilla hazard non permanente; max una onda per launch | no recursive promotion |
+| magnet · Calamita | missing | M: raggio2/3/3, L3 mini detonazione una per gruppo originario; disallow clone recursion | overlapping groups/cycle |
+| mirror · Riflesso | missing | H/R: gruppo4+ crea 1/2/2 clone, L3 +1, max1 trigger/lancio e max2/3/3 clone fase; clone non attiva se stesso nello stesso action | hard cell capacity |
+| phase_tuner · Sintonizzatore | missing | H/R: laser base +1/+2/+2, L3 ogni3 fusioni val>=4 max2 ricariche fase, cap3 contemporanee; cooldown counter per fase, no ricarica da gadget gratuito | Cartografo cap, real level |
+| cascade_amp · Ampli Cascata | missing | R: +2/+3/+3 incremento combo, L3 white hole a wave5 max1/azione; scoring cap | wave cap |
+| modular_interface · Interfaccia | missing | R: +2/+3/+4 slot incluso sé, cap totale normal slots 10 candidato; selling disabilitato se over cap o scelta rimozione esplicita | no slot exploit |
+| resonance · Risonanza | missing | R: +10/+25/+25 per cascata qualificata reale, max1/azione, cap 30/50/50 fase; L3 F cap condiviso1/phase | missione distinta da reliquia |
+| quantum_infuser · Infusore | missing | M: draw 8%[5], L2 6%[5]+4%[6], L3 +2%[7]; stream RNG stabile | distribution, no extra RNG |
+| sequencer · Sequenziatore | missing | H/R: gruppi consecutivi 3/4/5, ×1.5/3/5 candidato (L3 oggi ×10), valid overlap priority | score ceiling |
+| sbriciolatore · Sbriciolatore | missing | H/D: incremento solo muri distrutti da azioni preportal, +.1/.2/.3x con cap +3/6/9x, L3 +500 muro max2/azione; no purchase retroactive farm se non esplicitato, contatore separato da walls stat | Cava/Heavy snowball |
+| mobius_strip · Möbius | missing | M: wrap X/XY/XY, L3 ×3 e danno muro, dedup celle in torus | no self overlap |
+| assimilation · Assimilazione | missing | M: 6+ con livello -1/-2, L3 schiacciamento 8+, non crea muro rewards per pezzi | priority + termination |
+| extreme_pressure · Pressione Estrema | missing | H/D: per cella occupata oltre 15/12/12 +.5/.75/1x, cap +5/+7.5/+10x; L3 >=23 occupate e fusioni reali max1 refund/lancio, max3/fase, E budget; snapshot densità pre-group | no always-full strategy |
+| diagonal · Asse Diagonale | missing | R: fusioni diagonali, L2 ×2 score/oro solo oro base del gruppo (cap 20 extra/fase), L3 raggio magnetico, non ricorsivo | diagonal/wrap priority |
+| phoenix · Fenice | missing | H/R: 30/60/100% respawn, L3 8+ intatti, max1 trigger/blocco originale/azione, cap2/3/4 respawn fase; purge non attiva | no recursive resurrection |
+| overdrive · Overdrive | missing | H/D: ×2 per 3/5 lanci post-rotazione; L3 ×3 per5, **rimuovere refill energia implicito** (o test alternativo +1 una volta per finestra entro ledger). Non sommare due finestre, refresh duration max5 | double debit/multiplier |
+| eclipse · Eclissi | missing | M/R: ogni10/7/7 lanci, L3 promuove a3 invece di distruzione; non riduce blocco>3, cap1 trigger/azione | free shot counts |
+| apocalypse · Apocalisse | missing | R: combo6+ una sola devastazione/azione, L1 rimuove1–2, L2 compenso punti (cap1 wave), L3 hazard non permanente/frozen; cap2/fase | no permanent boss bypass |
+| entanglement · Entanglement | missing | M/R: scambio portali +1, L2 uguali fusione ×2, L3 2 coppie, max1 trigger/hazard/action | no portal ping-pong |
+| superconduttore · Superconduttore | missing | R: streak cap5/8/8; L3 dopo 3 lanci produttivi al cap spawn10, max1/fase, slot libero e non overwrite | overrun no farm |
+| parallax_recall | missing | M: capture reale copia riserva e scongela vicini, no Entropica bypass | frozen actual |
+| breach_bit | missing | M: primo contatto reale ogni3 lanci, un layer, condivide ciclo Titan | no double hit |
+| unstable_core | missing | R: detonatore area3×3 elimina 1–4/danno strato, max2 per fase e cooldown 2 rotazioni reali, nessun refund energia da azione gratuita | wall IDs, no zero-angle recharge |
+| temporal_echo | reward-only | H/R: ogni quarto lancio refund costo, max4 crediti/fase e budget condiviso; free shot group non duplica Bounce | action count vs E |
+| entropic_shield | reward-only | H/D: regola §3.3, una volta a run, non si attiva postportal; carry solo energia effettivamente rimasta | exhaustion+sealed/reload |
+| supernova | missing | M: +1 tutti numerati cap10, una volta/run, non genera refund da gadget | receipt per run |
+| wormhole | missing | R: scambio 2 blocchi, una fase, nessuna energia per swap; se abilita drop usa costo lancio e charge, no doppio percorso | inspect both actual actions |
+| big_bang | missing | M/R: shuffle posizioni occupate una fase, seeded, no refund da gadget, portale open support | reload exact |
+| time_stasis | missing | R: ferma rotazione 5 lanci, una fase, non ferma altri timer; non ripristina energia | free shots count |
+| controlled_paradox | missing | M: nebula +1, blackhole inghiotte muri, central hazard permanente resta | no infinite promotion |
+| ritual_sacrifice | missing | R: una volta per rotazione effettiva sacrifica minimo, adiacenti1–6 +1; non ricorsivo, purge non trigger | cap10, no fake rotation |
+
+## Other original content and systems
+| Area | Reactor status | Outstanding gate |
+|---|---|---|
+| 6 cores / 18 configurations | Standard Equilibrium only | 5 cores / 17 configurations, unlocks, mastery and individual tuning; same core portraits and specialization selection |
+| 9 anomalies | Kinetic, Photonic restricted | Parallax, Gatekeeper, Entropic, Petrifying, Event Horizon, Seismic, Mutant; hazard interactions and preview; Entropic reserve lock and hidden next piece |
+| 2 base gadgets | Laser and Joker restricted | original core-specific capacity, extra charges/recharge and rare active effects |
+| Reserve/next | real free hold/swap and journal; recall/promotion state; Counterweight/Pocket fixtures | browser verification, all reserve relics (Mandrino, Richiamo, etc.), Caliber, Entropic lock, Joker and every cross-effect; distinguish piece reserve from energy carry |
+| Gravity/rotation | pure launch, rotation, wall, fusion, manual Gyro fixture | Gyro L2 control, L1 preview UI, all interval modifiers, hazards, direct board input, correct old effect precedence |
+| Board identity | original cubes, sockets/chassis, Fracture environment | original animation choreography, trajectories, impact/score readability, all four environments and genuine sector progression |
+| Atlas | immediate three P2 routes and two P3 bosses | full deterministic graph, Drift, Quarry, route feasibility, actual P4–P12, distinct scenes, jump presentation |
+| Shop | 4 normal relics, upgrades, reroll, separate Atlas | original tiers/unlocks, stock filtering, discounts, slot rules, selling, real shop/profile ledger; verify pricing and rarity |
+| Rare rewards | two P3 reward choices, local-only | complete rare catalog, boss-specific eligibility, before shop at nonterminal boss, playable use in following phases |
+| Score / streak / singularity | restricted shared primitives and candidate scoring | audit every original effect, correct caps, combos, score preview, stats, event dedup |
+| Persistent meta | intentionally isolated | full V5, idempotent wallet/stat/mastery receipts, discovery archive, profile upgrades, core unlock/config gating, no duplicated fragments |
+| Game flow | P1–P3 recap only | P4–P12/endgame, real victory and defeat UI, replay/share QDR3, daily/tutorial compatibility, explicit abandon/retry |
+| Presentation/navigation | partial original-style UI | full home/selector/settings/pause/recap/Hall of Fame/Discovery/Mastery/Meta Shop continuity, accessible dialogs, focus, keyboard and touch/drag gestures |
+| Audio and VFX | partial committed-only CSS feedback | original sound/music, volume/mute/reduced motion/turbo, pause/visibility, committed replay policy, complete original fusion/rotation animation |
+| Platform | explicit test flag, local isolated storage | production exclusion check, save migration/recovery, actual browser/real phone/PWA performance, dependency/security audit, rollback and explicit beta authorization |
+
+## Implementation order
+1. Freeze parity inventory and restore base reserve/launch/input/rotation/UI fidelity. Validate browser without reducing strict responsive acceptance. 
+2. Group original relics by shared mechanics: reserve/precision/draw and basic economy → score/streak/walls → geometry/neighbor effects → hazards and beacon → active rare/gadget charges. Implement vertical clusters with real cross-effect tests, not catalog stubs. Preserve existing V1 engine and golden traces.
+3. All 6 cores/18 configs, 9 anomalies and full Atlas/rare/shop economy. Real P1–P6, then P12. Extend deterministic save and receipt reconciliation before any profile grants.
+4. Match original art fidelity, improve dedicated Reactor portal/energy and environments, audio/animation, accessibility and performance. Simulate full build/route space and actual human playtests; only then decide release. 
