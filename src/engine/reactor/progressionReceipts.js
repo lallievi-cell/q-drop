@@ -6,13 +6,14 @@ import {projectReactorRun} from './runProjection.js';
 import {MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {validReactorConfiguration} from './coreLoadout.js';
 import {count} from './rules.js';
+import {validMasteryTotals,projectMasteryArchive} from './masteryProgress.js';
 export const RECEIPT_PREFIX='qdrop_reactor_receipt_v1:';
 const catalog=new Set([...MARKET_NORMAL_IDS,...MARKET_RARE_IDS]);
 const canonical=ids=>[...new Set(ids)].sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const runIdOk=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 export function validTerminalReceipt(r){
-    return Boolean(r&&Object.keys(r).length===11&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
+    return Boolean(r&&Object.keys(r).length===(Object.hasOwn(r,'mastery')?12:11)&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
         count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=3&&
         (r.outcome==='sector-clear'?r.cleared===3:r.cleared<3)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=300&&
         count(r.fragments)&&(r.outcome==='sector-clear'?r.fragments>=10&&r.fragments<=16:r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
@@ -28,7 +29,7 @@ export function terminalReceipt(s){
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
     const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
-        outcome:lost?'lost':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries};
+        outcome:lost?'lost':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery)};
     return validTerminalReceipt(receipt)?receipt:null;
 }
 // Compare values rather than insertion order, including all receipt fields.
@@ -37,7 +38,7 @@ export function receiptClaimState(progress,receipt){
     if(!progress?.ok)return 'unavailable';
     const old=progress.receipts.find(r=>r.runId===receipt.runId);
     if(!old)return 'pending';
-    return Object.keys(receipt).every(key=>same(old[key],receipt[key]))?'claimed':'conflict';
+    return Object.keys(old).length===Object.keys(receipt).length&&Object.keys(receipt).every(key=>same(old[key],receipt[key]))?'claimed':'conflict';
 }
 function receiptKeys(storage){
     const keys=[];const length=storage.length;
@@ -62,7 +63,7 @@ export function readReactorProgress(storage){
         // not expose a silently partial balance as authoritative.
         if(!same(keys,receiptKeys(storage))||[...observed].some(([key,raw])=>storage.getItem(key)!==raw))return {ok:false,error:'archive-changed'};
         receipts.sort((a,b)=>a.runId.localeCompare(b.runId));
-        return {ok:true,fragments,discoveries:canonical([...discoveries]),records,receipts};
+        return {ok:true,fragments,discoveries:canonical([...discoveries]),records,receipts,mastery:projectMasteryArchive(receipts)};
     }catch{return {ok:false,error:'progress-unavailable'};}
 }
 export function claimTerminalReceipt(storage,{runId,revision}){

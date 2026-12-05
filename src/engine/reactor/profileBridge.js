@@ -7,6 +7,7 @@ import {normalizeMastery,masteryLevel} from '../mastery';
 import {buildResearchSnapshot} from './marketResearch.js';
 import {readMetaUnlocks} from './metaResearch.js';
 import {preparationAllowed} from './preparation.js';
+import {readReactorProgress} from './progressionReceipts.js';
 import {validReactorConfiguration,STANDARD_CONFIGURATION} from './coreLoadout.js';
 export const LEGACY_PROFILE_KEY='qdrop_meta_save';
 const cores=[...new Set(CORE_CONFIGURATIONS.map(x=>x.coreId))];
@@ -41,12 +42,21 @@ export function projectLegacyProfile(saved={}){
         fragments:safeCount(saved.quantumFragments),
         legacyUpgrades:{shopSlots:safeCount(upgrades.shopSlots,3),startingGoldLevel:safeCount(upgrades.startingGoldLevel),gadgetSlots:safeCount(upgrades.gadgetSlots,2),relicSlots:safeCount(upgrades.relicSlots,4)}};
 }
+function mergeEarnedRights(storage,profile){
+    const progress=readReactorProgress(storage);
+    if(!progress.ok)return profile;
+    const archive=progress.mastery,unlockedCores=cores.filter(id=>profile.unlockedCores.includes(id)||archive.earnedCores.includes(id));
+    return {...profile,unlockedCores,masteryV2:archive,configurations:profile.configurations.map(c=>{
+        const rank=Math.max(c.rank,archive.records[c.coreId].rank),lockedCore=!unlockedCores.includes(c.coreId);
+        return {...c,rank,lockedCore,available:!lockedCore&&rank>=c.requiredMastery&&validReactorConfiguration(c.id)};
+    })};
+}
 export function readReactorProfile(storage){
     try{
         const raw=storage.getItem(LEGACY_PROFILE_KEY);
-        if(raw===null)return {status:'missing',profile:projectLegacyProfile()};
+        if(raw===null)return {status:'missing',profile:mergeEarnedRights(storage,projectLegacyProfile())};
         let saved;try{saved=JSON.parse(raw);}catch{return {status:'invalid',profile:null};}
-        try{return {status:'ready',profile:projectLegacyProfile(saved)};}catch{return {status:'invalid',profile:null};}
+        try{return {status:'ready',profile:mergeEarnedRights(storage,projectLegacyProfile(saved))};}catch{return {status:'invalid',profile:null};}
     }catch{return {status:'unavailable',profile:null};}
 }
 export function prepareProfileRun(storage,{seed,configurationId,preparation='none'}){

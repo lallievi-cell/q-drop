@@ -55,7 +55,7 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
     };
     requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
     requireThat(!research||initialRelics.every(r=>!MARKET_RARE_IDS.includes(r.id)||r.level===1),'Invalid curated rare level');
-    let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null;
+    let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null,acquisitions=new Set();
     const bossOffers=()=>research?researchRareDraft({seed,phase:3,anomalyId:clears[2].contract.anomalyId,relics}):rareOffer(seed,relics);
     const spent=[0,0,0,0],sales=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set(),paid=new Map();
     for(const a of actions){
@@ -85,12 +85,12 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
             const old=relics.find(r=>r.id===a.id),next=research&&a.id==='giroscopio'&&old?.level===1?3:(old?.level??0)+1;
             requireThat(next<=3&&fit(relics,a.id)&&(!research||offer.level===next),'Relic capacity or stale offer');
             const price=research?offer.price:shopPrice(a.id,next,configurationId);
-            spent[p]+=price;paid.set(a.id,price);bought.add(key);
+            spent[p]+=price;paid.set(a.id,price);bought.add(key);if(price>0)acquisitions.add(a.id+':'+next);
             relics=old?relics.map(r=>r.id===a.id?{id:a.id,level:next}:r):[...relics,{id:a.id,level:1}];
         }
         requireThat(spent[p]<=wallet+sales[p],'Insufficient gold');
     }
-    return {relics,spent,sales,paid,rerolls,bought,rareChoice,batches};
+    return {relics,spent,sales,paid,rerolls,bought,rareChoice,batches,acquisitions:[...acquisitions]};
 }
 export function readMarket(s){
     const phase=s.encounter.contract.phase;

@@ -597,3 +597,10 @@
 .rx-app .rx-protocol-card button{grid-column:1/-1;min-height:40px;font-size:11px}
 .rx-app .rx-protocol-card[data-state=researched]{border-color:#7fd9b6}.rx-app .rx-protocol-card[data-state=locked]{border-color:#435866}
 @media(max-width:600px){.rx-app .rx-protocols{margin:0 10px;padding:10px}.rx-app .rx-protocol-grid{grid-template-columns:1fr}.rx-app .rx-protocol-card{grid-template-columns:44px minmax(0,1fr) minmax(72px,auto)}.rx-app .rx-protocol-card button{grid-column:auto}}
+
+.rx-app .rx-mastery-deck{display:grid;gap:10px;padding:12px;border:1px solid #6f859180;border-radius:6px 15px 6px 6px;background:radial-gradient(ellipse at 90% 0%,#35545b77,transparent 65%),#0f1d29}
+.rx-app .rx-mastery-deck header{display:grid;gap:4px}.rx-app .rx-mastery-deck header small{font-size:10px;letter-spacing:.13em;color:#95cfcc}.rx-app .rx-mastery-deck header strong{font-size:18px;color:#e5c285}
+.rx-app .rx-mastery-track{display:grid;grid-template-columns:1fr auto;gap:4px;font-size:11px;color:#c5d5df}.rx-app .rx-mastery-track b{color:#e5c285;font-variant-numeric:tabular-nums}
+.rx-app .rx-mastery-track i{grid-column:1/-1;height:5px;border-radius:5px;background:#283f4c;overflow:hidden}.rx-app .rx-mastery-track i:after{content:'';display:block;width:var(--mastery-progress);height:100%;background:linear-gradient(90deg,#4c9eac,#a4e7d9)}
+.rx-app .rx-mastery-cores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.rx-app .rx-mastery-cores>span{grid-column:1/-1;font-size:11px;color:#b9c9d4}.rx-app .rx-mastery-cores>div{display:grid;justify-items:center;gap:3px;padding:6px 3px;border:1px solid #53657680;border-radius:5px;text-align:center}.rx-app .rx-mastery-cores>div[data-owned=true]{border-color:#7fd9b6}.rx-app .rx-mastery-cores img,.rx-app .rx-mastery-cores svg{width:34px;height:34px;object-fit:contain}.rx-app .rx-mastery-cores b{font-size:10px;color:#e5c285}
+.rx-app .rx-receipt-mastery{display:grid;gap:4px;border-top:1px solid #53657680;padding-top:8px}.rx-app .rx-receipt-mastery span{display:flex;justify-content:space-between;font-size:11px}.rx-app .rx-receipt-mastery b{color:#8fddc2}

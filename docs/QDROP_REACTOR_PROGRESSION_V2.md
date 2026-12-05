@@ -38,3 +38,6 @@ Spendable V2 fragments now fund original research constellation nodes through a 
 
 ### M3.8c2 candidate preparation
 One equipped starting protocol only: Battery I (+1 E on P1, 2 fragments), Battery II (+2 E total on P1, 5 fragments after I), or Orbital Supplies (+10 G initially, 3 fragments). None is valid. These are candidate parameters, not tuned outcomes. Carry-cap protocol postponed until later encounter caps provide meaningful advantage. No score bonus, no V1 upgrade conversion, no stacking. Ownership paid from same V2 journal; frozen run loadout.
+
+### M3.8d1 mastery candidate
+V2 rank I requires P3 clear; rank II uses the unchanged six original lifetime targets on new committed V2-only events. Rank III V2 remains P6-gated; inherited V1 rank III stays available. Advanced core candidate unlocks after one/two/three distinct core families finish P3. Terminal archive only; no abandon or postportal credit, no automatic fragment rank rewards yet. New unlock timings require full campaign balance. V1 ownership is never replaced.

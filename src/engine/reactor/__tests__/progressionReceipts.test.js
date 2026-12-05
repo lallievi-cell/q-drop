@@ -82,6 +82,7 @@ describe('Terminal archive end-to-end gates',()=>{
         const rare=readRareDraft(extracted.snapshot).offers[0],finished=act(db,extracted,{kind:'claim-rare',id:rare});
         const receipt=terminalReceipt(finished.snapshot);
         expect(receipt).toMatchObject({outcome:'sector-clear',cleared:3,paidLaunches:3,fragments:projectReactorRun(finished.snapshot).fragments});
+        expect(receipt.mastery.fusions).toBeGreaterThanOrEqual(3);expect(receipt.mastery.validPurchases).toBe(1);expect(extra.snapshot.mastery).toEqual(open1.snapshot.mastery);
         expect(receipt.fragments).toBeGreaterThanOrEqual(10);expect(receipt.discoveries).toEqual([id,rare].sort());
         expect(claim(db,finished)).toMatchObject({ok:true,replayed:false});
         expect(receiptClaimState(readReactorProgress(db),receipt)).toBe('claimed');
