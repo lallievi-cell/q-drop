@@ -2,6 +2,7 @@ import { resolveSharedRun } from '../engine/runShare';
 import { resolveExpeditionShare } from '../engine/expeditionShare';
 import { expeditionReward,computePhaseSpec } from '../engine/routeRules';
 import { planPhasePreparation } from '../engine/phasePreparation';
+import { availableNodes } from '../engine/atlasGraph';
 import { createRunLoadout } from '../engine/coreConfigurations';
 import { resolveCoreRules,applyConfigurationScore,rotationInterval,comboOffset,phaseInterest,cappedResale } from '../engine/coreRules';
 import { emptyCorePhaseState,initialConfigurationWalls,beaconRefund,wallRemovalReward,rotationCompletion,trackConfigurationEvent } from '../engine/coreEffects';
@@ -2373,17 +2374,31 @@ export const useGameEngine = () => {
         return board.hasOpenEntry && board.wallCells.length >= getPhaseWallCount(QUARRY.phase, selectedCore,null,coreRules) + QUARRY.extraWalls;
     }, [phase, copyRunRng, activeRelics, blocks, boardAngle, getGravityDir, selectedCore,coreRules,configurationId,expeditionBridge]);
 
+    const previewRoute=useCallback(nodeId=>{
+        const route=expeditionBridge?.readRoute();
+        if(route?.status!=='shop'||route.pendingIntent||gameState!=='shop'||pendingRareDraft?.choices?.length)return {ok:false};
+        try{
+            const node=availableNodes({seed:route.seed,phase,currentId:route.activeNode.id,quarryFeasible:true}).find(n=>n.id===nodeId&&n.available);
+            if(!node)return {ok:false};
+            const anomalyId=node.type==='boss'?route.bossOffer?.ids[node.slot]:null;
+            const spec=computePhaseSpec({p:node.p,type:node.type,anomalyId});
+            const plan=planPhasePreparation({blocks,boardAngle,rngState:copyRunRng().getState(),activeRelics,coreId:selectedCore,configurationId,spec});
+            return {ok:plan.ok,fingerprint:plan.fingerprint,spec};
+        }catch{return {ok:false};}
+    },[expeditionBridge,gameState,pendingRareDraft,phase,blocks,boardAngle,copyRunRng,activeRelics,selectedCore,configurationId]);
+
     // Initial cascades resolve after the render that installs the new phase's rules.
     const phaseResolvers = useRef(null);
     useEffect(() => {
         phaseResolvers.current = { processFusionsAndGravity, checkGameState };
     }, [processFusionsAndGravity, checkGameState]);
 
-    const nextPhase = useCallback(async (nodeId) => {
+    const nextPhase = useCallback(async (nodeId,preview=null) => {
         if (gameState !== 'shop' || pendingRareDraft?.choices?.length || processingRef.current || isAnimating || expeditionBridge?.isBlocked?.()) return;
         const route=expeditionBridge?.readRoute();
         const expedition=route?.mode==='expedition';
-        const entry=expedition?expeditionBridge.stageEntry({nodeId,expectedRevision:route.revision}):null;
+        if(expedition&&preview?.expectedRevision!==undefined&&preview.expectedRevision!==route.revision)return false;
+        const entry=expedition?expeditionBridge.stageEntry({nodeId,expectedRevision:route.revision,expectedFingerprint:preview?.expectedFingerprint??null}):null;
         if(expedition&&!entry?.ok)return false;
         const spec=entry?.spec;
         processingRef.current = true;
@@ -2964,7 +2979,7 @@ export const useGameEngine = () => {
         startRun,
         lanePlan,
         nextPhase,
-        canEnterQuarry,
+        canEnterQuarry,previewRoute,
         handleDrop,
         triggerWormholeDrop,
         armDarkMatter,
