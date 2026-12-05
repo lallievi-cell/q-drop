@@ -1,3 +1,4 @@
+import { jumpTiming,browserJumpEnvironment } from '../engine/jumpPresentation';
 import { resolveSharedRun } from '../engine/runShare';
 import { resolveExpeditionShare } from '../engine/expeditionShare';
 import { expeditionReward,computePhaseSpec } from '../engine/routeRules';
@@ -43,7 +44,7 @@ export const useGameEngine = () => {
         shopOffer, setShopOffer,
         gameState, setGameState,
         setGameOverReason,
-        isAnimating, setIsAnimating,
+        isAnimating, setIsAnimating,setExpeditionJump,
         setIsBigBangAnimating,
         emitBoardEvent, clearBoardEvents,
         setScreenShake,
@@ -2390,8 +2391,8 @@ export const useGameEngine = () => {
     // Initial cascades resolve after the render that installs the new phase's rules.
     const phaseResolvers = useRef(null);
     useEffect(() => {
-        phaseResolvers.current = { processFusionsAndGravity, checkGameState };
-    }, [processFusionsAndGravity, checkGameState]);
+        phaseResolvers.current = { phase,processFusionsAndGravity, checkGameState };
+    }, [phase,processFusionsAndGravity, checkGameState]);
 
     const nextPhase = useCallback(async (nodeId,preview=null) => {
         if (gameState !== 'shop' || pendingRareDraft?.choices?.length || processingRef.current || isAnimating || expeditionBridge?.isBlocked?.()) return;
@@ -2401,12 +2402,17 @@ export const useGameEngine = () => {
         const entry=expedition?expeditionBridge.stageEntry({nodeId,expectedRevision:route.revision,expectedFingerprint:preview?.expectedFingerprint??null}):null;
         if(expedition&&!entry?.ok)return false;
         const spec=entry?.spec;
+        const presentation=expedition&&expeditionBridge.enabled?jumpTiming(gameSettings,browserJumpEnvironment(route.pendingIntent)):null;
         processingRef.current = true;
         phasePreparationRef.current=true;
         setIsAnimating(true);
         try {
-            sfx.playClick();
             const nextPhaseNum = phase + 1;
+            if(presentation){
+                if(presentation.animated)setExpeditionJump?.({id:entry.snapshot.runRoute.pendingIntent.txId,phase:nextPhaseNum,type:spec.type,
+                    anomalyId:spec.anomalyId,duration:presentation.duration,animated:true});
+                if(presentation.audio)sfx.playAtlasJump?.(spec.type,presentation.duration);
+            }else sfx.playClick();
             const takingQuarry = expedition?spec.type==='quarry':nextPhaseNum === QUARRY.phase && quarryRoute && canEnterQuarry();
             if(expedition)expeditionBridge.adoptEntry(entry);
             setQuarryRoute(takingQuarry);
@@ -2499,7 +2505,14 @@ export const useGameEngine = () => {
             setActiveGadget(null);
 
             // Defer fusions and gravity settling until the grid is visible and transition finished
-            await delay(600);
+            await delay(presentation?.duration??600);
+            // Fast/reduced-motion transitions still wait for the real React
+            // render installing the new rules. Never resolve with old closures.
+            if(presentation){
+                for(let attempt=0;phaseResolvers.current?.phase!==nextPhaseNum&&attempt<30;attempt++)await delay(20);
+                if(phaseResolvers.current?.phase!==nextPhaseNum)throw new Error('Phase render not installed');
+                setExpeditionJump?.(null);
+            }
             const { processFusionsAndGravity: resolve, checkGameState: check } = phaseResolvers.current;
             const result = await resolve(newBlocks, 0, currentGrav);
             // Opening cascades start at the phase's move cap.
@@ -2509,10 +2522,11 @@ export const useGameEngine = () => {
             else throw error;
         } finally {
             phasePreparationRef.current=false;
+            if(presentation)setExpeditionJump?.(null);
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [expeditionBridge,initRunRng,runSeed,recordMastery,emitBoardEvent,coreRules,writeCorePhaseState,setHasExchangedThisTurn, setAlternateAnomaly, setNavigation, gameState, pendingRareDraft, isAnimating, setIsAnimating, quarryRoute, setQuarryRoute, canEnterQuarry, sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, setBlocks, setGameState, setActiveGadget, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, setOverdriveMovesLeft, nextRand]);
+    }, [expeditionBridge,gameSettings,setExpeditionJump,initRunRng,runSeed,recordMastery,emitBoardEvent,coreRules,writeCorePhaseState,setHasExchangedThisTurn, setAlternateAnomaly, setNavigation, gameState, pendingRareDraft, isAnimating, setIsAnimating, quarryRoute, setQuarryRoute, canEnterQuarry, sfx, phase, setPhase, setScore, targetScore, setTargetScore, setMovesLeft, setBaseMoves, getBaseMovesToShift, setMovesToGravityShift, blocks, boardAngle, getGravityDir, applyGravity, setBlocks, setGameState, setActiveGadget, activeRelics, setActiveAnomaly, setMoveCounter, setWormholeAvailable, setTwinDropCounter, setGadgets, setStasisMovesLeft, pendingAnomaly, selectedCore, generateWallValue, setGadgetCooldowns, setGridHazards, setPendingAnomaly, setOverdriveMovesLeft, nextRand]);
 
 
     const triggerActiveArtifact = useCallback(async (id) => {
