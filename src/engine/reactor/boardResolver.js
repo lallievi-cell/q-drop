@@ -4,6 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
+import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
 import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
@@ -116,6 +117,8 @@ function resolveBoard(s,command,actionId){
     const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror'),sniper=level(s,'sniper');
     let sniperQualified=false,sniperUsed=false;
     const entangledPairs=[];
+    const phoenix=level(s,'phoenix'),apocalypse=level(s,'apocalypse'),revivalAttempted=new Set();
+    let apocalypseUsed=false;
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -170,6 +173,7 @@ function resolveBoard(s,command,actionId){
             let refreezeRequested=false;
             const origins=[];
             let sniperOrigin=null;
+            const casualties=[];
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
@@ -235,7 +239,10 @@ function resolveBoard(s,command,actionId){
                 const walls=fusionWalls(f.group,b.blocks,grid,mobius,rules.paradoxTriple);
                 for(const block of f.group){
                     delete block.isSniperPromoted;
-                    if(block!==center)block.isDestroyed=true;
+                    if(block!==center){
+                        block.isDestroyed=true;
+                        if(phoenix&&command.kind!=='opening'&&block.val>0&&!revivalAttempted.has(block.id))casualties.push(block);
+                    }
                 }
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
@@ -263,6 +270,20 @@ function resolveBoard(s,command,actionId){
                 }
                 if(launching&&sniperQualified&&!sniperUsed&&center.id===launchId&&!center.isDestroyed){sniperOrigin=center;sniperUsed=true;}
                 if(!center.isDestroyed&&!cloneGroup)origins.push({center,value:val,size:n,boosted:level(s,'diagonal')===3&&f.isDiagonal});
+            }
+            // Commit the original simultaneous wave before restoring any
+            // casualties. Revivals cannot be scored twice in that wave.
+            // Singularity area and administrative purge never offer rebirth.
+            for(const casualty of casualties){
+                if(b.phoenixRespawns>=phoenixCap(phoenix))break;
+                if(revivalAttempted.has(casualty.id))continue;
+                revivalAttempted.add(casualty.id);
+                if(b.blocks.some(x=>!x.isDestroyed&&x.r===casualty.r&&x.c===casualty.c)||b.fields.some(f=>f.type==='blackhole'&&f.r===casualty.r&&f.c===casualty.c))continue;
+                const value=phoenixValue(phoenix,casualty.val,rng);
+                if(value===null)continue;
+                casualty.val=value;casualty.isDestroyed=false;casualty.isFrozen=false;delete casualty.parallaxFrost;
+                b.phoenixRespawns++;b.maxBlock=Math.max(b.maxBlock,value);
+                emit('rebirth',{id:casualty.id,r:casualty.r,c:casualty.c,values:{relic:'phoenix',value}});
             }
             // V2 cap: at most one new frozen cube per action, across all
             // waves and rotation. No RNG draw if there is no eligible target.
@@ -328,6 +349,20 @@ function resolveBoard(s,command,actionId){
                 }
                 b.blocks=b.blocks.filter(x=>!x.isDestroyed);
                 frame('settle',beforeTransfer,{effects:events.slice(start)});
+            }
+            if(apocalypseDue(apocalypse,combo,apocalypseUsed,b.apocalypseEvents,launching)){
+                const beforeDevastation=capture(),start=events.length;
+                const targets=apocalypseTargets(b.blocks,b.fields,apocalypse,permanent);
+                if(targets.remove.length||targets.thaw.length||targets.seal.length){
+                    apocalypseUsed=true;b.apocalypseEvents++;
+                    for(const target of targets.remove){target.isDestroyed=true;score=add(score,50);emit('apocalypse-remove',{id:target.id,r:target.r,c:target.c,values:{relic:'apocalypse',count:50}});}
+                    for(const target of targets.thaw){if(!target.isDestroyed){target.isFrozen=false;delete target.parallaxFrost;emit('thaw',{id:target.id,r:target.r,c:target.c,values:{relic:'apocalypse'}});}}
+                    if(targets.seal.length)b.fields=b.fields.filter(f=>!targets.seal.includes(f));
+                    if(apocalypse>=2){score=add(score,2500);emit('apocalypse_bonus',{r:2,c:2,values:{relic:'apocalypse',count:2500}});}
+                    emit('apocalypse',{r:2,c:2,values:{relic:'apocalypse',count:targets.remove.length}});
+                    b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+                    frame('settle',beforeDevastation,{effects:events.slice(start)});
+                }
             }
             settlePhysical(dir);
         }

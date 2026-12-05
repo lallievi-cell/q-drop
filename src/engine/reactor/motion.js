@@ -27,6 +27,8 @@ export function originalImpactEvents(frame){
         else if(['quake','transform','resonance'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='eclipse')impacts.push(projected(event,'eclipse',event.values));
         else if(event.type==='eclipse-upgrade')impacts.push(projected(event,'mutation',event.values));
+        else if(['rebirth','apocalypse','apocalypse_bonus'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(event.type==='apocalypse-remove')impacts.push(projected(event,'points',event.values));
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));

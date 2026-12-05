@@ -259,3 +259,7 @@ Parent 8019d4b CI 47522235009 lint/test/build and six legacy traces passed at in
 
 ### M3.3c1 — Temporal cadence and Eclipse (2026-12-05)
 Parent 07b2343 CI 47522519821 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Time Warp/Eclipse (46/58), shared kinetic-aware countdown and HUD, run-history launch clock, original minimum-target removal or capped promotion with actual followup cascade. Six targeted test groups, new CI not certified. Schema21 unchanged. Explicit V2 rule excludes older unrelated anomaly multiplier; core-specific cadence and natural cross-phase test open. Next verify CI then Phoenix/Apocalypse and remaining ordinary/rare effects. No public deploy; comparative human QA open.
+
+
+### M3.3c2 — Bounded revival and devastation (2026-12-05)
+Parent eb643f3 CI 47522849524 lint/test and legacy traces succeeded at initial check; remaining checks pending. Candidate admits Phoenix/Apocalypse (48/58), per-original-ID revival attempts, phase caps and actual combo6 devastation after simultaneous wave with permanent fields protected. Schema22. Seven test groups added, new CI not certified. Apocalypse L2 uses legacy 2500 points but omits legacy +50 gold per V2; combo threshold replaces V1 large-merge trigger. Next verify CI then Phase Tuner/Modular Interface/Quantum Infuser and rare family. Comparative visual QA, ordinary catalog and nuclei remain open. No public deploy.
