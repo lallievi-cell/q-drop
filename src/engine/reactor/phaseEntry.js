@@ -30,6 +30,6 @@ export function resolvePhaseTwoEntry(s,command,next){
         blocks.push({id:'reactor-p3-wall',r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
     const board={...s.board,blocks,rngState:rng.getState(),launchCount:0,rotationRemaining:next.contract.anomalyId==='kinetic'?2:5,streak:0,
-        bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,shieldUsed:next.shieldUsed};
+        bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,nextPromoted:false,pocketGoldEvents:0,shieldUsed:next.shieldUsed};
     return resolveOpeningBoard({...s,encounter:next,board,pending:null});
 }
