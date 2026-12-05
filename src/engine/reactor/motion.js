@@ -17,6 +17,15 @@ export function originalImpactEvents(frame){
         else if(event.type==='wall-damaged')impacts.push(projected(event,'fracture',{value:event.value}));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));
         else if(['mutation','corrode','erode','absorb'].includes(event.type))impacts.push(projected(event,event.type,event.values??{}));
+        else if(event.type==='refract')impacts.push(projected(event,'refract',{...event.values,to:pos(event.values.to,angle)}));
+        else if(event.type==='emission')impacts.push(projected(event,'emission',{...event.values,from:pos(event.values.from,angle)}));
+        else if(event.type==='exchange'){
+            const to=pos({r:event.values.toR,c:event.values.toC},angle);
+            impacts.push(projected(event,'exchange',{toR:to.r,toC:to.c}));
+        }else if(event.type==='repulse'){
+            const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
+            impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));
+        }else if(event.type==='freeze')impacts.push(projected(event,'freeze',event.values));
         else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
     }
     return impacts;
@@ -60,6 +69,11 @@ export function reactorCue(f){
     if(f.terrainContacts?.some(k=>k==='corrode'||k==='erode'))note(210,80,.18,.12,.05,'sawtooth');
     if(f.terrainContacts?.includes('absorb'))note(190,32,.26,.12,.08,'sine');
     if(f.terrainContacts?.includes('hotzone'))note(620,930,.18,.12,.055,'triangle');
+    if(f.terrainContacts?.includes('refract'))note(660,1080,.18,.1,.045,'triangle');
+    if(f.terrainContacts?.includes('repulse'))note(180,420,.15,.1,.05,'triangle');
+    if(f.terrainContacts?.includes('emission'))note(330,760,.22,.1,.05);
+    if(f.terrainContacts?.includes('exchange'))note(720,240,.22,.1,.055,'triangle');
+    if(f.terrainContacts?.includes('freeze'))note(900,600,.18,.1,.04);
     if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
     if(f.refunds)note(800,1200,.16,.24,.055);
     if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}

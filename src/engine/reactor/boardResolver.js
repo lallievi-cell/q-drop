@@ -13,7 +13,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
-import {thermalFusion,cleanTerrainBlock} from './terrain.js';
+import {thermalFusion,cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
@@ -28,7 +28,15 @@ const physicalSettle=(blocks,dir,rng,fields,events)=>{
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
         const step=applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:fields,rng});
         for(const e of step.events)events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
-        if(!step.moved)return clean(blocks);
+        // A newly refracted cube can be born directly in an absorbing hole.
+        // Resolve that contact once before another pass or a durable snapshot.
+        let absorbed=false;
+        for(const cube of blocks){
+            if(!cube.isDestroyed&&fields.some(f=>f.type==='blackhole'&&f.r===cube.r&&f.c===cube.c)){
+                cube.isDestroyed=true;absorbed=true;events.push({type:'absorb',r:cube.r,c:cube.c,values:{value:cube.val}});
+            }
+        }
+        if(!step.moved&&!absorbed)return clean(blocks);
     }
     throw new Error('Gravity safety limit');
 };
@@ -215,6 +223,20 @@ function resolveBoard(s,command,actionId){
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
+            // Old transient fields expire at rotation, matching the legacy
+            // lifecycle. White holes emit just before that expiry. The
+            // experimental instant hazard is consumed once, not a floor pad.
+            if(delta%360!==0&&(b.fields.length||b.rotationHazard!==null)){
+                const beforeEmission=capture(),start=events.length;
+                events.push(...emitWhiteHoles(b.blocks,b.fields,rng,actionId));
+                frame('settle',beforeEmission,{effects:events.slice(start)});
+                b.fields=[];
+                settlePhysical(getGravityDir(b.angle));
+                const beforeInstant=capture(),instantStart=events.length;
+                events.push(...resolveInstantTerrain(b.blocks,b.rotationHazard,s.encounter.contract.phase,rng));
+                b.rotationHazard=null;
+                frame('settle',beforeInstant,{effects:events.slice(instantStart)});
+            }
             resolveWaves(getGravityDir(b.angle),delta%360!==0);
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }

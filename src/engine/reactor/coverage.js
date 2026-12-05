@@ -39,9 +39,9 @@ export const admittedRelicIds=Object.freeze(Object.keys(RELIC_COVERAGE).filter(i
 // Original special board material and floor-field inventory. These are
 // independent of RELIC_COVERAGE: having a WebP is not a working effect.
 export const FIELD_COVERAGE=Object.freeze({
-    hotzone:'fixture',nebula:'fixture',blackhole:'fixture',portal:'missing',
-    whitehole:'missing',corrosive:'fixture',stasis:'fixture',prism:'missing',
-    repulsor:'missing',ice:'fixture',
+    hotzone:'fixture',nebula:'fixture',blackhole:'fixture',portal:'fixture',
+    whitehole:'fixture',corrosive:'fixture',stasis:'fixture',prism:'fixture',
+    repulsor:'fixture',ice:'fixture',
 });
 export const BOARD_SPECIAL_COVERAGE=Object.freeze({
     joker:'restricted',wall_stone:'restricted',wall_armour:'fixture',wall_obsidian:'fixture',

@@ -55,3 +55,18 @@ describe('Original field presentation',()=>{
         expect(motionPlan([frame])[0].fields).toEqual([{r:1,c:0,type:'nebula'}]);
     });
 });
+
+it('projects prism, repulsor, white hole and exchange endpoints for original transfer artwork',()=>{
+    const frame={kind:'settle',before:{angle:90,blocks:[]},after:{angle:90,blocks:[]},effects:[
+        {type:'refract',r:2,c:2,values:{to:{r:1,c:2},before:4,after:3,fragment:3}},
+        {type:'repulse',r:2,c:2,values:{dx:-1,dy:0}},
+        {type:'emission',r:1,c:2,values:{from:{r:2,c:2},value:1}},
+        {type:'exchange',r:2,c:2,values:{toR:4,toC:0}},
+    ]};
+    expect(originalImpactEvents(frame)).toEqual([
+        {r:2,c:2,key:'refract',values:{to:{r:2,c:3},before:4,after:3,fragment:3}},
+        {r:2,c:2,key:'repulse',values:{dx:0,dy:-1}},
+        {r:2,c:3,key:'emission',values:{from:{r:2,c:2},value:1}},
+        {r:2,c:2,key:'exchange',values:{toR:0,toC:0}},
+    ]);
+});

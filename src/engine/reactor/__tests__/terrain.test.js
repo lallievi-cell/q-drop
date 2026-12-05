@@ -12,7 +12,7 @@ const commit=(d,p)=>commitDraft(d,{expectedRaw:p.raw,resolve:resolveReactorBoard
 describe('Restricted original board terrain',()=>{
     it('validates exact board-space fields, rejects duplicates, unsupported types and coordinates',()=>{
         expect(validTerrain([{type:'hotzone',r:4,c:0},{type:'stasis',r:4,c:1}])).toBe(true);
-        for(const fields of [[{type:'hotzone',r:5,c:0}],[{type:'prism',r:0,c:0}],[{type:'hotzone',r:0,c:0,permanent:true}],[{type:'hotzone',r:0,c:0},{type:'stasis',r:0,c:0}]]){
+        for(const fields of [[{type:'hotzone',r:5,c:0}],[{type:'portal_a',r:0,c:0}],[{type:'hotzone',r:0,c:0,permanent:true}],[{type:'hotzone',r:0,c:0},{type:'stasis',r:0,c:0}]]){
             expect(validTerrain(fields)).toBe(false);const s=fresh();s.board.fields=fields;expect(validDraft(s)).toBe(false);
         }
     });
@@ -96,5 +96,49 @@ describe('Persistent physical contacts using the original gravity primitives',()
         const a=db(),b=db(),pa=pending(s,a),pb=pending(s,b),expected=commit(a,pa);
         expect(expected.ok).toBe(true);b.fail(true);expect(commit(b,pb).error).toBe('storage-write');b.fail(false);
         expect(commit(b,readDraft(b)).raw).toBe(expected.raw);
+    });
+});
+
+
+describe('Remaining original environmental mechanics, fixture-only',()=>{
+    it('refracts a real cube into two lower-value cubes and persists the contact guard',()=>{
+        const s=fresh();s.board.nextPiece=4;s.board.fields=[{type:'prism',r:4,c:2}];
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        expect(done.snapshot.board.blocks.map(b=>b.val).sort()).toEqual([3,3]);
+        expect(done.snapshot.board.blocks.filter(b=>b.isPrismed)).toHaveLength(1);
+        expect(done.feedback.terrainContacts).toContain('refract');
+        expect(done.snapshot.encounter.score).toBe(0);
+        const next=stageDraft(d,{expectedRaw:done.raw,expectedRevision:done.snapshot.revision,command:{kind:'launch',lane:0,rotation:null}});
+        const again=commit(d,next);expect(again.ok).toBe(true);
+        expect(again.feedback.terrainContacts).not.toContain('refract');
+    });
+    it('deflects an existing falling cube sideways on actual settling',()=>{
+        const s=fresh();s.board.blocks=[block('falling',0,1,4)];s.board.fields=[{type:'repulsor',r:2,c:1}];
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        expect(done.snapshot.board.blocks.find(b=>b.id==='falling')).toMatchObject({r:4,c:0,val:4});
+        expect(done.feedback.terrainContacts).toContain('repulse');
+    });
+    it('emits white hole once on rotation, expires fields and does not invent gold or energy',()=>{
+        const s=fresh();s.board.fields=[{type:'whitehole',r:1,c:0}];s.board.rotationRemaining=1;s.board.nextRotationDelta=90;
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        expect(done.snapshot.board.fields).toEqual([]);expect(done.snapshot.board.blocks).toHaveLength(2);
+        expect(done.feedback.terrainContacts).toEqual(['emission']);expect(done.snapshot.encounter.energy.spent).toBe(1);
+        expect(done.snapshot.encounter.wallet).toBe(0);
+    });
+    it('consumes a portal exchange once on rotation and replays the same choice after failure',()=>{
+        const s=fresh();s.board.blocks=[block('a',4,0,3),block('b',4,4,5)];
+        s.board.rotationRemaining=1;s.board.nextRotationDelta=90;s.board.rotationHazard='portal';
+        const a=db(),b=db(),pa=pending(s,a),pb=pending(s,b),done=commit(a,pa);
+        expect(done.ok).toBe(true);expect(done.snapshot.board.rotationHazard).toBeNull();
+        expect(done.feedback.terrainContacts).toEqual(['exchange']);
+        expect(done.snapshot.board.blocks.map(b=>b.val).sort()).toEqual([1,3,5]);
+        b.fail(true);expect(commit(b,pb).error).toBe('storage-write');b.fail(false);
+        expect(commit(b,readDraft(b)).raw).toBe(done.raw);
+    });
+    it('freezes a real numbered piece only once at rotation',()=>{
+        const s=fresh();s.board.rotationRemaining=1;s.board.nextRotationDelta=90;s.board.rotationHazard='ice';
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        expect(done.snapshot.board.rotationHazard).toBeNull();expect(done.snapshot.board.blocks[0].isFrozen).toBe(true);
+        expect(done.feedback.terrainContacts).toEqual(['freeze']);
     });
 });
