@@ -3,7 +3,7 @@
 // primitives. It is NOT a complete extraction of the legacy hook: unsupported
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
-import {admittedRareActives,hasControlledParadox,blastTargets} from './rareRelics.js';
+import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
 import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
@@ -487,6 +487,20 @@ function resolveBoard(s,command,actionId){
                 }
                 if(targets.length){b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('settle',beforeQuake,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),true);}
             }
+            if(rotated&&level(s,'ritual_sacrifice')){
+                const target=ritualTarget(b.blocks,rng);
+                if(target){
+                    const beforeRitual=capture(),start=events.length,neighbors=ritualNeighbors(b.blocks,target);
+                    target.isDestroyed=true;emit('sacrifice',{id:target.id,r:target.r,c:target.c,values:{relic:'ritual_sacrifice',value:target.val}});
+                    for(const neighbor of neighbors){
+                        neighbor.val++;b.maxBlock=Math.max(b.maxBlock,neighbor.val);
+                        emit('rare-upgrade',{id:neighbor.id,r:neighbor.r,c:neighbor.c,values:{relic:'ritual_sacrifice',value:neighbor.val}});
+                    }
+                    b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+                    frame('settle',beforeRitual,{effects:events.slice(start)});
+                    resolveWaves(getGravityDir(b.angle),true);
+                }
+            }
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }
         // The historical encounter ledger is authoritative. Hold, free
@@ -537,7 +551,16 @@ function resolveBoard(s,command,actionId){
         }
     }else if(command.kind==='gadget'){
         const beforeLaser=capture(),effectStart=events.length;
-        if(command.id==='unstable_core'){
+        if(command.id==='supernova'){
+            const targets=supernovaTargets(b.blocks);
+            requireThat(!s.gadgets.supernovaUsed&&targets.length>0,'Evolution unavailable');
+            b.supernovaPhase=s.encounter.contract.phase;
+            emit('supernova',{r:2,c:2,values:{relic:'supernova',count:targets.length}});
+            for(const target of targets){
+                target.val++;b.maxBlock=Math.max(b.maxBlock,target.val);
+                emit('rare-upgrade',{id:target.id,r:target.r,c:target.c,values:{relic:'supernova',value:target.val}});
+            }
+        }else if(command.id==='unstable_core'){
             const targets=blastTargets(b.blocks,command.r,command.c);
             requireThat(targets.length>0,'Empty blast');
             emit('blast',{r:command.r,c:command.c,values:{relic:'unstable_core',count:targets.length}});
@@ -553,7 +576,7 @@ function resolveBoard(s,command,actionId){
             else target.isDestroyed=true;
             emit('laser',{id:target.id,r:target.r,c:target.c});
         }
-        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('laser',beforeLaser,{effects:events.slice(effectStart)});
+        b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame(command.id==='supernova'?'settle':'laser',beforeLaser,{effects:events.slice(effectStart)});
         resolveWaves(getGravityDir(b.angle),false);
     }else{
         resolveWaves(getGravityDir(b.angle),false);

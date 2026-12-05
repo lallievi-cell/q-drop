@@ -271,3 +271,7 @@ Parent 439f543 CI 47523138188 lint/test/build and six legacy traces succeeded at
 
 ### M3.4a1 — Detonator and Controlled Paradox (2026-12-05)
 Parent 6c6d114 CI 47523454635 lint/test/build and six legacy trace jobs succeeded at initial check, remaining browser/provider/PWA pending. Candidate admits two rare fixtures (53/58), targeted bounded 3×3 blast and actual rotation cooldown, protected blackhole ownership and once-only nebula promotion. Shared ledger, original visual effects, separate conditional rare dock, rare slots exempt. Seven test groups added, new CI not certified; schema22 unchanged. Next verify CI then Supernova and Ritual Sacrifice, then Wormhole/Big Bang/Stasis. No public deploy, full rare browser QA and Event Horizon integration open.
+
+
+### M3.4a2 — Evolver and Ritual Sacrifice (2026-12-05)
+Parent 15a58d0 CI 47523853140 lint/test/build and six legacy trace jobs succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Evolver and Ritual Sacrifice (55/58), global +1 once/run with persistent phase receipt and real rotation minimum sacrifice/adjacent promotion. Original art/upgrade/sacrifice feedback. Schema23, six test groups added, new CI not certified. Next verify CI then Wormhole, Big Bang and Time Stasis; rare dock browser fixtures, economy, all nuclei/anomalies and comparative audiovisual QA still open. No public deploy.

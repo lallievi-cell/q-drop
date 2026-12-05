@@ -14,8 +14,8 @@ export const RELIC_COVERAGE=Object.freeze({
     extreme_pressure:'fixture',diagonal:'fixture',phoenix:'fixture',overdrive:'fixture',eclipse:'fixture',
     apocalypse:'fixture',entanglement:'fixture',superconduttore:'fixture',
     parallax_recall:'fixture',breach_bit:'fixture',unstable_core:'fixture',temporal_echo:'reward-only',
-    entropic_shield:'reward-only',supernova:'missing',wormhole:'missing',big_bang:'missing',
-    time_stasis:'missing',controlled_paradox:'fixture',ritual_sacrifice:'missing',
+    entropic_shield:'reward-only',supernova:'fixture',wormhole:'missing',big_bang:'missing',
+    time_stasis:'missing',controlled_paradox:'fixture',ritual_sacrifice:'fixture',
 });
 export const CORE_COVERAGE=Object.freeze({
     core_standard:'restricted',core_caliber:'missing',core_cartographer:'missing',core_heavy:'missing',
