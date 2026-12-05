@@ -5,10 +5,11 @@ import {createContract} from './contract.js';
 import {projectBossMission} from './bossMissions.js';
 import {ordinaryRouteMission,ordinaryRouteProgress} from './routeIdentity.js';
 import {availableAtlasDestinations,atlasFrontier,atlasLimit} from './atlas.js';
-import {campaignForId,campaignPhase} from './campaignLayout.js';
+import {campaignForId,campaignPhase,campaignBaseSlots} from './campaignLayout.js';
 import {signatureEncounter} from './signatureEncounters.js';
 import {oathFor} from './endgame.js';
 import {finalBossPreview,projectFinalBoss} from './finalBoss.js';
+import {researchNormalLimit} from './marketResearch.js';
 
 // Read-only projection. Earlier modes end at their own checkpoint; the
 // full campaign has a distinct P12 victory. Fragments remain run-local.
@@ -30,7 +31,9 @@ export function projectReactorRun(s){
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);
     const totalSpent=market.spent.reduce(add,0),totalSales=market.sales.reduce(add,0);
     const campaignId=e.contract.campaignId,layout=campaignForId(campaignId),signature=signatureEncounter(e.contract.type,p,campaignId),finalBoss=projectFinalBoss(e);
-    return {phase:p,...(oathFor(campaignId)?{oath:oathFor(campaignId)}:{}),...(signature?{signatureEncounter:signature}:{}),...(finalBoss?{finalBoss}:{}),...(campaignId?{campaignId,phaseCount:layout.length,bossPhases:[...layout.bossPhases],sector:campaignPhase(p,campaignId).sector,masteryCheckpointPhase:layout.masteryCheckpoint}:{}),status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
+    const baseSlots=campaignBaseSlots(campaignId,p),nextSlots=campaignBaseSlots(campaignId,Math.min(p+1,layout.length));
+    const capacityReward=e.status==='shop'&&nextSlots>baseSlots?{from:baseSlots,to:nextSlots,gain:nextSlots-baseSlots,effectiveBefore:researchNormalLimit(s.relics,campaignId,p),effectiveAfter:researchNormalLimit(s.relics,campaignId,p+1)}:null;
+    return {phase:p,...(capacityReward?{capacityReward}:{}),...(oathFor(campaignId)?{oath:oathFor(campaignId)}:{}),...(signature?{signatureEncounter:signature}:{}),...(finalBoss?{finalBoss}:{}),...(campaignId?{campaignId,phaseCount:layout.length,bossPhases:[...layout.bossPhases],sector:campaignPhase(p,campaignId).sector,masteryCheckpointPhase:layout.masteryCheckpoint}:{}),status:e.status,sliceComplete:p===limit&&['shop','victory'].includes(e.status),...(e.status==='victory'?{victory:true}:{}),cleared:encounters.filter(x=>['shop','victory'].includes(x.status)).length,
         totalScore,fragments,wallet,grossGold:wallet+totalSpent-totalSales,spentGold:totalSpent,...(totalSales?{salesGold:totalSales}:{}),
         energy:e.energy.current,energyStart:e.energy.start,carry:e.reward?.breakdown.carry??null,
         portal:e.portal?structuredClone(e.portal):null,...(e.contract.anomalyId?{bossMission:projectBossMission(e)}:{}),...(s.research&&ordinaryRouteProgress(s)?{routeMission:ordinaryRouteProgress(s)}:{}),...(atlas?{atlas}:{}),shop,routeOffers,rareDraft};

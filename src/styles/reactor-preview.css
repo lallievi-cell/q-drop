@@ -1117,3 +1117,11 @@
 .rx-app .rx-variant-picker label{font-size:11px;color:#a6dedb}
 .rx-app .rx-variant-picker select{width:100%;min-width:0;max-width:100%;color:#e5edf0;background:#101d2a;border:1px solid #526c7c;border-radius:5px;padding:7px;font:inherit}
 .rx-app .rx-variant-picker small,.rx-app [data-rx-preparation-detail]{overflow-wrap:anywhere;line-height:1.35}
+
+/* Sector capacity is a persistent boundary fact, not a replayed animation. */
+.rx-app .rx-capacity-reward{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:9px;padding:9px;border:1px solid #bb9d627d;border-radius:8px;background:linear-gradient(125deg,#332e27,#162b38);color:#e8dfcb;min-width:0}
+.rx-app .rx-capacity-reward .rx-capacity-art{width:42px;height:42px;object-fit:contain}
+.rx-app .rx-capacity-reward>div{display:grid;gap:3px;min-width:0}
+.rx-app .rx-capacity-reward strong{font-size:13px;color:#f0d7a0}
+.rx-app .rx-capacity-reward span{font-size:12px}
+.rx-app .rx-capacity-reward small{font-size:10px;color:#b9c9d0;overflow-wrap:anywhere}

@@ -660,7 +660,7 @@ try{
         await ctx.close();
     }
     console.log('Expanded P14/P16 preview: actual start, rail, responsive IT/EN, reserve, one paid launch and schema36 restore');
-    for(const variant of ['balance-b','power-c','synergy-d']){
+    for(const variant of ['balance-b','power-c','synergy-d','ascent-e']){
         const ctx=await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce'}),p=await ctx.newPage(),issues=[];
         p.on('pageerror',e=>issues.push(e.message));await p.goto(url);await p.locator('[data-rx-campaign="14"]').click();
         const mode='seeded-p14-'+variant+'-v1';
