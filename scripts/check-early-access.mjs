@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-const trimmed=(process.env.VITE_BASE_PATH||'/q-drop/').replace(/^\\/+|\\/+$/g,'');
+const trimmed=(process.env.VITE_BASE_PATH||'/q-drop/').split('/').filter(Boolean).join('/');
 const base=trimmed?'/'+trimmed+'/':'/';
 const url='http://127.0.0.1:4197'+base;
 const key='qdrop_reactor_v5_draft_m1';
