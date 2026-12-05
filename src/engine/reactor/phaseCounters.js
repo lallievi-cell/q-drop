@@ -2,6 +2,7 @@ import {newNavigation} from './navigation.js';
 import {rotationInterval} from './temporalRelics.js';
 import {permanentThermal} from './terrain.js';
 import {reactorCoreRules} from './coreLoadout.js';
+import {navigationModeFor} from './anomalyLoadout.js';
 
 // Shared phase boundary registry: planner and journal cannot disagree.
 // The real opening cascade may increase streak/maxBlock/runMultiplier;
@@ -14,7 +15,7 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
 ]);
 export function phaseReset(relics,anomalyId,configurationId){
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),
-        navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,rotationHazard:null,
+        navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:navigationModeFor(configurationId,anomalyId),rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,
         rotationRemaining:rotationInterval(relics,anomalyId,configurationId,0),
         fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0)};

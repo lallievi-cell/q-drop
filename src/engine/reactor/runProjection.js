@@ -2,6 +2,7 @@ import {readMarket,replayMarket,readRareDraft} from './market.js';
 import {validDraft} from './saveDraft.js';
 import {requireThat,add} from './rules.js';
 import {createContract} from './contract.js';
+import {PILOT_BOSS_ANOMALIES} from './anomalyLoadout.js';
 
 // Read-only projection for the future UI. A P3 extraction ends the vertical
 // slice, not the full P12 expedition. Fragments are run-local accounting only.
@@ -12,7 +13,7 @@ export function projectReactorRun(s){
     const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
     const routes=e.status!=='shop'?[]:p===1?['transit','shelter','overload'].map(type=>({type,anomalyId:null})):
-        p===2?['kinetic','photonic'].map(anomalyId=>({type:'boss',anomalyId})):[];
+        p===2?PILOT_BOSS_ANOMALIES.map(anomalyId=>({type:'boss',anomalyId})):[];
     const routeOffers=routes.map(({type,anomalyId})=>{
         const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});
         return {type,anomalyId,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed};

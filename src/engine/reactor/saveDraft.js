@@ -14,6 +14,7 @@ import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap}
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel,reactorEconomy} from './coreLoadout.js';
+import {PILOT_BOSS_ANOMALIES,navigationModeFor} from './anomalyLoadout.js';
 import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
@@ -66,7 +67,7 @@ function validCommand(c,s){
     if(c.kind==='enter')return e.status==='shop'&&(e.contract.phase===1&&exact(c,['kind','type','maintenance'])&&
         ['transit','shelter','overload'].includes(c.type)&&validMaintenance(b.blocks,c.type,c.maintenance)||
         e.contract.phase===2&&exact(c,['kind','type','maintenance','anomalyId'])&&c.type==='boss'&&
-        ['kinetic','photonic'].includes(c.anomalyId)&&validMaintenance(b.blocks,c.type,c.maintenance));
+        PILOT_BOSS_ANOMALIES.includes(c.anomalyId)&&validMaintenance(b.blocks,c.type,c.maintenance));
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
     if(c.kind==='reserve')return exact(c,['kind'])&&e.openingResolved&&['playing','portal'].includes(e.status);
@@ -94,14 +95,14 @@ function badSpecialCounters(b,relics,threshold,configurationId){
     if(b.thermalGold>thermalCap(thermal)||!permanentThermal(thermal).every(p=>b.fields.some(f=>f.type==='hotzone'&&f.r===p.r&&f.c===p.c)))return true;
     return b.scavengerGold>scavengerCap(relics.find(r=>r.id==='scavenger')?.level??0)||b.bulldozerGold>bulldozerCap(relics.find(r=>r.id==='bulldozer')?.level??0)||(b.diagonalGold>0&&!relics.some(r=>r.id==='diagonal'&&r.level>=2))||b.surveyGold>trackerCap(relics)||b.surveyGold>b.navigation.captures*(1+2*(relics.find(r=>r.id==='survey_tracker')?.level??0))||
         (!reactorCoreRules(configurationId).impact&&!relics.some(r=>r.id==='breach_bit')&&b.navigation.lastBreach!==-1)||b.coreWallGold>reactorCoreRules(configurationId).wallGoldCap||
-        (!['beacon','parallax'].includes(b.navigationMode)&&!relics.some(r=>['survey_coil','survey_tracker','parallax_recall'].includes(r.id))&&b.navigation.captures!==0)||
+        (!['beacon','parallax','gatekeeper_beacon'].includes(b.navigationMode)&&!relics.some(r=>['survey_coil','survey_tracker','parallax_recall'].includes(r.id))&&b.navigation.captures!==0)||
         b.twinDropCounter>Math.min(b.launchCount,Math.max(0,threshold-1))||(b.navigation.lastPrecision<0&&b.navigation.lastPrecision!==-precision.cooldown)||(!precision.limit&&b.navigation.lastPrecision!==-precision.cooldown);
 }
 export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
             !validReactorConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
-            ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!['kinetic','photonic'].includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
+            ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!PILOT_BOSS_ANOMALIES.includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
             !validBoard(s.board,s.relics)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!==reactorCoreRules(s.configurationId).coreId||
@@ -113,7 +114,10 @@ export function validDraft(s){
         if(s.board.stasisLaunches&&!s.gadgets.rareUses.time_stasis)return false;
         const tuner=s.relics.find(r=>r.id==='phase_tuner')?.level??0;
         const tracker=s.configurationId==='core_cartographer:tracker';
-        if(reactorCoreRules(s.configurationId).coreId==='core_cartographer'&&s.board.navigationMode!=='beacon')return false;
+        const anomalyId=s.encounter.contract.anomalyId;
+        if((['parallax','gatekeeper'].includes(anomalyId)||reactorCoreRules(s.configurationId).coreId==='core_cartographer')&&
+            s.board.navigationMode!==navigationModeFor(s.configurationId,anomalyId))return false;
+        if(s.board.blocks.filter(b=>Object.hasOwn(b,'parallaxFrost')).length>2)return false;
         const laserUses=s.gadgets.initial.disruptor+s.gadgets.recharges.tuner+s.gadgets.recharges.tracker-s.gadgets.charges.disruptor;
         if(s.gadgets.phaseTunerLevel!==tuner||!count(laserUses)||s.gadgets.baseUsed.disruptor!==Math.min(s.gadgets.base.disruptor,laserUses)||
             tuner!==3&&s.gadgets.tunerProgress!==0||s.gadgets.recharges.tracker>(tracker?Math.min(2,Math.floor(s.board.navigation.captures/2)):0))return false;
@@ -308,6 +312,11 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
                 (!breaches.length||p.command.kind==='launch'&&!p.command.joker&&plan.cycle!==s.board.navigation.lastBreach&&
                     (reactorCoreRules(s.configurationId).impact||s.relics.some(r=>r.id==='breach_bit'))&&s.board.blocks.some(b=>b.id===breaches[0].id&&b.val<0)&&
                     actionEvents.some(e=>['wall-damaged','wall-destroyed'].includes(e.type)&&e.id===breaches[0].id)),'Invalid breach receipt');
+            const freezes=actionEvents.filter(e=>e.type==='freeze'&&e.values?.source==='parallax');
+            requireThat(freezes.length<=1&&(!freezes.length||s.board.navigationMode==='parallax'&&p.command.kind==='launch'&&!p.command.joker&&
+                !plan.claimed&&plan.beacon!==null&&plan.beacon!==p.command.lane&&plan.remaining===1&&freezes[0].id===primary?.id)&&
+                board.blocks.filter(b=>Object.hasOwn(b,'parallaxFrost')).every(b=>b.parallaxFrost===s.board.launchCount?freezes.some(e=>e.id===b.id):
+                    !delta&&s.board.blocks.some(x=>x.id===b.id&&x.parallaxFrost===b.parallaxFrost)),'Invalid Parallax frost receipt');
             const geometerDue=Boolean(beacons.length&&coreRefundLevel(s.configurationId,'geometer')&&board.navigation.captures%3===0);
             const proposals=result.evidence.proposals??[],geometer=proposals.filter(q=>q.sourceId==='geometer'),pendulum=proposals.filter(q=>q.sourceId==='pendulum');
             requireThat(pendulum.length===Number(pendulumDue)&&pendulum.every(q=>q.level===1&&q.amount===1&&q.eligible),'Invalid Pendulum proposal');

@@ -3,7 +3,7 @@ import {getLanePlan,initialNavigation,resolveSignalLanding,surveyValue} from '..
 import {isEntryBlocked} from '../grid';
 import {explorerPromotion} from '../coreEffects';
 import {reactorCoreRules} from './coreLoadout.js';
-export const NAV_MODES=Object.freeze([null,'beacon','gatekeeper','parallax']);
+export const NAV_MODES=Object.freeze([null,'beacon','gatekeeper','gatekeeper_beacon','parallax']);
 export const newNavigation=(cooldown=3)=>initialNavigation(cooldown);
 export function validNavigation(board){
     const n=board.navigation;
@@ -16,8 +16,8 @@ export function validNavigation(board){
 }
 export function reactorLanePlan(board,seed,phase,relics=[]){
     return getLanePlan({blocks:board.blocks,boardAngle:board.angle,activeRelics:relics,
-        selectedCore:board.navigationMode==='beacon'?'core_cartographer':'core_standard',
-        activeAnomaly:['gatekeeper','parallax'].includes(board.navigationMode)?{id:board.navigationMode}:null,
+        selectedCore:['beacon','gatekeeper_beacon'].includes(board.navigationMode)?'core_cartographer':'core_standard',
+        activeAnomaly:board.navigationMode==='gatekeeper_beacon'?{id:'gatekeeper'}:['gatekeeper','parallax'].includes(board.navigationMode)?{id:board.navigationMode}:null,
         gridHazards:board.fields,phase,moveCounter:board.launchCount,runSeed:seed,navigation:board.navigation});
 }
 export function legalReactorLane(board,seed,phase,lane,relics=[]){
@@ -40,7 +40,11 @@ export function primarySignal(board,piece,lane,plan,relics=[],stop=null,configur
         events.push({type:'beacon',r:piece.r,c:piece.c,values:{count:board.navigation.captures,cycle:plan.cycle,lane,relics:sources,gold,...(result.configurationPromoted?{core:coreRules.configurationId,promoted:true}: {})},id:piece.id});
         for(const b of board.blocks)if(frozenBefore.has(b.id)&&!b.isFrozen)events.push({type:'thaw',r:b.r,c:b.c,values:{relic:'parallax_recall'},id:b.id});
     }
-    if(result.frozen)events.push({type:'freeze',r:piece.r,c:piece.c,values:{value:piece.val,source:'parallax'},id:piece.id});
+    if(result.frozen){
+        for(const b of board.blocks)if(frozenBefore.has(b.id)&&!b.isFrozen&&Number.isInteger(b.parallaxFrost))events.push({type:'thaw',r:b.r,c:b.c,values:{source:'parallax'},id:b.id});
+        events.push({type:'freeze',r:piece.r,c:piece.c,values:{value:piece.val,source:'parallax'},id:piece.id});
+    }
+    for(const b of board.blocks)if(!b.isFrozen)delete b.parallaxFrost;
     return {events,gold,wallHit:result.wallHit,captured:result.captured,trackerTriggered:result.refill};
 }
 export function predictedSignalValue(s,shot,value,index){

@@ -479,7 +479,7 @@ function resolveBoard(s,command,actionId){
             rotated=delta%360!==0;
             if(advance)b.intervalIndex++;
             b.angle+=delta;b.rotationRemaining=rotationInterval(s.relics,s.encounter.contract.anomalyId,s.configurationId,b.intervalIndex);b.nextRotationDelta=core.rotationDelta??rotations[Math.floor(rng()*3)];
-            if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
+            if(delta%360!==0)b.blocks=b.blocks.map(x=>{const thawed={...x,isFrozen:false};delete thawed.parallaxFrost;return thawed;});
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
             // Old transient fields expire at rotation, matching the legacy
