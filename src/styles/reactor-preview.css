@@ -860,3 +860,40 @@
 @media(min-width:700px){.rx-app .rx-atlas-body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.rx-app .rx-atlas-inspector{min-height:100%}.rx-app .rx-atlas-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(orientation:landscape) and (max-height:550px){.rx-app .rx-atlas-cockpit{padding:7px;gap:6px}.rx-app .rx-atlas-cockpit .rx-map{min-height:200px}.rx-app .rx-atlas-cockpit .rx-map[data-expanded=true]{min-height:300px}.rx-app .rx-atlas-cockpit .rx-map[data-full-boss=true]{min-height:390px}}
 @media(max-width:350px){.rx-app .rx-atlas-cockpit{padding:7px}.rx-app .rx-atlas-inspector{padding:7px}.rx-app .rx-atlas-inspector-heading{grid-template-columns:45px minmax(0,1fr)}.rx-app .rx-atlas-cockpit .rx-map .atlas-node{width:65px}.rx-app .rx-atlas-cockpit .rx-map .atlas-node-frame{width:42px;height:42px}.rx-app .rx-atlas-cockpit .rx-map .atlas-node-name{font-size:10px}}
+
+/* M7c.4 — a real relic exhibit and transparent pre-purchase projection. */
+.rx-app .rx-workshop-v2{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px;background:linear-gradient(145deg,#2c2b2ce8,#111b26);border-color:#9c806480}
+.rx-app .rx-workshop-v2 .rx-workshop-header{grid-column:1/-1;grid-row:auto}
+.rx-app .rx-workshop-kicker{display:block;color:#e5c285;font-size:9px;letter-spacing:.13em;margin-top:3px}
+.rx-app .rx-workshop-stock,.rx-app .rx-workshop-build{display:grid;gap:7px;min-width:0;padding:8px;border:1px solid #806c585f;border-radius:4px 11px 4px 4px;background:linear-gradient(140deg,#3b33304d,#14202a)}
+.rx-app .rx-workshop-section-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rx-app .rx-workshop-section-title strong{color:#ead9c5;font-size:11px;letter-spacing:.055em;text-transform:uppercase}
+.rx-app .rx-workshop-section-title span{font-size:10px;color:#e2bf8e;white-space:nowrap}
+.rx-app .rx-workshop-v2 .rx-stock{grid-column:auto;grid-row:auto}
+.rx-app .rx-workshop-v2 .rx-stock-option[data-available=false]{border-top-color:#74808b}
+.rx-app .rx-stock-lock{display:flex;align-items:center;gap:2px;font-size:8px;color:#b5c3cc;line-height:1.15}
+.rx-app .rx-stock-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rx-app .rx-stock-footer button{font-size:11px;min-height:33px}
+.rx-app .rx-stock-footer small{font-size:10px;color:#c5b9ab}
+.rx-app .rx-workshop-v2 .rx-showcase{grid-row:auto;grid-column:auto;grid-template-rows:clamp(110px,21vh,210px) auto}
+.rx-app .rx-workshop-v2 .qdrop-showcase-stage{position:relative}
+.rx-app .rx-exhibit-index{position:absolute;top:8px;left:8px;color:#e8c99e;font:700 10px/1 ui-monospace,monospace;letter-spacing:.08em;padding:4px 6px;background:#111b24ce;border:1px solid #bca47d66;border-radius:3px}
+.rx-app .rx-workshop-v2 .qdrop-exhibit-effects p{line-height:1.4}
+.rx-app .rx-workshop-v2 .qdrop-exhibit-effects p b{font-size:10px;display:block;margin-bottom:3px;color:#e4c69b}
+.rx-app .rx-purchase-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+.rx-app .rx-purchase-preview>div{min-width:0;background:#101b24;border:1px solid #8e785b70;border-radius:4px;padding:6px}
+.rx-app .rx-purchase-preview dt{font-size:9px;color:#b9c9ce}
+.rx-app .rx-purchase-preview dd{margin:4px 0 0;font:700 13px/1.1 ui-monospace,monospace;color:#f0d7b1;overflow-wrap:anywhere}
+.rx-app .rx-offer-reason{display:flex;align-items:center;gap:5px;font-size:11px;color:#ffd2af}
+.rx-app .rx-workshop-slots{display:flex;gap:4px;flex-wrap:wrap}
+.rx-app .rx-workshop-slots i{flex:1;min-width:9px;max-width:38px;height:7px;border:1px solid #7d756b;background:#131d25;border-radius:2px}
+.rx-app .rx-workshop-slots i[data-used=true]{background:linear-gradient(90deg,#b58555,#f4c989);border-color:#d6ad78}
+.rx-app .rx-workshop-v2 .rx-sale-offers{display:flex;flex-direction:column;gap:5px}
+.rx-app .rx-workshop-v2 .rx-sale-offers h3{font-size:11px}
+.rx-app .rx-workshop-v2 .rx-sale-offers p{font-size:10px;line-height:1.3}
+.rx-app .rx-workshop-v2 .rx-sale-offers button{display:flex;align-items:center;text-align:left;gap:6px;font-size:11px}
+.rx-app .rx-workshop-departure{display:grid;gap:6px;grid-column:1/-1}
+.rx-app .rx-workshop-departure p{font-size:10px;color:#c3bdb3}
+.rx-app .rx-workshop-v2[hidden]{display:none}
+@media(min-width:700px){.rx-app .rx-workshop-v2:not([data-rx-gateway]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.rx-app .rx-workshop-v2 .rx-workshop-stock{grid-column:2;grid-row:2}.rx-app .rx-workshop-v2 .rx-showcase{grid-column:1;grid-row:2/span 2;grid-template-rows:clamp(140px,29vh,235px) auto}.rx-app .rx-workshop-v2 .rx-workshop-build{grid-column:2;grid-row:3}}
+@media(max-width:350px){.rx-app .rx-workshop-v2{padding:7px;gap:7px}.rx-app .rx-workshop-v2 .rx-stock-option{gap:3px;padding:4px 2px}.rx-app .rx-stock .qdrop-stock-name{font-size:10px}.rx-app .rx-purchase-preview>div{padding:5px}.rx-app .rx-purchase-preview dd{font-size:11px}}

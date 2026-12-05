@@ -428,3 +428,6 @@ Exact Caliber holdout P9 hits 128-wave Cascade safety limit. Target suspected se
 
 ### M7c.3 — Atlas navigation presentation
 Original route/anomaly art and actual next-sector background, route-specific color, trace disclosure, selected destination inspector and separate confirmation. Existing graph identities, unknown silhouettes, energy/gold/targets, mission and maintenance retained. Browser checks actual selection values, no persisted mutation before confirmation, trace and original landscape. Pending new CI and screenshot review; no production change.
+
+### M7c.4 — workshop purchase preview
+Read-only helper uses canonical offers and existing capacity rules; accurate level, price, remaining gold, projected slots and unavailable reason. Original exhibit/relic assets retained, stock/build/departure hierarchy; no price, rarity, RNG, market or save rule changed. Added tests for normal/rare/modular capacity and Gyroscope, actual UI inspection no-write and paid wallet equality. Pending CI/visual review.

@@ -413,8 +413,22 @@ try{
     await researchPage.reload();await researchPage.locator('[data-rx-resume]').click();
     await researchPage.locator('[data-rx-lane="2"]').click();await researchPage.locator('[data-rx-extract]').click();
     const initialOffers=await researchPage.locator('[data-rx-offer]').evaluateAll(els=>els.map(e=>e.dataset.rxOffer));
+    const beforeMarketInspection=await researchRaw();
+    const marketWallet=await researchPage.locator('.rx-workshop .qdrop-shop-balance strong').innerText();
+    const numericWallet=Number(marketWallet.replace(/[^0-9]/g,''));
+    for(const node of await researchPage.locator('[data-rx-offer]').all()){
+        const id=await node.getAttribute('data-rx-offer');await node.click();
+        const inspector=researchPage.locator('[data-rx-workshop-inspector]');assert.equal(await inspector.getAttribute('data-rx-workshop-inspector'),id);
+        assert.equal(await inspector.locator('[data-rx-inspector-price]').getAttribute('data-rx-inspector-price'),await node.getAttribute('data-rx-offer-price'));
+        assert.equal(await inspector.locator('[data-rx-inspector-level]').getAttribute('data-rx-inspector-level'),await node.getAttribute('data-rx-offer-level'));
+        if(await node.getAttribute('data-available')==='true')assert.equal(Number(await inspector.locator('[data-rx-wallet-after]').getAttribute('data-rx-wallet-after')),numericWallet-Number(await node.getAttribute('data-rx-offer-price')));
+        assert.equal(await researchRaw(),beforeMarketInspection,'Inspecting an offer must not change the journal');
+    }
+    await researchPage.locator('[data-rx-offer][data-available="true"]').first().click();
     const buyButton=researchPage.locator('[data-rx-buy]:not(:disabled)');await buyButton.waitFor();const purchased=await buyButton.getAttribute('data-rx-buy');
+    const expectedWallet=Number(await researchPage.locator('[data-rx-wallet-after]').getAttribute('data-rx-wallet-after'));
     await buyButton.click();assert.deepEqual(await researchPage.locator('[data-rx-offer]').evaluateAll(els=>els.map(e=>e.dataset.rxOffer)),initialOffers.filter(id=>id!==purchased));
+    assert.equal(Number((await researchPage.locator('.rx-workshop .qdrop-shop-balance strong').innerText()).replace(/[^0-9]/g,'')),expectedWallet);
     const boughtRaw=await researchRaw();await researchPage.reload();await researchPage.locator('[data-rx-resume]').click();assert.equal(await researchRaw(),boughtRaw);
     await researchPage.locator('[data-rx-sell="'+purchased+'"]').click();assert.equal(JSON.parse(await researchRaw()).relics.some(r=>r.id===purchased),false);
     await researchPage.locator('[data-rx-reroll]').click();await researchPage.screenshot({path:'reactor-screenshots/research-workshop-prepared-390x844-it.png'});
