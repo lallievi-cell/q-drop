@@ -52,10 +52,12 @@ describe('Natural three-phase expedition and deterministic shop',()=>{
         expect(bought.encounter).toEqual(clear.encounter);expect(bought.board.rngState).toBe(clear.board.rngState);
         expect(bought.relics).toEqual([{id:'multiplier',level:1}]);
         expect(restored.readMarket().wallet).toBe(clear.encounter.wallet-40);
+        expect(restored.project()).toMatchObject({wallet:clear.encounter.wallet-40,grossGold:clear.encounter.wallet,spentGold:40,cleared:1,sliceComplete:false});
         expect(restored.dispatch({kind:'buy',id:'multiplier'},bought.revision).ok).toBe(false);
         expect(restored.dispatch({kind:'buy',id:'slingshot'},bought.revision).ok).toBe(false);
         const entry=dispatch(restored,{kind:'enter',type:'transit',maintenance:[]});
         expect(entry.history[0]).toEqual(clear.encounter);expect(entry.encounter.wallet).toBe(clear.encounter.wallet-40);
+        expect(restored.project()).toMatchObject({phase:2,spentGold:40,wallet:entry.encounter.wallet});
         expect(entry.revision).toBe(clear.revision+2);expect(entry.relics).toEqual(bought.relics);
         expect(createReactorRuntime(db).restore().snapshot).toEqual(entry);
         expect(shopPrice('multiplier',2)).toBe(60);expect(shopPrice('multiplier',3)).toBe(88);
@@ -71,12 +73,16 @@ describe('Natural three-phase expedition and deterministic shop',()=>{
                 expect(e.contract.phase).toBe(p);
                 if(e.status==='gameover')break;
                 report['p'+p]++;
-                if(p===3){report.bossCleared[e.contract.anomalyId]++;expect(e.reward.breakdown.fragments).toBe(10);expect(rt.readMarket()).toBeNull();break;}
+                if(p===3){report.bossCleared[e.contract.anomalyId]++;expect(e.reward.breakdown.fragments).toBe(10);expect(rt.readMarket()).toBeNull();
+                    expect(rt.project()).toMatchObject({sliceComplete:true,cleared:3,routeOffers:[]});
+                    expect(rt.project().fragments).toBeGreaterThanOrEqual(10);break;}
                 const choices=rt.readMarket().offers.filter(x=>x.available).sort((a,b)=>a.price-b.price);
                 if(choices.length){
                     dispatch(rt,{kind:'buy',id:choices[0].id});report.purchases++;report.spent+=choices[0].price;
                 }
                 const spent=rt.readMarket().spent;
+                const view=rt.project();expect(view.grossGold-view.spentGold).toBe(view.wallet);
+                expect(view.routeOffers).toHaveLength(p===1?3:2);
                 const command=p===1?{kind:'enter',type:['transit','shelter','overload'][i%3],maintenance:[]}:
                     {kind:'enter',type:'boss',anomalyId:i%2?'kinetic':'photonic',maintenance:[]};
                 const next=dispatch(rt,command);
