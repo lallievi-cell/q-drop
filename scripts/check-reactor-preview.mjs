@@ -561,8 +561,12 @@ try{
             await fp.setViewportSize({width,height});
             for(const lang of ['it','en']){
                 if(await app.getAttribute('lang')!==lang)await fp.getByRole('button',{name:'Language',exact:true}).click();
-                const metrics=await app.evaluate(a=>{const b=a.querySelector('[data-rx-board]'),p=a.querySelector('.rx-finale'),r=b.getBoundingClientRect();return {app:a.scrollWidth-a.clientWidth,body:document.documentElement.scrollWidth-innerWidth,board:[r.width,r.height],panel:p.scrollWidth-p.clientWidth};});
+                const metrics=await app.evaluate(a=>{a.scrollTop=0;const b=a.querySelector('[data-rx-board]'),p=a.querySelector('.rx-finale'),r=b.getBoundingClientRect();const essential=[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-reserve],[data-rx-laser],[data-rx-joker]')].map(e=>{const q=e.getBoundingClientRect();return {control:e.getAttribute('aria-label')??e.className,top:q.top,bottom:q.bottom,left:q.left,right:q.right};});return {app:a.scrollWidth-a.clientWidth,body:document.documentElement.scrollWidth-innerWidth,board:[r.width,r.height],panel:p.scrollWidth-p.clientWidth,essential};});
                 assert.ok(metrics.app<=1&&metrics.body<=1&&metrics.panel<=1&&Math.abs(metrics.board[0]-metrics.board[1])<1,JSON.stringify({index,width,height,lang,metrics}));
+                assert.equal(await panel.locator('[data-rx-finale-aspect]').count(),1);
+                assert.equal(await app.locator('[data-rx-mission]').count(),1);
+                assert.ok(metrics.essential.every(r=>r.left>=-1&&r.right<=width+1),JSON.stringify({index,width,height,lang,essential:metrics.essential}));
+                if(width<height)assert.ok(metrics.essential.every(r=>r.top>=-1&&r.bottom<=height+1),JSON.stringify({index,width,height,lang,essential:metrics.essential}));
                 await fp.screenshot({path:'reactor-screenshots/finale-stage-'+(index+1)+'-'+width+'x'+height+'-'+lang+'.png'});
             }
         }

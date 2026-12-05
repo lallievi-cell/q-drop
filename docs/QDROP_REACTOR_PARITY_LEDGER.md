@@ -416,3 +416,6 @@ Finale A P14 only, original selected anomaly remains aspect. Three paid barrier 
 
 ### M7b.2 — final boss presentation and committed feedback
 Original SVG core forms with breakable armor and stage-specific colors/geometry, Atlas and seal artwork, accessible segment progress, localized actual break/discarded damage text and bounded audio. No persistent state or mechanics changed, no replay on silent restore. Prepared journal fixtures exported only by opt-in test, browser three-stage actions and responsive screenshots pending CI. Human visual review and natural late-sector viability remain outstanding.
+
+### M7c.1 — finale screenshot review and layout correction
+Real previously-green screenshot artifact 15949775883 reviewed: original chassis/socket/relic visuals present, finale HUD pushes base gadgets below first portrait viewport. Merge anomaly aspect and mission into dedicated finale panel, concise stage-specific rule, stage damage numbers, compact spacing/board sizing; all original gameplay controls and asset identity retained. Existing Chromium finale checks now assert portrait first-viewport visibility for base gadgets, lanes, board and reserve, and single aspect mission. No gameplay or journal changes. New render and tests pending CI; not a claim of completed visual polish.
