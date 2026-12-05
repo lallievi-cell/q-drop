@@ -6,6 +6,7 @@ import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profile
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
 import {readDraft,DRAFT_KEY} from './saveDraft.js';
 import {projectEndgame} from './endgame.js';
+import {runEarnedEchoStudy} from './echoStudy.js';
 export const CAREER_VERSION='reactor-career-v1';
 export const CAREER_ARMS=Object.freeze(['save','battery-first','research-first']);
 export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-only','battery-first','research-first']);
@@ -95,11 +96,13 @@ async function spend(db,lock,arm){
     }
     return bought;
 }
-export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy',oathStudy=false}){
+export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy',oathStudy=false,echoStudy=false}){
     const ascent=ASCENT_CAREER_STAGES.includes(stage);
     assert(CAREER_CONFIGS.includes(configurationId)&&(ascent?ASCENT_CAREER_ARMS:stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:stage==='strategy-tune'?STRATEGY_ARMS:LATE_CAREER_ARMS).includes(arm)&&(ascent?[PILOT_POLICY,INVESTMENT_POLICY]:['random-legal','visible-greedy','visible-tactical']).includes(policy)&&(ascent?[P14_ASCENT_ATLAS]:stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:['logistics-tune','strategy-tune'].includes(stage)?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune','strategy-tune',...ASCENT_CAREER_STAGES].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     assert(!oathStudy||ascent,'Oath study requires Ascent career');
+    assert(!echoStudy||ascent,'Echo study requires Ascent career');
+    const echoResults=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
@@ -122,6 +125,7 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
             assert((await purchaseMetaResearch(db,lock,'discount')).error==='active-draft','Active draft spending permitted');
             // Equivalent to the preview's explicit terminal discard, after
             // claim; never delete an active or unclaimed expedition.
+            if(echoStudy&&row.status==='victory')echoResults.push(runEarnedEchoStudy(copyStorage(db)));
             assert(db.getItem(DRAFT_KEY)===saved.raw,'Stale terminal draft');
             db.removeItem(DRAFT_KEY);
             const earned=readMetaResearch(db),purchases=await spend(db,lock,arm),end=readMetaResearch(db),rights=readReactorProfile(db).profile;
@@ -142,7 +146,7 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
             oathComparison=compareEarnedOaths(db,{configurationId,policy,arm,stage,sequence});
         }catch(e){error=String(e?.message??e);}
     }
-    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows,...(oathStudy?{oathComparison}:{})};
+    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows,...(oathStudy?{oathComparison}:{}),...(echoStudy?{echoResults}:{})};
 }
 export function summarizeCareers(careers,arms=CAREER_ARMS){
     const groups=new Map(),mean=(a,f)=>a.length?a.reduce((n,x)=>n+f(x),0)/a.length:null;

@@ -840,3 +840,25 @@ jobs:
           name: reactor-earned-oaths
           path: reactor-earned-oaths.json
           retention-days: 30
+
+  reactor-earned-echo:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural Echo continuation from five earned victories
+        env:
+          QDROP_REACTOR_EARNED_ECHO: '1'
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "continues genuine Ascent victories through Echo" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-earned-echo
+          path: reactor-earned-echo.json
+          retention-days: 30
