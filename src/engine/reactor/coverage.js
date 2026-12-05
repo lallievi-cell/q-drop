@@ -31,7 +31,7 @@ export const CONFIG_COVERAGE=Object.freeze({
 });
 export const ANOMALY_COVERAGE=Object.freeze({
     parallax:'restricted',gatekeeper:'restricted',kinetic:'restricted',entropic:'restricted',petrifying:'restricted',
-    photonic:'restricted',event_horizon:'missing',seismic:'missing',mutant:'missing',
+    photonic:'restricted',event_horizon:'restricted',seismic:'restricted',mutant:'restricted',
 });
 export const GADGET_COVERAGE=Object.freeze({disruptor:'restricted',dark_matter:'restricted'});
 export const admittedRelicIds=Object.freeze(Object.keys(RELIC_COVERAGE).filter(id=>RELIC_COVERAGE[id]!=='missing'));

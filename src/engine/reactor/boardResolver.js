@@ -12,7 +12,7 @@ import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
 import {resolveStreak,drawWallValue} from '../turnRules';
-import {reserveAvailable,petrifyingCells} from './anomalyLoadout.js';
+import {reserveAvailable,petrifyingCells,seismicShift,mutantDecay} from './anomalyLoadout.js';
 import {reactorNextPiece} from './utilityRelics.js';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
@@ -24,7 +24,7 @@ import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
 import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
-import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
+import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentFields,thermalReward} from './terrain.js';
 
 const rotations=[90,-90,180];
 const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
@@ -137,7 +137,7 @@ function resolveBoard(s,command,actionId){
     const originalIds=new Set(b.blocks.map(x=>x.id));
     let apocalypseUsed=false;
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
-    const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
+    const thermal=level(s,'thermal_core'),permanent=permanentFields(thermal,s.encounter.contract.anomalyId);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:coreRefundLevel(s.configurationId,sourceId)||level(s,sourceId)});
@@ -538,6 +538,10 @@ function resolveBoard(s,command,actionId){
                 }
                 if(targets.length){b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('settle',beforeQuake,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),true);}
             }
+            if(rotated&&s.encounter.contract.anomalyId==='mutant'){
+                const beforeDecay=capture(),start=events.length,decay=mutantDecay(b.blocks,rng);
+                if(decay){events.push(decay);b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('settle',beforeDecay,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),false);}
+            }
             if(rotated&&level(s,'ritual_sacrifice')){
                 const target=ritualTarget(b.blocks,rng);
                 if(target){
@@ -568,6 +572,10 @@ function resolveBoard(s,command,actionId){
                 frame('settle',before,{effects:events.slice(start)});
                 resolveWaves(getGravityDir(b.angle),false);
             }
+        }
+        if(s.encounter.contract.anomalyId==='seismic'&&b.launchCount%3===0){
+            const beforeShift=capture(),start=events.length,shift=seismicShift(b.blocks,rng);
+            if(shift){events.push(shift);frame('settle',beforeShift,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),false);}
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
         const pocket=level(s,'dimensional_pocket'),cap=[0,6,8,10][pocket];

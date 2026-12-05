@@ -6,6 +6,9 @@ import {reactorLanePlan,legalReactorLane} from '../navigation.js';
 import {projectReactorRun} from '../runProjection.js';
 import {mapVisualToBoardCoords} from '../../grid';
 import {motionPlan} from '../motion.js';
+import {seismicShift,mutantDecay,PILOT_BOSS_ANOMALIES} from '../anomalyLoadout.js';
+import {permanentFields} from '../terrain.js';
+import {ANOMALIES} from '../rules.js';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};};
 const cube=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
 const shot=lane=>({kind:'launch',lane,rotation:null});
@@ -91,5 +94,43 @@ describe('Real Entropic and Petrifying boss admission',()=>{
         const db=storage(),r=initializeDraft(db,s),held=act(db,r,{kind:'reserve'}),paused=act(db,held,{kind:'gadget',id:'time_stasis'}),done=act(db,paused,shot(2));
         for(const x of [held,paused,done])expect(x.feedback.motion.flatMap(f=>f.effects??[]).some(e=>e.type==='wall-form')).toBe(false);
         expect(done.snapshot.board.rotationRemaining).toBe(1);
+    });
+});
+
+describe('Event Horizon, Seismic and Mutant actual encounters',()=>{
+    it('admits every canonical boss and preserves the center hole through real rotations and thermal ownership',()=>{
+        expect([...PILOT_BOSS_ANOMALIES].sort()).toEqual([...ANOMALIES].sort());
+        for(const relics of [[],[{id:'thermal_core',level:3}],[{id:'controlled_paradox',level:1}]]){
+            const s=boss('event_horizon','core_standard:equilibrium',relics);
+            const expected=permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,'event_horizon');
+            expect(s.board.fields).toEqual(expected);
+            s.board.blocks=[];s.board.rotationRemaining=1;s.board.nextRotationDelta=90;
+            const db=storage(),r=initializeDraft(db,s),done=act(db,r,shot(2));
+            expect(done.snapshot.board.fields).toEqual(expect.arrayContaining(expected));
+            expect(done.snapshot.board.fields.filter(f=>f.r===2&&f.c===2)).toEqual([{type:'blackhole',r:2,c:2}]);
+            const forged=structuredClone(done.snapshot);forged.board.fields=forged.board.fields.filter(f=>f.type!=='blackhole');expect(validDraft(forged)).toBe(false);
+            expect(readDraft(db).snapshot).toEqual(done.snapshot);
+        }
+    });
+    it('uses the original Seismic two draws, never moves a frozen cube or a wall, and triggers only every third paid launch',()=>{
+        const blocks=[cube('mobile',2,2,4),{...cube('frozen',1,2,8),isFrozen:true},cube('wall',2,1,-1)];
+        const event=seismicShift(blocks,()=>0);expect(event).toMatchObject({id:'mobile',r:2,c:2,values:{to:{r:2,c:3}}});
+        expect(blocks[0]).toMatchObject({r:2,c:3,val:4});expect(blocks[1]).toMatchObject({r:1,c:2,val:8,isFrozen:true});
+        const s=boss('seismic');s.board.blocks=[];s.board.nextPiece=8;s.board.maxBlock=8;clock(s,2);
+        const db=storage(),r=initializeDraft(db,s),held=act(db,r,{kind:'reserve'}),done=act(db,held,shot(2));
+        expect(held.feedback.motion).toEqual([]);expect(done.snapshot.board.launchCount).toBe(3);
+        expect(done.feedback.motion.flatMap(f=>f.effects??[]).filter(e=>e.type==='seismic-shift')).toHaveLength(1);
+        const next=act(db,done,shot(0));expect(next.feedback.motion.flatMap(f=>f.effects??[]).some(e=>e.type==='seismic-shift')).toBe(false);
+    });
+    it('decays exactly one highest numeric piece on rotation with no direct gold or fragment, removes value one',()=>{
+        const blocks=[cube('high',4,0,9),cube('other',4,1,7),cube('wall',4,2,-3)];
+        expect(mutantDecay(blocks,()=>0)).toMatchObject({id:'high',values:{before:9,after:8}});
+        const low=[cube('low',4,4,1)];expect(mutantDecay(low,()=>0).values.after).toBe(0);expect(low[0].isDestroyed).toBe(true);
+        const s=boss('mutant');s.board.blocks=[cube('high',4,4,9)];s.board.nextPiece=4;s.board.maxBlock=9;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;
+        const db=storage(),r=initializeDraft(db,s),done=act(db,r,shot(0));
+        expect(done.snapshot.board.blocks.find(b=>b.id==='high').val).toBe(8);expect(done.snapshot.board.maxBlock).toBe(9);
+        expect(done.feedback.motion.flatMap(f=>f.effects??[]).filter(e=>e.type==='mutant-decay')).toHaveLength(1);
+        expect(motionPlan(done.feedback.motion).flatMap(f=>f.originalEvents).some(e=>e.key==='decay')).toBe(true);
+        expect(done.feedback.creditedGold).toBe(0);expect(done.feedback.creditedFragments).toBe(0);
     });
 });

@@ -1,6 +1,6 @@
 // Restricted field adapter: only explicitly admitted mechanics.
 // Coordinates are board-space, not screen-space. Permanent thermal fields
-// are derived from owned relic level; Event Horizon remains unadmitted.
+// are derived from owned relic level and the active boss.
 import {shuffleArray} from '../prng';
 const types=new Set(['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole']);
 const coord=n=>Number.isInteger(n)&&n>=0&&n<5;
@@ -26,6 +26,11 @@ export function thermalFusion(group,fields){
 export function permanentThermal(level){
     if(!level)return [];
     return [[2,2],...(level===3?[[0,0],[0,4],[4,0],[4,4]]:[])].map(([r,c])=>({type:'hotzone',r,c}));
+}
+// Anomaly center takes precedence over thermal center; corners remain owned.
+export function permanentFields(level,anomalyId){
+    const thermal=permanentThermal(level);
+    return anomalyId==='event_horizon'?[{type:'blackhole',r:2,c:2},...thermal.filter(f=>f.r!==2||f.c!==2)]:thermal;
 }
 export const thermalCap=level=>[0,30,50,70][level];
 export function thermalReward(heat,level,credited,{opening=false}={}){

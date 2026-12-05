@@ -487,3 +487,6 @@
 .rx-app .rx-route-panel .rx-map[data-expanded=true]{min-height:360px}
 .rx-app .rx-next.rx-concealed-piece{display:grid;place-items:center;border:1px solid #736fa3;border-radius:4px;background:linear-gradient(145deg,#322b4a,#151d2b)}
 .rx-app .rx-next.rx-concealed-piece span{font-size:23px;font-weight:800;color:#d9c9ff}
+
+.rx-app .rx-route-panel .rx-map[data-full-boss=true]{min-height:450px}
+.rx-app .rx-map[data-full-boss=true] .atlas-node-name{max-width:96px;white-space:normal;text-align:center;line-height:1.05}

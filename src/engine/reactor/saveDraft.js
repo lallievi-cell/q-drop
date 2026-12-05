@@ -10,7 +10,7 @@ import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger,
 import {portalActionAllowed} from './portal.js';
 import {planShieldPurge} from './shieldPurge.js';
 import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCap} from './navigation.js';
-import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap} from './terrain.js';
+import {validTerrain,contactFlags,cleanTerrainBlock,permanentFields,thermalCap} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
 import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel,reactorEconomy} from './coreLoadout.js';
@@ -82,7 +82,7 @@ function validCommand(c,s){
         canActivate(s.gadgets,c.id,c.kind)&&(c.id==='unstable_core'?blastTargets(b.blocks,c.r,c.c).length>0:b.blocks.some(x=>x.r===c.r&&x.c===c.c));
     return false;
 }
-function badSpecialCounters(b,relics,threshold,configurationId){
+function badSpecialCounters(b,relics,threshold,configurationId,anomalyId){
     const precision=reactorPrecisionRules({configurationId,relics});
     const thermal=relics.find(r=>r.id==='thermal_core')?.level??0;
     if(b.resonanceGold>resonanceCap(relics.find(r=>r.id==='resonance')?.level??0))return true;
@@ -92,7 +92,7 @@ function badSpecialCounters(b,relics,threshold,configurationId){
     if(b.mirrorClones>mirrorCap(relics.find(r=>r.id==='mirror')?.level??0))return true;
     if(b.blocks.some(x=>x.isSniperPromoted)&&!relics.some(r=>r.id==='sniper'&&r.level===3))return true;
     if(b.metronomeUsed&&!relics.some(r=>r.id==='metronomo'&&r.level===3))return true;
-    if(b.thermalGold>thermalCap(thermal)||!permanentThermal(thermal).every(p=>b.fields.some(f=>f.type==='hotzone'&&f.r===p.r&&f.c===p.c)))return true;
+    if(b.thermalGold>thermalCap(thermal)||!permanentFields(thermal,anomalyId).every(p=>b.fields.some(f=>f.type===p.type&&f.r===p.r&&f.c===p.c)))return true;
     return b.scavengerGold>scavengerCap(relics.find(r=>r.id==='scavenger')?.level??0)||b.bulldozerGold>bulldozerCap(relics.find(r=>r.id==='bulldozer')?.level??0)||(b.diagonalGold>0&&!relics.some(r=>r.id==='diagonal'&&r.level>=2))||b.surveyGold>trackerCap(relics)||b.surveyGold>b.navigation.captures*(1+2*(relics.find(r=>r.id==='survey_tracker')?.level??0))||
         (!reactorCoreRules(configurationId).impact&&!relics.some(r=>r.id==='breach_bit')&&b.navigation.lastBreach!==-1)||b.coreWallGold>reactorCoreRules(configurationId).wallGoldCap||
         (!['beacon','parallax','gatekeeper_beacon'].includes(b.navigationMode)&&!relics.some(r=>['survey_coil','survey_tracker','parallax_recall'].includes(r.id))&&b.navigation.captures!==0)||
@@ -127,7 +127,7 @@ export function validDraft(s){
             s.gadgets.baseUsed.dark_matter!==Math.min(s.gadgets.base.dark_matter,jokerUses)||s.gadgets.recharges.condensatore>s.board.launchCount)return false;
         const phase=s.encounter.contract.phase;
         const twin=s.relics.find(r=>r.id==='twin_drop'),threshold=twin?(twin.level>=2?3:5):0;
-        if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
+        if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId,anomalyId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
         const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
         const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId);
@@ -161,7 +161,7 @@ export function validDraft(s){
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[],configurationId=STANDARD_CONFIGURATION}){
     const s={schema:DRAFT_SCHEMA,version:5,runId,seed,revision:encounter.revision,configurationId,
-        encounter,board:{fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
+        encounter,board:{fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,encounter.contract.anomalyId),rotationHazard:null,navigationMode:reactorCoreRules(configurationId).coreId==='core_cartographer'?'beacon':null,navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),surveyGold:0,coreWallGold:0,intervalIndex:0,diagonalGold:0,scavengerGold:0,bulldozerGold:0,thermalGold:0,resonanceGold:0,crusherWalls:0,mirrorClones:0,phoenixRespawns:0,supernovaPhase:0,stasisLaunches:0,apocalypseEvents:0,overdriveTurns:0,superconductorTurns:0,superconductorUsed:false,metronomeUsed:false,twinDropCounter:0,...board},gadgets,relics,initialRelics:structuredClone(relics),market:[],history:[],pending:null};
     requireThat(validDraft(s),'Invalid V5 draft');return structuredClone(s);
 }
 export function readDraft(storage){
@@ -299,6 +299,9 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(formations.length<=1&&formations.every(e=>s.encounter.contract.anomalyId==='petrifying'&&due&&delta!==0&&
                 e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&e.values.value===-1&&
                 !s.board.blocks.some(x=>x.id===e.id)),'Invalid Petrifying formation receipt');
+            const shifts=actionEvents.filter(e=>e.type==='seismic-shift'),decays=actionEvents.filter(e=>e.type==='mutant-decay');
+            requireThat(shifts.length<=1&&shifts.every(e=>s.encounter.contract.anomalyId==='seismic'&&p.command.kind==='launch'&&board.launchCount%3===0&&safeId(e.id)&&coord(e.r)&&coord(e.c)&&coord(e.values?.to?.r)&&coord(e.values?.to?.c)&&Math.abs(e.r-e.values.to.r)+Math.abs(e.c-e.values.to.c)===1&&e.values.source==='seismic'),'Invalid Seismic receipt');
+            requireThat(decays.length<=1&&decays.every(e=>s.encounter.contract.anomalyId==='mutant'&&due&&delta!==0&&safeId(e.id)&&coord(e.r)&&coord(e.c)&&count(e.values?.before)&&e.values.before>=1&&e.values.before<=10&&e.values.after===e.values.before-1&&e.values.source==='mutant'),'Invalid Mutant receipt');
             const pendulumDue=Boolean(advance&&descriptor.short&&delta%360!==0&&actionEvents.some(e=>e.type==='fusion'&&e.rotation===true));
             const rebirths=actionEvents.filter(e=>e.type==='rebirth'),clones=actionEvents.filter(e=>e.type==='duplicate'&&e.values?.relic==='mirror'),devastations=actionEvents.filter(e=>e.type==='apocalypse');
             const originalIds=new Set([...s.board.blocks.map(b=>b.id),...actionEvents.filter(e=>e.type==='launch').map(e=>e.id)]);

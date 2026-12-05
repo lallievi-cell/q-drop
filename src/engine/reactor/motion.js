@@ -37,6 +37,8 @@ export function originalImpactEvents(frame){
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='wall-form')impacts.push(projected(event,'wall_form',event.values));
+        else if(event.type==='seismic-shift')impacts.push(projected(event,'quake',event.values));
+        else if(event.type==='mutant-decay')impacts.push(projected(event,'decay',event.values));
         else if(['blast','paradox_boost','supernova','sacrifice','big_bang','stasis_start','stasis_end'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='rare-upgrade')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='laser')impacts.push(projected(event,'laser',{}));

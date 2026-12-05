@@ -29,8 +29,9 @@ export function resolvePhaseTwoEntry(s,command,next){
     });
     const blocks=prepared.blocks.map(block=>cleanTerrainBlock({...block,parallaxFrost:undefined}));
     const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
-    if(count&&prepared.wallCells.length){
-        const cells=shuffleArray(prepared.wallCells,rng).slice(0,count);
+    const eligibleWalls=prepared.wallCells.filter(c=>next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2);
+    if(count&&eligibleWalls.length){
+        const cells=shuffleArray(eligibleWalls,rng).slice(0,count);
         for(const [i,cell] of cells.entries())blocks.push({id:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:-1,isFrozen:false});
     }
     const board={...s.board,blocks,...phaseReset(s.relics,next.contract.anomalyId,s.configurationId),rngState:rng.getState(),streak:0,shieldUsed:next.shieldUsed};

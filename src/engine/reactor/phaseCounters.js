@@ -1,6 +1,6 @@
 import {newNavigation} from './navigation.js';
 import {rotationInterval} from './temporalRelics.js';
-import {permanentThermal} from './terrain.js';
+import {permanentFields} from './terrain.js';
 import {reactorCoreRules} from './coreLoadout.js';
 import {navigationModeFor} from './anomalyLoadout.js';
 
@@ -18,7 +18,7 @@ export function phaseReset(relics,anomalyId,configurationId){
         navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:navigationModeFor(configurationId,anomalyId),rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,
         rotationRemaining:rotationInterval(relics,anomalyId,configurationId,0),
-        fields:permanentThermal(relics.find(r=>r.id==='thermal_core')?.level??0)};
+        fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,anomalyId)};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function validPhaseBoundary(before,after,relics,anomalyId,events=[],configurationId){
