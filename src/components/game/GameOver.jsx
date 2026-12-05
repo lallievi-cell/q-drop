@@ -4,6 +4,7 @@ import { ArrowLeft, Copy, Check, Calendar, Hash, Gem, RotateCcw } from 'lucide-r
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { encodeRunShare } from '../../engine/runShare';
+import { sectorForPhase,themeForPhase } from '../../engine/atlasCatalog';
 import { encodeExpeditionShare } from '../../engine/expeditionShare';
 import { getConfiguration } from '../../engine/coreConfigurations';
 import { MASTERY_RULES, masteryLevel } from '../../engine/mastery';
@@ -61,6 +62,10 @@ const GameOver = ({ onRestart }) => {
 
                 {rule && <div className="qdrop-mastery-result"><strong>{t('mastery.title')} — {t('core.'+masteryRun.coreId+'.name')}</strong><span>{t('mastery.metric.'+rule.metric)} +{masteryRun.totals[rule.metric]} · {t('mastery.rank_'+rank)}</span><span>{Math.min(prior,rule.target)}/{rule.target} → {Math.min(current,rule.target)}/{rule.target}</span>{rank > masteryRun.startLevel && <small>{t('mastery.notice')}</small>}{pending > 0 && <small>{t('archive.ready')}: {pending}</small>}</div>}
 
+                {runRoute?.mode==='expedition'&&<section className="atlas-recap" aria-label={t('atlas.history')}>
+                    <div className="atlas-recap-title"><strong>{t('atlas.history')}</strong><span>{t(sectorForPhase(phase)>4?'atlas.sector.deep':'atlas.sector.'+themeForPhase(phase))}</span></div>
+                    <ol>{[...runRoute.history,runRoute.activeNode].filter((n,i,a)=>i===0||n.id!==a[i-1].id).map(n=><li key={n.id} data-completed={runRoute.history.some(h=>h.id===n.id)}><span>{n.p}</span><b>{n.anomalyId?t('anomaly.'+n.anomalyId+'.short'):t('atlas.route.'+n.type+'.name')}</b><small>{runRoute.history.some(h=>h.id===n.id)?(n.spec.routeGold>0?'+':'')+n.spec.routeGold:t('atlas.status.failed')}</small></li>)}</ol>
+                </section>}
                 {runSeed && (
                     <div className="qdrop-result-seed">
                         <SeedIcon size={17} aria-hidden="true" />
