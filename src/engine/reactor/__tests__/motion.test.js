@@ -267,3 +267,16 @@ describe('Bounded committed motion capture',()=>{
         expect(history).toEqual(all);expect(history.every((f,i)=>f===all[i])).toBe(true);
     });
 });
+
+describe('Priority outcome audio',()=>{
+    const busy={kind:'launch',fusionCount:8,waveCount:8,rareEffects:['blast','supernova','big_bang','stasis_start'],terrainContacts:['mutation','absorb','freeze'],rotation:90,refunds:2};
+    it('never loses the opening, bonus or extraction phrase to dense cascades',()=>{
+        expect(reactorCue({...busy,portalOpened:true}).slice(0,2).map(n=>n.freq)).toEqual([440,659]);
+        expect(reactorCue({...busy,portalBonusEarned:true}).slice(0,2).map(n=>n.freq)).toEqual([554,831]);
+        expect(reactorCue({...busy,portalOpened:true,portalBonusEarned:true,extracted:true}).slice(0,3).map(n=>n.freq)).toEqual([440,554,659]);
+        const finale=reactorCue({...busy,finaleEvent:{broken:3,barrierBroken:true,complete:true},portalOpened:true});
+        expect(finale.slice(0,6).map(n=>n.freq)).toEqual([392,85,588,784,440,659]);
+        expect(finale.length).toBeLessThanOrEqual(10);
+        expect(finale.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+    });
+});

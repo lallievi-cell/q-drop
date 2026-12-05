@@ -1077,3 +1077,22 @@
 .rx-app .rx-relic-signal{color:#abe4cd;font:700 10px/1 ui-monospace,monospace;white-space:nowrap}
 .rx-app[data-vfx=on] .rx-loadout [data-rx-relic-triggered=true]{animation:rx-relic-trigger .38s ease-out both}
 @keyframes rx-relic-trigger{0%{box-shadow:0 0 0 #b0f2d200}35%{box-shadow:0 0 7px #b0f2d266}100%{box-shadow:0 0 0 #b0f2d200}}
+
+/* M7d.7 — extraction console: real overrun progress and bounded ignition. */
+.rx-app .rx-portal-console{border-color:#9cddc7;gap:7px;isolation:isolate}
+.rx-app .rx-portal-info{flex:1;min-width:0}
+.rx-app .rx-portal-info h2{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.rx-app .rx-portal-info h2 small{color:#abd7c9;font-weight:400}
+.rx-app .rx-portal-score{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.rx-app .rx-portal-score strong{font-variant-numeric:tabular-nums;color:#e3f7ef}
+.rx-app .rx-portal-progress{height:4px;border-radius:4px;background:#0b222c;overflow:hidden;margin:3px 0}
+.rx-app .rx-portal-progress i{height:100%;display:block;background:linear-gradient(90deg,#4d938a,#b4ffe1)}
+.rx-app .rx-portal-console[data-rx-portal-bonus=true] .rx-portal-progress i{background:linear-gradient(90deg,#b98d45,#ffdfa0)}
+.rx-app .rx-portal-console[data-rx-portal-bonus=true] [data-rx-portal-gap]{color:#ffe0a2}
+.rx-app .rx-portal-ring span{position:absolute;inset:23%;border-radius:50%;border:1px solid #d6fff5;box-shadow:inset 0 0 6px #b1ffe2}
+.rx-app .rx-portal-wave{position:absolute;inset:-1px;border:1px solid #b1ffe3;border-radius:50%;pointer-events:none;opacity:0}
+.rx-app[data-vfx=on][data-rx-motion=standard] .rx-portal-wave{animation:rx-portal-wave .48s ease-out both}
+.rx-app[data-vfx=on][data-rx-motion=standard] .rx-portal-console[data-rx-portal-event=bonus]{animation:rx-portal-gold .4s ease-out both}
+.rx-app[data-vfx=off] .rx-portal-ring i,.rx-app[data-vfx=off] .rx-portal-ring b,.rx-app[data-vfx=off] .rx-portal-console[data-opened=true],.rx-app[data-rx-motion=turbo] .rx-portal-ring i,.rx-app[data-rx-motion=turbo] .rx-portal-ring b,.rx-app[data-rx-motion=turbo] .rx-portal-console[data-opened=true]{animation:none}
+@keyframes rx-portal-wave{0%{opacity:.85;transform:scale(.75)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes rx-portal-gold{0%,100%{box-shadow:0 0 18px #3bcab42a}40%{box-shadow:0 0 25px #e7c56e88,inset 0 0 18px #e7c56e33}}

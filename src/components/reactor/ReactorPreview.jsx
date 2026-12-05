@@ -10,7 +10,7 @@ import {mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell,absorbi
 import {blastTargets,supernovaTargets,wormholePair} from '../../engine/reactor/rareRelics.js';
 import {canActivate} from '../../engine/reactor/gadgets.js';
 import {normalSlotLimit,normalRelicCount} from '../../engine/reactor/utilityRelics.js';
-import {campaignExitCarry} from '../../engine/reactor/energyLedger.js';
+import {portalReadout} from '../../engine/reactor/portalFeedback.js';
 import {inspectWorkshopOffer,workshopCapacity} from '../../engine/reactor/workshopPreview.js';
 import {compareExpedition,recapReward} from '../../engine/reactor/recapPreview.js';
 import {projectEndgame,VOID_OATH,SCARCITY_OATH,OATH_TRIALS,oathFor,oathConditions,oathCampaignFor} from '../../engine/reactor/endgame.js';
@@ -174,6 +174,21 @@ function Board({snapshot,mode,wormSource,disabled,onLane,onCell,t,feedback,motio
         })}{!motion&&!disabled&&<div className="rx-original-aim qdrop-board-input" data-joker={mode==='joker'} data-targeting={targeting} aria-hidden="true">{landings.map((cell,i)=><div key={i} data-rx-shot-preview={i}><div className="qdrop-launch-trace" style={{'--aim-col':cell.c,'--aim-row':cell.r}}/><div className="qdrop-landing-cell" style={{'--aim-col':cell.c,'--aim-row':cell.r}}><span className="qdrop-aim-frame"><b>{mode==='joker'?'◇':predictedSignalValue(snapshot,planned.shots[i],planned.value,i)}</b></span></div></div>)}{mode==='wormhole'&&wormSource!==null&&[...displayed].filter(([,x])=>x.id===wormSource).map(([i])=><div key={'worm-'+i} className="qdrop-target-cell" data-rx-worm-source style={{'--aim-col':i%5,'--aim-row':Math.floor(i/5)}}/>)}{targeting&&target!==null&&Array.from({length:25},(_,i)=>i).filter(i=>mode==='blast'?Math.abs(i%5-target%5)<=1&&Math.abs(Math.floor(i/5)-Math.floor(target/5))<=1:i===target).map(i=><div key={i} className="qdrop-target-cell" style={{'--aim-col':i%5,'--aim-row':Math.floor(i/5)}}/>)}</div>}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
     </div>;
 }
+function PortalConsole({encounter,feedback,blocked,lang,t,onExtract}){
+    const read=portalReadout(encounter,feedback),it=lang==='it';
+    const action=read.event;
+    return <section className="rx-portal rx-portal-console" data-rx-portal data-opened={action==='open'||undefined} data-rx-portal-bonus={read.bonus} data-rx-portal-event={action??undefined}>
+        <div className="rx-portal-ring" aria-hidden="true"><i/><b/><span/>{action&&<em key={feedback.revision} className="rx-portal-wave"/>}</div>
+        <div className="rx-portal-info">
+            <h2>{t.portal} <small>{it?'Obiettivo raggiunto':'Target reached'}</small></h2>
+            <p className="rx-portal-score"><span>{t.overrun}</span><strong>{number(encounter.score,lang)} / {number(read.target,lang)}</strong></p>
+            <div className="rx-portal-progress" role="progressbar" aria-label={t.overrun} aria-valuemin={0} aria-valuemax={100} aria-valuenow={read.percent}><i style={{width:read.percent+'%'}}/></div>
+            <p data-rx-portal-gap={read.remaining}>{read.bonus?(it?'Bonus assicurato all’estrazione':'Bonus secured on extraction'):(it?'Mancano ':'Remaining ')+number(read.remaining,lang)} · +{read.baseBonus} G</p>
+            <small>{t.actions}: <b data-rx-portal-launches={read.launches}>{read.launches}</b> / <b data-rx-portal-gadgets={read.gadgets}>{read.gadgets}</b> · {t.carry}: <b data-rx-portal-carry={read.carry}>{read.carry}</b></small>
+        </div>
+        <button className="rx-primary" data-rx-extract disabled={blocked} onClick={onExtract}>{t.extract}</button>
+    </section>;
+}
 export default function ReactorPreview(){
     const [rt]=useState(()=>createReactorRuntime(window.localStorage));
     const [saved,setSaved]=useState(()=>readDraft(window.localStorage));
@@ -218,10 +233,10 @@ export default function ReactorPreview(){
             if(rt.readFeedback())frames.push(rt.readFeedback());
         }
         const committed=final.ok&&frames.length?{...frames[0],revision:frames.at(-1).revision,
-            extracted:frames.some(f=>f.extracted),reward:frames.reduce((n,f)=>n+f.reward,0),shield:frames.some(f=>f.shield)}:null;
+            portalBonusEarned:frames.some(f=>f.portalBonusEarned),extracted:frames.some(f=>f.extracted),reward:frames.reduce((n,f)=>n+f.reward,0),shield:frames.some(f=>f.shield)}:null;
         // Silent resume may recover a pending action, but must never replay
         // the finale transition or its audio as if a new launch happened.
-        setFeedback(silent&&committed?{...committed,finaleEvent:undefined,relicActivations:[]}:committed);
+        setFeedback(silent&&committed?{...committed,finaleEvent:undefined,relicActivations:[],portalOpened:false,portalBonusEarned:false}:committed);
         const status=rt.read()?.encounter.status;
         const steps=!silent&&committed&&['playing','portal'].includes(status)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?
             motionPlan(committed.motion,motionMode):[];
@@ -413,7 +428,7 @@ export default function ReactorPreview(){
                 {mode==='blast'&&<p className="rx-hint" role="status">{t.cell==='Cella'?'Seleziona il centro dell’area 3×3':'Select the center of the 3×3 area'}</p>}
                 {mode==='laser'&&<p className="rx-hint" role="status">{t.selectLaser}</p>}
                 {snapshot.pending?.command.kind==='launch'&&snapshot.pending.command.rotation===null&&!error&&<section className="rx-panel rx-manual"><h2>{driftChoice(snapshot)?(lang==='it'?'Deriva · scegli il verso':'Drift · choose direction'):t.manual}</h2><div>{rotationOptions(snapshot).map(direction=><button data-rx-direction={direction} key={direction} onClick={()=>run(()=>rt.chooseRotation(direction,snapshot.revision))}>{t[direction]}</button>)}</div></section>}
-                {p&&<section className="rx-portal" data-rx-portal data-opened={feedback?.portalOpened?true:undefined}><div className="rx-portal-ring" aria-hidden="true"><i/><b/></div><div><h2>{t.portal}</h2><p>{t.overrun}: {number(e.score,lang)} / {number(p.extraTarget,lang)} · {t.bonus} {p.bonusEarned?'✓':'+15 G'}</p><small>{t.actions}: {4-p.launchesUsed} / {2-p.gadgetsUsed} · {t.carry}: {campaignExitCarry(e.energy.current,e.contract)}</small></div><button className="rx-primary" data-rx-extract disabled={blocked} onClick={()=>dispatch({kind:'extract'})}>{t.extract}</button></section>}
+                {p&&<PortalConsole encounter={e} feedback={feedback} blocked={blocked} lang={lang} t={t} onExtract={()=>dispatch({kind:'extract'})}/>}
             </div>}
             <section className="rx-loadout"><h2>{t.owned}{snapshot.research?<small data-rx-capacity> · {researchNormalCount(snapshot.relics)}/{researchNormalLimit(snapshot.relics)} {lang==='it'?'normali':'normal'} · {snapshot.relics.filter(r=>MARKET_RARE_IDS.includes(r.id)).length}/4 {lang==='it'?'rare':'rare'}</small>:snapshot.relics.some(r=>r.id==='modular_interface')&&<small> · {normalRelicCount(snapshot.relics)}/{normalSlotLimit(snapshot.relics)}</small>}</h2>{feedback?.relicActivations?.length>0&&<div className="rx-relic-ledger" data-rx-relic-ledger={feedback.revision}><p>{lang==='it'?'Reliquie coinvolte nell’ultima azione':'Relics involved in last action'} · {feedback.relicActivations.length}</p>{feedback.refunds>0&&<small>+{feedback.refunds} E</small>}{feedback.creditedGold>0&&<small data-rx-credited-gold={feedback.creditedGold}>+{feedback.creditedGold} G</small>}{feedback.creditedFragments>0&&<small data-rx-credited-fragments={feedback.creditedFragments}>+{feedback.creditedFragments} ◇</small>}{(feedback.offeredGold>feedback.creditedGold||feedback.offeredFragments>feedback.creditedFragments)&&<small>{lang==='it'?'Limite ricompense applicato':'Reward cap applied'}</small>}</div>}{snapshot.relics.length?<div>{snapshot.relics.map(r=>{const hit=feedback?.relicActivations?.find(a=>a.id===r.id);return <span key={r.id+(hit?':'+feedback.revision:'')} data-rx-owned-relic={r.id} data-rx-relic-triggered={hit?true:undefined} data-rx-relic-reasons={hit?.events.join(',')} title={effect(r.id,r.level,lang)}><RelicIcon id={r.id} unframed className="rx-owned-art"/>{names(r.id,lang)} L{r.level}{hit&&<b className="rx-relic-signal">{hit.energy>0?'+'+hit.energy+' E':'✦'}</b>}</span>;})}</div>:<p>{t.empty}</p>}</section>
             </>}

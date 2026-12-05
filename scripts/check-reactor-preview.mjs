@@ -103,7 +103,15 @@ try{
             bossSeen=true;assert.equal(await app.getAttribute('data-rx-theme'),'kinetic');await layout('boss');
         }
         if(await page.locator('[data-rx-extract]').count()){
-            if(!portalSeen){portalSeen=true;await layout('portal');const before=await raw();await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);}
+            if(!portalSeen){
+                portalSeen=true;const panel=page.locator('[data-rx-portal]'),before=await raw(),e=JSON.parse(before).encounter;
+                assert.equal(await panel.getAttribute('data-rx-portal-event'),'open');
+                assert.equal(await panel.locator('[data-rx-portal-gap]').getAttribute('data-rx-portal-gap'),String(Math.max(0,e.portal.extraTarget-e.score)));
+                assert.equal(await panel.locator('[data-rx-portal-launches]').getAttribute('data-rx-portal-launches'),String(4-e.portal.launchesUsed));
+                assert.equal(await panel.locator('[data-rx-portal-gadgets]').getAttribute('data-rx-portal-gadgets'),String(2-e.portal.gadgetsUsed));
+                await layout('portal');await page.reload();await page.locator('[data-rx-resume]').click();assert.equal(await raw(),before);
+                assert.equal(await panel.getAttribute('data-rx-portal-event'),null);assert.equal(await panel.locator('[role=progressbar]').count(),1);
+            }
             await page.locator('[data-rx-extract]').click();continue;
         }
         const lane=await choose();assert.notEqual(lane,undefined);

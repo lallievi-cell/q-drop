@@ -183,6 +183,13 @@ export function reactorCue(f){
         if(root){note(root,root*2,.24,0,.085,'triangle');note(85,32,.32,.045,.08,'sawtooth');note(root*1.5,root*2,.22,.21,.065,'sine');}
         if(f.finaleEvent.complete)note(784,1176,.28,.40,.075,'sine');
     }
+    // Reserve outcome phrases before ordinary contacts exhaust the voice budget.
+    // Auto-extraction supersedes opening/bonus fanfares; the finale stays first.
+    if(f.extracted||f.kind==='claim-rare'){note(440,440,.14,.08,.07);note(554,554,.14,.18,.07);note(659,659,.25,.28,.08);}
+    else if(f.portalOpened){note(440,660,.16,.31,.06);note(659,880,.22,.43,.075);}
+    else if(f.portalBonusEarned){note(554,831,.15,.23,.06,'triangle');note(831,1108,.22,.34,.07);}
+    if(f.shield)note(320,800,.23,.05,.06,'triangle');
+    if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}
     if(f.kind==='launch')note(170,65,.14,0,.10,'triangle');
     const rare=new Set(f.rareEffects??[]);
     const mergeTone=combo=>{const freq=Math.min(3000,300*Math.pow(1.05946,combo*4));note(freq,freq*1.06,.28,0,.10);note(freq*1.5,freq*1.5,.25,0,.09,'triangle');if(combo>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.22,.055,.07);};
@@ -214,10 +221,7 @@ export function reactorCue(f){
     if(f.terrainContacts?.includes('freeze')){note(1200,1200,.10,.10,.05);note(1000,1000,.20,.10,.05,'triangle');}
     if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
     if(f.refunds)note(800,1200,.16,.24,.055);
-    if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}
-    if(f.portalOpened){note(440,660,.16,.31,.06);note(659,880,.22,.43,.075);}
-    if(f.extracted||f.kind==='claim-rare'){note(440,440,.14,.08,.07);note(554,554,.14,.18,.07);note(659,659,.25,.28,.08);}
+
     if(f.kind==='buy'||f.kind==='reroll'){note(350,350,.10,0,.07);note(700,700,.17,.07,.07);}
-    if(f.shield)note(320,800,.23,.05,.06,'triangle');
     return tones.slice(0,10);
 }

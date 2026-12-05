@@ -429,6 +429,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             maxMerge:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.size)),
             rotation:events.find(e=>e.type==='rotation')?.delta??null,
             portalOpened:!s.encounter.portal&&Boolean(encounter.portal)||p.command.kind==='enter'&&Boolean(encounter.portal),
+            portalBonusEarned:!s.encounter.portal?.bonusEarned&&Boolean(encounter.portal?.bonusEarned),
             extracted:p.command.kind==='extract',reward:p.command.kind==='extract'?encounter.reward.breakdown.gold:0,
             shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
             changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
