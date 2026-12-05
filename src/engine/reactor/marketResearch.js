@@ -1,6 +1,5 @@
-// M3.7a candidate full-catalog acquisition planner. No profile writes,
-// no gameplay RNG, no change to the four-relic playable pilot until the
-// purchase/entry ownership ledger accepts a frozen acquisition snapshot.
+// M3.7 candidate full-catalog acquisition planner. No profile writes or
+// gameplay RNG. Used by the explicit curated market path in the journal.
 import {RELICS_DB,RARE_RELICS_DB} from '../../utils/constants';
 import {buildCuratedRelicPool,buildRareDraftChoices} from '../relics';
 import {createSeededRng,shuffleArray} from '../prng';

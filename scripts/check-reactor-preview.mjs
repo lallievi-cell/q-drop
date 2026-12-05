@@ -395,4 +395,27 @@ try{
     }
     assert.deepEqual(fxErrors,[]);await fxContext.close();
     console.log('Rare normal-motion fixtures: real committed optical events and no replay after reload');
+    // Explicit curated-start integration; prepared P1 board/wallet fixture,
+    // actual UI launch, extract, buy, sell, reroll and route journal actions.
+    const researchContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const researchPage=await researchContext.newPage(),researchErrors=[];researchPage.on('pageerror',e=>researchErrors.push(e.message));
+    const researchRaw=()=>researchPage.evaluate(k=>localStorage.getItem(k),key);
+    await researchPage.goto(url);await researchPage.locator('#rx-seed').fill('browser-research');await researchPage.locator('[data-rx-research-start]').click();
+    const researchFixture=JSON.parse(await researchRaw());assert.ok(researchFixture.research?.pool.length>0);
+    researchFixture.board.blocks=[{id:'research-a',r:4,c:0,val:10,isFrozen:false},{id:'research-b',r:4,c:1,val:10,isFrozen:false}];
+    researchFixture.board.nextPiece=10;researchFixture.board.maxBlock=10;researchFixture.encounter.wallet=500;
+    await researchPage.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture:researchFixture});
+    await researchPage.reload();await researchPage.locator('[data-rx-resume]').click();
+    await researchPage.locator('[data-rx-lane="2"]').click();await researchPage.locator('[data-rx-extract]').click();
+    const initialOffers=await researchPage.locator('[data-rx-offer]').evaluateAll(els=>els.map(e=>e.dataset.rxOffer));
+    const buyButton=researchPage.locator('[data-rx-buy]:not(:disabled)');await buyButton.waitFor();const purchased=await buyButton.getAttribute('data-rx-buy');
+    await buyButton.click();assert.deepEqual(await researchPage.locator('[data-rx-offer]').evaluateAll(els=>els.map(e=>e.dataset.rxOffer)),initialOffers.filter(id=>id!==purchased));
+    const boughtRaw=await researchRaw();await researchPage.reload();await researchPage.locator('[data-rx-resume]').click();assert.equal(await researchRaw(),boughtRaw);
+    await researchPage.locator('[data-rx-sell="'+purchased+'"]').click();assert.equal(JSON.parse(await researchRaw()).relics.some(r=>r.id===purchased),false);
+    await researchPage.locator('[data-rx-reroll]').click();await researchPage.screenshot({path:'reactor-screenshots/research-workshop-prepared-390x844-it.png'});
+    const nextBuy=researchPage.locator('[data-rx-buy]:not(:disabled)');await nextBuy.waitFor();const nextId=await nextBuy.getAttribute('data-rx-buy');await nextBuy.click();
+    await researchPage.locator('[data-rx-open-atlas]').click();await researchPage.locator('[data-rx-route="transit"]').click();await researchPage.locator('[data-rx-enter]').click();
+    const next=JSON.parse(await researchRaw());assert.equal(next.encounter.contract.phase,2);assert.ok(next.relics.some(r=>r.id===nextId));assert.deepEqual(next.research,researchFixture.research);
+    assert.deepEqual(researchErrors,[]);assert.deepEqual(await researchPage.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key),[]);await researchContext.close();
+    console.log('Curated research browser prepared fixture: frozen batch, paid purchase/sale, reroll, reload and next-phase ownership');
 }finally{await browser?.close();server.kill();}

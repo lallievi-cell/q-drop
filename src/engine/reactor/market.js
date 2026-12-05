@@ -1,4 +1,4 @@
-// Deterministic restricted shop, independent from board RNG. A purchase never
+// Deterministic curated and restricted shops, independent from board RNG. A purchase never
 // mutates an already finalized extraction receipt. Spending is recorded in
 // a run ledger and deducted from the wallet at the next encounter entry.
 import {createSeededRng,shuffleArray} from '../prng';
@@ -7,7 +7,7 @@ import {admittedRelicIds} from './coverage.js';
 import {canFitNormalPurchase} from './utilityRelics.js';
 import {RARE_IDS} from './rareRelics.js';
 import {reactorEconomy} from './coreLoadout.js';
-import {MARKET_NORMAL_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot} from './marketResearch.js';
+import {MARKET_NORMAL_IDS,MARKET_RARE_IDS,researchOffer,researchBasePrice,researchCanFit,researchNormalCount,researchNormalLimit,validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 export const SHOP_CATALOG=Object.freeze({
     multiplier:Object.freeze({cost:40,max:3}),
     recycler:Object.freeze({cost:50,max:3}),
@@ -17,6 +17,8 @@ export const SHOP_CATALOG=Object.freeze({
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const PILOT_RARES=Object.freeze(['temporal_echo','entropic_shield']);
 const rareOffer=(seed,relics)=>shuffleArray(PILOT_RARES.filter(id=>!relics.some(r=>r.id===id)),createSeededRng(JSON.stringify(['reactor-boss-draft-v1',seed,3])));
+// Keep the legacy fixture catalog unchanged; curated runs enforce all
+// eleven single-rank rares, including the two origin-bound rewards.
 export function validPilotRelics(relics){
     const allowed=admittedRelicIds;
     return Array.isArray(relics)&&relics.length<=allowed.length&&new Set(relics.map(r=>r?.id)).size===relics.length&&
@@ -52,14 +54,16 @@ export function replayMarket(seed,initialRelics,actions,clears,configurationId,r
         return batches.get(key);
     };
     requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
+    requireThat(!research||initialRelics.every(r=>!MARKET_RARE_IDS.includes(r.id)||r.level===1),'Invalid curated rare level');
     let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null;
+    const bossOffers=()=>research?researchRareDraft({seed,phase:3,anomalyId:clears[2].contract.anomalyId,relics}):rareOffer(seed,relics);
     const spent=[0,0,0,0],sales=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set(),paid=new Map();
     for(const a of actions){
         requireThat(a&&[1,2,3].includes(a.phase)&&a.phase>=lastPhase&&clears[a.phase-1]?.status==='shop','Invalid purchase phase');
         lastPhase=a.phase;
         const p=a.phase,wallet=clears[p-1].wallet;
         if(p===3){
-            requireThat(a.kind==='claim-rare'&&Object.keys(a).length===3&&rareChoice===null&&rareOffer(seed,relics).includes(a.id),'Invalid rare claim');
+            requireThat(a.kind==='claim-rare'&&Object.keys(a).length===3&&rareChoice===null&&bossOffers().includes(a.id),'Invalid rare claim');
             rareChoice=a.id;relics=[...relics,{id:a.id,level:1}];
             continue;
         }
@@ -125,7 +129,7 @@ export function readRareDraft(s){
     if(s.encounter.contract.phase!==3||s.encounter.status!=='shop')return null;
     const state=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId,s.research);
     requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
-    return {selected:state.rareChoice,offers:state.rareChoice?[]:rareOffer(s.seed,state.relics)};
+    return {selected:state.rareChoice,offers:state.rareChoice?[]:s.research?researchRareDraft({seed:s.seed,phase:3,anomalyId:s.encounter.contract.anomalyId,relics:state.relics}):rareOffer(s.seed,state.relics)};
 }
 export function planRareClaim(s,command){
     requireThat(s.encounter.contract.phase===3&&s.encounter.status==='shop'&&command.kind==='claim-rare','Rare draft unavailable');
