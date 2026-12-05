@@ -96,3 +96,8 @@
 .atlas-map[data-rows="4"] {min-height:272px;}
 @media (max-width:779px){.qdrop-atlas-body:has(.atlas-map[data-rows="4"]){grid-template-rows:minmax(330px,1fr) auto;}}
 @media (orientation:landscape) and (max-height:500px){.qdrop-atlas-body:has(.atlas-map[data-rows="4"]){grid-template-rows:minmax(268px,1fr);}.atlas-map[data-rows="4"]{min-height:215px;}}
+
+@media (orientation:portrait) {
+    .qdrop-atlas.qdrop-shop {background:linear-gradient(90deg,#0a1119c4,#1019238a,#0a1119c4),var(--sector-portrait) center/cover;}
+    .atlas-map {background:linear-gradient(0deg,#070e17ad,#0d18227a),var(--sector-portrait) center/cover;}
+}
