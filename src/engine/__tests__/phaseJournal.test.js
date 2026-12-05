@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest';
 import { createExpeditionRoute,clearExpeditionPhase,commitRouteIntent } from '../routeProgress';
-import { createMasteryRun } from '../mastery';
+import { createMasteryRun,recordMasteryEvent } from '../mastery';
 import { emptyPhaseJournal } from '../expeditionSave';
 import { availableNodes } from '../atlasGraph';
 import { JOURNAL_KEYS,initializeExpeditionCheckpoint,readExpeditionCheckpoint,stageRouteEntry,recoverRouteEntry,commitExpeditionCheckpoint,reconcileExpeditionReceipt } from '../phaseJournal';
@@ -33,6 +33,27 @@ function stage(storage){
     return stageRouteEntry(storage,{expectedRaw:read.raw,nodeId:node.id,expectedRevision:r.revision});
 }
 describe('durable expedition phase journal',()=>{
+    it('reconciles an initial run receipt and durable mastery/discoveries without duplication',()=>{
+        const storage=memoryStorage();
+        const s=fixture();
+        expect(initializeExpeditionCheckpoint(storage,s,{totalRuns:1}).ok).toBe(true);
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalRuns).toBe(1);
+        const read=readExpeditionCheckpoint(storage);
+        const run=recordMasteryEvent(read.snapshot.masteryRun,{type:'fusion',groups:2});
+        const next={...read.snapshot,activeRelics:[{id:'ballast',level:1}],masteryRun:run,runFragmentsEarned:2};
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:read.raw,nextSnapshot:next,fragments:2}).ok).toBe(true);
+        storage.failKey=JOURNAL_KEYS.stats;
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(false);
+        storage.failKey=null;
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        const meta=JSON.parse(storage.getItem(JOURNAL_KEYS.meta));
+        expect(meta).toMatchObject({quantumFragments:2,discoveredRelics:['ballast']});
+        expect(meta.coreMastery.cores.core_standard.lifetime.fusions).toBe(2);
+        expect(meta.configurationProgress.records['core_standard:equilibrium'].runsStarted).toBe(1);
+        expect(reconcileExpeditionReceipt(storage).reconciled).toBe(false);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalRuns).toBe(1);
+    });
     it('never applies a wallet delta when the active checkpoint write fails',()=>{
         const storage=memoryStorage(),read=start(storage);
         storage.failKey=JOURNAL_KEYS.active;
