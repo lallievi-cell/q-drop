@@ -9,6 +9,7 @@ import { createSeededRng } from '../prng';
 import { normalizeRunCounters } from '../../utils/storage';
 import { calculateMaxRelicSlots, RELICS_DB } from '../../utils/constants';
 import { chooseShot } from './helpers/balancePolicy';
+import { chooseStudyRoute,routeUtility,STUDY_ROUTE_POLICIES } from './helpers/atlasPolicy';
 import { createMasteryRun, recordMasteryEvent, MASTERY_RULES, gravityCount } from '../mastery';
 import { createExpeditionRoute,clearExpeditionPhase,bindNextBoss,commitRouteIntent } from '../routeProgress';
 import { availableNodes } from '../atlasGraph';
@@ -156,6 +157,8 @@ function buyAvailable(session, actions, policy='intermediate') {
 
 async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', configurationId,profileMode='starter',routePolicy=null,captureTrace=false) {
     const policyRandom = createSeededRng('policy-' + seed);
+    const routeRandom=createSeededRng('atlas-policy-'+seed);
+    const routeDecisions=[];
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const session = createSession(core, seed,configurationId,profileMode,routePolicy,captureTrace);
     const { state, render, settle } = session;
@@ -188,13 +191,20 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
                 if(routePolicy){
                     const route=session.readRoute();
                     const options=availableNodes({seed,phase:state.phase,currentId:route.activeNode.id,quarryFeasible:true});
-                    const fallback=options.find(n=>n.available&&(n.type==='transit'||n.type==='boss'&&n.slot===0));
-                    const ordered=routePolicy==='risk'?options.filter(n=>n.available&&['quarry','overload','drift'].includes(n.type)):
-                        routePolicy==='safety'?options.filter(n=>n.available&&n.type==='shelter'):[];
-                    const chosen=ordered.find(n=>session.previewRoute(n.id)?.ok)||fallback;
-                    expect(chosen).toBeTruthy();
+                    const candidates=options.map(n=>{
+                        if(!n.available)return {...n,spec:null};
+                        const plan=session.previewRoute(n.id);
+                        return {...n,available:plan?.ok===true,spec:plan?.ok?plan.spec:null,reason:plan?.ok?null:plan?.error||'invalid-preview'};
+                    });
+                    const context={previousScore:state.score,previousShots:state.moveCounter,shotPolicy:policy};
+                    const beforeRng=session.getRngState();
+                    const chosen=chooseStudyRoute(candidates,routePolicy,context,routeRandom);
                     const planned=session.previewRoute(chosen.id);
                     expect(planned.ok).toBe(true);
+                    expect(session.getRngState()).toBe(beforeRng);
+                    routeDecisions.push({phase:state.phase+1,chosenId:chosen.id,chosenType:chosen.type,anomalyId:chosen.spec.anomalyId,
+                        candidates:candidates.map(n=>({id:n.id,type:n.type,available:n.available,reason:n.reason,spec:n.spec,
+                            utility:n.available?routeUtility(n,context):null})),beforeGold:state.gold});
                     actions=await settle(actions.nextPhase(chosen.id));
                     const actual=session.readRoute().activeNode;
                     expect(actual.id).toBe(chosen.id);
@@ -255,7 +265,7 @@ async function simulateRun(seed, core, phaseCap = 6, policy = 'intermediate', co
         return { ...result, endState: state.gameState, endPhase: state.phase, finalScore: state.score,
             mastery: state.masteryRun, fragments: state.runFragmentsEarned, relics: state.activeRelics.map(r => [r.id, r.level || 1]),
             ...(configurationId?{configurationId,profileMode,gold:state.gold,coreState:session.readCorePhaseState(),goldEarned:state.sessionStats.totalGoldEarned,telemetry,totalScore:result.phases.reduce((sum,p)=>sum+p.score,0)+(state.gameState==='shop'?0:state.score),endReason:state.gameOverReason,highestBlock:state.maxBlockReached,stopped}:{}),
-            ...(routePolicy?{route:session.readRoute()}:{}),
+            ...(routePolicy?{route:session.readRoute(),routeDecisions}:{}),
             ...(process.env.QDROP_BASELINE_TRACE||captureTrace?{trace:session.trace}:{}) };
     } finally {
         session.dispose();
@@ -385,8 +395,7 @@ it.skipIf(Boolean(process.env.QDROP_BASELINE_TRACE))('entropic shield recovers s
     }
 });
 
-// First runtime bridge validation. The real provider has no bridge yet, so
-// this is engine evidence, NOT browser or persistence integration evidence.
+// Actual engine hook adapter evidence; browser/persistence tests run separately.
 it('preserves transit-only traces and exercises route modifiers through real engine hooks',async()=>{
     vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
     let transitions=0,modified=0;
@@ -405,3 +414,44 @@ it('preserves transit-only traces and exercises route modifiers through real eng
     }
     expect(transitions).toBeGreaterThan(0);expect(modified).toBeGreaterThan(0);
 },600000);
+
+const atlasStudy=process.env.QDROP_ATLAS_STUDY;
+it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine hooks',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const seeds=Number(process.env.QDROP_ATLAS_SEEDS||10),phaseCap=Number(process.env.QDROP_ATLAS_PHASE_CAP||9);
+    const stage=process.env.QDROP_ATLAS_STAGE||'smoke';
+    const selected=process.env.QDROP_ATLAS_CORE;
+    const shotPolicies=(process.env.QDROP_ATLAS_SHOT_POLICIES||'beginner,intermediate,specialist').split(',');
+    const profiles=(process.env.QDROP_ATLAS_PROFILES||'starter,advanced').split(',');
+    const routePolicies=(process.env.QDROP_ATLAS_ROUTE_POLICIES||STUDY_ROUTE_POLICIES.join(',')).split(',');
+    expect(Number.isInteger(seeds)&&seeds>=1&&seeds<=1000).toBe(true);
+    expect(['smoke','tune','holdout','stress','probe'].includes(stage)).toBe(true);
+    const records=[],incomplete=[];
+    for(const [core,names] of Object.entries(catalog)){
+        if(selected&&selected!==core)continue;
+        for(const name of names)for(const policy of shotPolicies)for(const profile of profiles)for(const routePolicy of routePolicies){
+            const configurationId=core+':'+name,results=[];
+            for(let i=1;i<=seeds;i++){
+                const seed='atlas-'+stage+'-'+i;
+                const result=await simulateRun(seed,core,phaseCap,policy,configurationId,profile,routePolicy);
+                expect(result.shots).toBeGreaterThan(0);
+                expect(result.shots).toBeLessThan(1000);
+                expect(result.mastery.highestClearedPhase).toBe(result.cleared);
+                expect(result.route.history.length).toBe(result.cleared);
+                expect(result.routeDecisions.length).toBe(result.transitions);
+                if(result.endState!=='gameover'&&result.cleared<phaseCap)incomplete.push({configurationId,policy,profile,routePolicy,seed,stopped:result.stopped});
+                results.push({seed,cleared:result.cleared,endState:result.endState,endPhase:result.endPhase,endReason:result.endReason,shots:result.shots,
+                    totalScore:result.totalScore,goldEarned:result.goldEarned,fragments:result.fragments,purchases:result.purchases,
+                    proofAtClear:Boolean(result.proofAtClear?.tier3),phases:result.phases,decisions:result.routeDecisions,stopped:result.stopped});
+            }
+            records.push({core,configurationId,policy,profile,routePolicy,stage,phaseCap,results});
+            console.info('QDROP Atlas study',JSON.stringify({configurationId,policy,profile,routePolicy,stage,seeds,
+                reached:[1,3,6,9,12].map(p=>results.filter(r=>r.cleared>=p).length),
+                meanGold:results.reduce((a,r)=>a+r.goldEarned,0)/seeds,
+                incomplete:results.filter(r=>r.endState!=='gameover'&&r.cleared<phaseCap).length}));
+        }
+    }
+    if(process.env.QDROP_ATLAS_OUTPUT)writeFileSync(process.env.QDROP_ATLAS_OUTPUT,JSON.stringify(records));
+    expect(records.length).toBe((selected?3:18)*shotPolicies.length*profiles.length*routePolicies.length);
+    expect(incomplete,JSON.stringify(incomplete.slice(0,10))).toEqual([]);
+},1800000);
