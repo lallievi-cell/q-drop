@@ -6,6 +6,8 @@ import { availableNodes } from './atlasGraph';
 import { computePhaseSpec } from './routeRules';
 import { bindNextBoss,clearExpeditionPhase,commitRouteIntent,prepareRouteIntent } from './routeProgress';
 import { planPhasePreparation } from './phasePreparation';
+import { normalizeMastery,reconcileMastery } from './mastery';
+import { normalizeConfigurationProgress,reconcileConfigurationProgress } from './configurationProgress';
 
 export const JOURNAL_KEYS=Object.freeze({active:'qdrop_active_run',meta:'qdrop_meta_save',stats:'qdrop_stats_save'});
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -50,9 +52,14 @@ function inputFor(s,spec){
 
 // Initial run is written before the first playable screen. Never overwrites an
 // existing active run (discard/retry is a separate explicit runtime action).
-export function initializeExpeditionCheckpoint(storage,snapshot){
+export function initializeExpeditionCheckpoint(storage,snapshot,initialStats=null){
     if(snapshot?.version!==4||snapshot.gameState!=='playing'||snapshot.phase!==1||
         snapshot.phaseJournal?.sequence!==0||snapshot.phaseJournal?.receipt!==null||snapshot.runRoute?.pendingIntent!==null)return fail('invalid-initial');
+    if(initialStats!==null){
+        const receipt=normalizePhaseReceipt({runId:snapshot.runRoute.runId,sequence:1,fragments:0,statsMax:{},statsAdd:initialStats});
+        if(!receipt)return fail('invalid-initial-receipt');
+        return writeCheckpoint(storage,null,{...snapshot,phaseJournal:{version:1,sequence:1,receipt}});
+    }
     return writeCheckpoint(storage,null,snapshot);
 }
 
@@ -148,11 +155,12 @@ function readObject(storage,key,defaults){
     // missing defaults; never replace the whole wallet with a stale snapshot.
     return {raw,value:{...structuredClone(defaults),...value}};
 }
-function applyReceipt(value,receipt,kind){
+function applyReceipt(value,receipt,kind,snapshot){
     const ledger=value.expeditionReceipts??{};
     if(!plain(ledger))throw new Error('Invalid receipt ledger');
     const id=receipt.runId,old=Object.hasOwn(ledger,id)?ledger[id]:null;
-    const signature=canonical(receipt);
+    const discovered=[...new Set(snapshot.activeRelics.map(r=>r?.id).filter(id=>typeof id==='string'&&id))].sort();
+    const signature=canonical({receipt,masteryRun:snapshot.masteryRun,runLoadout:snapshot.runLoadout,discovered});
     if(old!==null&&(!plain(old)||!count(old.sequence)||typeof old.signature!=='string'))throw new Error('Invalid high-water mark');
     if(old?.sequence===receipt.sequence){
         if(old.signature!==signature)throw new Error('Conflicting receipt');
@@ -164,6 +172,9 @@ function applyReceipt(value,receipt,kind){
         const before=value.quantumFragments??0;
         if(!count(before)||!count(before+receipt.fragments))throw new Error('Invalid wallet');
         next.quantumFragments=before+receipt.fragments;
+        next.coreMastery=reconcileMastery(normalizeMastery(value.coreMastery),snapshot.masteryRun);
+        next.configurationProgress=reconcileConfigurationProgress(normalizeConfigurationProgress(value.configurationProgress),snapshot.runLoadout,snapshot.masteryRun);
+        next.discoveredRelics=[...new Set([...(Array.isArray(value.discoveredRelics)?value.discoveredRelics:[]),...discovered])];
     }else{
         for(const [k,v] of Object.entries(receipt.statsMax)){
             const before=value[k]??0;if(!count(before))throw new Error('Invalid statistic');
@@ -191,7 +202,7 @@ export function reconcileExpeditionReceipt(storage,{metaDefaults={},statsDefault
         for(const [kind,key,defaults] of [['meta',JOURNAL_KEYS.meta,metaDefaults],['stats',JOURNAL_KEYS.stats,statsDefaults]]){
             if(storage.getItem(JOURNAL_KEYS.active)!==read.raw)return fail('stale-checkpoint');
             const current=readObject(storage,key,defaults);
-            const applied=applyReceipt(current.value,receipt,kind);
+            const applied=applyReceipt(current.value,receipt,kind,snapshot);
             if(applied.changed){
                 const result=checkedWrite(storage,key,current.raw,applied.value);
                 if(!result.ok)return result;
