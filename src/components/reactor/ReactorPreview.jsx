@@ -1,0 +1,138 @@
+import {useState,useRef} from 'react';
+import {createReactorRuntime} from '../../engine/reactor/runtime.js';
+import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
+import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords} from '../../engine/grid.js';
+import {generateRandomSeed} from '../../engine/prng.js';
+import BlockVisual from '../game/BlockVisual';
+import {EntityVisual} from '../ui/EntitySvgArtwork';
+import GameBrand from '../ui/GameBrand';
+import transitArt from '../../assets/art/expedition-rendered/route-transit-192.webp';
+import shelterArt from '../../assets/art/expedition-rendered/route-shelter-192.webp';
+import overloadArt from '../../assets/art/expedition-rendered/route-overload-192.webp';
+import '../../styles/reactor-preview.css';
+
+const strings={
+    it:{title:'Reactor Expedition',prototype:'PROTOTIPO INTERNO · P1–P3',home:'Gioco classico',start:'Inizia spedizione',resume:'Riprendi spedizione',seed:'Seed della spedizione (facoltativo)',intro:'Tre incontri. Una riserva di energia. Scegli quando estrarre e quale rotta affrontare.',isolated:'Salvataggio separato. Nessun premio al profilo principale.',energy:'Energia',score:'Punteggio',gold:'Oro',refunds:'Rimborsi',rotation:'Rotazione tra',next:'Prossimo',laser:'Laser',joker:'Joker',portal:'Portale aperto',extract:'Estrai',overrun:'Oltrelimite',carry:'Energia trasferibile',bonus:'Bonus',actions:'Lanci / gadget residui',shop:'Officina orbitale',route:'Seleziona rotta',enter:'Conferma salto',reroll:'Rigenera offerte',owned:'Equipaggiamento',empty:'Nessuna reliquia',buy:'Acquista',upgrade:'Potenzia',maintenance:'Manutenzione opzionale: fino a 2 cubi [1–2] oppure uno strato di muro.',complete:'Settore completato',lost:'Spedizione terminata',recap:'Riepilogo',total:'Punteggio totale',fragments:'Frammenti locali',spent:'Oro speso',gross:'Oro ottenuto',newRun:'Nuova spedizione',discard:'Eliminare il salvataggio sperimentale? Il profilo principale non sarà modificato.',recover:'Riprova il recupero',export:'Esporta salvataggio',error:'Azione non completata. Nessun nuovo comando finché il recupero non è riuscito.',manual:'Scegli gravità',up:'Su',down:'Giù',left:'Sinistra',right:'Destra',shield:'Recupero di emergenza',auto:'Estrazione obbligatoria',clearReward:'Premio estrazione',skip:'Nessun acquisto obbligatorio.',limit:'Limite prototipo: il boss conclude il settore; nessun premio raro o meta.',lane:'Corsia',wall:'Muro',cell:'Cella',selectLaser:'Seleziona un blocco da distruggere',cancel:'Annulla',select:'Seleziona',transit:'Transito',shelter:'Rifugio',overload:'Sovraccarico',kinetic:'Cinetica',photonic:'Fotonica',routeDetail:'Obiettivo / energia / oro base'},
+    en:{title:'Reactor Expedition',prototype:'INTERNAL PROTOTYPE · P1–P3',home:'Classic game',start:'Start expedition',resume:'Resume expedition',seed:'Expedition seed (optional)',intro:'Three encounters. One energy reserve. Choose when to extract and which route to take.',isolated:'Separate save. No main-profile rewards.',energy:'Energy',score:'Score',gold:'Gold',refunds:'Refunds',rotation:'Rotate in',next:'Next',laser:'Laser',joker:'Joker',portal:'Portal open',extract:'Extract',overrun:'Overrun',carry:'Transferable energy',bonus:'Bonus',actions:'Launches / gadgets left',shop:'Orbital workshop',route:'Select route',enter:'Confirm jump',reroll:'Refresh offers',owned:'Loadout',empty:'No relics',buy:'Buy',upgrade:'Upgrade',maintenance:'Optional maintenance: up to 2 [1–2] cubes or one wall layer.',complete:'Sector complete',lost:'Expedition ended',recap:'Recap',total:'Total score',fragments:'Local fragments',spent:'Gold spent',gross:'Gold earned',newRun:'New expedition',discard:'Delete the experimental save? Your main profile will not change.',recover:'Retry recovery',export:'Export save',error:'Action not completed. No new commands until recovery succeeds.',manual:'Choose gravity',up:'Up',down:'Down',left:'Left',right:'Right',shield:'Emergency recovery',auto:'Mandatory extraction',clearReward:'Extraction reward',skip:'No purchase required.',limit:'Prototype limit: boss ends the sector; no rare or meta reward.',lane:'Lane',wall:'Wall',cell:'Cell',selectLaser:'Select a block to destroy',cancel:'Cancel',select:'Select',transit:'Transit',shelter:'Shelter',overload:'Overload',kinetic:'Kinetic',photonic:'Photonic',routeDetail:'Target / energy / base gold'}
+};
+const relicNames={multiplier:['Catalizzatore','Catalyst'],recycler:['Riciclatore','Recycler'],gravity_bounce:['Rimbalzo gravitazionale','Gravity bounce'],combustion_engine:['Motore a combustione','Combustion engine'],temporal_echo:['Eco temporale','Temporal echo'],entropic_shield:['Scudo cinetico','Entropic shield'],giroscopio:['Giroscopio','Gyroscope'],slingshot:['Effetto fionda','Slingshot']};
+const names=(id,lang)=>relicNames[id]?.[lang==='it'?0:1]??id;
+function effect(id,lv,lang){
+    const it=lang==='it';
+    if(id==='multiplier')return (it?'Moltiplicatore base ':'Base multiplier ')+'×'+(1+.5*lv)+(lv===3?(it?' · +500 punti per muro distrutto da fusione':' · +500 points per wall destroyed by fusion'):'');
+    if(id==='recycler')return [0,25,50,100][lv]+'% '+(it?'rimborso da fusione al bordo':'edge fusion refund')+' · '+[0,3,4,5][lv]+' / '+(it?'fase':'phase');
+    if(id==='gravity_bounce')return [0,30,60,100][lv]+'% '+(it?'rimborso con caduta ≥4 celle':'refund on drop ≥4 cells')+' · '+[0,2,3,4][lv]+' / '+(it?'fase':'phase')+(lv===3?' · +10 '+(it?'oro max 2 volte':'gold max twice'):'');
+    if(id==='combustion_engine')return (lv===3?'+2':'+1')+' '+(it?'energia da fusione di almeno 3 cubi':'energy on fusion of at least 3 cubes')+' ['+(lv===1?'1':'1–2')+'] · '+[0,3,4,5][lv]+' / '+(it?'fase':'phase')+(lv===3?(it?' · distruzione muro limitata':' · bounded wall destruction'):'');
+    return '';
+}
+const art={transit:transitArt,shelter:shelterArt,overload:overloadArt};
+const routeKey=r=>r.anomalyId??r.type;
+const number=n=>Number(n).toLocaleString('it-IT');
+function Piece({value,frozen=false}){
+    return value===0?<span className="rx-joker"><EntityVisual id="dark_matter"/></span>:<BlockVisual value={value} frozen={frozen}/>;
+}
+function Metric({label,value,detail,id}){
+    return <div className="rx-metric"><span>{label}</span><strong data-rx={id}>{value}</strong>{detail&&<small>{detail}</small>}</div>;
+}
+function Meter({value,max}){
+    return <div className="rx-meter" aria-hidden="true"><i style={{width:Math.min(100,100*value/max)+'%'}}/></div>;
+}
+function Board({snapshot,mode,disabled,onLane,onCell,t}){
+    const b=snapshot.board;
+    const displayed=new Map(b.blocks.map(x=>{const p=mapBoardToVisualCoords(x.r,x.c,b.angle);return [p.r*5+p.c,x];}));
+    return <div className="rx-board-wrap">
+        <div className="rx-lanes">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane" data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onClick={()=>onLane(i)} aria-label={t.lane+' '+(i+1)}>↓ <span>{i+1}</span></button>)}</div>
+        <div className="rx-bezel"><div className="rx-grid" data-rx-board data-angle={b.angle}>{Array.from({length:25},(_,i)=>{
+            const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
+            return <button key={i} type="button" className="rx-cell" data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x&&<Piece value={x.val} frozen={x.isFrozen}/>}</button>;
+        })}</div></div>
+    </div>;
+}
+export default function ReactorPreview(){
+    const [rt]=useState(()=>createReactorRuntime(window.localStorage));
+    const [saved,setSaved]=useState(()=>readDraft(window.localStorage));
+    const [snapshot,setSnapshot]=useState(null),[lang,setLang]=useState('it'),[seed,setSeed]=useState(''),[mode,setMode]=useState(null);
+    const [error,setError]=useState(null),[selected,setSelected]=useState(null),[maintenance,setMaintenance]=useState([]);
+    const guard=useRef(false);
+    const t=strings[lang];
+    const project=snapshot?rt.project():null;
+    const e=snapshot?.encounter,b=snapshot?.board,p=e?.portal;
+    const home=import.meta.env.BASE_URL;
+    function refresh(result){
+        let final=result;
+        // Domain status requests mandatory administrative actions; they use
+        // their own staged journal command and no extra launch.
+        for(let i=0;i<2&&final.ok;i++){
+            const s=rt.read(),status=s?.encounter.status;
+            if(!['shield','extract'].includes(status))break;
+            final=rt.dispatch({kind:status==='shield'?'shield':'extract'},s.revision);
+        }
+        setSnapshot(rt.read());
+        setSaved(readDraft(window.localStorage));
+        setError(final.ok||final.error==='rotation-required'?null:final.error);
+        setMode(null);
+    }
+    function run(fn){
+        if(guard.current)return;
+        guard.current=true;
+        try{refresh(fn());}catch{setError('runtime-error');}
+        finally{guard.current=false;}
+    }
+    function dispatch(command){if(!snapshot||error)return;run(()=>rt.dispatch(command,snapshot.revision));}
+    function start(){run(()=>rt.initialize({runId:'rx-'+crypto.randomUUID(),seed:seed.trim()||generateRandomSeed()}));}
+    function discard(){
+        if(!window.confirm(t.discard))return;
+        try{
+            const raw=window.localStorage.getItem(DRAFT_KEY);
+            if(raw!==saved.raw){setError('stale-draft');return;}
+            window.localStorage.removeItem(DRAFT_KEY);window.location.reload();
+        }catch{setError('storage-write');}
+    }
+    function exportSave(){
+        const raw=window.localStorage.getItem(DRAFT_KEY);
+        if(raw===null)return;
+        const href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+        const a=document.createElement('a');a.href=href;a.download='qdrop-reactor-draft.json';a.click();URL.revokeObjectURL(href);
+    }
+    const blocked=Boolean(error||snapshot?.pending);
+    const terminal=project?.sliceComplete||e?.status==='gameover';
+    const shop=project?.shop;
+    const routes=project?.routeOffers??[];
+    const chosen=routes.find(r=>routeKey(r)===selected)??routes[0];
+    const selectedMaintenance=chosen?.type==='shelter'?maintenance:[];
+    function toggleMaintenance(x){
+        if(selectedMaintenance.includes(x.id)){setMaintenance(selectedMaintenance.filter(id=>id!==x.id));return;}
+        if(x.val<0)setMaintenance([x.id]);
+        else setMaintenance([...selectedMaintenance.filter(id=>b.blocks.find(z=>z.id===id)?.val>0),x.id].slice(-2));
+    }
+    return <main className="rx-app" lang={lang} data-rx-screen={!snapshot?'start':terminal?'recap':shop?'shop':'playing'}>
+        <div className="rx-shell">
+            <header className="rx-header"><GameBrand className="rx-brand"/><div><h1>{t.title}</h1><p>{t.prototype}</p></div><div className="rx-header-actions"><button onClick={()=>setLang(lang==='it'?'en':'it')} aria-label="Language">{lang.toUpperCase()}</button><a href={home}>{t.home}</a></div></header>
+            {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore())}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
+            {!snapshot?<section className="rx-panel rx-start">
+                <div className="rx-emblem" aria-hidden="true"><img src={transitArt} alt=""/></div><h2>{t.intro}</h2><p>{t.isolated}</p>
+                {saved.error==='missing'?<><label htmlFor="rx-seed">{t.seed}</label><input id="rx-seed" value={seed} onChange={ev=>setSeed(ev.target.value)} maxLength={120}/><button className="rx-primary" data-rx-start onClick={start}>{t.start}</button></>:
+                <>{saved.ok?<button className="rx-primary" data-rx-resume onClick={()=>run(()=>rt.restore())}>{t.resume}</button>:<p role="alert">{saved.error}</p>}<button onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></>}
+            </section>:<>
+            <nav className="rx-progress" aria-label="Expedition progress">{[1,2,3].map(i=><span key={i} data-state={i<project.phase||terminal&&project.sliceComplete?'done':i===project.phase?'current':'future'}>0{i}<i/></span>)}</nav>
+            <div className="rx-metrics"><Metric label={t.energy} value={e.energy.current+' / '+e.energy.start} id="energy" detail={<Meter value={e.energy.current} max={e.energy.start}/>}/><Metric label={t.score} value={number(e.score)} id="score" detail={number(e.contract.target)}/><Metric label={t.gold} value={number(project.wallet)} id="gold"/></div>
+            {terminal?<section className="rx-panel rx-recap"><h2>{project.sliceComplete?t.complete:t.lost}</h2><p>{t.limit}</p><div className="rx-recap-metrics"><Metric label={t.total} value={number(project.totalScore)}/><Metric label={t.fragments} value={project.fragments}/><Metric label={t.gross} value={project.grossGold}/><Metric label={t.spent} value={project.spentGold}/></div><button className="rx-primary" onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></section>
+            :shop?<div className="rx-shop">
+                <section className="rx-panel"><div className="rx-section-title"><h2>{t.shop}</h2><span>{t.clearReward} +{e.reward.breakdown.gold}</span></div><p>{t.skip} · {t.carry}: {e.reward.breakdown.carry}</p><div className="rx-offers">{shop.offers.map(o=><article key={o.id} className="rx-offer"><EntityVisual id={o.id} className="rx-art"/><div><h3>{names(o.id,lang)} · L{o.level}</h3><p>{effect(o.id,o.level,lang)}</p></div><button data-rx-buy={o.id} disabled={blocked||!o.available} onClick={()=>dispatch({kind:'buy',id:o.id})}>{o.level===1?t.buy:t.upgrade} · {o.price}</button></article>)}</div><button data-rx-reroll disabled={blocked||shop.rerollPrice===null||shop.wallet<shop.rerollPrice} onClick={()=>dispatch({kind:'reroll'})}>{t.reroll} {shop.rerollPrice??'—'}</button></section>
+                <section className="rx-panel"><h2>{t.route}</h2><div className="rx-route-list">{routes.map(r=><button key={routeKey(r)} className="rx-route" data-rx-route={routeKey(r)} aria-pressed={routeKey(chosen)===routeKey(r)} onClick={()=>{setSelected(routeKey(r));setMaintenance([]);}} disabled={blocked}>{r.anomalyId?<EntityVisual id={r.anomalyId} className="rx-route-art"/>:<img className="rx-route-art" src={art[r.type]} alt=""/>}<strong>{t[routeKey(r)]}</strong><small>{number(r.target)} / {r.startEnergy} E / {r.baseGold} G</small></button>)}</div>
+                {chosen?.type==='shelter'&&<div className="rx-maintenance"><p>{t.maintenance}</p><div>{b.blocks.filter(x=>x.val===1||x.val===2||x.val<0).map(x=><button key={x.id} aria-pressed={selectedMaintenance.includes(x.id)} onClick={()=>toggleMaintenance(x)} disabled={blocked}>{x.val} · {x.r+1},{x.c+1}</button>)}</div></div>}
+                {chosen&&<button className="rx-primary" data-rx-enter disabled={blocked} onClick={()=>{const command={kind:'enter',type:chosen.type,maintenance:selectedMaintenance,...(chosen.anomalyId?{anomalyId:chosen.anomalyId}:{})};dispatch(command);setSelected(null);setMaintenance([]);}}>{t.enter} · {t[routeKey(chosen)]}</button>}</section>
+            </div>:<div className="rx-arena">
+                <div className="rx-instruments"><div><span>{t.next}</span><div className="rx-next"><Piece value={mode==='joker'?0:b.nextPiece}/></div></div><div><span>{t.rotation}</span><strong data-rx="rotation">{b.rotationRemaining}</strong></div><div><span>{t.refunds}</span><strong>{e.energy.used}/{e.energy.budget}</strong></div>{e.contract.anomalyId&&<div className="rx-anomaly"><EntityVisual id={e.contract.anomalyId}/><strong>{t[e.contract.anomalyId]}</strong></div>}</div>
+                <Board snapshot={snapshot} mode={mode} disabled={blocked||!['playing','portal'].includes(e.status)} t={t} onLane={lane=>dispatch({kind:'launch',lane,rotation:null,...(mode==='joker'?{joker:true}:{})})} onCell={({r,c})=>dispatch({kind:'gadget',id:'disruptor',r,c})}/>
+                <div className="rx-dock"><button data-rx-laser aria-pressed={mode==='laser'} disabled={blocked||!snapshot.gadgets.charges.disruptor||Boolean(p&&p.gadgetsUsed>=2)} onClick={()=>setMode(mode==='laser'?null:'laser')}><EntityVisual id="disruptor"/>{t.laser} · {snapshot.gadgets.charges.disruptor}</button><button data-rx-joker aria-pressed={mode==='joker'} disabled={blocked||!snapshot.gadgets.charges.dark_matter} onClick={()=>setMode(mode==='joker'?null:'joker')}><EntityVisual id="dark_matter"/>{t.joker} · {snapshot.gadgets.charges.dark_matter}</button></div>
+                {mode==='laser'&&<p className="rx-hint" role="status">{t.selectLaser}</p>}
+                {snapshot.pending?.command.kind==='launch'&&snapshot.pending.command.rotation===null&&!error&&<section className="rx-panel rx-manual"><h2>{t.manual}</h2><div>{['up','left','down','right'].map(direction=><button key={direction} onClick={()=>run(()=>rt.chooseRotation(direction,snapshot.revision))}>{t[direction]}</button>)}</div></section>}
+                {p&&<section className="rx-portal" data-rx-portal><div className="rx-portal-ring" aria-hidden="true"/><div><h2>{t.portal}</h2><p>{t.overrun}: {number(e.score)} / {number(p.extraTarget)} · {t.bonus} {p.bonusEarned?'✓':'+15 G'}</p><small>{t.actions}: {4-p.launchesUsed} / {2-p.gadgetsUsed} · {t.carry}: {Math.min(8,Math.floor(e.energy.current/2))}</small></div><button className="rx-primary" data-rx-extract disabled={blocked} onClick={()=>dispatch({kind:'extract'})}>{t.extract}</button></section>}
+            </div>}
+            <section className="rx-loadout"><h2>{t.owned}</h2>{snapshot.relics.length?<div>{snapshot.relics.map(r=><span key={r.id} title={effect(r.id,r.level,lang)}><EntityVisual id={r.id}/>{names(r.id,lang)} L{r.level}</span>)}</div>:<p>{t.empty}</p>}</section>
+            </>}
+            <footer>{t.isolated}</footer>
+        </div>
+    </main>;
+}
