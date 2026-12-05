@@ -2,7 +2,7 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES} from '../naturalStudy.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison} from '../naturalStudy.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
     it('replays a paired visible-policy seed deterministically with no prepared state',()=>{
@@ -25,4 +25,39 @@ describe('Natural P12 runtime diagnostic',()=>{
         // blocked runs and their exact command/error for the next repair.
         expect(rows.every(r=>['lost','victory','blocked'].includes(r.status))).toBe(true);
     },600000);
+});
+
+const compare=process.env.QDROP_REACTOR_COMPARE==='1';
+describe('M6b7 paired natural campaign diagnostic',()=>{
+    it('replays the tactical proxy deterministically and records matched campaign dimensions',()=>{
+        const options={seed:'length-smoke-v1',configurationId:'core_standard:equilibrium',policy:'visible-tactical',profile:'starter',comparison:true};
+        const rows=COMPARISON_MODES.map(atlasMode=>runNaturalStudy({...options,atlasMode}));
+        expect(rows.map(r=>r.length)).toEqual([12,14,16]);
+        expect(rows.every(r=>r.actions>0)).toBe(true);
+        expect(rows[1]).toEqual(runNaturalStudy({...options,atlasMode:COMPARISON_MODES[1]}));
+        const report=summarizeLengthComparison(rows);
+        expect(report).toMatchObject({n:3,pairs:1});
+        expect(report.cells).toHaveLength(3);expect(report.contrasts).toHaveLength(2);
+        expect(()=>summarizeLengthComparison(rows.slice(0,2))).toThrow();
+        expect(()=>summarizeLengthComparison([...rows,rows[0]])).toThrow();
+        // Missing/blocked evidence is never relabelled as a game loss.
+        const blocked=summarizeLengthComparison(rows.map(r=>r.length===14?{...r,status:'blocked',error:'fixture'}:r));
+        expect(blocked.cells.find(c=>c.length===14)).toMatchObject({blocked:1,terminal:0,losses:0,victories:0});
+        expect(blocked.contrasts.find(c=>c.length===14)).toMatchObject({valid:0,excluded:1,deltaSectors:null});
+    },90000);
+    it.runIf(compare)('runs paired P12/P14/P16 across every configuration in the selected family',()=>{
+        const core=process.env.QDROP_REACTOR_COMPARE_CORE;
+        const configs=CORE_CONFIGURATIONS.filter(c=>!core||c.coreId===core);
+        const seeds=Math.max(1,Math.min(20,Number(process.env.QDROP_REACTOR_COMPARE_SEEDS)||2)),rows=[];
+        const stage=process.env.QDROP_REACTOR_COMPARE_STAGE??'tune';
+        expect(['tune','holdout']).toContain(stage);expect(configs.length).toBeGreaterThan(0);
+        for(const c of configs)for(const policy of COMPARISON_POLICIES)for(const profile of STUDY_PROFILES)for(let i=0;i<seeds;i++)
+            for(const atlasMode of COMPARISON_MODES)rows.push(runNaturalStudy({seed:'length-'+stage+'-v1-'+i,configurationId:c.id,policy,profile,atlasMode,comparison:true}));
+        const report=summarizeLengthComparison(rows);
+        expect(rows).toHaveLength(configs.length*COMPARISON_POLICIES.length*STUDY_PROFILES.length*seeds*3);
+        expect(report.pairs*3).toBe(rows.length);
+        writeFileSync('reactor-length-comparison.json',JSON.stringify({stage,core:core??'all',report,rows},null,2));
+        console.log('REACTOR_LENGTH_REPORT',JSON.stringify({...report,blocked:report.blocked.map(r=>({seed:r.seed,configurationId:r.configurationId,length:r.length,policy:r.policy,profile:r.profile,phase:r.phase,error:r.error,lastCommand:r.lastCommand}))}));
+        expect(rows.every(r=>['lost','victory','blocked'].includes(r.status))).toBe(true);
+    },1200000);
 });

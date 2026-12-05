@@ -2,7 +2,8 @@
 // the game snapshot, no prepared boards, no hidden RNG lookahead. Policies
 // are diagnostic proxies, not validated models of human skill.
 import {createReactorRuntime} from './runtime.js';
-import {FULL_ATLAS} from './atlas.js';
+import {FULL_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId} from './atlas.js';
+import {campaignForId,campaignLayout} from './campaignLayout.js';
 import {buildResearchSnapshot,MARKET_NORMAL_IDS} from './marketResearch.js';
 import {createSeededRng} from '../prng';
 import {legalReactorLane,predictedSignalValue} from './navigation.js';
@@ -15,6 +16,9 @@ import {terminalReceipt,claimTerminalReceipt} from './progressionReceipts.js';
 export const STUDY_VERSION='reactor-natural-baseline-v1';
 export const STUDY_POLICIES=Object.freeze(['random-legal','visible-greedy']);
 export const STUDY_PROFILES=Object.freeze(['starter','researched']);
+export const COMPARISON_VERSION='reactor-length-comparison-v1';
+export const COMPARISON_MODES=Object.freeze([FULL_ATLAS,P14_ATLAS,P16_ATLAS]);
+export const COMPARISON_POLICIES=Object.freeze([...STUDY_POLICIES,'visible-tactical']);
 function memoryStorage(){
     const map=new Map();
     return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
@@ -36,21 +40,53 @@ function aimScore(s,lane,joker=false){
     }
     return score;
 }
+// Visible-only heuristic: connected equal-value groups, usable thermal cells,
+// blocked fusion cells and remaining entry depth. No simulation of hidden
+// draws or use of the board RNG; a heuristic, not a human skill estimate.
+function tacticalScore(s,lane,joker=false){
+    const plan=planSpecialLaunch(s,lane,joker);
+    if(!plan)return -1e6;
+    const blocks=s.board.blocks,fields=s.board.fields,permafrost=s.relics.some(r=>r.id==='permafrost');
+    const eligible=b=>b.val>0&&(!b.isFrozen||permafrost)&&!fields.some(f=>f.type==='stasis'&&f.r===b.r&&f.c===b.c);
+    let total=0;
+    for(const [index,shot] of plan.shots.entries()){
+        if(!shot.path||shot.path.absorbed){total-=65;continue;}
+        const {r,c}=shot.path,adj=neighbors(blocks,r,c),value=predictedSignalValue(s,shot,plan.value,index);
+        const possible=joker?[...new Set(adj.filter(eligible).map(b=>b.val))]:[value];
+        let best=0;
+        for(const target of possible){
+            const seen=new Set(),queue=adj.filter(b=>eligible(b)&&b.val===target);
+            while(queue.length){
+                const b=queue.pop();if(seen.has(b.id))continue;seen.add(b.id);
+                queue.push(...neighbors(blocks,b.r,b.c).filter(n=>eligible(n)&&n.val===target&&!seen.has(n.id)));
+            }
+            const n=seen.size;
+            best=Math.max(best,n*12+(n>=2?28+n*n*2:0)+n*Math.min(target,10));
+        }
+        const field=fields.find(f=>f.r===r&&f.c===c)?.type;
+        if(field==='stasis')best*=.15;
+        if(field==='hotzone')best*=1.6;
+        if(['nebula','corrosive','prism','repulsor'].includes(field))best*=.7;
+        total+=best+3*(Math.abs(r-shot.from.r)+Math.abs(c-shot.from.c))-3*adj.filter(b=>b.val<0).length;
+    }
+    return total;
+}
 function chooseShot(s,policy,rng,allowReserve){
     const lanes=legalLanes(s);
     if(!lanes.length)throw Error('Playing without legal lane');
     const rotations=rotationOptions(s),rotation=rotations.length?rotations[0]:null;
     const randomShot=()=>({kind:'launch',lane:lanes[Math.floor(rng()*lanes.length)],rotation});
     if(policy==='random-legal'||!reserveAvailable(s.encounter.contract.anomalyId))return randomShot();
-    const ranked=lanes.map(lane=>({lane,score:aimScore(s,lane)})).sort((a,b)=>b.score-a.score||a.lane-b.lane);
+    const score=policy==='visible-tactical'?tacticalScore:aimScore;
+    const ranked=lanes.map(lane=>({lane,score:score(s,lane)})).sort((a,b)=>b.score-a.score||a.lane-b.lane);
     const best=ranked[0];
     if(allowReserve&&s.board.reservedPiece!==null&&s.board.reservedPiece!==s.board.nextPiece){
         // A hypothetical displayed reserve value, not a game-state write.
         const held={...s,board:{...s.board,nextPiece:s.board.reservedPiece}};
-        if(Math.max(...lanes.map(l=>aimScore(held,l)))>best.score+8)return {kind:'reserve'};
+        if(Math.max(...lanes.map(l=>score(held,l)))>best.score+8)return {kind:'reserve'};
     }
     if(canActivate(s.gadgets,'dark_matter','launch')){
-        const j=lanes.map(lane=>({lane,score:aimScore(s,lane,true)})).sort((a,b)=>b.score-a.score||a.lane-b.lane)[0];
+        const j=lanes.map(lane=>({lane,score:score(s,lane,true)})).sort((a,b)=>b.score-a.score||a.lane-b.lane)[0];
         if(j.score>=30&&j.score>best.score+10)return {kind:'launch',lane:j.lane,rotation,joker:true};
     }
     if(s.board.blocks.length>=15&&best.score<12&&canActivate(s.gadgets,'disruptor','gadget')){
@@ -61,7 +97,7 @@ function chooseShot(s,policy,rng,allowReserve){
 }
 const priority=id=>['recycler','multiplier','combustion_engine','golden_contract','modular_interface','thermal_core','gravity_bounce','superconduttore','condensatore'].includes(id)?2:1;
 function chooseRoute(s,p,policy){
-    if(policy==='visible-greedy'&&s.board.blocks.length>=12){
+    if(policy!=='random-legal'&&s.board.blocks.length>=12){
         const refuge=p.routeOffers.find(r=>r.type==='shelter');
         if(refuge){
             const wall=s.board.blocks.find(b=>b.val<0);
@@ -73,21 +109,24 @@ function chooseRoute(s,p,policy){
     if(!route)throw Error('No offered destination');
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
-export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400}){
-    if(!STUDY_POLICIES.includes(policy)||!STUDY_PROFILES.includes(profile))throw Error('Invalid study cell');
+export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false}){
+    if(!(comparison?COMPARISON_POLICIES:STUDY_POLICIES).includes(policy)||!STUDY_PROFILES.includes(profile)||!COMPARISON_MODES.includes(atlasMode)||!comparison&&atlasMode!==FULL_ATLAS)throw Error('Invalid study cell');
+    const layout=campaignForId(atlasCampaignId(atlasMode));
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=memoryStorage(),rt=createReactorRuntime(db);
     const unlocks=profile==='researched'?RELICS_DB.filter(r=>r.isUnlockable&&MARKET_NORMAL_IDS.includes(r.id)).map(r=>r.id):[];
     const research=buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
-    const options={runId:'natural-study',seed,configurationId,research,atlasMode:FULL_ATLAS,progressionMode:'random'};
+    const options={runId:'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random'};
     let result=rt.initialize(options),actions=0,lastReserve=null,command=null;
-    const counts={},phaseActions={},routeChoices=[],purchases=[];
+    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={};
+    const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
         const cleared=s?s.history.length+Number(['shop','victory'].includes(e.status)):0;
         return {seed,configurationId,policy,profile,status,error,cleared,phase:e?.contract.phase??0,actions,
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
-            counts,phaseActions,routeChoices,purchases,finalRelics:s?.relics??[],lastCommand:command};
+            counts,phaseActions,routeChoices,purchases,finalRelics:s?.relics??[],lastCommand:command,
+            ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0):0}:{})};
     };
     try{
         if(!result.ok)return row('blocked',result.error);
@@ -103,7 +142,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
                     return claim.ok?row('victory'):row('blocked',claim.error);
                 }else{
                     const offers=p.shop?.offers.filter(o=>o.available)??[];
-                    const buy=offers.sort((a,b)=>policy==='visible-greedy'?priority(b.id)-priority(a.id)||a.price-b.price:a.price-b.price)[0];
+                    const buy=offers.sort((a,b)=>policy!=='random-legal'?priority(b.id)-priority(a.id)||a.price-b.price:a.price-b.price)[0];
                     command=buy?{kind:'buy',id:buy.id}:chooseRoute(s,p,policy);
                 }
             }else if(e.status==='gameover'){
@@ -120,6 +159,14 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
                 const pending=rt.read();result=rt.chooseRotation(rotationOptions(pending)[0],pending.revision);
             }
             if(!result.ok)return row('blocked',result.error);
+            if(comparison){
+                const next=result.snapshot,after=next.encounter,feedback=rt.readFeedback(),q=track(after.contract.phase);
+                q.maxWalls=Math.max(q.maxWalls,next.board.blocks.filter(b=>b.val<0).length);q.maxOccupancy=Math.max(q.maxOccupancy,next.board.blocks.length);
+                if(command.kind==='enter'||actions===0)for(const wall of next.board.blocks.filter(b=>b.val<0))q.entryWalls[wall.val]=(q.entryWalls[wall.val]??0)+1;
+                if(feedback?.rotation){q.rotations++;for(const f of next.board.fields)q.fieldSnapshots[f.type]=(q.fieldSnapshots[f.type]??0)+1;}
+                for(const contact of feedback?.terrainContacts??[])q.contacts[contact]=(q.contacts[contact]??0)+1;
+                if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length};
+            }
             actions++;counts[command.kind]=(counts[command.kind]??0)+1;phaseActions[phase]=(phaseActions[phase]??0)+1;
             if(command.kind==='reserve')lastReserve=phase+':'+s.board.launchCount;
             if(command.kind==='enter')routeChoices.push({phase:phase+1,type:command.type,anomalyId:command.anomalyId??null});
@@ -139,4 +186,39 @@ export function summarizeNaturalStudy(rows){
             meanPurchases:selected.reduce((n,r)=>n+r.purchases.length,0)/selected.length});
     }
     return {version:STUDY_VERSION,n:rows.length,cells,blocked:rows.filter(r=>r.status==='blocked')};
+}
+
+export function summarizeLengthComparison(rows){
+    const lengths=[12,14,16],pairs=new Map();
+    for(const r of rows){
+        if(!lengths.includes(r.length)||!COMPARISON_POLICIES.includes(r.policy)||!STUDY_PROFILES.includes(r.profile))throw Error('Invalid comparison row');
+        const key=JSON.stringify([r.seed,r.configurationId,r.policy,r.profile]),group=pairs.get(key)??new Map();
+        if(group.has(r.length))throw Error('Duplicate comparison cell');
+        group.set(r.length,r);pairs.set(key,group);
+    }
+    if([...pairs.values()].some(p=>p.size!==3))throw Error('Incomplete paired comparison');
+    const mean=(arr,fn)=>arr.length?arr.reduce((n,r)=>n+fn(r),0)/arr.length:null;
+    const cells=[];
+    for(const length of lengths)for(const policy of COMPARISON_POLICIES)for(const profile of STUDY_PROFILES){
+        const all=rows.filter(r=>r.length===length&&r.policy===policy&&r.profile===profile);
+        if(!all.length)continue;
+        const terminal=all.filter(r=>r.status!=='blocked'),blocked=all.filter(r=>r.status==='blocked'),layout=campaignLayout(length);
+        cells.push({length,policy,profile,n:all.length,terminal:terminal.length,blocked:blocked.length,losses:terminal.filter(r=>r.status==='lost').length,victories:terminal.filter(r=>r.status==='victory').length,
+            phaseClears:layout.phases.map(p=>terminal.filter(r=>r.cleared>=p.phase).length),
+            anchorClears:layout.phases.filter(p=>!p.inserted).map(p=>terminal.filter(r=>r.cleared>=p.phase).length),
+            sectorClears:layout.bossPhases.map(p=>terminal.filter(r=>r.cleared>=p).length),
+            meanPaidLaunches:mean(terminal,r=>r.paidLaunches),meanPurchases:mean(terminal,r=>r.purchases.length),meanFragments:mean(terminal,r=>r.fragments)});
+    }
+    const contrasts=[];
+    for(const length of [14,16])for(const policy of COMPARISON_POLICIES)for(const profile of STUDY_PROFILES){
+        const matched=[...pairs.values()].filter(p=>p.get(12).policy===policy&&p.get(12).profile===profile);
+        if(!matched.length)continue;
+        const valid=matched.filter(p=>p.get(12).status!=='blocked'&&p.get(length).status!=='blocked');
+        contrasts.push({length,policy,profile,matched:matched.length,valid:valid.length,excluded:matched.length-valid.length,
+            deltaReferenceClears:mean(valid,p=>p.get(length).referenceClears-p.get(12).referenceClears),
+            deltaSectors:mean(valid,p=>p.get(length).sectorClears-p.get(12).sectorClears),
+            deltaPaidLaunches:mean(valid,p=>p.get(length).paidLaunches-p.get(12).paidLaunches),
+            deltaPurchases:mean(valid,p=>p.get(length).purchases.length-p.get(12).purchases.length)});
+    }
+    return {version:COMPARISON_VERSION,n:rows.length,pairs:pairs.size,cells,contrasts,blocked:rows.filter(r=>r.status==='blocked')};
 }

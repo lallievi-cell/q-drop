@@ -435,3 +435,33 @@ jobs:
           name: reactor-natural-baseline
           path: reactor-natural-study.json
           retention-days: 30
+
+  reactor-length-comparison:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Matched natural campaign diagnostic (108 runs per family)
+        env:
+          QDROP_REACTOR_COMPARE: '1'
+          QDROP_REACTOR_COMPARE_CORE: ${{ matrix.core }}
+          QDROP_REACTOR_COMPARE_SEEDS: '2'
+          QDROP_REACTOR_COMPARE_STAGE: tune
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "runs paired P12/P14/P16" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-length-${{ matrix.core }}
+          path: reactor-length-comparison.json
+          retention-days: 30

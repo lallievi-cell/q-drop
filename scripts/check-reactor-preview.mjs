@@ -505,4 +505,39 @@ try{
     await trialPage.screenshot({path:'reactor-screenshots/mastery-rank-iii-390x844-it.png',fullPage:true});
     await trialPage.locator('#rx-seed').fill('rank-iii-browser');await trialPage.locator('[data-rx-research-start]').click();assert.equal((await trialPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).configurationId,'core_standard:resonance');await trialContext.close();
     console.log('Rank III browser: prepared proof receipt, original master seal, currency and actual Resonance start');
+    // Real expanded start, compact rail, original controls and durable reload.
+    // No fabricated late state; deeper transitions covered by engine fixtures.
+    for(const length of [14,16]){
+        const ctx=await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce'}),p=await ctx.newPage(),issues=[];
+        p.on('pageerror',e=>issues.push(e.message));
+        await p.goto(url);await p.locator('[data-rx-campaign="'+length+'"]').click();
+        assert.equal(await p.locator('[data-rx-campaign="'+length+'"]').getAttribute('aria-pressed'),'true');
+        await p.locator('#rx-seed').fill('expanded-browser-'+length);
+        await p.screenshot({path:'reactor-screenshots/campaign-selector-'+length+'-320x568-it.png',fullPage:true});
+        await p.locator('[data-rx-research-start]').click();await p.locator('[data-rx-board]').waitFor();
+        const app=p.locator('.rx-app'),rail=p.locator('[data-rx-progress-phase]');
+        assert.equal(await app.getAttribute('data-rx-campaign-length'),String(length));
+        assert.equal(await rail.count(),length);
+        assert.deepEqual(await p.locator('[data-rx-progress-phase][data-boss=true]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.rxProgressPhase))),length===14?[3,6,10,14]:[4,8,12,16]);
+        assert.equal(await p.locator('[data-rx-reserve]').count(),1);
+        assert.equal(await p.locator('[data-rx-board] [data-rx-cell]').count(),25);
+        for(const [width,height] of [[320,568],[390,844],[844,390]]){
+            await p.setViewportSize({width,height});
+            for(const lang of ['it','en']){
+                if(await app.getAttribute('lang')!==lang)await p.getByRole('button',{name:'Language',exact:true}).click();
+                const overflow=await app.evaluate(a=>({app:a.scrollWidth-a.clientWidth,body:document.documentElement.scrollWidth-innerWidth}));
+                assert.ok(overflow.app<=1&&overflow.body<=1,JSON.stringify({length,width,height,lang,overflow}));
+                await p.screenshot({path:'reactor-screenshots/campaign-'+length+'-'+width+'x'+height+'-'+lang+'.png'});
+            }
+        }
+        await p.locator('[data-rx-lane]:not(:disabled)').first().click();
+        const saved=await p.evaluate(k=>localStorage.getItem(k),key),draft=JSON.parse(saved);
+        assert.equal(draft.schema,'reactor-v5-draft-36');assert.equal(draft.encounter.contract.campaignId,'reactor-p'+length+'-v1');
+        assert.equal(draft.encounter.energy.spent,1);
+        await p.reload();await p.locator('[data-rx-resume]').click();assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),saved);
+        assert.equal(await app.getAttribute('data-rx-campaign-length'),String(length));assert.deepEqual(issues,[]);
+        assert.deepEqual(await p.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key),[]);
+        await ctx.close();
+    }
+    console.log('Expanded P14/P16 preview: actual start, rail, responsive IT/EN, reserve, one paid launch and schema36 restore');
 }finally{await browser?.close();server.kill();}
