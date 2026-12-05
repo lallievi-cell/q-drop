@@ -2,20 +2,20 @@
 // receipts. Uses the identical visible-only pilot as the winning career.
 import {readDraft} from './saveDraft.js';
 import {readReactorProgress,terminalReceipt} from './progressionReceipts.js';
-import {captureEchoHandoff} from './echoHandoff.js';
+import {captureEchoHandoff,ECHO_RULES_VERSION,ECHO_BALANCE_VERSION} from './echoHandoff.js';
 import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,claimEchoRecord,readEchoRecords,releaseEchoRun} from './echoRuntime.js';
 import {chooseVisiblePilot} from './visiblePilot.js';
 import {rotationOptions} from './temporalRelics.js';
 import {boardPressure} from './boardPressure.js';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function runEarnedEchoStudy(db,{maxActions=600}={}){
+export function runEarnedEchoStudy(db,{maxActions=600,rules=ECHO_RULES_VERSION}={}){
     const source=readDraft(db),archive=readReactorProgress(db);
     if(!source.ok||!archive.ok)return {status:'blocked',error:'invalid-source'};
     const receipt=terminalReceipt(source.snapshot),entries=[],outcomes=[],counts={},relics=source.snapshot.relics;
     let actions=0,command=null,detail=null;
-    const row=(status,error=null)=>({status,error,sourceRunId:receipt?.runId,seed:source.snapshot.seed,configurationId:source.snapshot.configurationId,preparation:source.snapshot.preparation,relics,actions,counts,entries,outcomes,lastCommand:command,...(detail?{detail}:{})});
+    const row=(status,error=null)=>({status,error,rules,sourceRunId:receipt?.runId,seed:source.snapshot.seed,configurationId:source.snapshot.configurationId,preparation:source.snapshot.preparation,relics,actions,counts,entries,outcomes,lastCommand:command,...(detail?{detail}:{})});
     try{
-        const capture=captureEchoHandoff(db,{expectedRaw:source.raw,runId:source.snapshot.runId,revision:source.snapshot.revision});
+        const capture=captureEchoHandoff(db,{expectedRaw:source.raw,runId:source.snapshot.runId,revision:source.snapshot.revision,rules});
         if(!capture.ok)return row('blocked',capture.error);
         let state=startEchoRun(db);
         if(!state.ok){detail=state.detail;return row('blocked',state.error);}
@@ -62,4 +62,12 @@ export function summarizeEarnedEcho(careers){
         const reached=valid.flatMap(r=>r.outcomes.filter(o=>o.index===index)),entries=valid.flatMap(r=>r.entries.filter(o=>o.index===index)),lost=reached.filter(o=>!o.cleared);
         return {index,entered:reached.length,cleared:reached.filter(o=>o.cleared).length,meanRatio:mean(reached,o=>o.score/o.target),meanEntryOccupancy:mean(entries,o=>o.occupied),meanEntryLanes:mean(entries,o=>o.openLanes),causes:Object.fromEntries(['grid','energy','shield-failed'].map(reason=>[reason,lost.filter(o=>o.reason===reason).length]))};
     })};
+}
+
+export function summarizeEchoComparison(careers){
+    const baseline=summarizeEarnedEcho(careers),balance=summarizeEarnedEcho(careers.map(c=>({...c,echoResults:c.echoResultsB??[]})));
+    const pairs=careers.flatMap(c=>(c.echoResults??[]).map((a,i)=>({a,b:c.echoResultsB?.[i]})));
+    if(pairs.some(({a,b})=>!b||a.sourceRunId!==b.sourceRunId||a.seed!==b.seed||a.configurationId!==b.configurationId||!same(a.relics,b.relics)||a.preparation!==b.preparation||a.rules!==ECHO_RULES_VERSION||b.rules!==ECHO_BALANCE_VERSION))throw Error('Unmatched Echo source');
+    const valid=pairs.filter(({a,b})=>a.status!=='blocked'&&b.status!=='blocked');
+    return {version:'reactor-echo-comparison-v1',baseline,balance,matched:valid.length,meanClearDelta:valid.length?valid.reduce((n,{a,b})=>n+b.cleared-a.cleared,0)/valid.length:null};
 }

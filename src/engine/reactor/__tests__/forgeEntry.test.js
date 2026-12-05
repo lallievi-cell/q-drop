@@ -11,7 +11,7 @@ import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress,validTerminalReceipt} from '../progressionReceipts.js';
 import {legalReactorLane} from '../navigation.js';
 import {rankThreeProof} from '../masteryProgress.js';
-import {campaignForId,ascentFamily} from '../campaignLayout.js';
+import {campaignForId,ascentFamily,ECHO_CAMPAIGN_IDS,ECHO_BALANCE_CAMPAIGN_IDS,echoOpeningWallCount} from '../campaignLayout.js';
 import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
@@ -531,5 +531,21 @@ describe('Quantum control paid action lifecycle',()=>{
         current=act(db,current,{kind:'enter',type:'transit',maintenance:[]});
         expect(current.snapshot.gadgets).toMatchObject({controlLevel:2,initial:{disruptor:3},charges:{disruptor:3},baseUsed:{disruptor:0}});
         expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+    });
+});
+
+describe('Echo B immutable balance contracts',()=>{
+    it('changes only candidate targets, energy and additional entry walls',()=>{
+        const base=campaignForId(atlasCampaignId(P14_ASCENT_ATLAS)).phases[13].target;
+        for(let i=0;i<3;i++){
+            const a=campaignForId(ECHO_CAMPAIGN_IDS[i]).phases[0],b=campaignForId(ECHO_BALANCE_CAMPAIGN_IDS[i]).phases[0];
+            expect(a.target).toBe(Math.ceil(base*[110,125,145][i]/100));
+            expect(b.target).toBe(Math.ceil(base*[55,75,95][i]/100));
+            expect(b.canonicalEnergy).toBe([44,45,46][i]);
+            expect(echoOpeningWallCount(ECHO_CAMPAIGN_IDS[i],6,20)).toBe(6);
+            expect(echoOpeningWallCount(ECHO_BALANCE_CAMPAIGN_IDS[i],6,8)).toBe(i+2);
+            expect(echoOpeningWallCount(ECHO_BALANCE_CAMPAIGN_IDS[i],6,15)).toBe(1);
+            expect(echoOpeningWallCount(ECHO_BALANCE_CAMPAIGN_IDS[i],6,20)).toBe(0);
+        }
     });
 });

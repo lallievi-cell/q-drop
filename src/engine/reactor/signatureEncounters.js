@@ -1,7 +1,7 @@
 // One deterministic transit chamber before each later boss. Existing
 // terrain primitives own contacts, scoring, events and animation. No extra
 // random draw, launch, currency, or persistent field/clock is introduced.
-import {signatureCampaign,ECHO_CAMPAIGN_IDS,ECHO_STAGES} from './campaignLayout.js';
+import {signatureCampaign,echoStageFor} from './campaignLayout.js';
 import {mapVisualToBoardCoords} from '../grid';
 const chambers=Object.freeze({
     5:Object.freeze({id:'crucible',it:'Crogiolo',en:'Crucible',detailIt:'A ogni rotazione reale: due celle termiche e una corrosiva.',detailEn:'Each actual rotation: two thermal cells and one corrosive cell.'}),
@@ -9,7 +9,7 @@ const chambers=Object.freeze({
     13:Object.freeze({id:'tidal-well',it:'Pozzo di marea',en:'Tidal well',detailIt:'A ogni rotazione reale: coppia di buchi nero e bianco, più una cella termica.',detailEn:'Each actual rotation: paired black and white holes, plus a thermal cell.'})
 });
 export function signatureEncounter(type,phase,campaignId){
-    const echo=ECHO_STAGES[ECHO_CAMPAIGN_IDS.indexOf(campaignId)];
+    const echo=echoStageFor(campaignId);
     if(echo&&type==='transit'&&phase===1)return Object.values(chambers).find(c=>c.id===echo.chamber);
     return signatureCampaign(campaignId)&&type==='transit'&&Object.hasOwn(chambers,phase)?chambers[phase]:null;
 }

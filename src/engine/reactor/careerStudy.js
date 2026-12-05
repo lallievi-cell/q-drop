@@ -7,6 +7,7 @@ import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalRecei
 import {readDraft,DRAFT_KEY} from './saveDraft.js';
 import {projectEndgame} from './endgame.js';
 import {runEarnedEchoStudy} from './echoStudy.js';
+import {ECHO_BALANCE_VERSION} from './echoHandoff.js';
 export const CAREER_VERSION='reactor-career-v1';
 export const CAREER_ARMS=Object.freeze(['save','battery-first','research-first']);
 export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-only','battery-first','research-first']);
@@ -102,7 +103,7 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
     const db=storage(),lock=locks(),rows=[];
     assert(!oathStudy||ascent,'Oath study requires Ascent career');
     assert(!echoStudy||ascent,'Echo study requires Ascent career');
-    const echoResults=[];
+    const echoResults=[],echoResultsB=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
@@ -125,7 +126,10 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
             assert((await purchaseMetaResearch(db,lock,'discount')).error==='active-draft','Active draft spending permitted');
             // Equivalent to the preview's explicit terminal discard, after
             // claim; never delete an active or unclaimed expedition.
-            if(echoStudy&&row.status==='victory')echoResults.push(runEarnedEchoStudy(copyStorage(db)));
+            if(echoStudy&&row.status==='victory'){
+                echoResults.push(runEarnedEchoStudy(copyStorage(db)));
+                if(echoStudy==='comparison')echoResultsB.push(runEarnedEchoStudy(copyStorage(db),{rules:ECHO_BALANCE_VERSION}));
+            }
             assert(db.getItem(DRAFT_KEY)===saved.raw,'Stale terminal draft');
             db.removeItem(DRAFT_KEY);
             const earned=readMetaResearch(db),purchases=await spend(db,lock,arm),end=readMetaResearch(db),rights=readReactorProfile(db).profile;
@@ -146,7 +150,7 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
             oathComparison=compareEarnedOaths(db,{configurationId,policy,arm,stage,sequence});
         }catch(e){error=String(e?.message??e);}
     }
-    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows,...(oathStudy?{oathComparison}:{}),...(echoStudy?{echoResults}:{})};
+    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows,...(oathStudy?{oathComparison}:{}),...(echoStudy?{echoResults}:{}),...(echoStudy==='comparison'?{echoResultsB}:{})};
 }
 export function summarizeCareers(careers,arms=CAREER_ARMS){
     const groups=new Map(),mean=(a,f)=>a.length?a.reduce((n,x)=>n+f(x),0)/a.length:null;

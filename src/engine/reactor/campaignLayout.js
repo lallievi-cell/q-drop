@@ -37,7 +37,16 @@ export const ECHO_STAGES=Object.freeze([
     Object.freeze({id:'refraction',it:'Eco della Probabilità',en:'Probability echo',targetPercent:125,ecology:'prismatic',sector:'probability',chamber:'interference-chamber',energy:42}),
     Object.freeze({id:'collapse',it:'Eco dell’Entropia',en:'Entropy echo',targetPercent:145,ecology:'gravitational',sector:'entropy',chamber:'tidal-well',energy:44})
 ]);
-export const echoCampaign=id=>ECHO_CAMPAIGN_IDS.includes(id);
+export const ECHO_BALANCE_CAMPAIGN_IDS=Object.freeze(['reactor-echo-forge-b-v1','reactor-echo-probability-b-v1','reactor-echo-entropy-b-v1']);
+export const ECHO_BALANCE_STAGES=Object.freeze(ECHO_STAGES.map((s,i)=>Object.freeze({...s,targetPercent:[55,75,95][i],energy:[44,45,46][i],wallCap:[2,3,4][i],entryOccupancyCap:16})));
+export const ALL_ECHO_CAMPAIGN_IDS=Object.freeze([...ECHO_CAMPAIGN_IDS,...ECHO_BALANCE_CAMPAIGN_IDS]);
+export const echoCampaign=id=>ALL_ECHO_CAMPAIGN_IDS.includes(id);
+export const echoStageFor=id=>[...ECHO_STAGES,...ECHO_BALANCE_STAGES][ALL_ECHO_CAMPAIGN_IDS.indexOf(id)];
+// Cap only NEW walls; never silently purge the inherited build.
+export function echoOpeningWallCount(id,normal,occupied){
+    const stage=echoStageFor(id);
+    return stage?.wallCap===undefined?normal:Math.max(0,Math.min(normal,stage.wallCap,stage.entryOccupancyCap-occupied));
+}
 export const P14_BALANCE_PERCENT=Object.freeze([100,100,100,100,100,90,85,75,70,65,60,55,50,45]);
 export const finaleCampaign=id=>[P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,P14_POWER_CAMPAIGN_ID,P14_SYNERGY_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,P14_ASCENT_COMPRESSION_CAMPAIGN_ID].includes(id);
 export const signatureCampaign=id=>[P14_SIGNATURE_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_BALANCE_CAMPAIGN_ID,P14_POWER_CAMPAIGN_ID,P14_SYNERGY_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,P14_ASCENT_COMPRESSION_CAMPAIGN_ID].includes(id);
@@ -67,8 +76,8 @@ function makeLayout(length){
 const layouts=Object.freeze(Object.fromEntries(CAMPAIGN_LENGTHS.map(n=>[n,makeLayout(n)])));
 const targetLayout=Object.freeze({...layouts[14],phases:Object.freeze(layouts[14].phases.map((row,i)=>Object.freeze({...row,target:Math.round(row.target*P14_TARGET_PERCENT[i]/100)})))});
 const balanceLayout=Object.freeze({...targetLayout,phases:Object.freeze(targetLayout.phases.map((row,i)=>Object.freeze({...row,target:Math.round(row.target*P14_BALANCE_PERCENT[i]/100)})))});
-const echoLayouts=Object.freeze(Object.fromEntries(ECHO_CAMPAIGN_IDS.map((id,i)=>{
-    const stage=ECHO_STAGES[i],final=balanceLayout.phases[13];
+const echoLayouts=Object.freeze(Object.fromEntries(ALL_ECHO_CAMPAIGN_IDS.map((id)=>{
+    const stage=echoStageFor(id),i=ECHO_STAGES.findIndex(s=>s.id===stage.id),final=balanceLayout.phases[13];
     const row=Object.freeze({...final,phase:1,sector:stage.sector,sectorIndex:i+2,encounter:1,boss:false,inserted:false,target:Math.ceil(final.target*stage.targetPercent/100),canonicalEnergy:stage.energy,photonicEnergy:null,photonicMultiplier:null});
     return [id,Object.freeze({length:1,playable:false,phases:Object.freeze([row]),bossPhases:Object.freeze([]),ordinaryShops:0,rareDrafts:0,masteryCheckpoint:1})];
 })));

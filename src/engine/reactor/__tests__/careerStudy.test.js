@@ -223,7 +223,7 @@ describe('Natural earned endgame comparisons',()=>{
     },1200000);
 });
 
-import {summarizeEarnedEcho} from '../echoStudy.js';
+import {summarizeEarnedEcho,summarizeEchoComparison} from '../echoStudy.js';
 describe('Natural earned Echo continuation',()=>{
     it.runIf(process.env.QDROP_REACTOR_EARNED_ECHO==='1')('continues genuine Ascent victories through Echo',async()=>{
         const cells=[
@@ -234,11 +234,14 @@ describe('Natural earned Echo continuation',()=>{
             ['core_cartographer:tracker','ascent-career-holdout','control-first']
         ],careers=[];
         for(const [configurationId,stage,arm] of cells)
-            careers.push(await runCareerStudy({sequence:0,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,echoStudy:true}));
+            careers.push(await runCareerStudy({sequence:0,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,echoStudy:'comparison'}));
         expect(careers.every(c=>!c.error)).toBe(true);
         const report=summarizeEarnedEcho(careers);
         console.log('REACTOR_EARNED_ECHO_REPORT',JSON.stringify(report));
-        writeFileSync('reactor-earned-echo.json',JSON.stringify({report,careers},null,2));
+        const comparison=summarizeEchoComparison(careers);
+        console.log('REACTOR_ECHO_COMPARISON_REPORT',JSON.stringify(comparison));
+        writeFileSync('reactor-earned-echo.json',JSON.stringify({report,comparison,careers},null,2));
+        expect(comparison.matched).toBe(5);expect(comparison.balance.blocked).toEqual([]);
         expect(report.sourceVictories).toBe(5);
         expect(report.blocked).toEqual([]);
         expect(report.stages[0].entered).toBe(5);

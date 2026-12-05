@@ -1,7 +1,7 @@
 // Internal bounded continuation. A normal runtime is mounted on an isolated
 // storage adapter; all launches, rotations, gadgets, reserve, shield and
 // extraction go through the same stage/commit journal as the campaign.
-import {readEchoHandoff,decodeEchoHandoff,ECHO_HANDOFF_KEY,ECHO_RULES_VERSION} from './echoHandoff.js';
+import {readEchoHandoff,decodeEchoHandoff,ECHO_HANDOFF_KEY,ECHO_RULES_VERSION,ECHO_BALANCE_VERSION} from './echoHandoff.js';
 import {ECHO_ATLAS_MODES,atlasCampaignId} from './atlas.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
@@ -18,10 +18,11 @@ export const ECHO_RECORD_PREFIX='qdrop_reactor_echo_record_v1:';
 const fail=error=>({ok:false,error});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
-export function createEchoStageDraft(source,index){
-    const atlasMode=ECHO_ATLAS_MODES[index];
+const modesFor=rules=>rules===ECHO_RULES_VERSION?ECHO_ATLAS_MODES.slice(0,3):rules===ECHO_BALANCE_VERSION?ECHO_ATLAS_MODES.slice(3):[];
+export function createEchoStageDraft(source,index,rules=ECHO_RULES_VERSION){
+    const modes=modesFor(rules),atlasMode=modes[index];
     if(!atlasMode)throw Error('Unknown Echo encounter');
-    const expectedSource=index===0?'reactor-p14-ascent-e-v1':atlasCampaignId(ECHO_ATLAS_MODES[index-1]);
+    const expectedSource=index===0?'reactor-p14-ascent-e-v1':atlasCampaignId(modes[index-1]);
     if(source.encounter.contract.campaignId!==expectedSource)throw Error('Wrong Echo predecessor');
     const configurationId=source.configurationId,relics=structuredClone(source.relics),protocol=preparationFor(source.preparation);
     const gadgets=createGadgetLedger({coreId:reactorCoreRules(configurationId).coreId,controlLevel:protocol.control??0,rareOwned:admittedRareActives(relics),
@@ -39,15 +40,15 @@ export function createEchoStageDraft(source,index){
 function decode(storage,raw,archived=false){
     try{
         const envelope=JSON.parse(raw);
-        const handoff=archived?decodeEchoHandoff(storage,JSON.stringify({rules:ECHO_RULES_VERSION,sourceRaw:envelope?.sourceRaw})):readEchoHandoff(storage);
+        const handoff=archived?decodeEchoHandoff(storage,JSON.stringify({rules:envelope?.rules,sourceRaw:envelope?.sourceRaw})):readEchoHandoff(storage);
         if(!handoff.ok)return handoff;
         const source=JSON.parse(handoff.sourceRaw);
-        if(!envelope||Object.keys(envelope).sort().join(',')!=='completed,draftRaw,rules,sourceRaw,stage'||envelope.rules!==ECHO_RULES_VERSION||
-            envelope.sourceRaw!==handoff.sourceRaw||!Number.isInteger(envelope.stage)||envelope.stage<0||envelope.stage>=ECHO_ATLAS_MODES.length||
+        if(!envelope||Object.keys(envelope).sort().join(',')!=='completed,draftRaw,rules,sourceRaw,stage'||envelope.rules!==handoff.plan.rules||
+            envelope.sourceRaw!==handoff.sourceRaw||!Number.isInteger(envelope.stage)||envelope.stage<0||envelope.stage>=modesFor(envelope.rules).length||
             !Array.isArray(envelope.completed)||envelope.completed.length!==envelope.stage||typeof envelope.draftRaw!=='string')return fail('invalid-echo-run');
         const draft=JSON.parse(envelope.draftRaw),all=[...envelope.completed,draft];
         for(const [i,s] of all.entries()){
-            if(!validDraft(s)||s.atlasMode!==ECHO_ATLAS_MODES[i]||s.runId!=='echo-stage-'+(i+1)||s.seed!==source.seed||s.configurationId!==source.configurationId||s.preparation!==source.preparation||
+            if(!validDraft(s)||s.atlasMode!==modesFor(envelope.rules)[i]||s.runId!=='echo-stage-'+(i+1)||s.seed!==source.seed||s.configurationId!==source.configurationId||s.preparation!==source.preparation||
                 !same(s.research,source.research)||!same(s.relics,source.relics)||!same(s.initialRelics,source.relics)||s.market.length||s.history.length||
                 (i<envelope.stage&&(s.encounter.status!=='victory'||s.pending)))return fail('invalid-echo-stage');
             const prior=i===0?source:all[i-1];
@@ -74,8 +75,8 @@ export function startEchoRun(storage){
     try{
         if(storage.getItem(ECHO_RUN_KEY)!==null)return fail('echo-run-exists');
         if(storage.getItem(ECHO_RECORD_PREFIX+handoff.plan.source.runId)!==null)return fail('echo-already-recorded');
-        const draft=createEchoStageDraft(JSON.parse(handoff.sourceRaw),0);
-        return write(storage,null,{rules:ECHO_RULES_VERSION,sourceRaw:handoff.sourceRaw,stage:0,completed:[],draftRaw:JSON.stringify(draft)});
+        const draft=createEchoStageDraft(JSON.parse(handoff.sourceRaw),0,handoff.plan.rules);
+        return write(storage,null,{rules:handoff.plan.rules,sourceRaw:handoff.sourceRaw,stage:0,completed:[],draftRaw:JSON.stringify(draft)});
     }catch(e){return {...fail('echo-opening'),detail:String(e?.message??e)};}
 }
 export function advanceEchoRun(storage,expectedRaw){
@@ -83,7 +84,7 @@ export function advanceEchoRun(storage,expectedRaw){
     if(r.raw!==expectedRaw)return fail('stale-echo');
     if(r.status!=='between'||r.draft.pending)return fail('echo-stage-not-cleared');
     try{
-        const stage=r.envelope.stage+1,draft=createEchoStageDraft(r.draft,stage);
+        const stage=r.envelope.stage+1,draft=createEchoStageDraft(r.draft,stage,r.envelope.rules);
         return write(storage,r.raw,{...r.envelope,stage,completed:[...r.envelope.completed,r.draft],draftRaw:JSON.stringify(draft)});
     }catch(e){return {...fail('echo-opening'),detail:String(e?.message??e)};}
 }
@@ -116,7 +117,7 @@ export function createEchoRuntime(storage,options={}){
 // Echo records store the committed terminal envelope, not editable counters.
 function recordProjection(r){
     const stages=[...r.envelope.completed,r.draft];
-    return {sourceRunId:r.plan.source.runId,configurationId:r.plan.source.configurationId,rules:ECHO_RULES_VERSION,outcome:r.status,
+    return {sourceRunId:r.plan.source.runId,configurationId:r.plan.source.configurationId,rules:r.envelope.rules,outcome:r.status,
         cleared:r.cleared,score:r.score,stages:stages.map((s,i)=>({index:i+1,score:s.encounter.score,target:s.encounter.contract.target,
             launches:s.board.launchCount,reason:s.encounter.reason}))};
 }
