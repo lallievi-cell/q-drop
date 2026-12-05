@@ -28,7 +28,7 @@ try{
                 const metrics=await page.evaluate(()=>{
                     const a=document.querySelector('.rx-app'),board=document.querySelector('[data-rx-board]');
                     a.scrollTop=0;
-                    const controls=[...a.querySelectorAll('button:not(:disabled),a,input')];
+                    const controls=[...a.querySelectorAll('button:not(:disabled),a,input')].filter(x=>!x.closest('[hidden]'));
                     return {overflow:a.scrollWidth-a.clientWidth,bodyOverflow:document.documentElement.scrollWidth-innerWidth,
                         board:board?{w:board.getBoundingClientRect().width,h:board.getBoundingClientRect().height}:null,
                         chassis:board?getComputedStyle(board.closest('.qdrop-board-bezel'),'::before').borderImageSource:null,
