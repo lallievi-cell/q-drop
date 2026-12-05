@@ -361,3 +361,15 @@
     .rx-app .rx-action-readout{min-height:20px}
     .rx-app .rx-portal .rx-primary{min-height:36px}
 }
+
+/* Do not style cube inscriptions as instrument micro-labels. The original
+   BlockVisual owns its contrast, glyphs and font sizing. */
+.rx-app .rx-next.qdrop-hud-piece{width:37px;height:37px;flex-shrink:0;position:relative}
+.rx-app .rx-next .qdrop-piece-unit{inset:0}
+.rx-app .rx-next .qdrop-piece-inscription,.rx-app .rx-next .qdrop-piece-inscription>span{font-size:19px;line-height:1;color:inherit;font-weight:800}
+.rx-app .rx-next .qdrop-piece-face[data-value="1"] .qdrop-piece-inscription{color:#143743}
+.rx-app .rx-next .qdrop-piece-face:not([data-value="1"]) .qdrop-piece-inscription{color:#f4f6ff}
+.rx-turn-instrument>div{display:grid;gap:2px}
+.rx-instruments .rx-turn-instrument .qdrop-rotation-dial{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;color:#c1e7e4}
+@media(max-width:350px){.rx-instruments .rx-turn-instrument .qdrop-rotation-dial{display:none}.rx-app .rx-next.qdrop-hud-piece{width:30px;height:30px}}
+@media(orientation:landscape) and (max-height:550px){.rx-app .rx-next.qdrop-hud-piece{width:31px;height:31px}.rx-instruments .rx-turn-instrument .qdrop-rotation-dial{width:26px;height:26px;flex-basis:26px}}
