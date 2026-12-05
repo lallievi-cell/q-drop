@@ -4,13 +4,14 @@ import { ArrowLeft, Copy, Check, Calendar, Hash, Gem, RotateCcw } from 'lucide-r
 import { useGame } from '../../context/GameContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { encodeRunShare } from '../../engine/runShare';
+import { encodeExpeditionShare } from '../../engine/expeditionShare';
 import { getConfiguration } from '../../engine/coreConfigurations';
 import { MASTERY_RULES, masteryLevel } from '../../engine/mastery';
 
 const GameOver = ({ onRestart }) => {
     const {
         score, phase, quantumFragments, runFragmentsEarned, maxBlockReached, sessionStats,
-        gameOverReason, runSeed, isDailyRun, setGameState, masteryRun, coreMastery,runLoadout,
+        gameOverReason, runSeed, isDailyRun, setGameState, masteryRun, coreMastery,runLoadout,runRoute,
     } = useGame();
     const { t, lang } = useTranslation();
     const [copiedSeed, setCopiedSeed] = useState(false);
@@ -24,10 +25,11 @@ const GameOver = ({ onRestart }) => {
     const current = rule ? record?.lifetime?.[rule.metric] || 0 : 0;
     const prior = rule ? Math.max(0, current - masteryRun.totals[rule.metric]) : 0;
 
+    const shareCode=runRoute?.mode==='expedition'?encodeExpeditionShare(runSeed,runLoadout,'expedition'):encodeRunShare(runSeed,runLoadout);
     const handleCopySeed = async () => {
         if (!runSeed || !navigator.clipboard) return;
         try {
-            await navigator.clipboard.writeText(isDailyRun?runSeed:encodeRunShare(runSeed,runLoadout)||runSeed);
+            await navigator.clipboard.writeText(isDailyRun?runSeed:shareCode||runSeed);
             setCopiedSeed(true);
         } catch {
             setCopiedSeed(false);
@@ -75,7 +77,7 @@ const GameOver = ({ onRestart }) => {
 
                 <div className="qdrop-result-actions">
                     <button type="button" autoFocus className="qdrop-button qdrop-button-primary"
-                        onClick={() => onRestart({ seed: isDailyRun?runSeed:encodeRunShare(runSeed,runLoadout)||runSeed||undefined, isDaily: isDailyRun })}>
+                        onClick={() => onRestart({ seed: isDailyRun?runSeed:shareCode||runSeed||undefined, isDaily: isDailyRun })}>
                         <RotateCcw size={17} aria-hidden="true" />{t(runSeed ? 'gameover.retry_seed' : 'gameover.retry')}
                     </button>
                     {runSeed && <button type="button" className="qdrop-button" onClick={() => onRestart()}>{t('gameover.retry')}</button>}
