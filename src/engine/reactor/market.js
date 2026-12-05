@@ -11,6 +11,8 @@ export const SHOP_CATALOG=Object.freeze({
 });
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const normalSlots=4;
+export const PILOT_RARES=Object.freeze(['temporal_echo','entropic_shield']);
+const rareOffer=(seed,relics)=>shuffleArray(PILOT_RARES.filter(id=>!relics.some(r=>r.id===id)),createSeededRng(JSON.stringify(['reactor-boss-draft-v1',seed,3])));
 export function validPilotRelics(relics){
     const allowed=['multiplier','recycler','gravity_bounce','combustion_engine','giroscopio','slingshot','temporal_echo','entropic_shield'];
     return Array.isArray(relics)&&relics.length<=allowed.length&&new Set(relics.map(r=>r?.id)).size===relics.length&&
@@ -30,12 +32,17 @@ export function marketOffer(seed,phase,rerolls){
 // wallets. Never trust a client-supplied price, level, slot or offer.
 export function replayMarket(seed,initialRelics,actions,clears){
     requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=24&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
-    let relics=structuredClone(initialRelics),lastPhase=0;
+    let relics=structuredClone(initialRelics),lastPhase=0,rareChoice=null;
     const spent=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set();
     for(const a of actions){
-        requireThat(a&&[1,2].includes(a.phase)&&a.phase>=lastPhase&&clears[a.phase-1]?.status==='shop','Invalid purchase phase');
+        requireThat(a&&[1,2,3].includes(a.phase)&&a.phase>=lastPhase&&clears[a.phase-1]?.status==='shop','Invalid purchase phase');
         lastPhase=a.phase;
         const p=a.phase,wallet=clears[p-1].wallet;
+        if(p===3){
+            requireThat(a.kind==='claim-rare'&&Object.keys(a).length===3&&rareChoice===null&&rareOffer(seed,relics).includes(a.id),'Invalid rare claim');
+            rareChoice=a.id;relics=[...relics,{id:a.id,level:1}];
+            continue;
+        }
         if(a.kind==='reroll'){
             requireThat(Object.keys(a).length===2&&rerolls[p]<2,'Invalid reroll');
             spent[p]+=10*2**rerolls[p];rerolls[p]++;
@@ -50,7 +57,7 @@ export function replayMarket(seed,initialRelics,actions,clears){
         }
         requireThat(spent[p]<=wallet,'Insufficient gold');
     }
-    return {relics,spent,rerolls,bought};
+    return {relics,spent,rerolls,bought,rareChoice};
 }
 export function readMarket(s){
     const phase=s.encounter.contract.phase;
@@ -72,5 +79,18 @@ export function planMarketAction(s,command){
     const phase=s.encounter.contract.phase;
     const action=command.kind==='buy'?{kind:'buy',phase,id:command.id}:{kind:'reroll',phase};
     const market=[...s.market,action],state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter]);
+    return {market,relics:state.relics};
+}
+
+export function readRareDraft(s){
+    if(s.encounter.contract.phase!==3||s.encounter.status!=='shop')return null;
+    const state=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter]);
+    requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
+    return {selected:state.rareChoice,offers:state.rareChoice?[]:rareOffer(s.seed,state.relics)};
+}
+export function planRareClaim(s,command){
+    requireThat(s.encounter.contract.phase===3&&s.encounter.status==='shop'&&command.kind==='claim-rare','Rare draft unavailable');
+    const market=[...s.market,{kind:'claim-rare',phase:3,id:command.id}];
+    const state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter]);
     return {market,relics:state.relics};
 }
