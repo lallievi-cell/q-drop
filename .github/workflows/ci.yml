@@ -337,3 +337,40 @@ jobs:
           name: atlas-smoke-report
           path: atlas-smoke-report.*
           retention-days: 30
+
+  reactor-legacy-traces:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare semantic traces to published frozen V1
+        shell: bash
+        env:
+          QDROP_REACTOR_CORE: ${{ matrix.core }}
+        run: |
+          git fetch --depth=1 origin 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          git worktree add --detach "$RUNNER_TEMP/qdrop-v1" 36c249cddb1dfbd94335f0e99bbed74e55f8075d
+          cp src/engine/__tests__/runBalance.test.js "$RUNNER_TEMP/qdrop-v1/src/engine/__tests__/runBalance.test.js"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/qdrop-v1/node_modules"
+          (cd "$RUNNER_TEMP/qdrop-v1" && QDROP_REACTOR_LEGACY="$RUNNER_TEMP/before.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces")
+          QDROP_REACTOR_LEGACY="$RUNNER_TEMP/after.json" npm test -- src/engine/__tests__/runBalance.test.js -t "exports frozen legacy semantic traces"
+          node --input-type=module -e 'import assert from "node:assert/strict";import {readFileSync} from "node:fs";const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8")));assert.equal(a.length,108);assert.deepEqual(a,b);console.log("108 exact frozen legacy trace matches");' "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-legacy-${{ matrix.core }}
+          path: |
+            ${{ runner.temp }}/before.json
+            ${{ runner.temp }}/after.json
+          retention-days: 30
