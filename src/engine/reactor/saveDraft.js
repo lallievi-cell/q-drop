@@ -31,6 +31,7 @@ function validBoard(b){
     return b.blocks.every(x=>exact(x,blockKeys)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
+const pendingId=(s,c)=>['buy','reroll','enter'].includes(c.kind)?'run:a'+(s.revision+1):nextActionId(s.encounter);
 const hasEntry=b=>[0,1,2,3,4].some(l=>!isEntryBlocked(b.blocks,b.angle,l));
 export function validMaintenance(blocks,type,ids){
     if(!Array.isArray(ids)||ids.length>2||new Set(ids).size!==ids.length||!ids.every(safeId))return false;
@@ -87,7 +88,7 @@ export function validDraft(s){
         if(s.pending===null)return true;
         const p=s.pending;
         return exact(p,['revision','actionId','rngState','command'])&&p.revision===s.revision&&p.rngState===s.board.rngState&&
-            p.actionId===nextActionId(s.encounter)&&validCommand(p.command,s);
+            validCommand(p.command,s)&&p.actionId===pendingId(s,p.command);
     }catch{return false;}
 }
 export function createDraft({runId,seed,encounter,board,gadgets,relics=[]}){
@@ -111,7 +112,7 @@ function write(storage,expectedRaw,snapshot){
     }catch{return fail('storage-write');}
 }
 export function initializeDraft(storage,snapshot){
-    if(snapshot.pending!==null)return fail('pending-initial');
+    if(!validDraft(snapshot)||snapshot.pending!==null)return fail('invalid-initial');
     return write(storage,null,snapshot);
 }
 export function stageDraft(storage,{expectedRaw,expectedRevision,command}){
@@ -121,7 +122,7 @@ export function stageDraft(storage,{expectedRaw,expectedRevision,command}){
     if(s.pending||!validCommand(command,s))return fail('invalid-command');
     // Initial command cannot anticipate a manual rotation selection.
     if(command.kind==='launch'&&command.rotation!==null)return fail('invalid-command');
-    return write(storage,r.raw,{...s,pending:{revision:s.revision,actionId:nextActionId(s.encounter),
+    return write(storage,r.raw,{...s,pending:{revision:s.revision,actionId:pendingId(s,command),
         rngState:s.board.rngState,command:structuredClone(command)}});
 }
 // The manual decision is part of the ORIGINAL launch intent. No new revision,
