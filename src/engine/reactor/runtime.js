@@ -1,7 +1,7 @@
 // Restricted M1 runtime. All commands go through a durable pre-action
 // checkpoint and the same pure board resolver. No arbitrary resolver/evidence
 // supplied by the UI. Do not mount in App until full V5/profile gates pass.
-import {createInitialReactorDraft,resolveReactorBoard} from './boardResolver.js';
+import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from './boardResolver.js';
 import {resolvePhaseTwoEntry} from './phaseEntry.js';
 import {readDraft,initializeDraft,stageDraft,chooseDraftRotation,commitDraft} from './saveDraft.js';
 import {readMarket} from './market.js';
@@ -16,7 +16,7 @@ export function createReactorRuntime(storage){
     };
     const settle=()=>{
         if(!current?.snapshot.pending)return {ok:false,error:'no-pending-command'};
-        return publish(commitDraft(storage,{expectedRaw:current.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry}));
+        return publish(commitDraft(storage,{expectedRaw:current.raw,resolve:resolveReactorBoard,resolveEntry:resolvePhaseTwoEntry,resolveReserve}));
     };
     return Object.freeze({
         read:()=>current?structuredClone(current.snapshot):null,
