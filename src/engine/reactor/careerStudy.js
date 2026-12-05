@@ -1,12 +1,14 @@
 // Repeated-run economy diagnostic. No manufactured receipts or profile rights.
 import {runNaturalStudy} from './naturalStudy.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from './atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS} from './atlas.js';
 import {readMetaResearch,metaProjectState,purchaseMetaResearch,researchGroups,getMetaProject} from './metaResearch.js';
 import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profileBridge.js';
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
 import {readDraft,DRAFT_KEY} from './saveDraft.js';
 export const CAREER_VERSION='reactor-career-v1';
 export const CAREER_ARMS=Object.freeze(['save','battery-first','research-first']);
+export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-only','battery-first','research-first']);
+export const LATE_CAREER_MODES=Object.freeze([P14_FINALE_ATLAS,P14_BALANCE_ATLAS]);
 export const CAREER_CONFIGS=Object.freeze(['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']);
 const researchOrder=Object.freeze([...new Set(['discount','recycler','condensatore','permafrost','precision_chuck','survey_tracker',...researchGroups.flatMap(g=>[...g.nodes,...g.special].map(p=>p.id))])]);
 const batteryOrder=['prep_energy_1','prep_energy_2'];
@@ -39,7 +41,7 @@ async function spend(db,lock,arm){
         assert(result.state.balance===state.balance-cost,'purchase accounting');
         bought.push({id,cost});
     };
-    if(arm==='battery-first'){
+    if(arm==='battery-first'||arm==='battery-only'){
         for(const id of batteryOrder){
             const state=readMetaResearch(db);
             if(state.owned.includes(id))continue;
@@ -47,6 +49,7 @@ async function spend(db,lock,arm){
             await buy(id);
         }
     }
+    if(arm==='battery-only')return bought;
     for(let i=0;i<2;i++){
         const state=readMetaResearch(db);
         const id=researchOrder.find(id=>metaProjectState(state,id)==='available');
@@ -61,15 +64,15 @@ async function spend(db,lock,arm){
     }
     return bought;
 }
-export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS}){
-    assert(CAREER_CONFIGS.includes(configurationId)&&CAREER_ARMS.includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS].includes(atlasMode)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
+export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy'}){
+    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
             const start=readMetaResearch(db),archive=readReactorProgress(db);
             assert(start.ok&&archive.ok&&archive.receipts.length===i&&db.getItem(DRAFT_KEY)===null,'Invalid career start');
-            const preparation=equip(start),seed='career-tune-v1-'+sequence+'-'+i,runId='career-'+sequence+'-'+i;
+            const preparation=equip(start),seed=(stage==='legacy'?'career-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
             const prepared=prepareProfileRun(db,{seed,configurationId,preparation});
             assert(prepared.ok,'career-profile:'+prepared.error);
             const row=runNaturalStudy({seed,configurationId,policy,comparison:true,atlasMode,career:{storage:db,runId,preparation}});
@@ -100,18 +103,18 @@ export async function runCareerStudy({sequence,configurationId,policy='visible-t
                 availableConfigurations:rights.configurations.filter(c=>c.available).map(c=>c.id)});
         }
     }catch(e){error=String(e?.message??e);}
-    return {version:CAREER_VERSION,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows};
+    return {version:CAREER_VERSION,stage,sequence,configurationId,policy,arm,atlasMode,requested:runs,completed:rows.filter(r=>r.status!=='blocked').length,error,rows};
 }
-export function summarizeCareers(careers){
+export function summarizeCareers(careers,arms=CAREER_ARMS){
     const groups=new Map(),mean=(a,f)=>a.length?a.reduce((n,x)=>n+f(x),0)/a.length:null;
     for(const c of careers){
-        const key=JSON.stringify([c.sequence,c.configurationId,c.policy,c.atlasMode,c.requested]),g=groups.get(key)??new Map();
-        assert(CAREER_ARMS.includes(c.arm)&&!g.has(c.arm),'Duplicate/invalid career arm');
+        const key=JSON.stringify([c.stage??'legacy',c.sequence,c.configurationId,c.policy,c.atlasMode,c.requested]),g=groups.get(key)??new Map();
+        assert(arms.includes(c.arm)&&!g.has(c.arm),'Duplicate/invalid career arm');
         g.set(c.arm,c);groups.set(key,g);
     }
-    assert([...groups.values()].every(g=>g.size===CAREER_ARMS.length),'Missing career arm');
+    assert([...groups.values()].every(g=>g.size===arms.length),'Missing career arm');
     const cells=[];
-    for(const arm of CAREER_ARMS)for(const policy of [...new Set(careers.map(c=>c.policy))]){
+    for(const arm of arms)for(const policy of [...new Set(careers.map(c=>c.policy))]){
         const all=careers.filter(c=>c.arm===arm&&c.policy===policy),ok=all.filter(c=>!c.error&&c.completed===c.requested);
         if(!all.length)continue;
         const max=Math.max(...all.map(c=>c.requested));
@@ -123,11 +126,44 @@ export function summarizeCareers(careers){
             meanFirstPurchaseRun:mean(ok.filter(c=>c.rows.some(r=>r.metaPurchases.length)),c=>c.rows.find(r=>r.metaPurchases.length).index)});
     }
     const contrasts=[];
-    for(const arm of CAREER_ARMS.filter(a=>a!=='save')){
+    for(const arm of arms.filter(a=>a!=='save')){
         const valid=[...groups.values()].filter(g=>['save',arm].every(a=>!g.get(a).error&&g.get(a).completed===g.get(a).requested));
         contrasts.push({arm,matched:groups.size,valid:valid.length,deltaClears:mean(valid,g=>g.get(arm).rows.reduce((n,r,i)=>n+r.cleared-g.get('save').rows[i].cleared,0)/g.get(arm).requested),
             deltaLastClears:mean(valid,g=>g.get(arm).rows.at(-1).cleared-g.get('save').rows.at(-1).cleared),
             deltaEarned:mean(valid,g=>g.get(arm).rows.at(-1).totalEarned-g.get('save').rows.at(-1).totalEarned)});
     }
     return {version:CAREER_VERSION,careers:careers.length,pairs:groups.size,runs:careers.reduce((n,c)=>n+c.completed,0),cells,contrasts,blocked:careers.filter(c=>c.error||c.completed!==c.requested).map(c=>({sequence:c.sequence,configurationId:c.configurationId,policy:c.policy,arm:c.arm,completed:c.completed,error:c.error}))};
+}
+
+// Compare each campaign separately; the five arms isolate permanent battery
+// power from increased market variety and actual combinations of purchases.
+export function summarizeLateCareers(careers){
+    const mean=(xs,fn)=>xs.length?xs.reduce((n,x)=>n+fn(x),0)/xs.length:null;
+    assert(careers.length>0&&careers.every(c=>c.stage==='late-tune'&&LATE_CAREER_MODES.includes(c.atlasMode)),'Invalid late career set');
+    const key=c=>JSON.stringify([c.sequence,c.configurationId,c.policy,c.arm,c.requested]);
+    const modes=LATE_CAREER_MODES.map(atlasMode=>{
+        const rows=careers.filter(c=>c.atlasMode===atlasMode);
+        assert(rows.length>0,'Missing late career mode');
+        const report=summarizeCareers(rows,LATE_CAREER_ARMS);
+        const groups=new Map();
+        for(const c of rows){const k=JSON.stringify([c.sequence,c.configurationId,c.policy,c.requested]),g=groups.get(k)??new Map();g.set(c.arm,c);groups.set(k,g);}
+        const contrasts=LATE_CAREER_ARMS.filter(a=>a!=='save').map(arm=>{
+            const pairs=[...groups.values()].filter(g=>['save',arm].every(a=>!g.get(a).error&&g.get(a).completed===g.get(a).requested));
+            const runs=pairs.flatMap(g=>g.get(arm).rows.map((r,i)=>({r,base:g.get('save').rows[i],index:i+1})));
+            const max=Math.max(...rows.map(c=>c.requested));
+            return {arm,pairs:pairs.length,trajectory:Array.from({length:max},(_,i)=>{
+                const sample=runs.filter(r=>r.index===i+1);
+                return {run:i+1,n:sample.length,deltaClears:mean(sample,x=>x.r.cleared-x.base.cleared),
+                    improved:sample.filter(x=>x.r.cleared>x.base.cleared).length,
+                    regressed:sample.filter(x=>x.r.cleared<x.base.cleared).length,
+                    prepared:sample.filter(x=>x.r.preparation!=='none').length};
+            }),meanBestClearDelta:mean(pairs,g=>Math.max(...g.get(arm).rows.map(r=>r.cleared))-Math.max(...g.get('save').rows.map(r=>r.cleared))),
+                meanPostFirstDelta:mean(runs.filter(x=>x.index>1),x=>x.r.cleared-x.base.cleared)};
+        });
+        return {atlasMode,report,contrasts,keys:rows.map(key).sort()};
+    });
+    assert(JSON.stringify(modes[0].keys)===JSON.stringify(modes[1].keys),'Unmatched campaign career cells');
+    return {version:'reactor-late-career-v1',careers:careers.length,runs:careers.reduce((n,c)=>n+c.completed,0),
+        blocked:modes.flatMap(m=>m.report.blocked.map(b=>({...b,atlasMode:m.atlasMode}))),
+        modes:modes.map(({atlasMode,report,contrasts})=>({atlasMode,report,contrasts}))};
 }

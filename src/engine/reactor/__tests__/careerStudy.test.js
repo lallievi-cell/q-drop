@@ -1,7 +1,7 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,runCareerStudy,summarizeCareers} from '../careerStudy.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
 import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from '../atlas.js';
 describe('Natural repeated expedition progression',()=>{
     it('starts fresh, claims only real receipts and compares actual affordable purchases',async()=>{
@@ -59,5 +59,43 @@ describe('Sustained battery experiment, earned rights only',()=>{
         writeFileSync('reactor-growth-study.json',JSON.stringify({report,careers},null,2));
         console.log('REACTOR_GROWTH_REPORT',JSON.stringify(report));
         expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Current P14 permanent growth isolation',()=>{
+    it('isolates earned research and battery rights, with unchanged first run',async()=>{
+        const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:'visible-greedy',runs:2,stage:'late-tune'};
+        const careers=[];
+        for(const atlasMode of LATE_CAREER_MODES)for(const arm of LATE_CAREER_ARMS)
+            careers.push(await runCareerStudy({...opts,atlasMode,arm}));
+        expect(careers.every(c=>!c.error&&c.completed===2),JSON.stringify(careers.map(c=>({arm:c.arm,mode:c.atlasMode,error:c.error})))).toBe(true);
+        for(const atlasMode of LATE_CAREER_MODES){
+            const rows=careers.filter(c=>c.atlasMode===atlasMode);
+            const first=rows[0].rows[0];
+            for(const c of rows){
+                expect(c.rows[0]).toMatchObject({cleared:first.cleared,score:first.score,preparation:'none',unlockedAtStart:[]});
+                for(const r of c.rows){
+                    expect(r.totalEarned-r.totalSpent).toBe(r.balanceAfter);
+                    if(c.arm==='battery-only'){expect(r.unlockedAtStart).toEqual([]);expect(r.metaPurchases.every(p=>p.id.startsWith('prep_energy_'))).toBe(true);}
+                    if(c.arm==='research-only'){expect(r.preparation).toBe('none');expect(r.metaPurchases.every(p=>!p.id.startsWith('prep_'))).toBe(true);}
+                }
+            }
+        }
+        expect(summarizeLateCareers(careers)).toMatchObject({careers:10,runs:20,blocked:[]});
+        expect(()=>summarizeLateCareers(careers.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_LATE_CAREER==='1')('compares isolated late career progression arms',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        expect(configs.length).toBeGreaterThan(0);
+        const careers=[];
+        for(const configurationId of configs)for(const policy of ['visible-greedy','visible-tactical'])for(let sequence=0;sequence<2;sequence++)
+            for(const atlasMode of LATE_CAREER_MODES)for(const arm of LATE_CAREER_ARMS)
+                careers.push(await runCareerStudy({sequence,configurationId,policy,arm,runs:6,atlasMode,stage:'late-tune'}));
+        const report=summarizeLateCareers(careers);
+        expect(report.careers).toBe(configs.length*40);
+        writeFileSync('reactor-late-career.json',JSON.stringify({report,careers},null,2));
+        console.log('REACTOR_LATE_CAREER_REPORT',JSON.stringify(report));
+        expect(report.blocked).toEqual([]);
+        expect(report.runs).toBe(configs.length*240);
     },1200000);
 });
