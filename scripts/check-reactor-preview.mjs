@@ -31,12 +31,19 @@ try{
                     const controls=[...a.querySelectorAll('button:not(:disabled),a,input')];
                     return {overflow:a.scrollWidth-a.clientWidth,bodyOverflow:document.documentElement.scrollWidth-innerWidth,
                         board:board?{w:board.getBoundingClientRect().width,h:board.getBoundingClientRect().height}:null,
+                        chassis:board?getComputedStyle(board.closest('.qdrop-board-bezel'),'::before').borderImageSource:null,
+                        socket:board?getComputedStyle(board.querySelector('.qdrop-well')).backgroundImage:null,
+                        workshop:a.querySelector('.qdrop-showcase-stage')?getComputedStyle(a.querySelector('.qdrop-showcase-stage')).backgroundImage:null,
+                        hasRelicArt:Boolean(a.querySelector('.qdrop-exhibit-model .qdrop-relic-image img')),
+                        atlas:Boolean(a.querySelector('.atlas-map .atlas-node-frame')),
+
                         essential:[...a.querySelectorAll('[data-rx-board],[data-rx-lane],[data-rx-laser],[data-rx-joker],[data-rx-extract]')].map(x=>({name:x.className,top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom})),
                         clipped:controls.filter(x=>{const r=x.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||r.width<1||r.height<1;}).map(x=>x.textContent)};
                 });
                 assert.ok(metrics.overflow<=1&&metrics.bodyOverflow<=1,JSON.stringify({name,width,height,lang,metrics}));
                 assert.deepEqual(metrics.clipped,[],JSON.stringify({name,width,height,lang}));
-                if(metrics.board){assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');
+                if(name==='shop'){assert.ok(metrics.workshop?.includes('orbital-workshop'),'Original workshop stage missing');assert.ok(metrics.hasRelicArt,'Original relic artwork missing');assert.ok(metrics.atlas,'Atlas visual system missing');}
+                if(metrics.board){assert.ok(Math.abs(metrics.board.w-metrics.board.h)<1,'Board distorted');assert.ok(metrics.chassis?.includes('fracture-chassis'),'Original sector chassis missing');assert.ok(metrics.socket?.includes('socket'),'Original socket missing');
                     assert.ok(metrics.essential.every(x=>x.top>=-1&&x.bottom<=height+1),JSON.stringify({name,width,height,lang,essential:metrics.essential}));
                 }
                 await saveShot(name+'-'+width+'x'+height+'-'+lang);
