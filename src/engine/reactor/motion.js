@@ -10,7 +10,7 @@ const equal=(a,b)=>a.r===b.r&&a.c===b.c;
 export function originalImpactEvents(frame){
     const angle=frame.after.angle;
     const projected=(cell,key,values)=>({...pos(cell,angle),key,values});
-    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.wave??1}));
+    const impacts=(frame.merges??[]).map(merge=>projected(merge,'fusion',{value:merge.value,points:merge.points,combo:frame.wave??1,...(merge.relics?.length?{relics:merge.relics}:{})}));
     for(const event of frame.effects??[]){
         if(!Number.isInteger(event.r)||!Number.isInteger(event.c))continue;
         if(event.type==='wall-destroyed')impacts.push(projected(event,event.source==='combustion_engine'?'combustion':'shatter',{relic:event.source==='combustion_engine'?'combustion_engine':undefined}));
@@ -26,7 +26,7 @@ export function originalImpactEvents(frame){
             const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
             impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));
         }else if(event.type==='twin')impacts.push(projected(event,'twin',{lanes:event.values.lanes.map(q=>({from:pos(q.from,angle),to:pos(q.to,angle)}))}));
-        else if(['precision','breach','thaw'].includes(event.type))impacts.push(projected(event,event.type,event.values));
+        else if(['precision','breach','thaw','double_frost'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='freeze'||event.type==='beacon')impacts.push(projected(event,event.type,event.values));
         else if(event.type==='hotzone')impacts.push(projected(event,'hotzone',{factor:event.factor,gold:event.gold,cells:event.cells.map(c=>pos(c,angle))}));
     }

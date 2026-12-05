@@ -4,10 +4,10 @@
 // Every original catalog ID must be listed; absence is a test failure.
 export const RELIC_COVERAGE=Object.freeze({
     survey_coil:'fixture',survey_tracker:'fixture',counterweight:'fixture',precision_chuck:'fixture',
-    multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'missing',scavenger:'missing',
-    twin_drop:'fixture',recycler:'restricted',permafrost:'missing',condensatore:'missing',metronomo:'missing',
+    multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'fixture',scavenger:'missing',
+    twin_drop:'fixture',recycler:'restricted',permafrost:'fixture',condensatore:'missing',metronomo:'missing',
     dimensional_pocket:'fixture',thermal_core:'missing',gravity_bounce:'restricted',architect:'missing',
-    critical_mass:'missing',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
+    critical_mass:'fixture',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
     time_warp:'missing',capitalist:'missing',giroscopio:'fixture',slingshot:'fixture',sniper:'missing',magnet:'missing',
     mirror:'missing',phase_tuner:'missing',cascade_amp:'missing',modular_interface:'missing',resonance:'missing',
     quantum_infuser:'missing',sequencer:'missing',sbriciolatore:'missing',mobius_strip:'missing',assimilation:'missing',

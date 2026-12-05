@@ -199,3 +199,7 @@ Parent 3fedfd6 CI 47515160902 lint/unit suite and six legacy trace jobs passed b
 
 ### M2.2c — Owned navigation relics and wall layer contact (2026-12-05)
 Parent 73b84a6 CI 47515463158 lint/unit tests and six legacy trace jobs passed; build/browser still pending at initial check. Candidate admits four more original relics as fixtures, with V2 tracker caps, shared lane plan and primary signal, recall/thaw, true breach contact, Catalyst destruction cap. Schema 13; previous experimental drafts fail closed. Added targeted tests, reused original optical components, no shop/core/anomaly expansion. Next verify exact new CI, then M3.1 fusion-rule family (Discount, Critical Mass, Permafrost, Diagonal, Möbius, Assimilation, Sequencer) in bounded substeps. No public deploy; comparative human visual QA open.
+
+
+### M3.1a — Fusion-rule family A (2026-12-05)
+Parent bcd8865 CI 47515775646 all 10 applicable jobs SUCCESS, including full lint/test/build/home/browser/PWA and six legacy traces. Candidate admits Micro-Gravity, Critical Mass, Permafrost as fixture-owned only (19/58 admitted). Canonical minimum groups and precision precedence; V2 critical factors/promotion, genuine frost doubling and one-refreeze cap across action, original frost optics and source provenance. Tests for exact score, frozen/stasis, conflicts, deterministic write failure. No schema change, no shop expansion/main release. New CI pending; next M3.1b Diagonal/Möbius, then Assimilation/Sequencer, contract fallback and comparative human QA still open.

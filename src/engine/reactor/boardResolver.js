@@ -6,8 +6,8 @@ import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
-import {findFusions} from '../fusions';
-import {selectNonOverlappingFusions,drawNextPiece,resolveStreak} from '../turnRules';
+import {reactorFusions,fusionModifiers} from './fusionRules.js';
+import {drawNextPiece,resolveStreak} from '../turnRules';
 import {getBlockBaseValuePoints} from '../scoring';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
@@ -102,7 +102,7 @@ function resolveBoard(s,command,actionId){
         });
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
-    let precision=null;
+    let precision=null,refreezeUsed=false;
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
     const propose=(sourceId,amount,eligible=true)=>{
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
@@ -127,12 +127,13 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],b.fields,!rotation&&launching&&waves===0?precision:null));
+            const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
             const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
             b.streak++;
             const grid=buildGrid(b.blocks),beforeWave=capture(),merges=[],effectStart=events.length;
+            let refreezeRequested=false;
             for(const f of fusions){
                 // Simultaneous candidates are selected on the same board.
                 // A singularity can remove a later candidate: do not score
@@ -140,12 +141,15 @@ function resolveBoard(s,command,actionId){
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
                 const slingshot=rotation?level(s,'slingshot'):0;
-                const heat=thermalFusion(f.group,b.fields);
-                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier)*heat.factor;
+                const heat=thermalFusion(f.group,b.fields),rules=fusionModifiers(f,s.relics);
+                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier*rules.factor)*heat.factor;
+                for(const cube of rules.thawed){cube.isFrozen=false;delete cube.parallaxFrost;}
+                if(rules.thawed.length&&level(s,'permafrost')>=2)emit('double_frost',{r:center.r,c:center.c,values:{relic:'permafrost',count:rules.thawed.length}});
+                if(rules.refreeze)refreezeRequested=true;
                 if(heat.cells.length){addGold(heat.gold);emit('hotzone',{r:center.r,c:center.c,...heat});}
                 score=add(score,points);
-                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation});
-                merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points});
+                emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
+                merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
                 if(n>=6)eventFragments=add(eventFragments,1);
                 if(slingshot===3&&n>=4)propose('slingshot',1);
                 const recycler=level(s,'recycler');
@@ -164,7 +168,7 @@ function resolveBoard(s,command,actionId){
                     if(wall&&wall.val<0&&!wall.isDestroyed)walls.add(wall);
                 }
                 for(const block of f.group)if(block!==center)block.isDestroyed=true;
-                center.val=Math.min(10,val+1);b.maxBlock=Math.max(b.maxBlock,center.val);
+                center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
                 if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{relic:'precision_chuck',value:val},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
                 const counterweight=level(s,'counterweight');
@@ -190,6 +194,15 @@ function resolveBoard(s,command,actionId){
                 }
                 for(const wall of walls){
                     strikeWall(wall,'fusion');
+                }
+            }
+            // V2 cap: at most one new frozen cube per action, across all
+            // waves and rotation. No RNG draw if there is no eligible target.
+            if(refreezeRequested&&!refreezeUsed&&command.kind!=='opening'){
+                const candidates=b.blocks.filter(x=>x.val>0&&!x.isFrozen&&!x.isDestroyed&&!targetedBlockIds.has(x.id));
+                if(candidates.length){
+                    const target=candidates[Math.floor(rng()*candidates.length)];target.isFrozen=true;refreezeUsed=true;
+                    emit('freeze',{r:target.r,c:target.c,values:{relic:'permafrost',value:target.val},id:target.id});
                 }
             }
             frame('fusion',beforeWave,{merges,wave:waves,effects:events.slice(effectStart)});
