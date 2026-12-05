@@ -8,6 +8,7 @@ import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
 import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell} from '../../engine/grid.js';
 import {generateRandomSeed} from '../../engine/prng.js';
 import BlockVisual from '../game/BlockVisual';
+import {HazardVisual} from '../game/HazardVisual';
 import {EntityVisual} from '../ui/EntitySvgArtwork';
 import GameBrand from '../ui/GameBrand';
 import RelicIcon from '../ui/RelicIcon';
@@ -46,8 +47,8 @@ const routeNotes={
 const art={transit:transitArt,shelter:shelterArt,overload:overloadArt};
 const routeKey=r=>r?.anomalyId??r?.type;
 const number=(n,lang='it')=>Number(n).toLocaleString(lang==='it'?'it-IT':'en-US');
-function Piece({value,frozen=false}){
-    return <BlockVisual value={value} frozen={frozen}/>;
+function Piece({value,frozen=false,field}){
+    return <BlockVisual value={value} frozen={frozen} field={field}/>;
 }
 function Metric({label,value,detail,id}){
     return <div className="rx-metric"><span>{label}</span><strong data-rx={id}>{value}</strong>{detail&&<div className="rx-metric-detail">{detail}</div>}</div>;
@@ -65,7 +66,9 @@ function Board({snapshot,mode,disabled,onLane,onCell,t,feedback,motion,onMotionE
         <div className="rx-lanes qdrop-launch-rail">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane qdrop-launch-key" data-aimed={aim===i} data-blocked={isEntryBlocked(b.blocks,b.angle,i)} data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onPointerEnter={()=>setAim(i)} onPointerLeave={()=>setAim(null)} onFocus={()=>setAim(i)} onBlur={()=>setAim(null)} onClick={()=>{setAim(null);onLane(i);}} aria-label={t.lane+' '+(i+1)}><span className="qdrop-launch-mark"><span>{i+1}</span>{isEntryBlocked(b.blocks,b.angle,i)?<LockKeyhole size={12}/>:<ChevronDown size={15}/>}</span></button>)}</div>
         <div className="rx-bezel qdrop-board-bezel" data-imminent={b.rotationRemaining<=1} data-anomaly={snapshot.encounter.contract.anomalyId??undefined} data-targeting={mode==="laser"}><div className="qdrop-board-window"><div className="rx-grid qdrop-wells" data-rx-board data-angle={b.angle} data-motion-active={Boolean(motion)||undefined}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
-            return <button key={i} type="button" className="rx-cell qdrop-well" data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode==='laser')setTarget(i);else setAim(i%5);}} onPointerLeave={()=>{setAim(null);setTarget(null);}} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen}/></span>:null}</button>;
+            const field=b.fields.find(f=>f.r===p.r&&f.c===p.c)?.type;
+            const fieldLabel=field==='hotzone'?(t.cell==='Cella'?'Cella termica ×5':'Thermal cell ×5'):field==='stasis'?(t.cell==='Cella'?'Stasi: fusione bloccata':'Stasis: fusion blocked'):'';
+            return <button key={i} type="button" className="rx-cell qdrop-well" data-field={field} data-impact={x&&feedback?.changedIds.includes(x.id)?"fusion":x&&feedback?.launchId===x.id?"launch":undefined} data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||(mode==='laser'?!x:isEntryBlocked(b.blocks,b.angle,i%5))} tabIndex={mode==='laser'?0:-1} onPointerEnter={()=>{if(mode==='laser')setTarget(i);else setAim(i%5);}} onPointerLeave={()=>{setAim(null);setTarget(null);}} onClick={()=>{setAim(null);if(mode==='laser')onCell(p);else onLane(i%5);}} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')+(fieldLabel?' · '+fieldLabel:'')}>{field&&<HazardVisual type={field} covered={Boolean(x)} contactId={x?.id}/>}{x?<span className="rx-piece-wrap" key={x.id+(feedback?.changedIds.includes(x.id)?':'+feedback.revision:'')}><Piece value={x.val} frozen={x.isFrozen} field={field}/></span>:null}</button>;
         })}{!motion&&!disabled&&<div className="rx-original-aim qdrop-board-input" data-joker={mode==='joker'} data-targeting={mode==='laser'} aria-hidden="true">{landing&&<><div className="qdrop-launch-trace" style={{'--aim-col':landing.c,'--aim-row':landing.r}}/><div className="qdrop-landing-cell" style={{'--aim-col':landing.c,'--aim-row':landing.r}}><span className="qdrop-aim-frame"><b>{mode==='joker'?'◇':b.nextPiece}</b></span></div></>}{mode==='laser'&&target!==null&&<div className="qdrop-target-cell" style={{'--aim-col':target%5,'--aim-row':Math.floor(target/5)}}/>}</div>}{motion&&<ReactorMotionLayer key={motion.revision} steps={motion.steps} onFinish={onMotionEnd}/>}</div></div></div>
     </div>;
 }

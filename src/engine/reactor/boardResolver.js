@@ -13,6 +13,7 @@ import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
+import {thermalFusion} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
@@ -103,7 +104,7 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],[]));
+            const {fusions}=selectNonOverlappingFusions(findFusions(b.blocks,dir,[],b.fields));
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo++;fused=true;
             const multiplier=calculateStreakMultiplier(b.streak,[])*b.runMultiplier*(1+.5*level(s,'multiplier'))*(s.encounter.contract.anomalyId==='photonic'?3:1);
@@ -116,7 +117,9 @@ function resolveBoard(s,command,actionId){
                 if(f.group.some(x=>x.isDestroyed))continue;
                 const n=f.group.length,val=f.val,center=f.center;
                 const slingshot=rotation?level(s,'slingshot'):0;
-                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier);
+                const heat=thermalFusion(f.group,b.fields);
+                const points=Math.floor(getBlockBaseValuePoints(val)*n*mergeFactor(n)*combo*(slingshot>=2?5:slingshot?3:1)*multiplier)*heat.factor;
+                if(heat.cells.length){addGold(heat.gold);emit('hotzone',{r:center.r,c:center.c,...heat});}
                 score=add(score,points);
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points});
