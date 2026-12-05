@@ -283,3 +283,13 @@
 .qdrop-draft-option > div { width: 58px; height: 58px; }
 .qdrop-draft-option > strong { font-size: 1rem; }
 .qdrop-draft-option .qdrop-label { font-weight: 400; line-height: 1.4; }
+
+.qdrop-update-card{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid #4b606c;border-radius:3px 10px 3px 3px;background:linear-gradient(145deg,#24323c,#121d27);}
+.qdrop-update-card header{display:flex;align-items:center;gap:8px;min-width:0;}
+.qdrop-update-card h4{font:700 1.05rem/1.1 var(--qdrop-display);text-transform:uppercase;letter-spacing:.035em;}
+.qdrop-update-card header small{margin-left:auto;color:var(--qdrop-muted);font:600 .68rem/1.1 var(--qdrop-mono);}
+.qdrop-update-light{width:7px;height:7px;border-radius:50%;background:#a7bac5;flex:none;}
+.qdrop-update-card[data-pwa-status=waiting] .qdrop-update-light{background:#a5edd7;box-shadow:0 0 0 3px #a5edd729;}
+.qdrop-update-card strong{font-size:.85rem;color:#e3f2f4;}
+.qdrop-update-card p{font-size:.76rem;line-height:1.45;color:#c1ced5;margin:3px 0 0;}
+.qdrop-update-card .qdrop-button{justify-self:start;min-height:44px;}
