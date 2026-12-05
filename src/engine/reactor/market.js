@@ -1,0 +1,76 @@
+// Deterministic restricted shop, independent from board RNG. A purchase never
+// mutates an already finalized extraction receipt. Spending is recorded in
+// a run ledger and deducted from the wallet at the next encounter entry.
+import {createSeededRng,shuffleArray} from '../prng';
+import {count,pct,requireThat} from './rules.js';
+export const SHOP_CATALOG=Object.freeze({
+    multiplier:Object.freeze({cost:40,max:3}),
+    recycler:Object.freeze({cost:50,max:3}),
+    gravity_bounce:Object.freeze({cost:60,max:3}),
+    combustion_engine:Object.freeze({cost:65,max:3}),
+});
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const normalSlots=4;
+export function validPilotRelics(relics){
+    const allowed=['multiplier','recycler','gravity_bounce','combustion_engine','giroscopio','slingshot','temporal_echo','entropic_shield'];
+    return Array.isArray(relics)&&relics.length<=allowed.length&&new Set(relics.map(r=>r?.id)).size===relics.length&&
+        relics.every(r=>r&&Object.keys(r).length===2&&allowed.includes(r.id)&&count(r.level)&&r.level>=1&&r.level<=3&&
+            (!['temporal_echo','entropic_shield'].includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2));
+}
+export function shopPrice(id,level){
+    requireThat(Object.hasOwn(SHOP_CATALOG,id)&&[1,2,3].includes(level),'Unavailable shop relic');
+    return pct(SHOP_CATALOG[id].cost,[0,100,150,220][level],true);
+}
+export function marketOffer(seed,phase,rerolls){
+    requireThat([1,2].includes(phase)&&count(rerolls)&&rerolls<=2,'Invalid shop offer');
+    const rng=createSeededRng(JSON.stringify(['reactor-market-v1',seed,phase,rerolls]));
+    return shuffleArray(Object.keys(SHOP_CATALOG),rng).slice(0,3);
+}
+// Recompute all purchases from the starting build and frozen extracted
+// wallets. Never trust a client-supplied price, level, slot or offer.
+export function replayMarket(seed,initialRelics,actions,clears){
+    requireThat(validPilotRelics(initialRelics)&&Array.isArray(actions)&&actions.length<=16&&Array.isArray(clears)&&clears.length<=3,'Invalid market history');
+    let relics=structuredClone(initialRelics),lastPhase=0;
+    const spent=[0,0,0,0],rerolls=[0,0,0,0],bought=new Set();
+    for(const a of actions){
+        requireThat(a&&[1,2].includes(a.phase)&&a.phase>=lastPhase&&clears[a.phase-1]?.status==='shop','Invalid purchase phase');
+        lastPhase=a.phase;
+        const p=a.phase,wallet=clears[p-1].wallet;
+        if(a.kind==='reroll'){
+            requireThat(Object.keys(a).length===2&&rerolls[p]<2,'Invalid reroll');
+            spent[p]+=10*2**rerolls[p];rerolls[p]++;
+        }else{
+            requireThat(a.kind==='buy'&&Object.keys(a).length===3&&marketOffer(seed,p,rerolls[p]).includes(a.id),'Invalid purchase offer');
+            const key=[p,rerolls[p],a.id].join(':');
+            requireThat(!bought.has(key),'Offer already purchased');
+            const old=relics.find(r=>r.id===a.id),next=(old?.level??0)+1;
+            requireThat(next<=3&&(old||relics.filter(r=>!['temporal_echo','entropic_shield'].includes(r.id)).length<normalSlots),'Relic capacity');
+            spent[p]+=shopPrice(a.id,next);bought.add(key);
+            relics=old?relics.map(r=>r.id===a.id?{id:a.id,level:next}:r):[...relics,{id:a.id,level:1}];
+        }
+        requireThat(spent[p]<=wallet,'Insufficient gold');
+    }
+    return {relics,spent,rerolls,bought};
+}
+export function readMarket(s){
+    const phase=s.encounter.contract.phase;
+    const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
+    const state=replayMarket(s.seed,s.initialRelics,s.market,clears);
+    requireThat(same(state.relics,s.relics),'Relic ledger mismatch');
+    if(s.encounter.status!=='shop'||phase>=3)return null;
+    const rerolls=state.rerolls[phase],wallet=s.encounter.wallet-state.spent[phase];
+    return {wallet,spent:state.spent[phase],rerolls,rerollPrice:rerolls<2?10*2**rerolls:null,
+        offers:marketOffer(s.seed,phase,rerolls).flatMap(id=>{
+            const old=s.relics.find(r=>r.id===id),level=(old?.level??0)+1;
+            if(level>3||state.bought.has([phase,rerolls,id].join(':')))return [];
+            return [{id,level,price:shopPrice(id,level),available:wallet>=shopPrice(id,level)&&
+                (Boolean(old)||s.relics.filter(r=>!['temporal_echo','entropic_shield'].includes(r.id)).length<normalSlots)}];
+        })};
+}
+export function planMarketAction(s,command){
+    requireThat(s.encounter.status==='shop'&&s.encounter.contract.phase<3,'Shop closed');
+    const phase=s.encounter.contract.phase;
+    const action=command.kind==='buy'?{kind:'buy',phase,id:command.id}:{kind:'reroll',phase};
+    const market=[...s.market,action],state=replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter]);
+    return {market,relics:state.relics};
+}
