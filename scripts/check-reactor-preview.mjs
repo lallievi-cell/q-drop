@@ -614,7 +614,7 @@ try{
     await openPractice(controlPage);await controlPage.locator('#rx-seed').fill('control-browser');await controlPage.locator('[data-rx-research-start]').click();
     await controlPage.locator('[data-rx-laser]').waitFor();assert.equal(await controlPage.locator('[data-rx-laser] .qdrop-gadget-count').innerText(),'3');
     const controlRaw=await controlPage.evaluate(k=>localStorage.getItem(k),key);assert.equal(JSON.parse(controlRaw).gadgets.controlLevel,2);
-    await controlPage.reload();await controlPage.locator('[data-rx-laser]').waitFor();assert.equal(await controlPage.locator('[data-rx-laser] .qdrop-gadget-count').innerText(),'3');
+    await controlPage.reload();await controlPage.locator('[data-rx-resume]').click();await controlPage.locator('[data-rx-laser]').waitFor();assert.equal(await controlPage.locator('[data-rx-laser] .qdrop-gadget-count').innerText(),'3');
     assert.equal(await controlPage.evaluate(k=>localStorage.getItem(k),key),controlRaw);
     await controlPage.screenshot({path:'reactor-screenshots/control-protocol-390x844-it.png'});await controlContext.close();
     const trialContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),trialPage=await trialContext.newPage();

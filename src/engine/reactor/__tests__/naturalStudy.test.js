@@ -2,7 +2,7 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,summarizePilotStudy,diagnosePhaseFailures} from '../naturalStudy.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,INVESTMENT_POLICY,summarizePilotStudy,diagnosePhaseFailures} from '../naturalStudy.js';
 import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
@@ -232,6 +232,28 @@ describe('Ascent E capacity growth comparison',()=>{
             console.log('REACTOR_ASCENT_REPORT',JSON.stringify({stage,...reports[stage]}));
         }
         writeFileSync('reactor-ascent-study.json',JSON.stringify({reports,rows:all},null,2));
+        for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Ascent E visible investment policy',()=>{
+    const policies=[PILOT_POLICY,INVESTMENT_POLICY],summarize=rows=>summarizePilotStudy(rows,{policies,atlasMode:P14_ASCENT_ATLAS,version:'reactor-visible-investment-study-v1'});
+    it('matches a real runtime pair with committed gold evidence',()=>{
+        const opts={seed:'ascent-holdout-v1-0',configurationId:'core_standard:equilibrium',profile:'prepared',atlasMode:P14_ASCENT_ATLAS,comparison:true};
+        const rows=policies.map(policy=>runNaturalStudy({...opts,policy}));
+        expect(summarize(rows)).toMatchObject({n:2,pairs:1,validPairs:1,blocked:[]});
+        for(const row of rows)expect(row.investmentActions.every(a=>a.cost>=0&&a.walletAfter>=0)).toBe(true);
+        expect(rows[1].investmentActions.filter(a=>a.kind==='reroll').every(a=>a.cost===10)).toBe(true);
+        expect(()=>summarize(rows.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_INVESTMENT==='1')('compares deliberate investment against first wave pilot',()=>{
+        const configs=CORE_CONFIGURATIONS.filter(c=>c.original),rows=[];
+        for(const c of configs)for(const profile of GROWTH_PROFILES)for(const seed of ['investment-tune-v1-0','investment-holdout-v1-0'])for(const policy of policies)
+            rows.push(runNaturalStudy({seed,configurationId:c.id,profile,policy,atlasMode:P14_ASCENT_ATLAS,comparison:true}));
+        const reports=Object.fromEntries(['tune','holdout'].map(stage=>[stage,summarize(rows.filter(r=>r.seed.includes('-'+stage+'-')))]));
+        expect(rows).toHaveLength(72);
+        for(const [stage,report] of Object.entries(reports))console.log('REACTOR_INVESTMENT_REPORT',JSON.stringify({stage,...report}));
+        writeFileSync('reactor-investment-study.json',JSON.stringify({reports,rows},null,2));
         for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
     },1200000);
 });

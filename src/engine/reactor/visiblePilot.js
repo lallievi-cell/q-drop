@@ -80,3 +80,16 @@ export function choosePilotRoute(s,p){
     const maintenance=r.type==='shelter'?(wall?[wall.id]:s.board.blocks.filter(b=>b.val>=1&&b.val<=2).slice(0,2).map(b=>b.id)):[];
     return {kind:'enter',type:r.type,maintenance,...(r.anomalyId?{anomalyId:r.anomalyId}:{})};
 }
+
+// Same board pilot, different visible market discipline. No inspection of the
+// next seeded batch. One paid reroll maximum per workshop, only if a useful
+// purchase remains affordable in principle; otherwise keep the gold.
+export function choosePilotInvestment(s,shop){
+    if(!shop)return null;
+    const value=o=> (weights[o.id]??3)+buildPartners(o.id,s.relics).length*3+Number(o.level>1)*5;
+    const eligible=shop.offers.filter(o=>o.available&&value(o)>=6);
+    const buy=[...eligible].sort((a,b)=>value(b)/Math.sqrt(Math.max(1,b.price))-value(a)/Math.sqrt(Math.max(1,a.price))||a.price-b.price||a.id.localeCompare(b.id))[0];
+    if(buy)return {kind:'buy',id:buy.id};
+    if(shop.rerolls===0&&Number.isInteger(shop.rerollPrice)&&shop.rerollPrice>0&&shop.wallet>=shop.rerollPrice+60)return {kind:'reroll'};
+    return null;
+}

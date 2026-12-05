@@ -14,7 +14,7 @@ import {canActivate} from './gadgets.js';
 import {RELICS_DB} from '../../utils/constants';
 import {terminalReceipt,claimTerminalReceipt} from './progressionReceipts.js';
 import {prepareProfileRun} from './profileBridge.js';
-import {chooseVisiblePilot,choosePilotPurchase,choosePilotRoute} from './visiblePilot.js';
+import {chooseVisiblePilot,choosePilotPurchase,choosePilotRoute,choosePilotInvestment} from './visiblePilot.js';
 export const STUDY_VERSION='reactor-natural-baseline-v1';
 export const STUDY_POLICIES=Object.freeze(['random-legal','visible-greedy']);
 export const STUDY_PROFILES=Object.freeze(['starter','researched']);
@@ -24,6 +24,8 @@ export const TARGET_STUDY_MODES=Object.freeze([P14_ATLAS,P14_TARGET_ATLAS]);
 export const GROWTH_PROFILES=Object.freeze(['starter','researched','prepared']);
 export const COMPARISON_POLICIES=Object.freeze([...STUDY_POLICIES,'visible-tactical']);
 export const PILOT_POLICY='visible-pilot-v1';
+export const INVESTMENT_POLICY='visible-investment-v1';
+const pilotPolicy=policy=>[PILOT_POLICY,INVESTMENT_POLICY].includes(policy);
 function memoryStorage(){
     const map=new Map();
     return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
@@ -115,7 +117,7 @@ function chooseRoute(s,p,policy){
     return {kind:'enter',type:route.type,maintenance:[],...(route.anomalyId?{anomalyId:route.anomalyId}:{})};
 }
 export function runNaturalStudy({seed,configurationId,policy='visible-greedy',profile='starter',maxActions=2400,atlasMode=FULL_ATLAS,comparison=false,career=null}){
-    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
+    if(!(comparison?[...COMPARISON_POLICIES,PILOT_POLICY,INVESTMENT_POLICY]:STUDY_POLICIES).includes(policy)||!(comparison?GROWTH_PROFILES:STUDY_PROFILES).includes(profile)||!(comparison?[...COMPARISON_MODES,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS]:[FULL_ATLAS]).includes(atlasMode))throw Error('Invalid study cell');
     const layout=campaignForId(atlasCampaignId(atlasMode));
     let resolutionDetail=null;
     const rng=createSeededRng(JSON.stringify([STUDY_VERSION,'policy',seed])),db=career?.storage??memoryStorage(),rt=createReactorRuntime(db,{onResolutionError:detail=>{resolutionDetail=detail;}});
@@ -126,7 +128,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
     const research=career?prepared.options?.research:buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
     const options={runId:career?.runId??'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(career?prepared.options:profile==='prepared'?{preparation:'prep_energy_2'}:{})};
     let result=career&&!prepared.ok?{ok:false,error:prepared.error}:rt.initialize(options),actions=0,lastReserve=null,command=null;
-    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={},gadgetUses={laser:0,joker:0};
+    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={},gadgetUses={laser:0,joker:0},investmentActions=[];
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
@@ -134,7 +136,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
         return {seed,configurationId,policy,profile,status,error,...(status==='blocked'&&resolutionDetail?{resolutionDetail}:{}),cleared,phase:e?.contract.phase??0,actions,
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
-            counts,phaseActions,routeChoices,purchases,gadgetUses:{...gadgetUses},finalRelics:s?.relics??[],lastCommand:command,
+            counts,phaseActions,routeChoices,purchases,gadgetUses:{...gadgetUses},investmentActions,finalRelics:s?.relics??[],lastCommand:command,
             ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?(terminalReceipt(s)?.fragments??[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0)):0}:{})};
     };
     try{
@@ -152,22 +154,28 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
                 }else{
                     const offers=p.shop?.offers.filter(o=>o.available)??[];
                     const buy=policy===PILOT_POLICY?choosePilotPurchase(s,offers):offers.sort((a,b)=>policy!=='random-legal'?priority(b.id)-priority(a.id)||a.price-b.price:a.price-b.price)[0];
-                    command=buy?{kind:'buy',id:buy.id}:policy===PILOT_POLICY?choosePilotRoute(s,p):chooseRoute(s,p,policy);
+                    command=policy===INVESTMENT_POLICY?(choosePilotInvestment(s,p.shop)??choosePilotRoute(s,p)):buy?{kind:'buy',id:buy.id}:policy===PILOT_POLICY?choosePilotRoute(s,p):chooseRoute(s,p,policy);
                 }
             }else if(e.status==='gameover'){
                 const receipt=terminalReceipt(s);
                 if(!receipt)return row('blocked','missing-loss-receipt');
                 const claim=claimTerminalReceipt(db,{runId:s.runId,revision:s.revision});
                 return claim.ok?row('lost'):row('blocked',claim.error);
-            }else if(['portal','extract'].includes(e.status))command=policy===PILOT_POLICY&&e.status==='portal'?chooseVisiblePilot(s,{allowReserve:false,portal:true}):{kind:'extract'};
+            }else if(['portal','extract'].includes(e.status))command=pilotPolicy(policy)&&e.status==='portal'?chooseVisiblePilot(s,{allowReserve:false,portal:true}):{kind:'extract'};
             else if(e.status==='shield')command={kind:'shield'};
-            else if(e.status==='playing')command=policy===PILOT_POLICY?chooseVisiblePilot(s,{allowReserve:lastReserve!==phase+':'+s.board.launchCount}):chooseShot(s,policy,rng,lastReserve!==phase+':'+s.board.launchCount);
+            else if(e.status==='playing')command=pilotPolicy(policy)?chooseVisiblePilot(s,{allowReserve:lastReserve!==phase+':'+s.board.launchCount}):chooseShot(s,policy,rng,lastReserve!==phase+':'+s.board.launchCount);
             else return row('blocked','unexpected-status:'+e.status);
+            const marketBefore=['buy','reroll'].includes(command?.kind)?rt.project().shop:null;
             result=rt.dispatch(command,s.revision);
             if(!result.ok&&result.error==='rotation-required'){
                 const pending=rt.read();result=rt.chooseRotation(rotationOptions(pending)[0],pending.revision);
             }
             if(!result.ok)return row('blocked',result.error);
+            if(marketBefore){
+                const offer=command.kind==='buy'?marketBefore.offers.find(o=>o.id===command.id):null;
+                const marketAfter=rt.project().shop;
+                investmentActions.push({phase,kind:command.kind,...(offer?{id:offer.id,level:offer.level}:{}),cost:marketBefore.wallet-marketAfter.wallet,walletAfter:marketAfter.wallet});
+            }
             if(comparison){
                 const next=result.snapshot,after=next.encounter,feedback=rt.readFeedback(),q=track(after.contract.phase);
                 q.maxWalls=Math.max(q.maxWalls,next.board.blocks.filter(b=>b.val<0).length);q.maxOccupancy=Math.max(q.maxOccupancy,next.board.blocks.length);
@@ -304,10 +312,10 @@ export function summarizeBalanceStudy(rows,{modes=[P14_FINALE_ATLAS,P14_BALANCE_
         blocked:rows.filter(r=>r.status==='blocked').map(r=>({seed:r.seed,configurationId:r.configurationId,policy:r.policy,profile:r.profile,mode:r.atlasMode,phase:r.phase,error:r.error,resolutionDetail:r.resolutionDetail,lastCommand:r.lastCommand}))};
 }
 
-export function summarizePilotStudy(rows){
-    const policies=['visible-tactical',PILOT_POLICY],groups=new Map();
+export function summarizePilotStudy(rows,{policies=['visible-tactical',PILOT_POLICY],atlasMode=P14_SYNERGY_ATLAS,version='reactor-visible-pilot-study-v1'}={}){
+    const groups=new Map();
     for(const r of rows){
-        if(r.atlasMode!==P14_SYNERGY_ATLAS||!policies.includes(r.policy))throw Error('Invalid pilot row');
+        if(r.atlasMode!==atlasMode||!policies.includes(r.policy))throw Error('Invalid pilot row');
         const key=JSON.stringify([r.seed,r.configurationId,r.profile]),g=groups.get(key)??new Map();
         if(g.has(r.policy))throw Error('Duplicate pilot row');g.set(r.policy,r);groups.set(key,g);
     }
@@ -316,9 +324,9 @@ export function summarizePilotStudy(rows){
     const valid=[...groups.values()].filter(g=>policies.every(p=>g.get(p).status!=='blocked'));
     const cells=policies.flatMap(policy=>GROWTH_PROFILES.map(profile=>{
         const rs=rows.filter(r=>r.policy===policy&&r.profile===profile),ok=rs.filter(r=>r.status!=='blocked');
-        return {policy,profile,n:rs.length,blocked:rs.length-ok.length,victories:ok.filter(r=>r.status==='victory').length,clears:Array.from({length:14},(_,i)=>ok.filter(r=>r.cleared>=i+1).length),meanCleared:mean(ok,r=>r.cleared),meanLaser:mean(ok,r=>r.gadgetUses.laser),meanJoker:mean(ok,r=>r.gadgetUses.joker),meanPurchases:mean(ok,r=>r.purchases.length)};
+        return {policy,profile,n:rs.length,blocked:rs.length-ok.length,victories:ok.filter(r=>r.status==='victory').length,clears:Array.from({length:14},(_,i)=>ok.filter(r=>r.cleared>=i+1).length),meanCleared:mean(ok,r=>r.cleared),meanLaser:mean(ok,r=>r.gadgetUses.laser),meanJoker:mean(ok,r=>r.gadgetUses.joker),meanPurchases:mean(ok,r=>r.purchases.length),meanUpgrades:mean(ok,r=>r.investmentActions.filter(a=>a.kind==='buy'&&a.level>1).length),meanRerolls:mean(ok,r=>r.investmentActions.filter(a=>a.kind==='reroll').length),meanInvestedGold:mean(ok,r=>r.investmentActions.reduce((sum,a)=>sum+a.cost,0))};
     }));
-    return {version:'reactor-visible-pilot-study-v1',n:rows.length,pairs:groups.size,validPairs:valid.length,cells,meanDelta:mean(valid,g=>g.get(PILOT_POLICY).cleared-g.get('visible-tactical').cleared),diagnostics:policies.map(policy=>({policy,phases:diagnosePhaseFailures(rows.filter(r=>r.policy===policy))})),blocked:rows.filter(r=>r.status==='blocked')};
+    return {version,n:rows.length,pairs:groups.size,validPairs:valid.length,cells,meanDelta:mean(valid,g=>g.get(policies[1]).cleared-g.get(policies[0]).cleared),diagnostics:policies.map(policy=>({policy,phases:diagnosePhaseFailures(rows.filter(r=>r.policy===policy))})),blocked:rows.filter(r=>r.status==='blocked')};
 }
 
 // Exposure denominators distinguish difficult phases from rarely reached ones.
