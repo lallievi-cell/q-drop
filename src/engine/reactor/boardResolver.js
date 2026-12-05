@@ -22,7 +22,7 @@ import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
 import {comboOffset} from '../coreRules';
-import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
 const directions={down:0,right:90,up:180,left:270};
@@ -61,7 +61,7 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
 };
 
 export function createInitialReactorDraft({runId,seed,relics=[],configurationId=STANDARD_CONFIGURATION}){
-    let encounter=createEncounter();
+    let encounter=createEncounter({modifiers:reactorContractModifiers(configurationId)});
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed),core=reactorCoreRules(configurationId);
     relics=reactorStarterRelics(configurationId,relics);

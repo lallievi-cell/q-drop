@@ -19,9 +19,9 @@ function fresh({manual=false,score=990}={}){
 function resolve(s,c){
     if(c.kind==='launch'&&s.board.rotationRemaining===1&&c.rotation===null)return {needsRotation:true};
     const board={...s.board,blocks:[{id:'cube-'+s.revision,r:4,c:c.lane,val:1,isFrozen:false}],
-        launchCount:s.board.launchCount+1,rotationRemaining:4,rngState:(Math.imul(s.board.rngState,1664525)+1013904223)>>>0,
+        launchCount:s.board.launchCount+1,rotationRemaining:c.rotation===null?4:5,rngState:(Math.imul(s.board.rngState,1664525)+1013904223)>>>0,
         angle:c.rotation==='right'?90:0};
-    return {board,evidence:{score:1000,eventGold:0}};
+    return {board,evidence:{score:1000,eventGold:0},events:c.rotation===null?[]:[{type:'rotation',delta:board.angle-s.board.angle,angle:board.angle}]};
 }
 const stage=(db,r,command)=>stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});
 const commit=(db,r)=>commitDraft(db,{expectedRaw:r.raw,resolve});

@@ -13,7 +13,7 @@ import {newNavigation,validNavigation,legalReactorLane,reactorLanePlan,trackerCa
 import {validTerrain,contactFlags,cleanTerrainBlock,permanentThermal,thermalCap} from './terrain.js';
 import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './market.js';
 
-import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel} from './coreLoadout.js';
+import {STANDARD_CONFIGURATION,validReactorConfiguration,reactorCoreRules,coreRefundLevel,reactorEconomy} from './coreLoadout.js';
 import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
@@ -102,7 +102,7 @@ export function validDraft(s){
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
             !validReactorConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
             ![1,2,3].includes(s.encounter.contract.phase)||(s.encounter.contract.phase===3?!['kinetic','photonic'].includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
-            s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
+            s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
             !validBoard(s.board,s.relics)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!==reactorCoreRules(s.configurationId).coreId||
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
@@ -126,15 +126,16 @@ export function validDraft(s){
         if(badSpecialCounters(s.board,s.relics,threshold,s.configurationId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
         if(!Array.isArray(s.history)||s.history.length!==phase-1)return false;
         const clears=[...s.history,...(s.encounter.status==='shop'?[s.encounter]:[])];
-        const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears);
+        const ledger=replayMarket(s.seed,s.initialRelics,s.market,clears,s.configurationId);
         if(JSON.stringify(ledger.relics)!==JSON.stringify(s.relics))return false;
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
             if(!validEncounter(e)||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop'))return false;
             // Purchases after extraction belong to the following encounter,
             // even while the current snapshot is still in the shop.
-            const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears).relics;
-            if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId))return false;
+            const phaseRelics=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<i+1),clears,s.configurationId).relics;
+            if(!validOwnedRefunds(e.energy,phaseRelics,s.configurationId)||e.contract.modifiers.accumulatorLevel!==0||e.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
+                e.reward&&e.reward.inputs.investor!==reactorEconomy(s.configurationId).investor)return false;
             // Golden Contract is fixture-only in this pilot: its level cannot
             // change in market history. Bind every receipt to actual ownership.
             if(e.reward&&e.reward.inputs.contractLevel!==(s.initialRelics.find(r=>r.id==='golden_contract')?.level??0))return false;
@@ -229,7 +230,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             ({market,relics}=planMarketAction(s,p.command));
         }else if(p.command.kind==='enter'){
             requireThat(typeof resolveEntry==='function','Missing phase-entry resolver');
-            const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter]);
+            const ledger=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,s.encounter],s.configurationId);
             const next=nextEncounter(s.encounter,{expectedRevision:localRevision,type:p.command.type,anomalyId:p.command.anomalyId??null});
             next.wallet-=ledger.spent[s.encounter.contract.phase];
             const result=resolveEntry(structuredClone(s),structuredClone(p.command),structuredClone(next));
@@ -250,7 +251,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             gadgets=createGadgetLedger({coreId:reactorCoreRules(s.configurationId).coreId,rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
             history=[...history,s.encounter];
         }else if(p.command.kind==='extract'){
-            encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets),contractLevel:s.relics.find(r=>r.id==='golden_contract')?.level??0});
+            encounter=extractEncounter(s.encounter,{expectedRevision:localRevision,...baseGadgetUse(gadgets),investor:reactorEconomy(s.configurationId).investor,contractLevel:s.relics.find(r=>r.id==='golden_contract')?.level??0});
         }else if(p.command.kind==='shield'){
             const plan=planShieldPurge(board.blocks,board.angle,{gatedLane:reactorLanePlan(board,s.seed,s.encounter.contract.phase,s.relics).gate,forbiddenCells:board.fields.filter(f=>f.type==='blackhole'),protectedNumeric:hasControlledParadox(s.relics)});
             board={...board,blocks:plan.blocks.map(cleanTerrainBlock),shieldUsed:true};

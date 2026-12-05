@@ -9,12 +9,12 @@ export function projectReactorRun(s){
     requireThat(validDraft(s),'Invalid Reactor projection');
     const e=s.encounter,p=e.contract.phase;
     const encounters=[...s.history,e];
-    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])]);
+    const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(e.status==='shop'?[e]:[])],s.configurationId);
     const shop=readMarket(s),wallet=shop?shop.wallet:e.wallet;
     const routes=e.status!=='shop'?[]:p===1?['transit','shelter','overload'].map(type=>({type,anomalyId:null})):
         p===2?['kinetic','photonic'].map(anomalyId=>({type:'boss',anomalyId})):[];
     const routeOffers=routes.map(({type,anomalyId})=>{
-        const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry});
+        const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});
         return {type,anomalyId,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed};
     });
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
