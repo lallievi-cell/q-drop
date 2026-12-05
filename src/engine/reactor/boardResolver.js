@@ -172,5 +172,5 @@ function resolveBoard(s,command,actionId){
         eventFragments=0;
     }
     b.rngState=rng.getState();b.blocks=clean(b.blocks);
-    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals},events};
+    return {board:b,evidence:{score,eventGold,eventFragments,waves,proposals,mission:launching&&s.encounter.contract.type==='overload'&&events.some(e=>e.type==='fusion'&&e.size>=4)},events};
 }
