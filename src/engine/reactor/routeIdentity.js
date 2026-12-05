@@ -1,5 +1,5 @@
-// M4 route candidates. The comparison pilot keeps its original three P2
-// routes; curated exploration adds Drift until the seeded graph is ready.
+// M4 ordinary route candidates; atlas.js selects a deterministic subset
+// for curated play while open fixtures retain the entire catalog.
 import {baseGold,pct} from './rules.js';
 export const ordinaryPilotRoutes=research=>research?['transit','shelter','overload','drift']:['transit','shelter','overload'];
 export function ordinaryRouteMission(type,phase){

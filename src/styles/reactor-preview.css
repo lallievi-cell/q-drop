@@ -624,3 +624,17 @@
 .rx-app .rx-route-objective b{color:#e5c285;white-space:nowrap;font-variant-numeric:tabular-nums}.rx-app .rx-route-objective[data-complete=true] b{color:#8fddc2}.rx-app .rx-route-objective[data-locked=true][data-complete=false]{opacity:.75}
 .rx-app .rx-route-efficiency{font-size:11px;color:#b1c6d3;line-height:1.35;margin:0}
 @media(max-height:750px) and (orientation:portrait){.rx-app[data-rx-phase="2"]:has(.rx-route-objective) .rx-board-wrap.qdrop-board{width:min(100%,390px,max(165px,calc(100dvh - 365px)))}.rx-app[data-rx-phase="2"][data-rx-status=portal]:has(.rx-route-objective) .rx-board-wrap.qdrop-board{width:min(100%,390px,max(155px,calc(100dvh - 445px)))}}
+
+/* Atlas navigation trace, revealed frontier and fog of war. Original node art. */
+.rx-app .rx-atlas-history{display:grid;gap:8px;padding:10px;border-bottom:1px solid #53657680;background:linear-gradient(90deg,#142c3966,#0e1b28)}
+.rx-app .rx-atlas-history>span{font-size:9px;font-weight:700;letter-spacing:.14em;color:#9bd8df}
+.rx-app .rx-atlas-history>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;position:relative}
+.rx-app .rx-atlas-history>div:before{content:'';position:absolute;left:12%;right:12%;top:32px;height:1px;background:linear-gradient(90deg,#8be8ef,#8be8ef44);pointer-events:none}
+.rx-app .rx-atlas-trace-node{position:relative;display:grid;justify-items:center;gap:4px;padding:6px 3px;border:1px solid #526c7c;background:#10202c;border-radius:5px;text-align:center;min-width:0}
+.rx-app .rx-atlas-trace-node[data-clear=true]{border-color:#7fd9b6}
+.rx-app .rx-atlas-trace-node>img,.rx-app .rx-atlas-trace-node>svg,.rx-app .rx-atlas-trace-node>span{width:32px;height:32px;object-fit:contain}
+.rx-app .rx-atlas-trace-node small{font-size:9px;color:#99b8c5;font-variant-numeric:tabular-nums}.rx-app .rx-atlas-trace-node b{font-size:10px;line-height:1.15;color:#c9dbe3;overflow-wrap:anywhere}
+.rx-app .rx-atlas-frontier{border-color:#8be8ef}.rx-app .rx-atlas-frontier>span{font-size:22px;display:grid;place-items:center;color:#8be8ef}
+.rx-app .rx-atlas-unknown{border-style:dashed;color:#8ba0b0;background:#101b25}.rx-app .rx-atlas-unknown>svg{padding:5px}
+.rx-app .rx-atlas-node-energy{font-size:9px;line-height:1.15;color:#e5c285;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rx-app .rx-map[data-rx-atlas-mode=seeded-v1] .atlas-node-name{max-width:102px;white-space:normal;text-align:center;line-height:1.12}
