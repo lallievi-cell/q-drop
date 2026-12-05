@@ -1001,5 +1001,10 @@
   "pwa.downloading": "Scaricamento aggiornamento…",
   "pwa.offline": "Verifica non disponibile offline",
   "pwa.error": "Aggiornamenti non disponibili",
-  "pwa.unsupported": "Modalità web"
+  "pwa.unsupported": "Modalità web",
+  "atlas.gold_change": "Variazione oro",
+  "atlas.pressure": "Ritmo richiesto",
+  "atlas.points_move": "pt/mossa",
+  "atlas.vs_standard": "Vs. transito",
+  "atlas.pressure_help": "Punti per mossa disponibile, arrotondati per eccesso. Il confronto non considera muri, anomalie, bonus o rimborsi di mosse."
 }
