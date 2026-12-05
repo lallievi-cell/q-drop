@@ -12,7 +12,10 @@ import {normalSlotLimit,normalRelicCount} from '../../engine/reactor/utilityReli
 import {exitCarry} from '../../engine/reactor/energyLedger.js';
 import {rotationInterval,eclipseInterval} from '../../engine/reactor/temporalRelics.js';
 import {launchPreview,planSpecialLaunch} from '../../engine/reactor/specialLaunch.js';
-import {buildResearchSnapshot,researchTier} from '../../engine/reactor/marketResearch.js';
+import {researchTier,researchNormalCount,researchNormalLimit,MARKET_RARE_IDS} from '../../engine/reactor/marketResearch.js';
+import {readReactorProfile,prepareProfileRun} from '../../engine/reactor/profileBridge.js';
+import profileIt from '../../i18n/it.json';
+import profileEn from '../../i18n/en.json';
 import {bossMission} from '../../engine/reactor/bossMissions.js';
 import {reserveAvailable} from '../../engine/reactor/anomalyLoadout.js';
 import {reactorLanePlan,legalReactorLane,predictedSignalValue} from '../../engine/reactor/navigation.js';
@@ -152,6 +155,9 @@ function Board({snapshot,mode,wormSource,disabled,onLane,onCell,t,feedback,motio
 export default function ReactorPreview(){
     const [rt]=useState(()=>createReactorRuntime(window.localStorage));
     const [saved,setSaved]=useState(()=>readDraft(window.localStorage));
+    const [profileRead,setProfileRead]=useState(()=>readReactorProfile(window.localStorage));
+    const [configuration,setConfiguration]=useState(()=>profileRead.profile?.selectedConfiguration??'core_standard:equilibrium');
+    const [profileNotice,setProfileNotice]=useState(null);
     const [snapshot,setSnapshot]=useState(null),[lang,setLang]=useState('it'),[seed,setSeed]=useState(''),[mode,setMode]=useState(null);
     const [wormSource,setWormSource]=useState(null);
     const [error,setError]=useState(null),[selected,setSelected]=useState(null),[maintenance,setMaintenance]=useState([]);
@@ -206,7 +212,14 @@ export default function ReactorPreview(){
     }
     function toggleMode(next){setWormSource(null);setMode(mode===next?null:next);}
     function dispatch(command){if(!snapshot||error)return;run(()=>rt.dispatch(command,snapshot.revision));}
-    function start(curated=false){const actualSeed=seed.trim()||generateRandomSeed();run(()=>rt.initialize({runId:'rx-'+crypto.randomUUID(),seed:actualSeed,...(curated?{research:buildResearchSnapshot({seed:actualSeed,configurationId:'core_standard:equilibrium'})}:{})}));}
+    function start(curated=false){
+        const actualSeed=seed.trim()||generateRandomSeed();
+        if(!curated){run(()=>rt.initialize({runId:'rx-'+crypto.randomUUID(),seed:actualSeed}));return;}
+        const prepared=prepareProfileRun(window.localStorage,{seed:actualSeed,configurationId:configuration});
+        setProfileRead(prepared.read);setProfileNotice(prepared.ok?null:prepared.error);
+        if(!prepared.ok)return;
+        run(()=>rt.initialize({runId:'rx-'+crypto.randomUUID(),seed:actualSeed,...prepared.options}));
+    }
     function discard(){
         if(!window.confirm(t.discard))return;
         try{
@@ -221,6 +234,8 @@ export default function ReactorPreview(){
         const href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
         const a=document.createElement('a');a.href=href;a.download='qdrop-reactor-draft.json';a.click();URL.revokeObjectURL(href);
     }
+    const profile=profileRead.profile,profileWords=lang==='it'?profileIt:profileEn,selectedConfig=profile?.configurations.find(c=>c.id===configuration);
+    const configLabel=c=>(profileWords['core.'+c.coreId+'.name']??c.coreId)+' · '+(profileWords['config.'+c.name+'.name']??c.name);
     const blocked=Boolean(error||snapshot?.pending||motion);
     const terminal=project?.sliceComplete||e?.status==='gameover';
     const rareDraft=project?.rareDraft,choosingRare=Boolean(rareDraft?.offers.length);
@@ -263,7 +278,7 @@ export default function ReactorPreview(){
             {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore(),true)}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
             {!snapshot?<section className="rx-panel rx-start">
                 <div className="rx-emblem" aria-hidden="true"><img src={transitArt} alt=""/></div><h2>{t.intro}</h2><p>{t.isolated}</p>
-                {saved.error==='missing'?<><label htmlFor="rx-seed">{t.seed}</label><input id="rx-seed" value={seed} onChange={ev=>setSeed(ev.target.value)} maxLength={120}/><button className="rx-primary" data-rx-start onClick={()=>start()}>{t.start}</button><button type="button" className="qdrop-button" data-rx-research-start onClick={()=>start(true)}>{lang==='it'?'Prototipo · Catalogo ricerca':'Prototype · Research catalog'}</button></>:
+                {saved.error==='missing'?<><label htmlFor="rx-seed">{t.seed}</label><input id="rx-seed" value={seed} onChange={ev=>setSeed(ev.target.value)} maxLength={120}/><button className="rx-primary" data-rx-start onClick={()=>start()}>{t.start}</button><div className="rx-profile-preparation" data-rx-profile-status={profileRead.status}><h3>{lang==='it'?'Preparazione · Ricerca':'Preparation · Research'}</h3>{profile?<><div className="rx-profile-summary"><span>{profileRead.status==='ready'?(lang==='it'?'Profilo V1 riconosciuto':'V1 profile recognized'):(lang==='it'?'Nuovo profilo':'New profile')}</span><strong data-rx-research-count={profile.unlockedRelics.length}>{profile.unlockedRelics.length} {lang==='it'?'ricerche':'research unlocks'}</strong></div><label htmlFor="rx-configuration">{lang==='it'?'Nucleo e specializzazione':'Core and specialization'}</label><select id="rx-configuration" data-rx-configuration value={configuration} onChange={ev=>{setConfiguration(ev.target.value);setProfileNotice(null);}}>{profile.configurations.map(c=><option key={c.id} value={c.id} disabled={!c.available}>{configLabel(c)}{!c.available?(c.lockedCore?(lang==='it'?' · Nucleo bloccato':' · Core locked'):' · '+(lang==='it'?'Maestria ':'Mastery ')+['','I','II','III'][c.requiredMastery]):''}</option>)}</select>{selectedConfig&&<div className="rx-profile-core"><EntityVisual id={selectedConfig.artKey}/><div><strong>{configLabel(selectedConfig)}</strong><small>{profileWords['mastery.rank_'+selectedConfig.rank]} · {profile.fragments} {lang==='it'?'frammenti V1':'V1 fragments'}</small></div></div>}<p>{lang==='it'?'Sblocchi importati in sola lettura. I potenziamenti permanenti V1 non sono ancora applicati.':'Unlocks imported read-only. V1 permanent upgrades are not yet applied.'}</p></>:<p role="status">{lang==='it'?'Profilo non leggibile: il gioco classico resta intatto.':'Profile unreadable: Classic remains untouched.'}</p>}{profileNotice&&<p role="status">{lang==='it'?'Profilo cambiato o configurazione non disponibile. Rivedi la selezione.':'Profile changed or configuration unavailable. Review selection.'}</p>}<button type="button" className="qdrop-button" data-rx-research-start disabled={!selectedConfig?.available} onClick={()=>start(true)}>{lang==='it'?'Prototipo · Catalogo ricerca':'Prototype · Research catalog'}</button></div></>:
                 <>{saved.ok?<button className="rx-primary" data-rx-resume onClick={()=>run(()=>rt.restore(),true)}>{t.resume}</button>:<p role="alert">{saved.error}</p>}<button onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></>}
             </section>:<>
             <nav className="rx-progress" aria-label="Expedition progress">{[1,2,3].map(i=><span key={i} data-state={i<project.phase||terminal&&project.sliceComplete?'done':i===project.phase?'current':'future'}>0{i}<i/></span>)}</nav>
@@ -311,7 +326,7 @@ export default function ReactorPreview(){
                 {snapshot.pending?.command.kind==='launch'&&snapshot.pending.command.rotation===null&&!error&&<section className="rx-panel rx-manual"><h2>{t.manual}</h2><div>{['up','left','down','right'].map(direction=><button key={direction} onClick={()=>run(()=>rt.chooseRotation(direction,snapshot.revision))}>{t[direction]}</button>)}</div></section>}
                 {p&&<section className="rx-portal" data-rx-portal data-opened={feedback?.portalOpened?true:undefined}><div className="rx-portal-ring" aria-hidden="true"><i/><b/></div><div><h2>{t.portal}</h2><p>{t.overrun}: {number(e.score,lang)} / {number(p.extraTarget,lang)} · {t.bonus} {p.bonusEarned?'✓':'+15 G'}</p><small>{t.actions}: {4-p.launchesUsed} / {2-p.gadgetsUsed} · {t.carry}: {exitCarry(e.energy.current,e.contract.modifiers)}</small></div><button className="rx-primary" data-rx-extract disabled={blocked} onClick={()=>dispatch({kind:'extract'})}>{t.extract}</button></section>}
             </div>}
-            <section className="rx-loadout"><h2>{t.owned}{snapshot.relics.some(r=>r.id==='modular_interface')&&<small> · {normalRelicCount(snapshot.relics)}/{normalSlotLimit(snapshot.relics)}</small>}</h2>{snapshot.relics.length?<div>{snapshot.relics.map(r=><span key={r.id} title={effect(r.id,r.level,lang)}><RelicIcon id={r.id} unframed className="rx-owned-art"/>{names(r.id,lang)} L{r.level}</span>)}</div>:<p>{t.empty}</p>}</section>
+            <section className="rx-loadout"><h2>{t.owned}{snapshot.research?<small data-rx-capacity> · {researchNormalCount(snapshot.relics)}/{researchNormalLimit(snapshot.relics)} {lang==='it'?'normali':'normal'} · {snapshot.relics.filter(r=>MARKET_RARE_IDS.includes(r.id)).length}/4 {lang==='it'?'rare':'rare'}</small>:snapshot.relics.some(r=>r.id==='modular_interface')&&<small> · {normalRelicCount(snapshot.relics)}/{normalSlotLimit(snapshot.relics)}</small>}</h2>{snapshot.relics.length?<div>{snapshot.relics.map(r=><span key={r.id} title={effect(r.id,r.level,lang)}><RelicIcon id={r.id} unframed className="rx-owned-art"/>{names(r.id,lang)} L{r.level}</span>)}</div>:<p>{t.empty}</p>}</section>
             </>}
             <footer><div className="rx-presentation-settings" aria-label={lang==='it'?'Impostazioni audiovisive':'Audio and motion settings'}>
                 <button type="button" data-rx-sound aria-pressed={sound} onClick={()=>{if(sound)sfx.stopAtlasCue();else{try{sfx.init();}catch{/* optional */}}setSound(!sound);}}>{lang==='it'?'Audio':'Sound'} {sound?'ON':'OFF'}</button>

@@ -418,4 +418,20 @@ try{
     const next=JSON.parse(await researchRaw());assert.equal(next.encounter.contract.phase,2);assert.ok(next.relics.some(r=>r.id===nextId));assert.deepEqual(next.research,researchFixture.research);
     assert.deepEqual(researchErrors,[]);assert.deepEqual(await researchPage.evaluate(k=>Object.keys(localStorage).filter(x=>x!==k),key),[]);await researchContext.close();
     console.log('Curated research browser prepared fixture: frozen batch, paid purchase/sale, reroll, reload and next-phase ownership');
+    // Real read-only bridge over a representative previously earned V1 profile.
+    const profileContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),profilePage=await profileContext.newPage();
+    await profilePage.goto(url);
+    const legacy={quantumFragments:630,unlockedCores:['core_heavy'],unlockedRelics:['thermal_core','recycler'],discoveredRelics:['mirror'],selectedCore:'core_heavy',equippedConfigurations:{core_heavy:'core_heavy:titan'},coreMastery:{version:1,cores:{core_heavy:{bestPhase:6,lifetime:{wallsDestroyed:30},tier3:true,claimedRewards:[1,2,3]}},receipts:{}}};
+    const legacyRaw=JSON.stringify(legacy),activeRaw='preserve-active-classic-run';
+    await profilePage.evaluate(({legacyRaw,activeRaw})=>{localStorage.setItem('qdrop_meta_save',legacyRaw);localStorage.setItem('qdrop_active_run',activeRaw);},{legacyRaw,activeRaw});
+    await profilePage.reload();assert.equal(await profilePage.locator('[data-rx-profile-status]').getAttribute('data-rx-profile-status'),'ready');
+    assert.equal(await profilePage.locator('[data-rx-configuration]').inputValue(),'core_heavy:titan');
+    assert.equal(await profilePage.locator('option[value="core_chaotic:vortex"]').isDisabled(),true);
+    await profilePage.screenshot({path:'reactor-screenshots/profile-preparation-390x844-it.png'});
+    await profilePage.locator('#rx-seed').fill('profile-bridge-browser');await profilePage.locator('[data-rx-research-start]').click();
+    const bridged=await profilePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(bridged.configurationId,'core_heavy:titan');assert.deepEqual(bridged.research.unlockedRelics,['recycler','thermal_core']);assert.equal(bridged.board.blocks.length,2);
+    const bytes=()=>profilePage.evaluate(()=>[localStorage.getItem('qdrop_meta_save'),localStorage.getItem('qdrop_active_run')]);assert.deepEqual(await bytes(),[legacyRaw,activeRaw]);
+    await profilePage.reload();await profilePage.locator('[data-rx-resume]').click();assert.deepEqual(await bytes(),[legacyRaw,activeRaw]);
+    await profileContext.close();console.log('V1 profile bridge browser: actual earned Titan configuration and research, exact original storage unchanged');
 }finally{await browser?.close();server.kill();}
