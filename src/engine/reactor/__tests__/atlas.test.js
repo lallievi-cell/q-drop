@@ -1,6 +1,10 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,atlasFrontier,routeAdmitted,SEEDED_ATLAS} from '../atlas.js';
+import {atlasDestinations,atlasFrontier,routeAdmitted,SEEDED_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,atlasQuarryPhase} from '../atlas.js';
 import {PILOT_BOSS_ANOMALIES} from '../anomalyLoadout.js';
+import {campaignForId,campaignDifficultyPhase} from '../campaignLayout.js';
+import {quarryIds,validQuarryBoard} from '../quarry.js';
+import {createEncounter} from '../encounter.js';
+import {ordinaryRouteMission} from '../routeIdentity.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft} from '../saveDraft.js';
@@ -73,5 +77,49 @@ describe('Versioned deterministic curated Atlas',()=>{
         expect(atlasDestinations('open',2,{research})).toHaveLength(4);
         expect(atlasDestinations('open',3)).toHaveLength(9);
         expect(()=>atlasDestinations('open',2,{mode:SEEDED_ATLAS})).toThrow();
+    });
+});
+
+describe('M6b2 schedule-aware comparison graph (not runtime admission)',()=>{
+    const choices=routes=>routes.map(({type,anomalyId,lane})=>({type,anomalyId,lane}));
+    it.each([P14_ATLAS,P16_ATLAS])('preserves every reference draw and eight distinct offered boss IDs across 100 matched seeds for %s',mode=>{
+        const campaignId=atlasCampaignId(mode),layout=campaignForId(campaignId);
+        expect(atlasLimit(mode)).toBe(layout.length);
+        expect(atlasBossPhases(mode)).toEqual(layout.bossPhases);
+        for(let i=0;i<100;i++){
+            const seed='length-atlas-'+i,research=buildResearchSnapshot({seed,configurationId}),bossIds=[];
+            for(const row of layout.phases.slice(1)){
+                const routes=atlasDestinations(seed,row.phase,{mode,research});
+                expect(routes).toEqual(atlasDestinations(seed,row.phase,{mode,research}));
+                expect(new Set(routes.map(r=>r.nodeId)).size).toBe(routes.length);
+                if(!row.inserted)expect(choices(routes)).toEqual(choices(atlasDestinations(seed,row.anchor,{mode:FULL_ATLAS,research})));
+                if(row.boss){expect(routes).toHaveLength(2);bossIds.push(...routes.map(r=>r.anomalyId));}
+                else{expect(routes).toHaveLength(3);expect(routes[1].type).toBe('transit');}
+            }
+            expect(bossIds).toHaveLength(8);expect(new Set(bossIds).size).toBe(8);
+        }
+    });
+    it('uses the actual sector entrance, hides future boss identities, and does not admit new schema35 runs',()=>{
+        const seed='comparison-frontier',research=buildResearchSnapshot({seed,configurationId});
+        for(const mode of [P14_ATLAS,P16_ATLAS]){
+            const campaignId=atlasCampaignId(mode),phase=atlasQuarryPhase(mode);
+            const encounter=createEncounter({campaignId,phase,type:'quarry'});
+            const state={atlasMode:mode,research,seed,encounter,history:[],board:{blocks:quarryIds(phase).map((id,i)=>cube(id,4,i,-1)),launchCount:0}};
+            expect(routeAdmitted(state,phase,'quarry')).toBe(true);
+            expect(validQuarryBoard(state)).toBe(true);
+            expect(validQuarryBoard({...state,board:{...state.board,blocks:[cube(quarryIds(phase===4?5:4)[0],4,0,-1)]}})).toBe(false);
+            expect(validQuarryBoard({...state,board:{...state.board,blocks:[cube(quarryIds(phase)[0],4,0,-2)]}})).toBe(false);
+            const first={...state,encounter:createEncounter({campaignId})};
+            expect(atlasFrontier(first).unknown).toEqual([{phase:atlasBossPhases(mode)[0],kind:'boss'}]);
+            expect(atlasFrontier(first).next).toEqual([]);
+            const legacy=createInitialReactorDraft({runId:'gated-length',seed,configurationId,research,atlasMode:FULL_ATLAS});
+            expect(validDraft({...legacy,atlasMode:mode})).toBe(false);
+            expect(()=>atlasDestinations(seed,atlasLimit(mode)+1,{mode,research})).toThrow();
+        }
+        expect(atlasQuarryPhase(P14_ATLAS)).toBe(4);expect(atlasQuarryPhase(P16_ATLAS)).toBe(5);
+        expect(campaignDifficultyPhase(9,atlasCampaignId(P14_ATLAS))).toBe(8);
+        expect(campaignDifficultyPhase(10,atlasCampaignId(P14_ATLAS))).toBe(9);
+        expect(campaignDifficultyPhase(13,atlasCampaignId(P14_ATLAS))).toBe(11);
+        expect(ordinaryRouteMission('drift',11,atlasCampaignId(P14_ATLAS))).toEqual(ordinaryRouteMission('drift',10));
     });
 });

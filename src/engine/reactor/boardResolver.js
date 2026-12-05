@@ -19,6 +19,7 @@ import {createSeededRng} from '../prng';
 import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
 import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
+import {campaignPhase,campaignDifficultyPhase} from './campaignLayout.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
 import {createDraft,validDraft} from './saveDraft.js';
@@ -197,7 +198,7 @@ function resolveBoard(s,command,actionId){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
-            const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?(s.encounter.contract.phase===3?3:s.encounter.contract.phase===6?5:8):1);
+            const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?campaignPhase(s.encounter.contract.phase,s.encounter.contract.campaignId).photonicMultiplier:1);
             const slingshot=rotation?level(s,'slingshot'):0;
             const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs,configurationId:s.configurationId,wave:waves+1,rotation};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
@@ -489,7 +490,7 @@ function resolveBoard(s,command,actionId){
             if(rotated&&s.encounter.contract.anomalyId==='petrifying'){
                 const cells=petrifyingCells(b.blocks,b.fields,getGravityDir(b.angle));
                 if(cells.length){
-                    const beforeWall=capture(),start=events.length,cell=cells[Math.floor(rng()*cells.length)],val=drawWallValue(s.encounter.contract.phase,rng);
+                    const beforeWall=capture(),start=events.length,cell=cells[Math.floor(rng()*cells.length)],val=drawWallValue(campaignDifficultyPhase(s.encounter.contract.phase,s.encounter.contract.campaignId),rng);
                     const id=actionId+'-petrifying-wall';
                     requireThat(!b.blocks.some(x=>x.id===id),'Duplicate anomaly wall');
                     b.blocks.push({id,...cell,val,isFrozen:false});
@@ -506,16 +507,17 @@ function resolveBoard(s,command,actionId){
                 frame('settle',beforeEmission,{effects:events.slice(start)});
                 const beforeExpiry=capture();b.fields=permanent.map(f=>({...f}));frame('terrain',beforeExpiry);
                 settlePhysical(getGravityDir(b.angle));
-                const beforeTerrain=capture(),phase=s.encounter.contract.phase;
-                const terrainRng=createSeededRng(terrainSeed(s.seed,phase,b.launchCount));
-                const planned=planTerrain(b.blocks,phase,terrainRng,permanent);
+                const beforeTerrain=capture(),phase=s.encounter.contract.phase,row=campaignPhase(phase,s.encounter.contract.campaignId);
+                const difficulty=campaignDifficultyPhase(phase,s.encounter.contract.campaignId);
+                const terrainRng=createSeededRng(terrainSeed(s.seed,row.anchor,b.launchCount));
+                const planned=planTerrain(b.blocks,difficulty,terrainRng,permanent);
                 b.fields=planned.fields;
                 if(b.fields.length)emit('terrain-generated',{phase,fields:structuredClone(b.fields)});
                 frame('terrain',beforeTerrain);
                 const beforeInstant=capture(),instantStart=events.length;
                 // Explicit fixture intent uses the existing board RNG; normal
                 // terrain generation uses its own stream, including instant effects.
-                const exchanges=resolveInstantTerrain(b.blocks,b.rotationHazard??planned.instant,phase,b.rotationHazard===null?terrainRng:rng,level(s,'entanglement'));
+                const exchanges=resolveInstantTerrain(b.blocks,b.rotationHazard??planned.instant,difficulty,b.rotationHazard===null?terrainRng:rng,level(s,'entanglement'));
                 events.push(...exchanges);
                 for(const e of exchanges)if(e.equalPair)entangledPairs.push(e.ids);
                 if(level(s,'entanglement'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));

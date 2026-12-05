@@ -2,6 +2,7 @@
 // It deliberately uses its own key and schema. Full relic/core/anomaly,
 // shop, route graph and meta receipts must be added before enabling in App.
 import {count,requireThat} from './rules.js';
+import {campaignDifficultyPhase} from './campaignLayout.js';
 import {validateEconomyReceipts} from './economyReceipts.js';
 import {validOwnedRefunds} from './energyLedger.js';
 import {validPhaseBoundary} from './phaseCounters.js';
@@ -272,7 +273,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(plain(result)&&validBoard(result.board,s.relics)&&plain(result.evidence)&&result.board.launchCount===0&&result.board.supernovaPhase===s.board.supernovaPhase&&result.board.stasisLaunches===0&&
                 result.board.shieldUsed===next.shieldUsed,'Invalid phase preparation');
             board=result.board;
-            requireThat(next.contract.type!=='quarry'||quarrySurvivors(board).length===2&&hasEntry(board,s.seed,4,s.relics),'Invalid Quarry opening');
+            requireThat(next.contract.type!=='quarry'||quarrySurvivors(board).length===2&&hasEntry(board,s.seed,next.contract.phase,s.relics),'Invalid Quarry opening');
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
             requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[],s.configurationId),'Invalid phase counter reset');
@@ -335,7 +336,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             }
             const formations=actionEvents.filter(e=>e.type==='wall-form');
             requireThat(formations.length<=1&&formations.every(e=>s.encounter.contract.anomalyId==='petrifying'&&due&&delta!==0&&
-                e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&(s.encounter.contract.phase>=7?[-1,-2,-3].includes(e.values.value):s.encounter.contract.phase>=5?[-1,-2].includes(e.values.value):e.values.value===-1)&&
+                e.id===p.actionId+'-petrifying-wall'&&coord(e.r)&&coord(e.c)&&e.values?.source==='petrifying'&&(campaignDifficultyPhase(s.encounter.contract.phase,s.encounter.contract.campaignId)>=7?[-1,-2,-3].includes(e.values.value):campaignDifficultyPhase(s.encounter.contract.phase,s.encounter.contract.campaignId)>=5?[-1,-2].includes(e.values.value):e.values.value===-1)&&
                 !s.board.blocks.some(x=>x.id===e.id)),'Invalid Petrifying formation receipt');
             const shifts=actionEvents.filter(e=>e.type==='seismic-shift'),decays=actionEvents.filter(e=>e.type==='mutant-decay');
             requireThat(shifts.length<=1&&shifts.every(e=>s.encounter.contract.anomalyId==='seismic'&&p.command.kind==='launch'&&board.launchCount%3===0&&safeId(e.id)&&coord(e.r)&&coord(e.c)&&coord(e.values?.to?.r)&&coord(e.values?.to?.c)&&Math.abs(e.r-e.values.to.r)+Math.abs(e.c-e.values.to.c)===1&&e.values.source==='seismic'),'Invalid Seismic receipt');

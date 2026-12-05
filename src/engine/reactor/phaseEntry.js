@@ -9,17 +9,18 @@ import {resolveOpeningBoard} from './boardResolver.js';
 import {cleanTerrainBlock} from './terrain.js';
 import {phaseReset} from './phaseCounters.js';
 import {reactorWallCount} from './coreLoadout.js';
-import {atlasLimit,PROBABILITY_ATLAS,FULL_ATLAS} from './atlas.js';
+import {atlasLimit,atlasQuarryPhase,atlasCampaignId,PROBABILITY_ATLAS,FULL_ATLAS} from './atlas.js';
+import {campaignDifficultyPhase} from './campaignLayout.js';
 import {drawWallValue} from '../turnRules';
 import {nextEncounter} from './encounter.js';
 import {legalReactorLane} from './navigation.js';
-import {QUARRY_IDS,quarrySurvivors} from './quarry.js';
+import {quarryIds,quarrySurvivors} from './quarry.js';
 
 // Campaign boundary planner: ordinary routes and original boss anomalies.
 // Reuses canonical cleanup and physical gravity; maintenance never grants
 // wall/fusion rewards. Opening cascades are real resolver events.
 export function resolvePhaseTwoEntry(s,command,next){
-    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase<atlasLimit(s.atlasMode)&&next.contract.phase===s.encounter.contract.phase+1&&
+    requireThat(validDraft(s)&&s.pending?.command.kind==='enter'&&s.encounter.contract.phase<atlasLimit(s.atlasMode)&&next.contract.phase===s.encounter.contract.phase+1&&next.contract.campaignId===s.encounter.contract.campaignId&&
         next.contract.type===command.type&&validMaintenance(s.board.blocks,command.type,command.maintenance),'Invalid phase entry');
     return planPhaseOpening(s,command,next);
 }
@@ -38,21 +39,23 @@ function planPhaseOpening(s,command,next){
         return applyGravityStep(blocks,gravity,{rng,gridHazards:[],activeRelics:[]}).moved;
     });
     const blocks=prepared.blocks.map(block=>{const cleaned=cleanTerrainBlock({...block,parallaxFrost:undefined});if(!s.relics.some(r=>r.id==='sniper'&&r.level===3))delete cleaned.isSniperPromoted;return cleaned;});
-    const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,next.contract.phase);
+    const difficulty=campaignDifficultyPhase(next.contract.phase,next.contract.campaignId);
+    const count=next.contract.anomalyId==='petrifying'?0:reactorWallCount(s.configurationId,difficulty);
     const quarry=next.contract.type==='quarry',reset=phaseReset(s.relics,next.contract.anomalyId,s.configurationId);
     const eligibleWalls=prepared.wallCells.filter(c=>(next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2)&&(!quarry||!reset.fields.some(f=>f.r===c.r&&f.c===c.c)));
     if(quarry)requireThat(prepared.hasOpenEntry&&eligibleWalls.length>=count+2,'Quarry geometry unavailable');
     if(count&&eligibleWalls.length){
         const cells=shuffleArray(eligibleWalls,rng).slice(0,count+(quarry?2:0));
-        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?QUARRY_IDS[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:[PROBABILITY_ATLAS,FULL_ATLAS].includes(s.atlasMode)&&next.contract.phase>=7?drawWallValue(next.contract.phase,rng):-1,isFrozen:false});
+        for(const [i,cell] of cells.entries())blocks.push({id:quarry&&i>=count?quarryIds(next.contract.phase)[i-count]:i===0?'reactor-p'+next.contract.phase+'-wall':'reactor-p'+next.contract.phase+'-wall-'+i,r:cell.r,c:cell.c,val:([PROBABILITY_ATLAS,FULL_ATLAS].includes(s.atlasMode)||atlasCampaignId(s.atlasMode))&&difficulty>=7?drawWallValue(difficulty,rng):-1,isFrozen:false});
     }
     const board={...s.board,blocks,...reset,rngState:rng.getState(),streak:0,crusherWalls:s.relics.some(r=>r.id==='sbriciolatore')?s.board.crusherWalls:0,shieldUsed:next.shieldUsed};
     const result=resolveOpeningBoard({...s,encounter:next,board,pending:null});
-    if(quarry)requireThat(quarrySurvivors(result.board).length===2&&[0,1,2,3,4].some(l=>legalReactorLane(result.board,s.seed,4,l,s.relics))&&result.evidence.score<next.contract.target,'Quarry opening unavailable');
+    if(quarry)requireThat(quarrySurvivors(result.board).length===2&&[0,1,2,3,4].some(l=>legalReactorLane(result.board,s.seed,next.contract.phase,l,s.relics))&&result.evidence.score<next.contract.target,'Quarry opening unavailable');
     return result;
 }
 export function quarryFeasible(s){
-    if(s.encounter.contract.phase!==3||s.encounter.status!=='shop'||atlasLimit(s.atlasMode)<4)return false;
+    const phase=atlasQuarryPhase(s.atlasMode);
+    if(s.encounter.contract.phase!==phase-1||s.encounter.status!=='shop'||atlasLimit(s.atlasMode)<phase||s.encounter.contract.campaignId!==atlasCampaignId(s.atlasMode))return false;
     try{
         const command={kind:'enter',type:'quarry',maintenance:[]};
         const next=nextEncounter(s.encounter,{expectedRevision:s.encounter.revision,type:'quarry'});

@@ -1,15 +1,16 @@
 // M4 ordinary route candidates; atlas.js selects a deterministic subset
 // for curated play while open fixtures retain the entire catalog.
-import {baseGold,pct} from './rules.js';
+import {pct} from './rules.js';
+import {campaignPhase} from './campaignLayout.js';
 export const ordinaryPilotRoutes=research=>research?['transit','shelter','overload','drift']:['transit','shelter','overload'];
-export function ordinaryRouteMission(type,phase){
+export function ordinaryRouteMission(type,phase,campaignId){
     if(type==='overload')return {id:type,target:1,gold:15,it:'Fusione da almeno 4',en:'Fusion of at least 4'};
     if(type==='quarry')return {id:type,target:2,gold:30,it:'Muri marcati distrutti',en:'Marked walls destroyed'};
-    if(type==='drift')return {id:type,target:2,gold:Math.min(35,pct(baseGold(phase),35)),it:'Rotazioni produttive',en:'Productive rotations'};
+    if(type==='drift')return {id:type,target:2,gold:Math.min(35,pct(campaignPhase(phase,campaignId).baseGold,35)),it:'Rotazioni produttive',en:'Productive rotations'};
     return null;
 }
 export function ordinaryRouteProgress(s){
-    const m=ordinaryRouteMission(s.encounter.contract.type,s.encounter.contract.phase);
+    const m=ordinaryRouteMission(s.encounter.contract.type,s.encounter.contract.phase,s.encounter.contract.campaignId);
     return m?{...m,progress:m.id==='overload'?Number(s.encounter.mission):m.id==='quarry'?s.encounter.markedWalls:s.board.productiveRotations,complete:s.encounter.mission,locked:Boolean(s.encounter.portal)}:null;
 }
 export function routeMissionEvidence(s,command,events,board){

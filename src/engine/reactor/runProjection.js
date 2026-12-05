@@ -18,8 +18,8 @@ export function projectReactorRun(s){
     const routes=e.status==='shop'&&p<limit&&!rarePending?availableAtlasDestinations(s):[];
     const atlas=atlasFrontier(s,{reveal:!rarePending});
     const routeOffers=routes.map(({type,anomalyId,...identity})=>{
-        const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers});
-        return {type,anomalyId,...identity,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed,...(s.research?{mission:ordinaryRouteMission(type,p+1),pointsPerEnergy:Math.ceil(contract.target/contract.energy.start)}:{})};
+        const contract=createContract({phase:p+1,type,anomalyId,carryIn:e.reward.breakdown.carry,modifiers:e.contract.modifiers,campaignId:e.contract.campaignId});
+        return {type,anomalyId,...identity,target:contract.target,startEnergy:contract.energy.start,baseGold:contract.baseGold,carryUsed:contract.energy.carryUsed,...(s.research?{mission:ordinaryRouteMission(type,p+1,e.contract.campaignId),pointsPerEnergy:Math.ceil(contract.target/contract.energy.start)}:{})};
     });
     const fragments=encounters.reduce((n,x)=>add(n,add(x.eventFragments,x.reward?.breakdown.fragments??0)),0);
     const totalScore=encounters.reduce((n,x)=>add(n,x.score),0);

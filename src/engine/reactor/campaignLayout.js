@@ -61,3 +61,8 @@ export function campaignBudget(phase,anomalyId=null,id){
 export const referenceBoss=phase=>campaignLayout().bossPhases.includes(phase);
 export const referencePreviousBosses=phase=>campaignLayout().bossPhases.filter(p=>p<phase);
 export const referenceNextBoss=phase=>campaignLayout().bossPhases.find(p=>p>=phase)??null;
+
+// Difficulty thresholds use the preceding reference anchor for inserted
+// encounters. Physical phase remains the journal/action identity.
+export const campaignDifficultyPhase=(phase,id)=>Math.floor(campaignPhase(phase,id).anchor);
+export const campaignQuarryPhase=id=>campaignForId(id).phases.find(p=>p.sector==='forge'&&p.encounter===1).phase;
