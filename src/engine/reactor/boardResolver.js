@@ -19,7 +19,7 @@ import {createSeededRng} from '../prng';
 import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
 import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
-import {campaignPhase,campaignDifficultyPhase} from './campaignLayout.js';
+import {campaignPhase,campaignDifficultyPhase,echoCampaign} from './campaignLayout.js';
 import {atlasCampaignId} from './atlas.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger,rechargeGadgets} from './gadgets.js';
@@ -288,7 +288,10 @@ function resolveBoard(s,command,actionId){
                 // child as fusion center. Preserve the guard through lineage.
                 if(f.group.some(block=>block.isPrismed))center.isPrismed=true;
                 center.val=Math.min(10,val+rules.promotion);b.maxBlock=Math.max(b.maxBlock,center.val);
-                if(f.isPrecision){b.navigation.lastPrecision=b.launchCount;emit('precision',{r:center.r,c:center.c,values:{value:val,...(level(s,'precision_chuck')?{relic:'precision_chuck'}:{core:'core_caliber'})},id:center.id});}
+                // The paid launch may already have incremented the board clock before a
+                 // delayed first fusion (e.g. Mutant decay after rotation). Precision
+                 // always belongs to the original zero-based launch index.
+                 if(f.isPrecision){b.navigation.lastPrecision=s.board.launchCount;emit('precision',{r:center.r,c:center.c,values:{value:val,...(level(s,'precision_chuck')?{relic:'precision_chuck'}:{core:'core_caliber'})},id:center.id});}
                 const immediate=launching&&!rotation&&waves===1&&f.group.some(x=>x.id===launchId);
                 const counterweight=level(s,'counterweight');
                 if(immediate&&recalled&&counterweight&&reserveAvailable(s.encounter.contract.anomalyId)){
@@ -508,7 +511,7 @@ function resolveBoard(s,command,actionId){
             // Old transient fields expire at rotation, matching the legacy
             // lifecycle. White holes emit just before that expiry. The
             // experimental instant hazard is consumed once, not a floor pad.
-            if(delta%360!==0&&(s.encounter.contract.phase>=2||b.fields.length||b.rotationHazard!==null)){
+            if(delta%360!==0&&(s.encounter.contract.phase>=2||echoCampaign(s.encounter.contract.campaignId)||b.fields.length||b.rotationHazard!==null)){
                 const beforeEmission=capture(),start=events.length;
                 events.push(...emitWhiteHoles(b.blocks,b.fields,rng,actionId));
                 frame('settle',beforeEmission,{effects:events.slice(start)});

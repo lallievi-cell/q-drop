@@ -406,6 +406,18 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
                 expect(echoState.envelope.stage).toBe(index);
                 expect(echoState.draft.encounter.contract.target).toBe(captured.plan.stages[index].target);
                 expect(echoState.draft.encounter.status).toBe('playing');
+                // ECHO stage numbers are locally 1. Its signature must
+                // still generate terrain at a real rotation from empty fields.
+                const pulse=structuredClone(echoState.draft);
+                pulse.board.angle=0;pulse.board.rotationRemaining=1;pulse.board.nextRotationDelta=90;
+                pulse.board.blocks=[cube('echo-pulse-existing',4,0,3)];pulse.board.fields=[];pulse.board.nextPiece=1;
+                expect(validDraft(pulse)).toBe(true);
+                db.setItem(ECHO_RUN_KEY,JSON.stringify({...echoState.envelope,draftRaw:JSON.stringify(pulse)}));
+                const pulseRt=createEchoRuntime(db),pulseReady=pulseRt.restore();expect(pulseReady.ok).toBe(true);
+                const rotated=pulseRt.dispatch({kind:'launch',lane:2,rotation:null},pulseReady.snapshot.revision);
+                expect(rotated.ok,JSON.stringify(rotated.error)).toBe(true);
+                expect(rotated.snapshot.board.fields.map(q=>q.type)).toEqual(expect.arrayContaining(index===0?['hotzone','corrosive']:index===1?['prism','hotzone']:['blackhole','whitehole','hotzone']));
+                echoState=readEchoRun(db);expect(echoState.ok).toBe(true);
                 const near=structuredClone(echoState.draft);
                 near.board.angle=0;near.board.blocks=[];near.board.fields=permanentFields(near.relics.find(r=>r.id==='thermal_core')?.level??0,null);
                 near.board.nextPiece=10;near.board.maxBlock=10;near.encounter.score=near.encounter.contract.target-1;

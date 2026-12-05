@@ -277,3 +277,13 @@ describe('Independent earned Echo validation',()=>{
         expect(report.comparison.matched).toBe(report.sourceVictories);
     },1200000);
 });
+
+describe('Natural Caliber delayed precision regression',()=>{
+    it('completes the exact previously blocked Mutant career without loosening journal checks',async()=>{
+        const career=await runCareerStudy({sequence:1,configurationId:'core_caliber:mandrel',stage:'ascent-career-holdout',arm:'battery-first',policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS});
+        expect(career.error,JSON.stringify(career.rows.at(-1)?.resolutionEvidence??career.error)).toBeNull();
+        expect(career.completed).toBe(6);
+        expect(career.rows[5].seed).toBe('ascent-career-holdout-v1-1-5');
+        expect(career.rows[5].phaseActions[6]).toBeGreaterThan(11);
+    },90000);
+});
