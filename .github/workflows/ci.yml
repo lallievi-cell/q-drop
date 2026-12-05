@@ -283,3 +283,57 @@ jobs:
           name: expedition-pwa-results
           path: pwa-qa
           retention-days: 7
+
+  atlas-smoke:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition' && contains(github.event.pull_request.title, '[atlas-smoke]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired 10-seed Atlas smoke study
+        env:
+          QDROP_ATLAS_STUDY: '1'
+          QDROP_ATLAS_SEEDS: '10'
+          QDROP_ATLAS_CORE: ${{ matrix.core }}
+          QDROP_ATLAS_STAGE: smoke
+          QDROP_ATLAS_PHASE_CAP: '9'
+          QDROP_ATLAS_OUTPUT: atlas-study.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js -t "runs paired Atlas route-policy study" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-smoke-${{ matrix.core }}
+          path: atlas-study.json
+          retention-days: 30
+
+  atlas-smoke-report:
+    needs: atlas-smoke
+    if: needs.atlas-smoke.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: atlas-smoke-*
+          path: atlas-study-artifacts
+      - run: node scripts/analyze-atlas-study.mjs atlas-study-artifacts atlas-smoke-report.json 10
+      - run: cat atlas-smoke-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-smoke-report
+          path: atlas-smoke-report.*
+          retention-days: 30
