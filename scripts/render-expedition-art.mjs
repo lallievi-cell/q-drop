@@ -241,6 +241,93 @@ function chassis(id){
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768">'+defs+body+'<g clip-path="url(#frame)">'+wear+'</g></svg>';
 }
+// Route exhibits share the same camera, materials and light rig, but every
+// silhouette is a distinct modeled mechanism. Transparent backgrounds allow
+// the same portrait to work in the map and the large inspector.
+const ROUTES={
+    transit:['fracture','#64d8f1'],shelter:['fracture','#7ef2b7'],
+    overload:['probability','#ce9dff'],drift:['probability','#8ebcff'],
+    quarry:['forge','#ffc784'],boss:['entropy','#ef91bf']
+};
+function routeExhibit(id){
+    const [theme,accent]=ROUTES[id],t={...THEMES[theme],accent},s=new Scene(768,768,t,THEMES[theme].seed);
+    s.f=660;s.cx=384;s.cy=375;
+    const metal=material('#576c77',0,.26),dark=material('#26303a',0,.45),light=material('#95acb4',0,.19),emit=material(accent,.72,.24);
+    const center=[0,0,6.8];
+    // Isometric plinth: rotated camera-facing chassis with segmented conduit
+    // and bottom shadow. Off-axis depth is projected by the real mesh faces.
+    s.box([0,-1.62,6.8],[3.22,.45,2.1],dark,.28,1);
+    s.box([0,-1.35,6.75],[3.02,.16,1.96],metal,.31,1);
+    s.box([0,-1.26,6.75],[2.5,.10,1.7],dark,.16,1);
+    for(let i=0;i<5;i++){
+        const x=-1.05+i*.53;
+        s.box([x,-1.56,5.72],[.28,.13,.06],i%2===0?emit:light,.16,1);
+    }
+    const mount=(x,z)=>{s.box([x,-.91,z],[.32,.8,.42],metal,.2,1);s.box([x,-.68,z-.18],[.16,.27,.12],emit,.18,1);};
+    if(id==='transit'){
+        mount(-.78,6.9);mount(.78,6.9);
+        s.torus([0,.31,6.7],1.22,.19,metal,{turn:.29,tilt:.04,segments:80,sides:10});
+        s.torus([0,.31,6.53],1.04,.066,emit,{turn:.29,tilt:.04,segments:80,sides:8});
+        s.torus([0,.31,6.8],1.29,.12,dark,{turn:.29,tilt:.04,segments:80,sides:8});
+        for(let i=0;i<8;i++){
+            const a=i*Math.PI/4;
+            s.box([1.27*Math.cos(a),.31+1.27*Math.sin(a),6.5],[.18,.19,.3],light,.28,1);
+        }
+        s.crystal([0,.3,6.83],.31,1.1,.4,emit);
+    }else if(id==='shelter'){
+        const glass=material('#487b70',.07,.2);
+        s.box([0,.18,6.8],[1.69,2.58,1.33],metal,.36,1);
+        s.box([0,.18,6.09],[1.37,2.17,.23],glass,.4,1);
+        s.box([0,.24,5.94],[.93,1.57,.12],material('#20433d',0,.24),.4,1);
+        s.crystal([0,.22,5.76],.28,1.15,.7,emit);
+        for(const x of [-.89,.89]){
+            s.box([x,.11,6.36],[.21,2.04,.44],dark,.22,1);
+            s.box([x,.48,6.07],[.1,1.01,.07],emit,.17,1);
+            mount(x,6.7);
+        }
+        s.torus([0,1.28,6.6],.79,.085,light,{tilt:1.04,segments:48});
+    }else if(id==='overload'){
+        s.crystal([0,.55,6.75],.91,2.28,.52,material('#8054bc',.12,.16));
+        s.crystal([0,.68,5.88],.37,1.2,.7,emit);
+        for(const side of [-1,1]){
+            s.box([side*1.12,-.67,6.82],[.52,1.05,.72],metal,.3,1);
+            s.strut([side*1.17,-.35,6.44],[side*.79,.39,6.44],.24,light);
+            s.box([side*1.15,-.48,6.32],[.27,.28,.13],emit,.1,1);
+        }
+        s.torus([0,.04,6.73],1.13,.08,metal,{tilt:1.0,segments:55,start:.15,end:Math.PI*1.7});
+    }else if(id==='drift'){
+        mount(-.65,7.05);mount(.65,7.05);
+        s.crystal([0,.25,6.78],.57,1.58,.22,material('#648acc',.14,.18));
+        for(const [tilt,turn,R] of [[.62,.55,1.24],[-.65,-.48,1.13]]){
+            s.torus([0,.25,6.75],R,.16,metal,{tilt,turn,segments:64,start:.15,end:Math.PI*1.82});
+            s.torus([0,.25,6.75],R+.09,.045,emit,{tilt,turn,segments:64,start:.23,end:Math.PI*1.67});
+        }
+    }else if(id==='quarry'){
+        const rock=material('#776758',0,.85);
+        for(const [x,y,z,sz] of [[-.45,-.58,6.55,.61],[.37,-.49,6.8,.74],[.05,-.8,5.91,.54],[-.64,-.91,7.05,.49]])s.crystal([x,y,z],sz,sz*1.55,.4+x,rock);
+        s.box([1.03,-.35,7.0],[.57,1.83,.65],metal,.3,1);
+        s.box([1.03,.61,6.64],[.82,.38,.8],light,.28,1);
+        s.strut([1.03,.65,6.45],[.22,1.15,6.15],.31,metal);
+        s.strut([.22,1.15,6.15],[-.52,.38,6.04],.28,light);
+        s.box([-.53,.18,6.04],[.52,.63,.52],dark,.35,1);
+        s.crystal([-.53,-.2,6.03],.22,.69,.38,emit);
+        for(let i=0;i<4;i++)s.box([1.03,-.8+i*.31,6.61],[.23,.10,.08],emit,.13,1);
+    }else{
+        mount(-.9,6.9);mount(.9,6.9);
+        s.torus([0,.24,6.66],1.25,.23,dark,{tilt:.06,turn:-.17,segments:80,sides:10});
+        for(let i=0;i<5;i++){
+            const a=i*Math.PI*2/5;
+            s.torus([0,.24,6.56],1.28,.17,metal,{tilt:.06,turn:-.17,segments:18,sides:8,start:a+.1,end:a+1.03});
+            s.torus([0,.24,6.44],1.0,.068,emit,{tilt:.06,turn:-.17,segments:18,sides:8,start:a+.04,end:a+1.03});
+        }
+        s.crystal([0,.24,6.85],.35,.93,.22,material('#130c20',0,.18));
+    }
+    // Render shadow behind objects, no opaque background; mesh faces sorted
+    // independently. Corner alpha remains exactly zero.
+    const geometry=s.faces.sort((a,b)=>b.z-a.z).map(x=>x.svg).join('');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768"><defs><radialGradient id="shadow"><stop stop-color="#000914" stop-opacity=".85"/><stop offset="1" stop-color="#000914" stop-opacity="0"/></radialGradient></defs><ellipse cx="384" cy="572" rx="226" ry="78" fill="url(#shadow)"/>'+geometry+'</svg>';
+}
+
 async function encode(svg,width,height,budget,seed,alpha=false){
     // Fine-grain texture is baked offline, not an animated expensive CSS filter.
     const raster=await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
@@ -270,6 +357,14 @@ async function renderAll(){
         const name=id+'-chassis.webp',result=await encode(chassis(id),768,768,65*1024,t.seed+42,true);
         await writeFile(path.join(out,name),result.bytes);
         assets.push({name,kind:'chassis',width:768,height:768,bytes:result.bytes.length,quality:result.quality,sha256:createHash('sha256').update(result.bytes).digest('hex')});
+    }
+    for(const [id,[theme]] of Object.entries(ROUTES)){
+        const svg=routeExhibit(id);
+        for(const [size,budget] of [[192,35*1024],[384,65*1024]]){
+            const name='route-'+id+'-'+size+'.webp',result=await encode(svg,size,size,budget,THEMES[theme].seed+size,true);
+            await writeFile(path.join(out,name),result.bytes);
+            assets.push({name,kind:'route',width:size,height:size,bytes:result.bytes.length,quality:result.quality,sha256:createHash('sha256').update(result.bytes).digest('hex')});
+        }
     }
     const manifest={version:2,source:'scripts/render-expedition-art.mjs',provenance:'Original deterministic offline perspective mesh render and machined chassis; no external asset source',assets,totalBytes:assets.reduce((s,a)=>s+a.bytes,0)};
     if(manifest.totalBytes>1.5*1024*1024)throw Error('Total expedition art budget exceeded');
