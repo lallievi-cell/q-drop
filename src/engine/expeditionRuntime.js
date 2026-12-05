@@ -40,14 +40,14 @@ export function createExpeditionRuntime({storage,metaDefaults,statsDefaults,onEr
         getError:()=>blocked,
         // Called before engine mutations. New runs may replace a fully
         // reconciled terminal only, or an explicitly discarded checkpoint.
-        canStart({enabled}){
+        canStart({enabled,discardExisting=false}){
             try{
                 if(blocked)return false;
                 const raw=storage.getItem(JOURNAL_KEYS.active);
                 if(raw===null)return true;
                 const read=readExpeditionCheckpoint(storage);
                 if(read.ok){
-                    if(read.snapshot.gameState==='gameover'&&!read.snapshot.phaseJournal.receipt&&!read.snapshot.runRoute.pendingIntent){
+                    if((read.snapshot.gameState==='gameover'||discardExisting)&&!read.snapshot.phaseJournal.receipt){
                         storage.removeItem(JOURNAL_KEYS.active);
                         reset();return true;
                     }
@@ -55,8 +55,16 @@ export function createExpeditionRuntime({storage,metaDefaults,statsDefaults,onEr
                 }
                 // Classic replacement remains the existing UX. Starting a new
                 // Expedition from a Classic save requires explicit discard.
+                if(read.error==='classic'&&discardExisting){storage.removeItem(JOURNAL_KEYS.active);reset();return true;}
                 return read.error==='classic'&&!enabled;
             }catch{stop('storage-read');return false;}
+        },
+        releaseTerminal(){
+            if(blocked||baseline?.gameState!=='gameover'||journal.receipt)return false;
+            try{
+                if(storage.getItem(JOURNAL_KEYS.active)!==expectedRaw)return stop('stale-checkpoint').ok;
+                storage.removeItem(JOURNAL_KEYS.active);reset();return true;
+            }catch{return stop('storage-write').ok;}
         },
         beginRun({seed,runId,enabled}){
             reset();
