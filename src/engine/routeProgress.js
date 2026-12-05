@@ -4,9 +4,9 @@ import { computePhaseSpec } from './routeRules';
 import { ANOMALIES_DB } from '../utils/constants';
 
 const anomalyIds=Object.freeze(ANOMALIES_DB.map(a=>a.id));
-const validRunId=id=>typeof id==='string'&&id.length>0&&id.length<=128&&/^[A-Za-z0-9_-]+$/.test(id);
+const validRunId=id=>typeof id==='string'&&id.length>0&&id.length<=100&&/^[A-Za-z0-9_-]+$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const validRng=n=>Number.isSafeInteger(n)&&n>=0&&n<=0xffffffff;
-const validFingerprint=s=>typeof s==='string'&&s.length>0&&s.length<=4096;
+const validFingerprint=s=>typeof s==='string'&&s.length>0&&s.length<=65536;
 function requireThat(condition,message){if(!condition)throw new RangeError(message);}
 function same(a,b){
     if(Object.is(a,b))return true;
