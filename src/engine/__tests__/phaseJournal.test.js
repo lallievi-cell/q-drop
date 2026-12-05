@@ -1,0 +1,111 @@
+import { describe,expect,it } from 'vitest';
+import { createExpeditionRoute,clearExpeditionPhase,commitRouteIntent } from '../routeProgress';
+import { createMasteryRun } from '../mastery';
+import { emptyPhaseJournal } from '../expeditionSave';
+import { availableNodes } from '../atlasGraph';
+import { JOURNAL_KEYS,initializeExpeditionCheckpoint,readExpeditionCheckpoint,stageRouteEntry,recoverRouteEntry,commitExpeditionCheckpoint,reconcileExpeditionReceipt } from '../phaseJournal';
+
+function memoryStorage(){
+    const values=new Map();
+    const storage={
+        failKey:null,
+        getItem:key=>values.get(key)??null,
+        setItem(key,value){if(storage.failKey===key)throw new Error('injected quota');values.set(key,String(value));},
+        removeItem:key=>values.delete(key),
+    };
+    return storage;
+}
+function fixture(){
+    return {version:4,gameState:'playing',phase:1,score:400,targetScore:1000,baseMoves:25,movesLeft:22,gold:0,
+        blocks:[{id:'one',r:4,c:0,val:2}],boardAngle:0,rngState:123,runSeed:'QD-TEST',activeRelics:[],shopOffer:[],runFragmentsEarned:0,
+        runLoadout:{coreId:'core_standard',configurationId:'core_standard:equilibrium',rulesVersion:1,mode:'random'},
+        masteryRun:createMasteryRun('core_standard','run-1',true),
+        runRoute:createExpeditionRoute('QD-TEST','run-1'),phaseJournal:emptyPhaseJournal()};
+}
+function start(storage){expect(initializeExpeditionCheckpoint(storage,fixture()).ok).toBe(true);return readExpeditionCheckpoint(storage);}
+function clear(storage,read){
+    const next={...read.snapshot,gameState:'shop',score:1000,gold:45,runFragmentsEarned:5,runRoute:clearExpeditionPhase(read.snapshot.runRoute,1)};
+    return commitExpeditionCheckpoint(storage,{expectedRaw:read.raw,nextSnapshot:next,fragments:5,statsMax:{bestPhase:1},statsAdd:{totalFusions:3}});
+}
+function stage(storage){
+    const read=readExpeditionCheckpoint(storage),r=read.snapshot.runRoute;
+    const node=availableNodes({seed:r.seed,phase:1,currentId:r.activeNode.id}).find(n=>n.type==='transit');
+    return stageRouteEntry(storage,{expectedRaw:read.raw,nodeId:node.id,expectedRevision:r.revision});
+}
+describe('durable expedition phase journal',()=>{
+    it('never applies a wallet delta when the active checkpoint write fails',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        storage.failKey=JOURNAL_KEYS.active;
+        expect(clear(storage,read)).toMatchObject({ok:false,error:'storage-write'});
+        expect(storage.getItem(JOURNAL_KEYS.active)).toBe(read.raw);
+        expect(storage.getItem(JOURNAL_KEYS.meta)).toBeNull();
+        expect(storage.getItem(JOURNAL_KEYS.stats)).toBeNull();
+    });
+    it('recovers after the wallet write succeeded but the stats write failed',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        storage.setItem(JOURNAL_KEYS.meta,JSON.stringify({quantumFragments:100,unlockedRelics:['abc']}));
+        storage.setItem(JOURNAL_KEYS.stats,JSON.stringify({bestPhase:8,totalFusions:20}));
+        expect(clear(storage,read).ok).toBe(true);
+        expect(stage(storage)).toMatchObject({ok:false,error:'busy-or-stale'});
+        storage.failKey=JOURNAL_KEYS.stats;
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(false);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta))).toMatchObject({quantumFragments:105,unlockedRelics:['abc']});
+        expect(readExpeditionCheckpoint(storage).snapshot.phaseJournal.receipt).not.toBeNull();
+        storage.failKey=null;
+        expect(reconcileExpeditionReceipt(storage).reconciled).toBe(true);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(105);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats))).toMatchObject({bestPhase:8,totalFusions:23});
+        expect(reconcileExpeditionReceipt(storage).reconciled).toBe(false);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalFusions).toBe(23);
+    });
+    it('recovers when both ledgers were written but final acknowledgement failed',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        expect(clear(storage,read).ok).toBe(true);
+        storage.failKey=JOURNAL_KEYS.active;
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(false);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(5);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalFusions).toBe(3);
+        storage.failKey=null;
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(5);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.stats)).totalFusions).toBe(3);
+    });
+    it('durably stages one route, replays its exact planner and rejects duplicate/stale commit',()=>{
+        const storage=memoryStorage(),read=start(storage);
+        expect(clear(storage,read).ok).toBe(true);expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        const before=readExpeditionCheckpoint(storage);
+        storage.failKey=JOURNAL_KEYS.active;
+        expect(stage(storage).ok).toBe(false);expect(storage.getItem(JOURNAL_KEYS.active)).toBe(before.raw);
+        storage.failKey=null;
+        const staged=stage(storage);expect(staged.ok).toBe(true);
+        expect(stage(storage).ok).toBe(false);
+        const recovered=recoverRouteEntry(storage);
+        expect(recovered.plan).toEqual(staged.plan);
+        const route=commitRouteIntent(recovered.snapshot.runRoute,recovered.txId),spec=route.activeNode.spec;
+        const next={...recovered.snapshot,runRoute:route,phase:2,gameState:'playing',score:0,targetScore:spec.target,
+            baseMoves:spec.moves,movesLeft:spec.moves,blocks:recovered.plan.blocks,rngState:recovered.plan.rngState};
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:before.raw,nextSnapshot:next}).ok).toBe(false);
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:recovered.raw,nextSnapshot:next,fragments:1}).ok).toBe(false);
+        const committed=commitExpeditionCheckpoint(storage,{expectedRaw:recovered.raw,nextSnapshot:next});
+        expect(committed.ok).toBe(true);
+        expect(recoverRouteEntry(storage).ok).toBe(false);
+        expect(commitExpeditionCheckpoint(storage,{expectedRaw:recovered.raw,nextSnapshot:next}).ok).toBe(false);
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(true);
+        expect(readExpeditionCheckpoint(storage).snapshot.phase).toBe(2);
+    });
+    it('preserves invalid/future raw data and refuses stale profile sequences',()=>{
+        const storage=memoryStorage();
+        const raw='{"version":99,"gameState":"playing"}';
+        storage.setItem(JOURNAL_KEYS.active,raw);
+        expect(readExpeditionCheckpoint(storage)).toMatchObject({ok:false,raw});
+        expect(initializeExpeditionCheckpoint(storage,fixture()).ok).toBe(false);
+        expect(storage.getItem(JOURNAL_KEYS.active)).toBe(raw);
+        storage.removeItem(JOURNAL_KEYS.active);
+        const read=start(storage);
+        expect(clear(storage,read).ok).toBe(true);
+        storage.setItem(JOURNAL_KEYS.meta,JSON.stringify({quantumFragments:100,expeditionReceipts:{'run-1':{sequence:2,signature:'other'}}}));
+        expect(reconcileExpeditionReceipt(storage).ok).toBe(false);
+        expect(JSON.parse(storage.getItem(JOURNAL_KEYS.meta)).quantumFragments).toBe(100);
+        expect(readExpeditionCheckpoint(storage).snapshot.phaseJournal.receipt).not.toBeNull();
+    });
+});
