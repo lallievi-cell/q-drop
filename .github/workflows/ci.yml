@@ -862,3 +862,30 @@ jobs:
           name: reactor-earned-echo
           path: reactor-earned-echo.json
           retention-days: 30
+
+  reactor-echo-holdout:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Independent Echo sources (48 campaign runs per family)
+        env:
+          QDROP_REACTOR_ECHO_HOLDOUT: '1'
+          QDROP_REACTOR_CAREER_CORE: ${{ matrix.core }}
+        run: npm test -- src/engine/reactor/__tests__/careerStudy.test.js -t "compares Echo on independent unselected earned careers" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-echo-holdout-${{ matrix.core }}
+          path: reactor-echo-holdout.json
+          retention-days: 30

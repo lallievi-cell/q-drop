@@ -223,7 +223,7 @@ describe('Natural earned endgame comparisons',()=>{
     },1200000);
 });
 
-import {summarizeEarnedEcho,summarizeEchoComparison} from '../echoStudy.js';
+import {summarizeEarnedEcho,summarizeEchoComparison,summarizeEchoHoldout} from '../echoStudy.js';
 describe('Natural earned Echo continuation',()=>{
     it.runIf(process.env.QDROP_REACTOR_EARNED_ECHO==='1')('continues genuine Ascent victories through Echo',async()=>{
         const cells=[
@@ -245,5 +245,30 @@ describe('Natural earned Echo continuation',()=>{
         expect(report.sourceVictories).toBe(5);
         expect(report.blocked).toEqual([]);
         expect(report.stages[0].entered).toBe(5);
+    },1200000);
+});
+
+describe('Independent earned Echo validation',()=>{
+    it('does not interpret zero naturally victorious careers as a balance success',()=>{
+        const c={sequence:1,configurationId:CAREER_CONFIGS[0],stage:ASCENT_CAREER_STAGES[0],arm:'save',policy:INVESTMENT_POLICY,requested:1,completed:1,error:null,rows:[{status:'lost'}],echoResults:[],echoResultsB:[]};
+        expect(summarizeEchoHoldout([c])).toMatchObject({sourceRuns:1,careerCount:1,winningCareers:0,sourceVictories:0,conclusive:false,comparison:{matched:0,meanClearDelta:null}});
+        expect(()=>summarizeEchoHoldout([c,c])).toThrow('Duplicate');
+        expect(()=>summarizeEchoHoldout([{...c,rows:[{status:'victory'}]}])).toThrow('Missing naturally won');
+        expect(()=>summarizeEchoComparison([{echoResults:[],echoResultsB:[{}]}])).toThrow('Missing Echo comparison arm');
+    });
+    it.runIf(process.env.QDROP_REACTOR_ECHO_HOLDOUT==='1')('compares Echo on independent unselected earned careers',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        expect(configs.length).toBeGreaterThan(0);
+        const careers=[];
+        for(const configurationId of configs)for(const stage of ASCENT_CAREER_STAGES)for(const arm of ASCENT_CAREER_ARMS)
+            careers.push(await runCareerStudy({sequence:1,configurationId,stage,arm,policy:INVESTMENT_POLICY,runs:6,atlasMode:P14_ASCENT_ATLAS,echoStudy:'comparison'}));
+        const report=summarizeEchoHoldout(careers);
+        console.log('REACTOR_ECHO_HOLDOUT_REPORT',JSON.stringify(report));
+        writeFileSync('reactor-echo-holdout.json',JSON.stringify({report,careers},null,2));
+        expect(report.careerCount).toBe(configs.length*8);
+        expect(report.sourceRuns).toBe(configs.length*48);
+        expect(report.comparison.baseline.blocked).toEqual([]);
+        expect(report.comparison.balance.blocked).toEqual([]);
+        expect(report.comparison.matched).toBe(report.sourceVictories);
     },1200000);
 });

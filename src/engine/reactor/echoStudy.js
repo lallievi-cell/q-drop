@@ -66,8 +66,34 @@ export function summarizeEarnedEcho(careers){
 
 export function summarizeEchoComparison(careers){
     const baseline=summarizeEarnedEcho(careers),balance=summarizeEarnedEcho(careers.map(c=>({...c,echoResults:c.echoResultsB??[]})));
-    const pairs=careers.flatMap(c=>(c.echoResults??[]).map((a,i)=>({a,b:c.echoResultsB?.[i]})));
+    if(careers.some(c=>!Array.isArray(c.echoResults)||!Array.isArray(c.echoResultsB)||c.echoResults.length!==c.echoResultsB.length))throw Error('Missing Echo comparison arm');
+    const pairs=careers.flatMap(c=>c.echoResults.map((a,i)=>({a,b:c.echoResultsB[i]})));
     if(pairs.some(({a,b})=>!b||a.sourceRunId!==b.sourceRunId||a.seed!==b.seed||a.configurationId!==b.configurationId||!same(a.relics,b.relics)||a.preparation!==b.preparation||a.rules!==ECHO_RULES_VERSION||b.rules!==ECHO_BALANCE_VERSION))throw Error('Unmatched Echo source');
     const valid=pairs.filter(({a,b})=>a.status!=='blocked'&&b.status!=='blocked');
     return {version:'reactor-echo-comparison-v1',baseline,balance,matched:valid.length,meanClearDelta:valid.length?valid.reduce((n,{a,b})=>n+b.cleared-a.cleared,0)/valid.length:null};
+}
+
+// Include every predeclared career, even those which never win. A shard
+// without a winning source is an inconclusive balance result, not a pass
+// on difficulty. A source must appear exactly once in both arms.
+export function summarizeEchoHoldout(careers){
+    if(!careers.length||careers.some(c=>c.sequence!==1||c.error||c.completed!==c.requested||!Array.isArray(c.echoResults)||!Array.isArray(c.echoResultsB)))throw Error('Incomplete independent Echo careers');
+    const ids=new Set();
+    for(const c of careers){
+        const id=JSON.stringify([c.configurationId,c.stage,c.arm,c.policy,c.sequence]);
+        if(ids.has(id))throw Error('Duplicate holdout career');
+        ids.add(id);
+        const wins=c.rows.filter(r=>r.status==='victory');
+        if(wins.length!==c.echoResults.length||wins.length!==c.echoResultsB.length)throw Error('Missing naturally won Echo source');
+        for(const [i,w] of wins.entries()){
+            const a=c.echoResults[i],b=c.echoResultsB[i];
+            if(a.seed!==w.seed||b.seed!==w.seed||a.configurationId!==c.configurationId||b.configurationId!==c.configurationId||!same(a.relics,w.finalRelics)||!same(b.relics,w.finalRelics))throw Error('Echo holdout source mismatch');
+        }
+    }
+    const comparison=summarizeEchoComparison(careers);
+    return {version:'reactor-echo-holdout-v1',sourceRuns:careers.reduce((n,c)=>n+c.completed,0),careerCount:careers.length,
+        winningCareers:careers.filter(c=>c.echoResults.length>0).length,
+        sourceVictories:comparison.baseline.sourceVictories,
+        conclusive:comparison.matched>=5&&comparison.baseline.blocked.length===0&&comparison.balance.blocked.length===0,
+        comparison};
 }
