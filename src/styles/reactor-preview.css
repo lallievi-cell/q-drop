@@ -119,3 +119,48 @@
 .rx-app .rx-cell[data-landing=true]{border:1px dashed #b6f4ee;box-shadow:inset 0 0 12px #63d1cb4a}
 .rx-ghost{position:absolute;inset:0;opacity:.38;pointer-events:none}
 .rx-route-note{border-left:2px solid var(--rx-ink);padding-left:8px}
+
+/* Second visual pass — readable telemetry, committed-action feedback and
+   anomaly-dependent field lighting; no layout shift on ordinary launches. */
+.rx-app{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.rx-app h1,.rx-app h2,.rx-app h3{font-family:var(--qdrop-display,system-ui,sans-serif)}
+.rx-app{background-image:linear-gradient(180deg,#071018b8,#09131fe8 83%),url('../assets/art/expedition-rendered/fracture-landscape.webp')}
+.rx-app[data-rx-theme=kinetic]{--rx-ink:#ffca91;--rx-line:#745247;--rx-panel:#211c24ed}
+.rx-app[data-rx-theme=photonic]{--rx-ink:#f7e29b;--rx-line:#706443;--rx-panel:#24231ded}
+.rx-app[data-rx-theme=shelter]{--rx-ink:#a2e8bc}
+.rx-app[data-rx-theme=overload]{--rx-ink:#d7b6ff}
+.rx-metric>span{font-size:10px;font-weight:650;letter-spacing:.065em}
+.rx-metric strong{font-family:ui-monospace,monospace;font-size:clamp(17px,5vw,25px)}
+.rx-metric-detail{min-height:17px;font-size:11px;font-variant-numeric:tabular-nums}
+.rx-target{display:block;font-weight:600;line-height:1}
+.rx-app .rx-meter{margin:4px 0 2px}
+.rx-meter i{background:linear-gradient(90deg,#448f9a,var(--rx-ink));transition:width 180ms ease-out}
+.rx-instruments span{font-size:11px}
+.rx-next .qdrop-piece-unit{inset:1px}
+.rx-next .qdrop-piece-face .qdrop-piece-inscription{font-size:15px;line-height:1}
+.rx-piece-wrap{position:absolute;inset:0;pointer-events:none}
+.rx-bezel{border-color:var(--rx-ink);box-shadow:0 3px #050913,0 8px 26px #000b,0 0 18px color-mix(in srgb,var(--rx-ink) 13%,transparent),inset 0 0 0 4px #0e2531}
+.rx-action-readout{min-height:26px;display:grid;place-items:center;text-align:center;padding:3px 6px;border-block:1px solid #34525d70;color:var(--rx-muted);font-size:11px}
+.rx-action-pulse{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 9px;animation:rx-readout .36s ease-out both}
+.rx-action-pulse strong{color:var(--rx-ink);font:800 14px/1.3 ui-monospace,monospace}
+.rx-refund{color:#a7f8ce;font-weight:750}
+.rx-cell[data-impact=fusion] .rx-piece-wrap{animation:rx-fuse .4s cubic-bezier(.15,.7,.25,1) both}
+.rx-cell[data-impact=launch] .rx-piece-wrap{animation:rx-seat .18s ease-out both}
+.rx-portal{border-color:#9bdccf;background:linear-gradient(120deg,#28534de8,#0f2a35ed);box-shadow:0 0 18px #3bcab42a,inset 0 0 18px #54b9a91a}
+.rx-portal[data-opened=true]{animation:rx-portal-ignite .55s ease-out both}
+.rx-portal-ring{position:relative;width:42px;height:42px;border:1px solid #d5fff3;background:radial-gradient(ellipse,#efffff,#54bcb68f 18%,#103d51 42%,#95efd9 60%,transparent 71%)}
+.rx-portal-ring i,.rx-portal-ring b{position:absolute;inset:-4px;border:2px solid #b1ffe3;border-radius:50%;border-left-color:transparent;border-right-color:transparent;animation:rx-orbit 4s linear infinite}
+.rx-portal-ring b{inset:3px;border-width:1px;animation-duration:2.6s;animation-direction:reverse}
+.rx-event-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #85bda4;border-radius:5px 10px 5px 5px;background:linear-gradient(100deg,#235047,#16323b);color:#e0fff0;font-size:12px;animation:rx-readout .4s ease-out both}
+.rx-event-strip span{font:800 14px ui-monospace,monospace;color:#f8df98}
+.rx-offer p{font-size:11px;line-height:1.45}
+.rx-app .rx-route strong{font-size:12px;overflow-wrap:anywhere}
+.rx-route-note{line-height:1.5}
+@keyframes rx-readout{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rx-fuse{0%{transform:scale(.82);filter:brightness(1.7)}45%{transform:scale(1.09);filter:brightness(1.3)}100%{transform:scale(1);filter:none}}
+@keyframes rx-seat{from{transform:scale(.92);opacity:.5}to{transform:scale(1);opacity:1}}
+@keyframes rx-portal-ignite{0%{box-shadow:0 0 0 #3bcab400}45%{box-shadow:0 0 32px #70f1ce99,inset 0 0 25px #70f1ce30}100%{box-shadow:0 0 18px #3bcab42a}}
+@keyframes rx-orbit{to{transform:rotate(360deg)}}
+@media(max-height:750px) and (orientation:portrait){.rx-board-wrap{width:min(100%,max(208px,calc(100dvh - 365px)),390px)}.rx-instruments span{font-size:10px}.rx-action-readout{min-height:23px;padding:2px}}
+@media(orientation:landscape) and (max-height:550px){.rx-action-readout{grid-column:2}}
+@media(prefers-reduced-motion:reduce){.rx-app *, .rx-app *::before,.rx-app *::after{animation:none!important;transition:none!important}}
