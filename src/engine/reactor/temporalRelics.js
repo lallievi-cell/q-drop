@@ -32,3 +32,12 @@ export function eclipseTarget(blocks,level,rng){
 export function requiresManualRotation(board,relics){
     return board.stasisLaunches===0&&board.rotationRemaining===1&&relics.some(r=>r.id==='giroscopio'&&r.level===3);
 }
+
+// Absolute manual direction uses the shortest signed turn, with +180 tie.
+export function manualRotationDelta(angle,direction){
+    const directions={down:0,right:90,up:180,left:270};
+    if(!Object.hasOwn(directions,direction))throw new RangeError('Invalid manual direction');
+    let delta=directions[direction]-((angle%360+360)%360);
+    if(delta>180)delta-=360;if(delta<=-180)delta+=360;
+    return delta;
+}

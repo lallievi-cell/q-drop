@@ -6,7 +6,7 @@ import {buildGrid,getGravityDir} from '../grid';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,ritualTarget,ritualNeighbors,swapWormhole,shuffleOccupied} from './rareRelics.js';
 import {applyGravityStep,mutateInNebula} from '../gravity';
 import {phoenixCap,phoenixValue,phoenixEligible,apocalypseDue,apocalypseTargets} from './destructionRelics.js';
-import {rotationInterval,rotationDescriptor,advancesPendulum,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
+import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,eclipseDue,eclipseTarget,requiresManualRotation} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
@@ -25,7 +25,6 @@ import {comboOffset} from '../coreRules';
 import {STANDARD_CONFIGURATION,reactorCoreRules,coreRefundLevel,reactorStarterRelics,reactorContractModifiers} from './coreLoadout.js';
 import {cleanTerrainBlock,emitWhiteHoles,resolveInstantTerrain,planTerrain,terrainSeed,permanentThermal,thermalReward} from './terrain.js';
 
-const directions={down:0,right:90,up:180,left:270};
 const rotations=[90,-90,180];
 const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
@@ -474,8 +473,7 @@ function resolveBoard(s,command,actionId){
             const advance=advancesPendulum(s.configurationId,descriptor,manual);
             let delta;
             if(manual){
-                delta=directions[command.rotation]-((b.angle%360+360)%360);
-                if(delta>180)delta-=360;if(delta<=-180)delta+=360;
+                delta=manualRotationDelta(b.angle,command.rotation);
             }else delta=core.rotationDelta??b.nextRotationDelta??rotations[Math.floor(rng()*3)];
             const beforeRotation=capture();
             rotated=delta%360!==0;

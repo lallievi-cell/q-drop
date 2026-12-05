@@ -19,7 +19,7 @@ import {reactorPrecisionRules,precisionCandidate} from './specialLaunch.js';
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
 import {mirrorCap} from './physicalRelics.js';
-import {rotationInterval,rotationDescriptor,advancesPendulum,requiresManualRotation} from './temporalRelics.js';
+import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta,requiresManualRotation} from './temporalRelics.js';
 import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,wormholePair} from './rareRelics.js';
 import {phoenixCap} from './destructionRelics.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-26';
@@ -286,6 +286,8 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             const descriptor=rotationDescriptor(s.relics,s.encounter.contract.anomalyId,s.configurationId,s.board.intervalIndex);
             const advance=due&&advancesPendulum(s.configurationId,descriptor,manual);
             const expectedIndex=s.board.intervalIndex+Number(advance),delta=board.angle-s.board.angle;
+            const expectedDelta=!due?0:manual?manualRotationDelta(s.board.angle,p.command.rotation):core.rotationDelta??s.board.nextRotationDelta;
+            requireThat(expectedDelta===null?[90,-90,180].includes(delta):delta===expectedDelta,'Invalid chosen or predicted rotation');
             requireThat(rotationEvents.length===Number(due)&&board.intervalIndex===expectedIndex&&
                 board.rotationRemaining===(due?rotationInterval(s.relics,s.encounter.contract.anomalyId,s.configurationId,expectedIndex):s.board.rotationRemaining-Number(p.command.kind==='launch'&&!s.board.stasisLaunches))&&
                 (due?rotationEvents[0].delta===delta&&rotationEvents[0].angle===board.angle&&(!manual&&core.rotationDelta!==null?delta===core.rotationDelta:true):delta===0&&board.nextRotationDelta===s.board.nextRotationDelta),'Invalid core rotation receipt');
