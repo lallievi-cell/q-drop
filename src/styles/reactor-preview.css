@@ -301,3 +301,34 @@
 @media(min-width:780px){.rx-shop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-height:750px) and (orientation:portrait){.rx-app .rx-board-wrap.qdrop-board{width:min(100%,max(212px,calc(100dvh - 365px)),390px);--launch-key-height:32px}}
 @media(orientation:landscape) and (max-height:550px){.rx-app .rx-board-wrap.qdrop-board{width:min(100%,calc(100dvh - 90px));--launch-key-height:32px}}
+
+/* Keep essential actions inside the arena viewport. Desktop/landscape use
+   the original side-by-side instrument arrangement, not a tall mobile stack. */
+@media(min-width:780px){
+    .rx-shell{max-width:1080px}
+    .rx-arena{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(210px,1fr);grid-template-rows:auto auto auto auto;gap:8px 18px;align-items:start}
+    .rx-app .rx-board-wrap.qdrop-board{grid-column:1;grid-row:1 / span 6;justify-self:center;width:min(100%,440px,calc(100dvh - 260px))}
+    .rx-instruments,.rx-dock,.rx-portal,.rx-action-readout,.rx-hint,.rx-manual{grid-column:2}
+    .rx-instruments{flex-wrap:wrap;justify-content:flex-start}
+    .rx-portal{flex-wrap:wrap}
+    .rx-portal .rx-primary{width:100%}
+}
+@media(max-width:779px) and (orientation:portrait){
+    .rx-app .rx-board-wrap.qdrop-board{width:min(100%,390px,max(185px,calc(100dvh - 350px)))}
+    .rx-app[data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,390px,max(170px,calc(100dvh - 420px)))}
+}
+@media(max-height:650px) and (orientation:portrait){
+    .rx-app .rx-board-wrap.qdrop-board{--board-frame:10px;--launch-key-height:30px;width:min(100%,max(185px,calc(100dvh - 335px)),390px)}
+    .rx-app[data-rx-status=portal] .rx-board-wrap.qdrop-board{width:min(100%,max(165px,calc(100dvh - 410px)),390px)}
+    .rx-app .rx-dock.qdrop-dock .qdrop-button{min-height:36px}
+    .rx-app .rx-dock .qdrop-gadget-art{width:24px;height:24px}
+}
+@media(orientation:landscape) and (max-height:550px){
+    .rx-shell{max-width:900px}
+    .rx-arena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px}
+    .rx-app .rx-board-wrap.qdrop-board{width:min(100%,max(150px,calc(100dvh - 180px)));--board-frame:10px;--launch-key-height:29px;grid-row:1 / span 6}
+    .rx-app .rx-dock.qdrop-dock .qdrop-button{min-height:36px}
+    .rx-app .rx-dock .qdrop-gadget-art{width:23px;height:23px}
+    .rx-portal{flex-wrap:nowrap}
+    .rx-portal .rx-primary{width:auto}
+}
