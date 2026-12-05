@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { legacyRunLoadout } from '../coreConfigurations';
 import { createMasteryRun, recordMasteryEvent } from '../mastery';
+import { createExpeditionRoute } from '../routeProgress';
+import { emptyPhaseJournal } from '../expeditionSave';
 import {
     ACTIVE_RUN_VERSION,
     normalizeRunCounters,
@@ -154,6 +156,22 @@ describe('storage persistence and backups', () => {
         expect(meta.configurationProgress.records[runLoadout.configurationId].runsCompleted).toBe(1);
         expect(saveMetaSave(meta)).toBe(true);
         expect(localStorage.getItem('qdrop_active_run')).toBeNull();
+    });
+    it('protects an actual Expedition checkpoint and its profile from the Classic provider',()=>{
+        const raw=JSON.stringify({version:4,gameState:'playing',phase:1,score:400,targetScore:1000,baseMoves:25,movesLeft:22,gold:0,
+            blocks:[],boardAngle:0,rngState:123,runSeed:'QD-TEST',activeRelics:[],shopOffer:[],
+            runLoadout:{coreId:'core_standard',configurationId:'core_standard:equilibrium',rulesVersion:1,mode:'random'},
+            masteryRun:createMasteryRun('core_standard','run-1',true),
+            runRoute:createExpeditionRoute('QD-TEST','run-1'),phaseJournal:emptyPhaseJournal()});
+        localStorage.setItem('qdrop_active_run',raw);
+        localStorage.setItem('qdrop_meta_save',JSON.stringify({quantumFragments:100}));
+        expect(readActiveRunStatus().status).toBe('expedition');
+        expect(loadActiveRun()).toBeNull();
+        expect(saveActiveRun({gameState:'playing',phase:1})).toBe(false);
+        expect(saveMetaSave({...DEFAULT_META,quantumFragments:0})).toBe(false);
+        expect(clearActiveRun()).toBe(false);
+        expect(exportActiveRunRaw()).toBe(raw);
+        expect(loadMetaSave().quantumFragments).toBe(100);
     });
     it('does not silently overwrite or delete unsupported or corrupt saves',()=>{
         for(const [raw,status] of [['{"version":99,"gameState":"playing"}','unsupported'],['{broken','invalid']]){
