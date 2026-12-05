@@ -7,6 +7,8 @@ import { hasRelicSynergy } from '../../engine/relics';
 import { cappedResale,resolveCoreRules } from '../../engine/coreRules';
 import { encounterAlternative } from '../../engine/navigation';
 import { QUARRY } from '../../engine/phaseBoard';
+import { availableNodes } from '../../engine/atlasGraph';
+import { computePhaseSpec } from '../../engine/routeRules';
 import { ANOMALIES_DB, calculateMaxRelicSlots, getRelicDescriptions, getRelicTier } from '../../utils/constants';
 import RareDraft from './RareDraft';
 import RelicIcon from './RelicIcon';
@@ -30,7 +32,7 @@ function Price({ amount }) {
 export default function GameShop({ actions }) {
     const {
         phase, lastEarnedGold, gold, activeRelics, shopOffer, pendingRareDraft, pendingAnomaly,runLoadout,
-        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,
+        metaUpgrades, isAlmanacOpen, setIsAlmanacOpen, rerollCost, quarryRoute, setQuarryRoute, alternateAnomaly, setAlternateAnomaly, setPendingAnomaly,runRoute,isAnimating,
     } = useGame();
     const { t } = useTranslation();
     const [selectedId, setSelectedId] = useState(null);
@@ -52,7 +54,8 @@ export default function GameShop({ actions }) {
     const current = descriptions.find(item => item.level === level);
     const noRoom = !upgrading && equipped.length >= slots;
     const hasDraft = Boolean(pendingRareDraft?.choices?.length);
-    const hasFork = phase + 1 === QUARRY.phase;
+    const expedition=runRoute?.mode==='expedition';
+    const hasFork = !expedition&&phase + 1 === QUARRY.phase;
     const quarryAvailable = hasFork && actions.canEnterQuarry();
     const quarrySelected = quarryAvailable && quarryRoute;
     const notices = phaseNotices[phase] || [];
@@ -78,7 +81,35 @@ export default function GameShop({ actions }) {
 
     const anomalyName = pendingAnomaly && t(`anomaly.${pendingAnomaly.id}.name`, pendingAnomaly.name);
     const alternative = pendingAnomaly && (alternateAnomaly || encounterAlternative(ANOMALIES_DB, phase + 1, pendingAnomaly));
-    const opponents = alternative && (pendingAnomaly.challenger ? [alternative, pendingAnomaly] : [pendingAnomaly, alternative]);
+    const opponents = !expedition&&alternative && (pendingAnomaly.challenger ? [alternative, pendingAnomaly] : [pendingAnomaly, alternative]);
+    const [routeOpen,setRouteOpen]=useState(false);
+    const [routeId,setRouteId]=useState(null);
+    const routeOptions=expedition?availableNodes({seed:runRoute.seed,phase,currentId:runRoute.activeNode.id,quarryFeasible:actions.canEnterQuarry()}):[];
+    const chosen=routeOptions.find(n=>n.id===routeId&&n.available)||routeOptions.find(n=>n.available);
+    const [routeError,setRouteError]=useState(false);
+    // Temporary functional view for opt-in integration QA, not final Atlas.
+    if(expedition&&routeOpen&&!hasDraft)return <main className="qdrop-shop" data-atlas-test="true">
+        <section className="qdrop-shop-shell" aria-label="Quantum Atlas QA">
+            <header className="qdrop-shop-header"><h1>Quantum Atlas · QA</h1><span>{t('ui.phase')} {phase+1}</span></header>
+            <div className="qdrop-shop-body" style={{display:'grid',gap:12,alignContent:'start',overflowY:'auto',padding:12}}>
+                {routeOptions.map(n=>{
+                    const anomalyId=n.type==='boss'?runRoute.bossOffer?.ids[n.slot]:null;
+                    const spec=computePhaseSpec({p:n.p,type:n.type,anomalyId});
+                    return <button key={n.id} data-route-id={n.id} data-route-type={n.type} aria-pressed={chosen?.id===n.id}
+                        type="button" className="qdrop-button" disabled={!n.available||isAnimating}
+                        onClick={()=>{setRouteId(n.id);setRouteError(false);}}>
+                        {anomalyId||n.type} · {spec.target.toLocaleString()} · {spec.moves} · {spec.routeGold>=0?'+':''}{spec.routeGold}
+                    </button>;
+                })}
+                {routeError&&<p role="alert">Route unavailable. Recheck the shop.</p>}
+            </div>
+            <footer className="qdrop-shop-footer">
+                <button className="qdrop-button" type="button" onClick={()=>setRouteOpen(false)} disabled={isAnimating}>← {t('shop.title')}</button>
+                <button className="qdrop-button qdrop-button-primary" data-confirm-route type="button" disabled={!chosen||isAnimating}
+                    onClick={async()=>{if(await actions.nextPhase(chosen.id)===false)setRouteError(true);}}>{t('shop.start_phase')} {phase+1}</button>
+            </footer>
+        </section>
+    </main>;
     return (
         <main className="qdrop-shop">
             <div className="qdrop-shop-shell" inert={hasDraft || isAlmanacOpen} onKeyDown={event => {
@@ -204,9 +235,9 @@ export default function GameShop({ actions }) {
                                 : t('route.no_room')}</small></span>
                         </label>
                     </fieldset>}
-                    <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={actions.nextPhase}
-                        aria-label={pendingAnomaly ? t('nav.start_boss', { phase: phase + 1, boss: anomalyName }) : undefined}>
-                        {t('shop.start_phase')} {phase + 1}
+                    <button type="button" className="qdrop-button qdrop-button-primary qdrop-next-phase" onClick={expedition?()=>setRouteOpen(true):actions.nextPhase}
+                        aria-label={!expedition&&pendingAnomaly ? t('nav.start_boss', { phase: phase + 1, boss: anomalyName }) : undefined}>
+                        {expedition?'Quantum Atlas':t('shop.start_phase')+' '+(phase+1)}
                         <ArrowRight size={18} aria-hidden="true" />
                     </button>
                 </footer>
