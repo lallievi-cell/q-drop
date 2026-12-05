@@ -53,3 +53,6 @@ At actual P6 extraction store exact totals, gravity mask and distinct paid keys.
 
 ### M5c1 reference campaign
 Seeded-v5 reaches all 12 reference phases with distinct victory receipt, four independent rare drafts and frozen P6 mastery trial. Final seal is a trophy/discovery, not a P13 transition. Keep P12 existing anomaly as provisional finale per GDD; original multi-phase boss deferred. Natural run evidence required before 12/14/16 length decision.
+
+### M6a explicit length candidates
+Preferred14 is still the target candidate: P3/6/10/14 bosses, adds ordinary encounters P9 and P13; 16 inserts one before each boss, P4/8/12/16. Preserve P12 anchors (including terminal target) and insert a rounded geometric midpoint between previous ordinary and boss targets; budget and base gold interpolate by anchor, not physical index. Four rare drafts, 8/10/12 ordinary shop opportunities. P16 second-boss mastery checkpoint becomes P8. These plans are not active gameplay yet; migrate immutable per-run schedule consistently before paired comparisons. First natural P12 diagnostic 72 paired runs uses real runtime without prepared boards, records blocked separately and logs action/phase/clear/purchase counts; no human duration or calibrated win-rate conclusions from this small sample.

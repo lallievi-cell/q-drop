@@ -412,3 +412,26 @@ jobs:
           name: reactor-preview-test-build
           path: dist
           retention-days: 7
+
+  reactor-natural-baseline:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Natural P12 diagnostic (72 paired runs, no prepared boards)
+        env:
+          QDROP_REACTOR_NATURAL: '1'
+          QDROP_REACTOR_SEEDS: '3'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-natural-baseline
+          path: reactor-natural-study.json
+          retention-days: 30
