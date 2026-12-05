@@ -3,8 +3,9 @@ import { Play, ChevronLeft, ChevronRight, Lock, ShieldCheck, X, Settings, Trophy
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB } from '../../utils/constants';
-import { loadActiveRun } from '../../utils/storage';
+import { loadActiveRun,readActiveRunStatus } from '../../utils/storage';
 import { resolveSharedRun } from '../../engine/runShare';
+import { resolveExpeditionShare } from '../../engine/expeditionShare';
 import { getConfiguration } from '../../engine/coreConfigurations';
 import { getDailySeed } from '../../engine/prng';
 import SettingsModal from './SettingsModal';
@@ -38,11 +39,14 @@ const MainMenu = ({ onStart, onShowRules }) => {
         setHasSeenTutorial,
         persistentStats,
         discoveredRelics, unlockedRelics, claimedDiscoveries, coreMastery,
-        resumeSavedRun, equippedConfigurations, setRunLoadout,hasSeenTutorial,
+        resumeSavedRun, equippedConfigurations, setRunLoadout,hasSeenTutorial,expeditionEnabled,
     } = useGame();
     
     const { t } = useTranslation();
-    const savedRun = React.useMemo(() => loadActiveRun(), []);
+    const savedRun = React.useMemo(() => {
+        const status=readActiveRunStatus();
+        return expeditionEnabled&&status.status==='expedition'?status.snapshot:loadActiveRun();
+    }, [expeditionEnabled]);
 
     const [showStats, setShowStats] = useState(false);
     const [showArchive, setShowArchive] = useState(false);
@@ -52,7 +56,7 @@ const MainMenu = ({ onStart, onShowRules }) => {
     const readyDiscoveries = DISCOVERIES.filter(item => getDiscoveryStatus(item, persistentStats, { discoveredRelics, unlockedRelics, claimedDiscoveries }).ready).length;
     const [showSeedInput, setShowSeedInput] = useState(false);
     const [customSeed, setCustomSeed] = useState('');
-    const seedPreview=resolveSharedRun(customSeed,{unlockedCores,coreMastery},selectedCore,equippedConfigurations);
+    const seedPreview=(expeditionEnabled?resolveExpeditionShare:resolveSharedRun)(customSeed,{unlockedCores,coreMastery},selectedCore,equippedConfigurations);
     const previewConfig=seedPreview.ok?getConfiguration(seedPreview.configurationId):null;
     const seedBlocked=!seedPreview.ok||(!hasSeenTutorial&&!previewConfig?.original);
     const recordsButtonRef = React.useRef(null);
