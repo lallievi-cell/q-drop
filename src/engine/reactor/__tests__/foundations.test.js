@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {entryEnergy,exitCarry,createEnergy,settleEnergy,validEnergy,shieldEnergy,REFUND_SOURCES} from '../energyLedger.js';
 import {createContract,extractionReward} from '../contract.js';
-import {createEncounter,settleEncounter,extractEncounter,nextActionId,settleShield,validEncounter} from '../encounter.js';
+import {createEncounter,settleEncounter,extractEncounter,nextActionId,settleShield,validEncounter,nextEncounter} from '../encounter.js';
 
 const proposal=(sourceId,actionId,eventId,level,amount=1,eligible=true)=>({sourceId,actionId,eventId,level,amount,eligible});
 const act=(s,patch={})=>settleEncounter(s,{expectedRevision:s.revision,actionId:nextActionId(s),kind:s.openingResolved?'launch':'opening',score:s.score,hasLegalEntry:true,...patch}).encounter;
@@ -109,5 +109,36 @@ describe('Portal and extraction state machine',()=>{
     it('cannot repeat opening, skip a revision or exceed cascade safety limit',()=>{
         const s=opened();expect(()=>act(s,{kind:'opening'})).toThrow();
         expect(()=>act(s,{expectedRevision:0})).toThrow();expect(()=>act(s,{waves:129})).toThrow();
+    });
+});
+
+describe('Cross-encounter continuity',()=>{
+    it('transfers actual extraction carry, wallet and used shield into the next phase',()=>{
+        let healthy=act(opened(),{score:1000});
+        healthy=extractEncounter(healthy,{expectedRevision:healthy.revision});
+        let depleted=opened();
+        for(let i=0;i<24;i++)depleted=act(depleted);
+        depleted=act(depleted,{score:1000});
+        depleted=extractEncounter(depleted,{expectedRevision:depleted.revision});
+        const fast=nextEncounter(healthy,{expectedRevision:healthy.revision,type:'transit'});
+        const slow=nextEncounter(depleted,{expectedRevision:depleted.revision,type:'transit'});
+        const recovery=nextEncounter(depleted,{expectedRevision:depleted.revision,type:'shelter'});
+        expect(fast).toMatchObject({score:0,wallet:45,energy:{current:28},contract:{phase:2}});
+        expect(slow.energy.current).toBe(20);expect(recovery.energy.current).toBe(23);
+        expect(()=>nextEncounter(fast,{expectedRevision:fast.revision,type:'transit'})).toThrow();
+        let shield=act(opened(),{hasLegalEntry:false,shieldAvailable:true});
+        shield=settleShield(shield,{expectedRevision:shield.revision,hasLegalEntry:true,removed:1});
+        shield=act(shield,{score:1000});shield=extractEncounter(shield,{expectedRevision:shield.revision});
+        expect(nextEncounter(shield,{expectedRevision:shield.revision,type:'transit'}).shieldUsed).toBe(true);
+    });
+    it('ends a twelve-phase domain expedition with an explicit victory and no thirteenth encounter',()=>{
+        let s=createEncounter();
+        for(let p=1;p<=12;p++){
+            s=act(s,{score:s.contract.target});
+            s=extractEncounter(s,{expectedRevision:s.revision});
+            if(p<12)s=nextEncounter(s,{expectedRevision:s.revision,type:(p+1)%3===0?'boss':'transit',anomalyId:(p+1)%3===0?'photonic':null});
+        }
+        expect(s.status).toBe('victory');expect(s.contract.phase).toBe(12);
+        expect(()=>nextEncounter(s,{expectedRevision:s.revision,type:'transit'})).toThrow();
     });
 });
