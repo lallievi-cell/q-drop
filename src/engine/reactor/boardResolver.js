@@ -4,6 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
+import {rotationInterval,eclipseDue,eclipseTarget} from './temporalRelics.js';
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
@@ -51,7 +52,7 @@ export function createInitialReactorDraft({runId,seed,relics=[]}){
     encounter=settleEncounter(encounter,{expectedRevision:0,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
     const rng=createSeededRng(seed);
     return createDraft({runId,seed,encounter,relics,gadgets:createGadgetLedger({coreId:'core_standard',condensatoreLevel:relics.find(r=>r.id==='condensatore')?.level??0}),
-        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:5,
+        board:{blocks:[],angle:0,rngState:rng.getState(),nextPiece:1,reservedPiece:null,launchCount:0,rotationRemaining:rotationInterval(relics,encounter.contract.anomalyId),
             nextRotationDelta:null,streak:0,maxBlock:1,runMultiplier:1,shieldUsed:false,bounceGoldEvents:0,combustionWalls:0,productiveRotations:0,reserveRecalled:false,reservePromoted:false,nextPromoted:false,pocketGoldEvents:0}});
 }
 
@@ -401,7 +402,7 @@ function resolveBoard(s,command,actionId){
             }else delta=b.nextRotationDelta??rotations[Math.floor(rng()*3)];
             const beforeRotation=capture();
             rotated=delta%360!==0;
-            b.angle+=delta;b.rotationRemaining=s.encounter.contract.anomalyId==='kinetic'?2:5;b.nextRotationDelta=rotations[Math.floor(rng()*3)];
+            b.angle+=delta;b.rotationRemaining=rotationInterval(s.relics,s.encounter.contract.anomalyId);b.nextRotationDelta=rotations[Math.floor(rng()*3)];
             if(delta%360!==0)b.blocks=b.blocks.map(x=>({...x,isFrozen:false}));
             emit('rotation',{delta,angle:b.angle});frame('rotation',beforeRotation,{delta});
             const beforeRotationWaves=waves;
@@ -450,6 +451,20 @@ function resolveBoard(s,command,actionId){
                 if(targets.length){b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('settle',beforeQuake,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),true);}
             }
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
+        }
+        // The historical encounter ledger is authoritative. Hold, free
+        // gadgets and replay cannot advance or duplicate this trigger.
+        const eclipse=level(s,'eclipse'),totalLaunches=s.history.reduce((sum,e)=>sum+e.energy.spent,b.launchCount);
+        if(eclipseDue(eclipse,totalLaunches)){
+            const target=eclipseTarget(b.blocks,eclipse,rng);
+            if(target){
+                const before=capture(),start=events.length,old=target.val;
+                if(eclipse===3){target.val=3;b.maxBlock=Math.max(b.maxBlock,3);emit('eclipse-upgrade',{id:target.id,r:target.r,c:target.c,values:{relic:'eclipse',before:old,after:3}});}
+                else{target.isDestroyed=true;score=add(score,500);emit('eclipse',{id:target.id,r:target.r,c:target.c,values:{relic:'eclipse',value:old,points:500}});}
+                b.blocks=b.blocks.filter(x=>!x.isDestroyed);
+                frame('settle',before,{effects:events.slice(start)});
+                resolveWaves(getGravityDir(b.angle),false);
+            }
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
         const pocket=level(s,'dimensional_pocket'),cap=[0,6,8,10][pocket];

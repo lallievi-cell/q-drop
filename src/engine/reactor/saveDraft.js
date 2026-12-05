@@ -13,6 +13,7 @@ import {validPilotRelics,replayMarket,planMarketAction,planRareClaim} from './ma
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
 import {scavengerCap,bulldozerCap,resonanceCap} from './economyRelics.js';
 import {mirrorCap} from './physicalRelics.js';
+import {rotationInterval} from './temporalRelics.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-21';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -29,7 +30,7 @@ const keys=['schema','version','runId','seed','revision','configurationId','enco
 function validBoard(b){
     if(!exact(b,boardKeys)||!validTerrain(b.fields)||![null,'portal','ice'].includes(b.rotationHazard)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
         !validNavigation(b)||!count(b.mirrorClones)||b.mirrorClones>3||!count(b.crusherWalls)||b.crusherWalls>30||!count(b.overdriveTurns)||b.overdriveTurns>5||!count(b.superconductorTurns)||b.superconductorTurns>3||!bool(b.superconductorUsed)||b.superconductorUsed&&b.superconductorTurns!==0||!count(b.resonanceGold)||b.resonanceGold>50||!bool(b.metronomeUsed)||!count(b.thermalGold)||b.thermalGold>70||!count(b.scavengerGold)||b.scavengerGold>45||!count(b.bulldozerGold)||b.bulldozerGold>75||!count(b.diagonalGold)||b.diagonalGold>20||!count(b.twinDropCounter)||b.twinDropCounter>4||!uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
-        !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>5||![null,-90,90,180].includes(b.nextRotationDelta)||
+        !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>8||![null,-90,90,180].includes(b.nextRotationDelta)||
         !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2||!count(b.productiveRotations)||b.productiveRotations>2||!bool(b.reserveRecalled)||!bool(b.reservePromoted)||!bool(b.nextPromoted)||!count(b.pocketGoldEvents)||b.pocketGoldEvents>2||b.reservedPiece===null&&(b.reserveRecalled||b.reservePromoted))return false;
     return b.blocks.every(x=>exact(x,[...blockKeys,...contactFlags.filter(k=>Object.hasOwn(x,k)),...(Object.hasOwn(x,'parallaxFrost')?['parallaxFrost']:[])])&&contactFlags.every(k=>!Object.hasOwn(x,k)||x[k]===true)&&(!Object.hasOwn(x,'parallaxFrost')||count(x.parallaxFrost)&&x.parallaxFrost<b.launchCount&&x.isFrozen&&b.navigationMode==='parallax')&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
         !b.blocks.some(x=>b.fields.some(f=>f.type==='blackhole'&&f.r===x.r&&f.c===x.c))&&
@@ -115,7 +116,7 @@ export function validDraft(s){
             totalRevision+=e.revision;prior=e;
         }
         if(s.revision!==totalRevision+s.market.length)return false;
-        if(s.board.rotationRemaining>(s.encounter.contract.anomalyId==='kinetic'?2:5))return false;
+        if(s.board.rotationRemaining>rotationInterval(s.relics,s.encounter.contract.anomalyId))return false;
         if(['playing','portal'].includes(s.encounter.status)&&!hasEntry(s.board,s.seed,phase,s.relics))return false;
         if(s.pending===null)return true;
         const p=s.pending;

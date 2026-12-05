@@ -1,0 +1,21 @@
+// Explicit V2 precedence: kinetic overrides normal intervals unless
+// Time Warp III is owned. Other nuclei are not yet admitted to Reactor.
+export function rotationInterval(relics,anomalyId){
+    const level=relics.find(r=>r.id==='time_warp')?.level??0;
+    return anomalyId==='kinetic'?(level===3?5:2):[5,6,8,8][level];
+}
+export const eclipseInterval=level=>[0,10,7,7][level];
+export function eclipseDue(level,launches){
+    const interval=eclipseInterval(level);
+    return interval>0&&launches>0&&launches%interval===0;
+}
+// Original lowest-positive selection. III never downgrades a cube or
+// wastes randomness on an unchanged high-value board.
+export function eclipseTarget(blocks,level,rng){
+    if(!level)return null;
+    const candidates=blocks.filter(b=>!b.isDestroyed&&b.val>0&&(level!==3||b.val<3));
+    if(!candidates.length)return null;
+    const min=Math.min(...candidates.map(b=>b.val));
+    const pool=candidates.filter(b=>b.val===min).sort((a,b)=>a.r-b.r||a.c-b.c||a.id.localeCompare(b.id));
+    return pool[Math.floor(rng()*pool.length)];
+}

@@ -255,3 +255,7 @@ Parent 2c079be CI 47521812080 lint/test/build, Reactor browser, provider/PWA and
 
 ### M3.3b2 — Quake and Entanglement (2026-12-05)
 Parent 8019d4b CI 47522235009 lint/test/build and six legacy traces passed at initial check; remaining browser/provider/PWA pending. Candidate admits Quake/Entanglement (44/58), true rotation edge effects and bounded disjoint portal pairs with genuine equal-pair fusion multiplier. Six test groups, new CI not certified, no schema/shop/main change. GDD interpretation documented. Next verify CI then Eclipse/Time Warp/Phoenix and remaining ordinary/rare effects; physical destruction-source audit and comparative human QA open.
+
+
+### M3.3c1 — Temporal cadence and Eclipse (2026-12-05)
+Parent 07b2343 CI 47522519821 lint/test/build and six legacy traces succeeded at initial check; remaining browser/provider/PWA pending. Candidate admits Time Warp/Eclipse (46/58), shared kinetic-aware countdown and HUD, run-history launch clock, original minimum-target removal or capped promotion with actual followup cascade. Six targeted test groups, new CI not certified. Schema21 unchanged. Explicit V2 rule excludes older unrelated anomaly multiplier; core-specific cadence and natural cross-phase test open. Next verify CI then Phoenix/Apocalypse and remaining ordinary/rare effects. No public deploy; comparative human QA open.
