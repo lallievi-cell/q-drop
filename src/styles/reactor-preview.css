@@ -386,3 +386,22 @@
 @media(max-width:450px){.rx-app .rx-instruments{gap:7px;flex-wrap:wrap}.rx-app .rx-piece-pair .qdrop-piece-slot{min-width:40px;padding:3px 4px}.rx-app .rx-piece-pair .rx-next{width:31px;height:31px}.rx-app .rx-instruments .rx-turn-instrument .qdrop-rotation-dial{display:none}}
 @media(max-height:650px) and (orientation:portrait){.rx-app .rx-piece-pair .rx-next{width:27px;height:27px}.rx-app .rx-instruments{gap:5px}.rx-app .rx-piece-pair .qdrop-label{font-size:8px}.rx-app .rx-instruments .rx-anomaly{flex-basis:auto}}
 @media(orientation:landscape) and (max-height:550px){.rx-app .rx-piece-pair .qdrop-piece-slot{padding:2px 4px}.rx-app .rx-piece-pair .rx-next{width:27px;height:27px}.rx-app .rx-instruments{flex-wrap:wrap}}
+
+/* Do not inherit V1 named grid areas in the Reactor arena. In particular
+   qdrop-dock's grid-area:dock created an implicit row below the six-row board.
+   Explicit areas preserve visual identity without inheriting V1 layout state. */
+@media(min-width:780px), (orientation:landscape) and (max-height:550px){
+    .rx-app .rx-arena{grid-template-areas:"board instruments" "board readout" "board dock" "board hint" "board manual" "board portal";grid-template-rows:repeat(6,min-content);align-content:start}
+    .rx-app .rx-board-wrap.qdrop-board{grid-area:board;align-self:start;justify-self:center}
+    .rx-app .rx-instruments{grid-area:instruments}
+    .rx-app .rx-action-readout{grid-area:readout}
+    .rx-app .rx-dock.qdrop-dock{grid-area:dock;display:flex;align-self:start;gap:6px;min-width:0}
+    .rx-app .rx-hint{grid-area:hint}
+    .rx-app .rx-manual{grid-area:manual}
+    .rx-app .rx-portal{grid-area:portal}
+}
+@media(orientation:landscape) and (max-height:550px){
+    .rx-app .rx-arena{row-gap:3px}
+    .rx-app .rx-instruments{flex-wrap:wrap;justify-content:center;gap:5px}
+    .rx-app .rx-dock.qdrop-dock{min-height:0}
+}
