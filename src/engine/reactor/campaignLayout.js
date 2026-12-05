@@ -2,13 +2,17 @@
 // are comparison plans until contract/save/market migrations are complete.
 // Preserve the original difficulty anchors, inserting a geometric midpoint
 // before each moved boss. Do not silently multiply late difficulty by length.
-import {TARGETS,canonicalBudget,baseGold,requireThat} from './rules.js';
+import {TARGETS,canonicalBudget,baseGold,requireThat,count,validateRoute,ROUTES,ANOMALIES} from './rules.js';
 const specs=Object.freeze({
     12:[3,3,3,3],14:[3,3,4,4],16:[4,4,4,4]
 });
 const sectors=['fracture','forge','probability','entropy'];
 export const CAMPAIGN_LENGTHS=Object.freeze([12,14,16]);
 export const PREFERRED_CAMPAIGN_LENGTH=14;
+export const REFERENCE_CAMPAIGN_ID='reactor-p12-v1';
+export const P14_CAMPAIGN_ID='reactor-p14-v1';
+export const P16_CAMPAIGN_ID='reactor-p16-v1';
+const campaignIds=Object.freeze({[REFERENCE_CAMPAIGN_ID]:12,[P14_CAMPAIGN_ID]:14,[P16_CAMPAIGN_ID]:16});
 function makeLayout(length){
     const sizes=specs[length];requireThat(Boolean(sizes),'Unknown campaign length');
     const rows=[];
@@ -28,7 +32,32 @@ function makeLayout(length){
         ordinaryShops:rows.filter(p=>!p.boss).length,rareDrafts:4,masteryCheckpoint:rows.filter(p=>p.boss)[1].phase});
 }
 const layouts=Object.freeze(Object.fromEntries(CAMPAIGN_LENGTHS.map(n=>[n,makeLayout(n)])));
-export function campaignLayout(length=12){const layout=layouts[length];requireThat(Boolean(layout),'Unknown campaign length');return layout;}
+export function campaignLayout(length=12){requireThat(Number.isInteger(length)&&Object.hasOwn(layouts,length),'Unknown campaign length');return layouts[length];}
+// Absence is the canonical legacy P12 identity. Explicit new IDs are immutable
+// domain candidates; active runtime admission remains gated until migration.
+export function campaignForId(id=REFERENCE_CAMPAIGN_ID){
+    requireThat(typeof id==='string'&&Object.hasOwn(campaignIds,id),'Unknown campaign identity');
+    return campaignLayout(campaignIds[id]);
+}
+export function campaignPhase(phase,id){
+    const layout=campaignForId(id);
+    requireThat(count(phase)&&phase>=1&&phase<=layout.length,'Invalid campaign phase');
+    return layout.phases[phase-1];
+}
+export function campaignRoute(phase,type,anomalyId=null,id){
+    const row=campaignPhase(phase,id);
+    if(id===undefined||id===REFERENCE_CAMPAIGN_ID)return validateRoute(phase,type,anomalyId);
+    requireThat(Object.hasOwn(ROUTES,type),'Unknown Reactor route');
+    requireThat(row.boss?type==='boss'&&ANOMALIES.includes(anomalyId):type!=='boss'&&anomalyId===null,'Invalid anomaly binding');
+    requireThat(phase!==1||type==='transit','First encounter must be transit');
+    requireThat(type!=='quarry'||row.sector==='forge'&&row.encounter===1,'Quarry available only at first Forge encounter');
+    return ROUTES[type];
+}
+export function campaignBudget(phase,anomalyId=null,id){
+    const row=campaignPhase(phase,id);
+    if(anomalyId==='photonic'){requireThat(row.boss,'Invalid photonic phase');return row.photonicEnergy;}
+    return row.canonicalEnergy;
+}
 export const referenceBoss=phase=>campaignLayout().bossPhases.includes(phase);
 export const referencePreviousBosses=phase=>campaignLayout().bossPhases.filter(p=>p<phase);
 export const referenceNextBoss=phase=>campaignLayout().bossPhases.find(p=>p>=phase)??null;

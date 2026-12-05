@@ -1,5 +1,6 @@
 import {coreRefundLevel} from './coreLoadout.js';
-import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat,canonicalBudget,validateRoute} from './rules.js';
+import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat} from './rules.js';
+import {campaignBudget,campaignRoute} from './campaignLayout.js';
 
 // Each source has one identity and one ceiling. Eligibility is supplied by the
 // deterministic resolver; the ledger independently enforces amounts, priorities
@@ -25,8 +26,8 @@ export function carryLimit({accumulatorLevel=0,merchant=false}={}){
 export function exitCarry(remaining,modifiers={}){
     return Math.min(carryLimit(modifiers),Math.floor(integer(remaining)/2));
 }
-export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={}}){
-    const rule=validateRoute(phase,type,anomalyId),base=canonicalBudget(phase,anomalyId);
+export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={},campaignId}){
+    const rule=campaignRoute(phase,type,anomalyId,campaignId),base=campaignBudget(phase,anomalyId,campaignId);
     requireThat(count(carryIn)&&carryIn<=11,'Invalid incoming carry');
     const limit=carryLimit(modifiers);
     requireThat(phase!==1||carryIn===0,'Initial carry must be zero');

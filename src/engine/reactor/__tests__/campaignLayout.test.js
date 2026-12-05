@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses} from '../campaignLayout.js';
-import {TARGETS,canonicalBudget,baseGold} from '../rules.js';
+import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID} from '../campaignLayout.js';
+import {TARGETS,canonicalBudget,baseGold,pct,ROUTES} from '../rules.js';
+import {createContract} from '../contract.js';
+import {createEncounter,validEncounter,settleEncounter,extractEncounter,nextEncounter,nextActionId} from '../encounter.js';
 describe('Versioned comparison schedules',()=>{
     it('preserves every existing P12 target, boss, budget and gold anchor',()=>{
         const baseline=campaignLayout(12);expect(baseline.playable).toBe(true);
@@ -27,5 +29,60 @@ describe('Versioned comparison schedules',()=>{
         }
         expect(campaignLayout(16).bossPhases).toEqual([4,8,12,16]);expect(campaignLayout(16).masteryCheckpoint).toBe(8);expect(campaignLayout(16).ordinaryShops).toBe(12);
         expect(()=>campaignLayout(15)).toThrow();
+    });
+});
+
+describe('M6b1 schedule-aware isolated encounter domain',()=>{
+    it('keeps reference contract byte shape and all old numeric anchors',()=>{
+        for(const phase of campaignLayout(12).phases){
+            const types=phase.boss?['boss']:phase.phase===1?['transit']:['transit','shelter','overload','drift',...(phase.phase===4?['quarry']:[])];
+            for(const type of types){
+                const anomalyId=phase.boss?'photonic':null;
+                const c=createContract({phase:phase.phase,type,anomalyId});
+                expect(Object.hasOwn(c,'campaignId')).toBe(false);
+                expect(c).toEqual(createContract({phase:phase.phase,type,anomalyId,campaignId:REFERENCE_CAMPAIGN_ID}));
+                expect(c.target).toBe(pct(TARGETS[phase.phase],ROUTES[type].targetPercent,true));
+                expect(c.energy.base).toBe(canonicalBudget(phase.phase,anomalyId));
+                expect(c.baseGold).toBe(pct(baseGold(phase.phase),ROUTES[type].baseGoldPercent));
+            }
+        }
+    });
+    it('rejects invalid identities, phases, boss positions and quarry positions',()=>{
+        for(const id of ['p14','constructor','__proto__',null,14])expect(()=>campaignForId(id)).toThrow();
+        for(const phase of [0,15,2.5,'9'])expect(()=>campaignPhase(phase,P14_CAMPAIGN_ID)).toThrow();
+        expect(()=>campaignRoute(9,'boss','photonic',P14_CAMPAIGN_ID)).toThrow();
+        expect(()=>campaignRoute(10,'transit',null,P14_CAMPAIGN_ID)).toThrow();
+        expect(()=>campaignRoute(4,'quarry',null,P16_CAMPAIGN_ID)).toThrow();
+        expect(campaignRoute(5,'quarry',null,P16_CAMPAIGN_ID).extraWalls).toBe(2);
+        expect(()=>campaignBudget(9,'photonic',P14_CAMPAIGN_ID)).toThrow();
+    });
+    it.each([P14_CAMPAIGN_ID,P16_CAMPAIGN_ID])('preserves canonical identity, four boss budgets and terminal extraction for %s',campaignId=>{
+        const layout=campaignForId(campaignId);
+        let encounter=createEncounter({campaignId}),fragments=0;
+        for(const row of layout.phases){
+            expect(encounter.contract.phase).toBe(row.phase);
+            expect(encounter.contract.campaignId).toBe(campaignId);
+            expect(encounter.contract.target).toBe(row.target);
+            expect(encounter.contract.energy.base).toBe(row.boss?row.photonicEnergy:row.canonicalEnergy);
+            expect(encounter.contract.baseGold).toBe(row.baseGold);
+            expect(validEncounter(encounter)).toBe(true);
+            expect(validEncounter({...encounter,contract:{...encounter.contract,target:row.target+1}})).toBe(false);
+            expect(validEncounter({...encounter,contract:{...encounter.contract,campaignId:'invalid'}})).toBe(false);
+            // Synthetic domain evidence, deliberately not a board-playthrough.
+            encounter=settleEncounter(encounter,{expectedRevision:encounter.revision,actionId:nextActionId(encounter),kind:'opening',score:0,hasLegalEntry:true}).encounter;
+            encounter=settleEncounter(encounter,{expectedRevision:encounter.revision,actionId:nextActionId(encounter),kind:'launch',score:row.target,hasLegalEntry:true}).encounter;
+            encounter=extractEncounter(encounter,{expectedRevision:encounter.revision});
+            fragments+=encounter.reward.breakdown.fragments;
+            expect(encounter.status).toBe(row.phase===layout.length?'victory':'shop');
+            expect(validEncounter(JSON.parse(JSON.stringify(encounter)))).toBe(true);
+            if(row.phase===layout.length){
+                expect(()=>nextEncounter(encounter,{expectedRevision:encounter.revision,type:'transit'})).toThrow();
+                expect(()=>extractEncounter(encounter,{expectedRevision:encounter.revision})).toThrow();
+            }else{
+                const next=layout.phases[row.phase];
+                encounter=nextEncounter(encounter,{expectedRevision:encounter.revision,type:next.boss?'boss':'transit',anomalyId:next.boss?'photonic':null});
+            }
+        }
+        expect(fragments).toBe(10+5*(layout.length-layout.bossPhases[0]));
     });
 });

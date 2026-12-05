@@ -1,5 +1,6 @@
 import {VERSIONS,REACTOR_RULES,count,add,requireThat} from './rules.js';
 import {createContract,extractionReward} from './contract.js';
+import {campaignForId} from './campaignLayout.js';
 import {createEnergy,settleEnergy,shieldEnergy,validEnergy} from './energyLedger.js';
 import {validBossProgress} from './bossMissions.js';
 import {openPortal,advancePortal,validPortal,portalActionAllowed,shouldAutoExtract} from './portal.js';
@@ -10,9 +11,9 @@ import {openPortal,advancePortal,validPortal,portalActionAllowed,shouldAutoExtra
 const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?
     '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
 const equal=(a,b)=>canonical(a)===canonical(b);
-export function createEncounter({phase=1,type='transit',anomalyId=null,carryIn=0,modifiers={},shieldUsed=false,wallet=0}={}){
+export function createEncounter({phase=1,type='transit',anomalyId=null,carryIn=0,modifiers={},shieldUsed=false,wallet=0,campaignId}={}){
     requireThat(typeof shieldUsed==='boolean'&&count(wallet),'Invalid initial encounter');
-    const contract=createContract({phase,type,anomalyId,carryIn,modifiers});
+    const contract=createContract({phase,type,anomalyId,carryIn,modifiers,campaignId});
     return {versions:VERSIONS,contract,energy:createEnergy(contract.energy.start),status:'playing',
         score:0,wallet,portal:null,shieldUsed,revision:0,mission:false,bossProgress:[],markedWalls:0,eventFragments:0,
         openingResolved:false,reward:null,reason:null};
@@ -23,7 +24,7 @@ export function validEncounter(s){
             typeof s.shieldUsed!=='boolean'||typeof s.openingResolved!=='boolean'||typeof s.mission!=='boolean'||!validBossProgress(s)||!count(s.markedWalls)||s.markedWalls>2||
             !count(s.eventFragments)||s.eventFragments>1||!['playing','portal','extract','shield','shop','victory','gameover'].includes(s.status))return false;
         const c=s.contract;
-        if(!equal(c,createContract({phase:c.phase,type:c.type,anomalyId:c.anomalyId,carryIn:c.energy.carryIn,modifiers:c.modifiers}))||
+        if(!equal(c,createContract({phase:c.phase,type:c.type,anomalyId:c.anomalyId,carryIn:c.energy.carryIn,modifiers:c.modifiers,campaignId:c.campaignId}))||
             s.energy.start!==c.energy.start||s.energy.shieldGranted>0&&!s.shieldUsed)return false;
         const won=['portal','extract','shop','victory'].includes(s.status);
         if(won?!validPortal(s.portal,c.target,s.score):s.portal!==null)return false;
@@ -39,7 +40,7 @@ export function validEncounter(s){
             if(!r||!count(r.walletBefore)||!r.inputs)return false;
             const expected=extractionReward(c,{...r.inputs,energy:s.energy.current,portal:s.portal,mission:s.mission,markedWalls:s.markedWalls,wallet:r.walletBefore});
             if(!equal(r.breakdown,expected)||s.wallet!==add(r.walletBefore,expected.gold))return false;
-            if((s.status==='victory')!==(c.phase===REACTOR_RULES.finalPhase))return false;
+            if((s.status==='victory')!==(c.phase===campaignForId(c.campaignId).length))return false;
         }else if(s.reward!==null)return false;
         return true;
     }catch{return false;}
@@ -107,7 +108,7 @@ export function extractEncounter(s,{expectedRevision,contractLevel=0,investor=fa
     const inputs={contractLevel,investor,baseGadgets,baseGadgetsConsumed,overrunLevel};
     const mission=s.mission||s.contract.anomalyId==='photonic'&&s.energy.current>=2;
     const breakdown=extractionReward(s.contract,{...inputs,energy:s.energy.current,portal:s.portal,mission,markedWalls:s.markedWalls,wallet:s.wallet});
-    return finish({...s,mission,revision:add(s.revision,1),status:s.contract.phase===REACTOR_RULES.finalPhase?'victory':'shop',
+    return finish({...s,mission,revision:add(s.revision,1),status:s.contract.phase===campaignForId(s.contract.campaignId).length?'victory':'shop',
         reward:{walletBefore:s.wallet,inputs,breakdown},wallet:add(s.wallet,breakdown.gold)});
 }
 
@@ -118,5 +119,5 @@ export function nextEncounter(s,{expectedRevision,type,anomalyId=null,modifiers=
     checkRevision(s,expectedRevision);
     requireThat(s.status==='shop','Previous encounter not extracted');
     return createEncounter({phase:s.contract.phase+1,type,anomalyId,carryIn:s.reward.breakdown.carry,
-        modifiers,shieldUsed:s.shieldUsed,wallet:s.wallet});
+        modifiers,shieldUsed:s.shieldUsed,wallet:s.wallet,campaignId:s.contract.campaignId});
 }

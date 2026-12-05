@@ -111,6 +111,8 @@ export function validDraft(s){
     try{
         if(!exact(s,keys)||s.schema!==DRAFT_SCHEMA||s.version!==5||!safeId(s.runId)||!token(s.seed,200)||!count(s.revision)||
             !validReactorConfiguration(s.configurationId)||!validEncounter(s.encounter)||!s.encounter.openingResolved||
+            // M6b1 domain candidates are not admitted by the old runtime/save schema.
+            Object.hasOwn(s.encounter.contract,'campaignId')||
             s.encounter.contract.phase>atlasLimit(s.atlasMode)||(s.encounter.contract.phase%3===0?!PILOT_BOSS_ANOMALIES.includes(s.encounter.contract.anomalyId):s.encounter.contract.anomalyId!==null)||
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant!==reactorEconomy(s.configurationId).merchant||
             s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
@@ -162,7 +164,7 @@ export function validDraft(s){
         if(badSpecialCounters(s.board,phaseLoadout,threshold,s.configurationId,anomalyId)||(s.encounter.energy.refundBySource.geometer??0)>Math.floor(s.board.navigation.captures/3))return false;
         let prior=null,totalRevision=0;
         for(const [i,e] of [...s.history,s.encounter].entries()){
-            if(!validEncounter(e)||e.contract.type!=='quarry'&&e.markedWalls!==0||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop')||!routeAdmitted(s,i+1,e.contract.type,e.contract.anomalyId))return false;
+            if(!validEncounter(e)||Object.hasOwn(e.contract,'campaignId')||e.contract.type!=='quarry'&&e.markedWalls!==0||e.contract.phase!==i+1||(i<phase-1&&e.status!=='shop')||!routeAdmitted(s,i+1,e.contract.type,e.contract.anomalyId))return false;
             const missionRule=bossMission(e.contract.anomalyId);
             if(missionRule&&e.mission!==(missionRule.atExtraction?['shop','victory'].includes(e.status)&&e.energy.current>=2:e.bossProgress.length===missionRule.target))return false;
             // Purchases after extraction belong to the following encounter,
