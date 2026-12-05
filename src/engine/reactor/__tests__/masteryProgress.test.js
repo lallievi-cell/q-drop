@@ -1,7 +1,9 @@
 import {describe,it,expect} from 'vitest';
-import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards,advanceGravityMask,validProofEvidence,rankThreeProof,validMasteryCheckpoint} from '../masteryProgress.js';
+import {advanceReactorMastery,emptyReactorMastery,projectMasteryArchive,validMasteryTotals,previewMasteryRewards,advanceGravityMask,validProofEvidence,rankThreeProof,validMasteryCheckpoint,projectRunProof} from '../masteryProgress.js';
 import {readReactorProfile,prepareProfileRun} from '../profileBridge.js';
 import {MASTERY_RULES} from '../../mastery';
+import {P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,campaignForId} from '../campaignLayout.js';
+import {createEncounter} from '../encounter.js';
 import {RECEIPT_PREFIX,validTerminalReceipt} from '../progressionReceipts.js';
 const receipt=(runId,configurationId,mastery,cleared=3)=>({version:1,runId,seed:runId,revision:60,configurationId,outcome:cleared===3?'sector-clear':'lost',cleared,score:4000,paidLaunches:35,fragments:cleared===3?10:1,discoveries:[],...(mastery?{mastery}:{})});
 describe('Reactor mastery candidate',()=>{
@@ -110,5 +112,37 @@ describe('Frozen P6 proof across the third sector',()=>{
         expect(rankThreeProof({...terminal,masteryCheckpoint:passed})).toBe(true);
         expect(projectMasteryArchive([{...terminal,masteryCheckpoint:passed}]).rewardFragments).toBe(30);
         expect(validTerminalReceipt({...terminal,masteryCheckpoint:{...passed,gravityMask:15}})).toBe(false);
+    });
+});
+
+describe('M6b4 campaign-aware first boss rights and frozen second boss proof',()=>{
+    const expanded=(campaignId,cleared,mastery=emptyReactorMastery(),masteryCheckpoint)=>({
+        ...receipt('trial-'+campaignId,'core_standard:equilibrium',mastery,cleared),version:2,campaignId,outcome:'lost',
+        fragments:cleared>=campaignForId(campaignId).bossPhases[0]?10+5*(cleared-campaignForId(campaignId).bossPhases[0]):0,
+        proof:{gravityMask:mastery.fusions>=3?7:0,purchases:[]},...(masteryCheckpoint?{masteryCheckpoint}:{})
+    });
+    it('does not award first-sector rights for P16 phase three and never duplicates mixed archive rank rewards',()=>{
+        const totals={...emptyReactorMastery(),fusions:110},before=expanded(P16_CAMPAIGN_ID,3,totals),after=expanded(P16_CAMPAIGN_ID,4,totals);
+        expect(validTerminalReceipt(before)).toBe(true);
+        expect(projectMasteryArchive([before])).toMatchObject({clearedCoreCount:0,earnedCores:[],rewardFragments:0,records:{core_standard:{rank:0,bestPhase:3}}});
+        expect(projectMasteryArchive([after])).toMatchObject({clearedCoreCount:1,earnedCores:['core_heavy'],rewardFragments:15,records:{core_standard:{rank:2}}});
+        const legacy=receipt('legacy-mixed','core_standard:equilibrium',{...emptyReactorMastery(),fusions:110});
+        expect(previewMasteryRewards([legacy],after)).toEqual([]);
+        expect(projectMasteryArchive([legacy,after,after]).rewardFragments).toBe(15);
+    });
+    it.each([P14_CAMPAIGN_ID,P16_CAMPAIGN_ID])('requires the real frozen second boss checkpoint for %s',campaignId=>{
+        const checkpoint=campaignForId(campaignId).masteryCheckpoint,totals={...emptyReactorMastery(),fusions:110};
+        const passed={phase:checkpoint,totals:{...totals,fusions:30},gravityMask:7,purchases:[]};
+        const failed={...passed,totals:{...totals,fusions:29}};
+        const early=expanded(campaignId,checkpoint-1,totals);
+        expect(validTerminalReceipt(early)).toBe(true);expect(rankThreeProof(early)).toBe(false);
+        expect(validTerminalReceipt(expanded(campaignId,checkpoint,totals))).toBe(false);
+        const good=expanded(campaignId,checkpoint+1,totals,passed),bad=expanded(campaignId,checkpoint+1,totals,failed);
+        expect(validTerminalReceipt(good)).toBe(true);expect(rankThreeProof(good)).toBe(true);
+        expect(validTerminalReceipt(bad)).toBe(true);expect(rankThreeProof(bad)).toBe(false);
+        expect(validTerminalReceipt({...good,masteryCheckpoint:{...passed,phase:checkpoint-1}})).toBe(false);
+        expect(projectMasteryArchive([good,good]).rewardFragments).toBe(30);
+        const projected=projectRunProof({configurationId:good.configurationId,encounter:createEncounter({campaignId,phase:checkpoint+1}),history:Array(checkpoint).fill(null),mastery:totals,masteryGravityMask:7,masteryCheckpoint:failed,revision:60});
+        expect(projected).toMatchObject({checkpointPhase:checkpoint,frozen:true,current:29,complete:false});
     });
 });

@@ -2,7 +2,7 @@
 // It deliberately uses its own key and schema. Full relic/core/anomaly,
 // shop, route graph and meta receipts must be added before enabling in App.
 import {count,requireThat} from './rules.js';
-import {campaignDifficultyPhase} from './campaignLayout.js';
+import {campaignDifficultyPhase,campaignForId} from './campaignLayout.js';
 import {validateEconomyReceipts} from './economyReceipts.js';
 import {validOwnedRefunds} from './energyLedger.js';
 import {validPhaseBoundary} from './phaseCounters.js';
@@ -134,14 +134,15 @@ export function validDraft(s){
             if(researchRareDraft({seed:s.seed,phase:bossPhase,anomalyId:prior.contract.anomalyId,relics:owned,campaignId:s.encounter.contract.campaignId}).length)return false;
         }
         if(s.market.some(a=>a.phase>=atlasLimit(s.atlasMode)&&a.kind!=='claim-rare'))return false;
-        if(!validMasteryTotals(s.mastery,s.revision)||!validProofEvidence({gravityMask:s.masteryGravityMask,purchases:s.progressionMode==='random'?ledger.acquisitions:[]},s.mastery)||s.progressionMode==='practice'&&s.masteryGravityMask!==0||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
-        const checkpointDue=s.progressionMode==='random'&&(phase>6||phase===6&&s.encounter.status==='shop');
+        if(!validMasteryTotals(s.mastery,s.revision,s.encounter.contract.campaignId)||!validProofEvidence({gravityMask:s.masteryGravityMask,purchases:s.progressionMode==='random'?ledger.acquisitions:[]},s.mastery)||s.progressionMode==='practice'&&s.masteryGravityMask!==0||s.mastery.validPurchases!==(s.progressionMode==='random'?ledger.acquisitions.length:0)||s.progressionMode==='practice'&&Object.values(s.mastery).some(Boolean))return false;
+        const masteryPhase=campaignForId(s.encounter.contract.campaignId).masteryCheckpoint;
+        const checkpointDue=s.progressionMode==='random'&&(phase>masteryPhase||phase===masteryPhase&&s.encounter.status==='shop');
         if(checkpointDue){
             const cp=s.masteryCheckpoint,proof={gravityMask:s.masteryGravityMask,purchases:ledger.acquisitions};
-            if(!validMasteryCheckpoint(cp,s.mastery,proof,s.revision))return false;
-            const paidAtSix=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<6),clears,s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort();
-            if(JSON.stringify(cp.purchases)!==JSON.stringify(paidAtSix))return false;
-            if(phase===6&&(JSON.stringify(cp.totals)!==JSON.stringify(s.mastery)||cp.gravityMask!==s.masteryGravityMask))return false;
+            if(!validMasteryCheckpoint(cp,s.mastery,proof,s.revision,s.encounter.contract.campaignId))return false;
+            const paidAtCheckpoint=replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<masteryPhase),clears,s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort();
+            if(JSON.stringify(cp.purchases)!==JSON.stringify(paidAtCheckpoint))return false;
+            if(phase===masteryPhase&&(JSON.stringify(cp.totals)!==JSON.stringify(s.mastery)||cp.gravityMask!==s.masteryGravityMask))return false;
         }else if(s.masteryCheckpoint!==null)return false;
         const phaseLoadout=['shop','victory'].includes(s.encounter.status)?replayMarket(s.seed,s.initialRelics,s.market.filter(a=>a.phase<phase),clears,s.configurationId,s.research,s.encounter.contract.campaignId).relics:s.relics;
         if(!validBoard(s.board,phaseLoadout)||!validQuarryBoard(s)||s.board.driftUsed&&(s.encounter.contract.type!=='drift'||s.board.launchCount===0)||s.encounter.contract.type==='drift'&&(!s.research||s.encounter.mission!==(s.board.productiveRotations===2))||JSON.stringify(s.gadgets.rareOwned)!==JSON.stringify(admittedRareActives(phaseLoadout)))return false;
@@ -400,8 +401,8 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         const acquisitions=p.command.kind==='buy'?replayMarket(s.seed,s.initialRelics,market,[...s.history,s.encounter],s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions:[];
         const mastery=s.progressionMode==='random'?advanceReactorMastery(s.mastery,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,acquisitions}):s.mastery;
         const masteryGravityMask=s.progressionMode==='random'?advanceGravityMask(s.masteryGravityMask,{kind:p.command.kind,overrun:Boolean(s.encounter.portal),events,angle:s.board.angle}):s.masteryGravityMask;
-        const masteryCheckpoint=s.progressionMode==='random'&&p.command.kind==='extract'&&encounter.contract.phase===6?{
-            totals:structuredClone(mastery),gravityMask:masteryGravityMask,purchases:replayMarket(s.seed,s.initialRelics,market,[...history,encounter],s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort()
+        const masteryCheckpoint=s.progressionMode==='random'&&p.command.kind==='extract'&&encounter.contract.phase===campaignForId(encounter.contract.campaignId).masteryCheckpoint?{
+            ...(encounter.contract.campaignId?{phase:encounter.contract.phase}:{}),totals:structuredClone(mastery),gravityMask:masteryGravityMask,purchases:replayMarket(s.seed,s.initialRelics,market,[...history,encounter],s.configurationId,s.research,s.encounter.contract.campaignId).acquisitions.sort()
         }:s.masteryCheckpoint;
         const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,mastery,masteryGravityMask,masteryCheckpoint,pending:null});
         if(!committed.ok)return committed;

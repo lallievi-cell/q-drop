@@ -6,6 +6,7 @@ import {projectReactorRun} from './runProjection.js';
 import {MARKET_NORMAL_IDS,MARKET_RARE_IDS} from './marketResearch.js';
 import {validReactorConfiguration} from './coreLoadout.js';
 import {count} from './rules.js';
+import {campaignForId,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,REFERENCE_CAMPAIGN_ID} from './campaignLayout.js';
 import {replayMarket} from './market.js';
 import {validMasteryTotals,projectMasteryArchive,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
 export const RECEIPT_PREFIX='qdrop_reactor_receipt_v1:';
@@ -13,11 +14,34 @@ const catalog=new Set([...MARKET_NORMAL_IDS,...MARKET_RARE_IDS]);
 const canonical=ids=>[...new Set(ids)].sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const runIdOk=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
+// Version 1 receipts remain byte-compatible and retain all old checkpoint
+// outcomes. Version 2 belongs only to complete expanded campaign modes.
 export function validTerminalReceipt(r){
-    return Boolean(r&&Object.keys(r).length===11+Number(Object.hasOwn(r,'mastery'))+Number(Object.hasOwn(r,'proof'))+Number(Object.hasOwn(r,'masteryCheckpoint'))&&(!Object.hasOwn(r,'masteryCheckpoint')||r.cleared>=6&&validMasteryCheckpoint(r.masteryCheckpoint,r.mastery,r.proof,r.revision))&&(r.cleared<=6||Object.hasOwn(r,'masteryCheckpoint'))&&(!Object.hasOwn(r,'proof')||validProofEvidence(r.proof,r.mastery))&&(!Object.hasOwn(r,'mastery')||validMasteryTotals(r.mastery,r.revision))&&r.version===1&&runIdOk(r.runId)&&typeof r.seed==='string'&&r.seed.length>0&&r.seed.length<=200&&
-        count(r.revision)&&validReactorConfiguration(r.configurationId)&&['lost','sector-clear','checkpoint-clear','victory'].includes(r.outcome)&&count(r.cleared)&&r.cleared<=12&&
-        (r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6,9].includes(r.cleared):r.outcome==='victory'?r.cleared===12:r.cleared<12)&&count(r.score)&&count(r.paidLaunches)&&r.paidLaunches<=720&&
-        count(r.fragments)&&(r.cleared>=3?r.fragments>=10+5*(r.cleared-3)&&r.fragments<=10+5*(r.cleared-3)+2*r.cleared+Number(r.outcome==='lost'):r.fragments<=5)&&Array.isArray(r.discoveries)&&r.discoveries.every(id=>catalog.has(id))&&same(r.discoveries,canonical(r.discoveries)));
+    try{
+        if(!r||typeof r!=='object'||Array.isArray(r))return false;
+        const expanded=r.version===2;
+        if(expanded?![P14_CAMPAIGN_ID,P16_CAMPAIGN_ID].includes(r.campaignId):r.version!==1||Object.hasOwn(r,'campaignId'))return false;
+        const layout=campaignForId(r.campaignId),first=layout.bossPhases[0],checkpoint=layout.masteryCheckpoint;
+        const keys=['version','runId','seed','revision','configurationId','outcome','cleared','score','paidLaunches','fragments','discoveries',...(expanded?['campaignId']:[])];
+        for(const key of ['mastery','proof','masteryCheckpoint'])if(Object.hasOwn(r,key))keys.push(key);
+        if(Object.keys(r).length!==keys.length||!keys.every(key=>Object.hasOwn(r,key)))return false;
+        if(!runIdOk(r.runId)||typeof r.seed!=='string'||!r.seed.length||r.seed.length>200||!count(r.revision)||!validReactorConfiguration(r.configurationId)||!count(r.cleared)||r.cleared>layout.length||
+            !count(r.score)||!count(r.paidLaunches)||r.paidLaunches>60*layout.length||!count(r.fragments)||!Array.isArray(r.discoveries)||!r.discoveries.every(id=>catalog.has(id))||!same(r.discoveries,canonical(r.discoveries)))return false;
+        if(expanded){
+            if(!['lost','victory'].includes(r.outcome)||!Object.hasOwn(r,'mastery')||!Object.hasOwn(r,'proof'))return false;
+        }else if(!['lost','sector-clear','checkpoint-clear','victory'].includes(r.outcome))return false;
+        if(!(r.outcome==='sector-clear'?r.cleared===3:r.outcome==='checkpoint-clear'?[4,6,9].includes(r.cleared):r.outcome==='victory'?r.cleared===layout.length:r.cleared<layout.length))return false;
+        if(Object.hasOwn(r,'mastery')&&!validMasteryTotals(r.mastery,r.revision,r.campaignId)||Object.hasOwn(r,'proof')&&!validProofEvidence(r.proof,r.mastery))return false;
+        const hasCheckpoint=Object.hasOwn(r,'masteryCheckpoint');
+        if(hasCheckpoint&&(r.cleared<checkpoint||!validMasteryCheckpoint(r.masteryCheckpoint,r.mastery,r.proof,r.revision,r.campaignId)))return false;
+        if((expanded?r.cleared>=checkpoint:r.cleared>checkpoint)&&!hasCheckpoint)return false;
+        const base=r.cleared>=first?10+5*(r.cleared-first):0;
+        // Pre-first-boss clears can earn an event fragment and a contract
+        // fragment each, plus one loss event/consolation. Preserve the legacy
+        // five-fragment envelope; scale only the expanded pre-boss bound.
+        const max=r.cleared>=first?base+2*r.cleared+Number(r.outcome==='lost'):expanded?2*r.cleared+1:5;
+        return r.fragments>=base&&r.fragments<=max;
+    }catch{return false;}
 }
 export function terminalReceipt(s){
     if(!validDraft(s)||s.pending||s.progressionMode!=='random'||!s.research||!runIdOk(s.runId))return null;
@@ -30,7 +54,8 @@ export function terminalReceipt(s){
     const consolation=Number(lost&&paidLaunches>=8&&project.fragments===0);
     const discoveries=canonical([...s.initialRelics.map(r=>r.id),...s.market.filter(a=>['buy','claim-rare'].includes(a.kind)).map(a=>a.id)]);
     const market=replayMarket(s.seed,s.initialRelics,s.market,[...s.history,...(['shop','victory'].includes(s.encounter.status)?[s.encounter]:[])],s.configurationId,s.research,s.encounter.contract.campaignId);
-    const receipt={version:1,runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
+    const campaignId=s.encounter.contract.campaignId;
+    const receipt={version:campaignId?2:1,...(campaignId?{campaignId}:{}),runId:s.runId,seed:s.seed,revision:s.revision,configurationId:s.configurationId,
         outcome:lost?'lost':project.victory?'victory':project.cleared>3?'checkpoint-clear':'sector-clear',cleared:project.cleared,score:project.totalScore,paidLaunches,fragments:project.fragments+consolation,discoveries,mastery:structuredClone(s.mastery),proof:{gravityMask:s.masteryGravityMask,purchases:[...market.acquisitions].sort()},...(s.masteryCheckpoint?{masteryCheckpoint:structuredClone(s.masteryCheckpoint)}:{})};
     return validTerminalReceipt(receipt)?receipt:null;
 }
@@ -50,7 +75,7 @@ function receiptKeys(storage){
 }
 export function readReactorProgress(storage){
     try{
-        const records={},receipts=[],discoveries=new Set();let fragments=0;
+        const records={},receipts=[],discoveries=new Set(),campaignRecords={};let fragments=0;
         const keys=receiptKeys(storage),observed=new Map();
         for(const key of keys){
             const raw=storage.getItem(key);observed.set(key,raw);
@@ -59,7 +84,11 @@ export function readReactorProgress(storage){
             receipts.push(r);fragments+=r.fragments;if(!count(fragments))return {ok:false,error:'invalid-receipt'};
             for(const id of r.discoveries)discoveries.add(id);
             const record=records[r.configurationId]??={runs:0,sectorClears:0,bestPhase:0,bestScore:0};
-            record.runs++;if(r.outcome==='victory')record.victories=(record.victories??0)+1;record.sectorClears+=Math.floor(r.cleared/3);record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);
+            const layout=campaignForId(r.campaignId),sectors=layout.bossPhases.filter(p=>p<=r.cleared).length;
+            const accumulate=record=>{record.runs++;if(r.outcome==='victory')record.victories=(record.victories??0)+1;record.sectorClears+=sectors;record.bestPhase=Math.max(record.bestPhase,r.cleared);record.bestScore=Math.max(record.bestScore,r.score);};
+            accumulate(record);
+            const campaign=r.campaignId??REFERENCE_CAMPAIGN_ID,byCampaign=campaignRecords[campaign]??={};
+            accumulate(byCampaign[r.configurationId]??={runs:0,sectorClears:0,bestPhase:0,bestScore:0});
         }
         // A concurrent tab may add/change receipts during enumeration. Do
         // not expose a silently partial balance as authoritative.
@@ -67,7 +96,7 @@ export function readReactorProgress(storage){
         receipts.sort((a,b)=>a.runId.localeCompare(b.runId));
         const mastery=projectMasteryArchive(receipts),earnedFragments=fragments+mastery.rewardFragments;
         if(!count(earnedFragments))return {ok:false,error:'invalid-receipt'};
-        return {ok:true,fragments,earnedFragments,discoveries:canonical([...discoveries]),records,receipts,mastery};
+        return {ok:true,fragments,earnedFragments,discoveries:canonical([...discoveries]),records,receipts,mastery,...(receipts.some(r=>r.version===2)?{campaignRecords}:{})};
     }catch{return {ok:false,error:'progress-unavailable'};}
 }
 export function claimTerminalReceipt(storage,{runId,revision}){

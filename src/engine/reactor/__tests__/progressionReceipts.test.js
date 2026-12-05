@@ -6,6 +6,8 @@ import {terminalReceipt,claimTerminalReceipt,readReactorProgress,RECEIPT_PREFIX,
 import {resolvePhaseTwoEntry} from '../phaseEntry.js';
 import {readMarket,readRareDraft} from '../market.js';
 import {projectReactorRun} from '../runProjection.js';
+import {P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,REFERENCE_CAMPAIGN_ID,campaignForId} from '../campaignLayout.js';
+import {emptyReactorMastery} from '../masteryProgress.js';
 const configurationId='core_standard:equilibrium';
 function storage(){const m=new Map([['qdrop_meta_save','original-profile'],['qdrop_active_run','original-active']]);return {get length(){return m.size;},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function fresh(runId,progressionMode='random'){
@@ -105,5 +107,42 @@ describe('Terminal archive end-to-end gates',()=>{
         db.getItem=key=>{const value=original(key);if(!changed&&key===RECEIPT_PREFIX+'race'){changed=true;db.setItem(RECEIPT_PREFIX+'second',JSON.stringify({...r,runId:'second'}));}return value;};
         expect(readReactorProgress(db)).toEqual({ok:false,error:'archive-changed'});
         expect(readReactorProgress(db)).toMatchObject({ok:true,fragments:2});
+    });
+});
+
+describe('Versioned expanded terminal archive (receipt fixtures, not a board run)',()=>{
+    function expanded(campaignId,runId,cleared,outcome='lost'){
+        const layout=campaignForId(campaignId),first=layout.bossPhases[0],mastery={...emptyReactorMastery(),fusions:110};
+        return {version:2,campaignId,runId,seed:runId,revision:200,configurationId,outcome,cleared,score:400000,paidLaunches:120,
+            fragments:cleared>=first?10+5*(cleared-first):0,discoveries:[],mastery,proof:{gravityMask:7,purchases:[]},
+            ...(cleared>=layout.masteryCheckpoint?{masteryCheckpoint:{phase:layout.masteryCheckpoint,totals:{...mastery,fusions:30},gravityMask:7,purchases:[]}}:{})};
+    }
+    it.each([P14_CAMPAIGN_ID,P16_CAMPAIGN_ID])('rejects unknown/mixed schedule, incomplete victory and absent frozen evidence in %s',campaignId=>{
+        const layout=campaignForId(campaignId),r=expanded(campaignId,'winner',layout.length,'victory');
+        expect(validTerminalReceipt(r)).toBe(true);
+        expect(validTerminalReceipt({...r,cleared:layout.length-1})).toBe(false);
+        expect(validTerminalReceipt({...r,outcome:'lost'})).toBe(false);
+        expect(validTerminalReceipt({...r,outcome:'checkpoint-clear'})).toBe(false);
+        expect(validTerminalReceipt({...r,campaignId:'unknown'})).toBe(false);
+        expect(validTerminalReceipt({...r,version:1})).toBe(false);
+        expect(validTerminalReceipt({...r,fragments:r.fragments-1})).toBe(false);
+        expect(validTerminalReceipt({...r,paidLaunches:60*layout.length+1})).toBe(false);
+        const {masteryCheckpoint,...without}=r;
+        expect(masteryCheckpoint.phase).toBe(layout.masteryCheckpoint);expect(validTerminalReceipt(without)).toBe(false);
+        expect(validTerminalReceipt({...r,masteryCheckpoint:{...masteryCheckpoint,phase:layout.masteryCheckpoint+1}})).toBe(false);
+        expect(validTerminalReceipt({...r,campaignId:undefined})).toBe(false);
+    });
+    it('preserves old receipts and aggregates real sector clears across schedules without duplicate mastery currency',()=>{
+        const db=storage(),legacy={version:1,runId:'legacy',seed:'legacy',revision:40,configurationId,outcome:'sector-clear',cleared:3,score:3000,paidLaunches:30,fragments:10,discoveries:[]};
+        const a=expanded(P14_CAMPAIGN_ID,'p14',14,'victory'),b=expanded(P16_CAMPAIGN_ID,'p16',7),c=expanded(P16_CAMPAIGN_ID,'p16-early',3);
+        for(const r of [legacy,a,b,c]){expect(validTerminalReceipt(r)).toBe(true);db.setItem(RECEIPT_PREFIX+r.runId,JSON.stringify(r));}
+        const progress=readReactorProgress(db);
+        expect(progress).toMatchObject({ok:true,fragments:10+65+25,earnedFragments:130,records:{[configurationId]:{runs:4,victories:1,sectorClears:6,bestPhase:14}},
+            campaignRecords:{[REFERENCE_CAMPAIGN_ID]:{[configurationId]:{runs:1,sectorClears:1}},[P14_CAMPAIGN_ID]:{[configurationId]:{runs:1,victories:1,sectorClears:4}},[P16_CAMPAIGN_ID]:{[configurationId]:{runs:2,sectorClears:1,bestPhase:7}}}});
+        expect(progress.mastery.rewardFragments).toBe(30);
+        expect(receiptClaimState(progress,a)).toBe('claimed');
+        expect(receiptClaimState(progress,{...a,campaignId:P16_CAMPAIGN_ID})).toBe('conflict');
+        expect(db.getItem('qdrop_meta_save')).toBe('original-profile');
+        expect(db.getItem(RECEIPT_PREFIX+'legacy')).toBe(JSON.stringify(legacy));
     });
 });

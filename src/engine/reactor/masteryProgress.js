@@ -2,10 +2,11 @@
 // No profile writes, no V1 event inference, no postportal/cleanup farming.
 import {MASTERY_RULES,MASTERY_METRICS,MASTERY_REWARDS,masteryProof,gravityCount} from '../mastery';
 import {count} from './rules.js';
+import {campaignForId} from './campaignLayout.js';
 import {wallDestructionPolicy} from './economyRelics.js';
 import {MARKET_NORMAL_IDS} from './marketResearch.js';
 export const emptyReactorMastery=()=>Object.fromEntries(MASTERY_METRICS.map(k=>[k,0]));
-export const validMasteryTotals=(m,revision)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=96);
+export const validMasteryTotals=(m,revision,campaignId)=>Boolean(m&&Object.keys(m).length===MASTERY_METRICS.length&&MASTERY_METRICS.every(k=>count(m[k])&&m[k]<=revision*3200)&&m.precisionFusions<=m.fusions&&m.beaconCaptures<=revision&&m.productiveRotations<=revision&&m.validPurchases<=8*campaignForId(campaignId).length);
 export function advanceReactorMastery(previous,{kind,overrun=false,events=[],acquisitions=[]}){
     const next={...previous};
     if(kind==='buy'){
@@ -37,31 +38,33 @@ export function validProofEvidence(proof,totals){
         const [id,level,...rest]=key.split(':');return !rest.length&&MARKET_NORMAL_IDS.includes(id)&&['1','2','3'].includes(level)&&!(id==='giroscopio'&&level==='2');
     });
 }
-// Freeze evidence at the actual P6 extraction; later actions contribute
-// only to lifetime totals, never to this completed trial.
-export function validMasteryCheckpoint(checkpoint,totals,proof,revision){
-    return Boolean(checkpoint&&Object.keys(checkpoint).length===3&&validMasteryTotals(checkpoint.totals,revision)&&
+// Freeze evidence at second-boss extraction. Legacy checkpoints keep the
+// exact original shape; expanded checkpoints explicitly bind their phase.
+export function validMasteryCheckpoint(checkpoint,totals,proof,revision,campaignId){
+    const layout=campaignForId(campaignId),expanded=layout.length!==12;
+    return Boolean(checkpoint&&Object.keys(checkpoint).length===(expanded?4:3)&&(!expanded||checkpoint.phase===layout.masteryCheckpoint)&&validMasteryTotals(checkpoint.totals,revision,campaignId)&&
         validProofEvidence({gravityMask:checkpoint.gravityMask,purchases:checkpoint.purchases},checkpoint.totals)&&
         validProofEvidence(proof,totals)&&MASTERY_METRICS.every(k=>checkpoint.totals[k]<=totals[k])&&
         (checkpoint.gravityMask&proof.gravityMask)===checkpoint.gravityMask&&checkpoint.purchases.every(key=>proof.purchases.includes(key)));
 }
 export function rankThreeProof(receipt){
     if(!receipt?.mastery||!validProofEvidence(receipt.proof,receipt.mastery))return false;
-    const checkpoint=receipt.masteryCheckpoint;
+    const layout=campaignForId(receipt.campaignId),checkpoint=receipt.masteryCheckpoint;
     if(checkpoint){
-        if(receipt.cleared<6||!validMasteryCheckpoint(checkpoint,receipt.mastery,receipt.proof,receipt.revision))return false;
+        if(receipt.cleared<layout.masteryCheckpoint||!validMasteryCheckpoint(checkpoint,receipt.mastery,receipt.proof,receipt.revision,receipt.campaignId))return false;
         return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:6,totals:checkpoint.totals,gravityMask:checkpoint.gravityMask,purchases:checkpoint.purchases});
     }
     // Legacy V2 terminal receipts at P6 are valid evidence: at that limit
     // their final totals could not include any P7+ action.
-    if(receipt.cleared!==6)return false;
+    if(layout.length!==12||receipt.cleared!==6)return false;
     return masteryProof({coreId:receipt.configurationId.split(':')[0],highestClearedPhase:6,totals:receipt.mastery,gravityMask:receipt.proof.gravityMask,purchases:receipt.proof.purchases});
 }
 export function projectRunProof(s,purchases=[]){
     const coreId=s.configurationId.split(':')[0],rule=MASTERY_RULES[coreId],cleared=s.history.length+Number(s.encounter.status==='shop'||s.encounter.status==='victory');
-    const totals=s.mastery,proof={gravityMask:s.masteryGravityMask,purchases};
-    return {metric:rule.metric,target:rule.proof,current:coreId==='core_greedy'?new Set(purchases.map(k=>k.split(':')[0])).size:totals[rule.metric],
-        gravity:coreId==='core_standard'?gravityCount(proof.gravityMask):null,acquisitions:coreId==='core_greedy'?purchases.length:null,cleared,complete:rankThreeProof({configurationId:s.configurationId,mastery:totals,proof,cleared,revision:s.revision,masteryCheckpoint:s.masteryCheckpoint})};
+    const campaignId=s.encounter.contract.campaignId,layout=campaignForId(campaignId),totals=s.mastery,proof={gravityMask:s.masteryGravityMask,purchases};
+    const frozen=layout.length!==12?s.masteryCheckpoint:null,shown=frozen?.totals??totals,shownPurchases=frozen?.purchases??purchases,shownGravity=frozen?.gravityMask??proof.gravityMask;
+    return {metric:rule.metric,target:rule.proof,current:coreId==='core_greedy'?new Set(shownPurchases.map(k=>k.split(':')[0])).size:shown[rule.metric],
+        gravity:coreId==='core_standard'?gravityCount(shownGravity):null,acquisitions:coreId==='core_greedy'?shownPurchases.length:null,cleared,complete:rankThreeProof({configurationId:s.configurationId,mastery:totals,proof,cleared,revision:s.revision,masteryCheckpoint:s.masteryCheckpoint,campaignId}),...(layout.length!==12?{checkpointPhase:layout.masteryCheckpoint,frozen:Boolean(frozen)}:{})};
 }
 // Old V2 receipts have phase records, but no proof evidence. Never infer it.
 // Unlock candidate: one/two/three distinct core families clear the sector.
@@ -73,17 +76,18 @@ export function projectMasteryArchive(receipts=[]){
     for(const r of receipts){
         if(seen.has(r.runId))continue;seen.add(r.runId);
         const id=r.configurationId.split(':')[0],c=records[id];if(!c)continue;
+        const firstBoss=campaignForId(r.campaignId).bossPhases[0];
         c.bestPhase=Math.max(c.bestPhase,r.cleared);
-        if(r.mastery&&validMasteryTotals(r.mastery,r.revision)){
+        if(r.mastery&&validMasteryTotals(r.mastery,r.revision,r.campaignId)){
             c.lifetime=Math.min(Number.MAX_SAFE_INTEGER,c.lifetime+r.mastery[c.metric]);
-            if(r.cleared>=3)verifiedClears.add(id);
+            if(r.cleared>=firstBoss)verifiedClears.add(id);
             if(rankThreeProof(r))c.proofEarned=true;
         }
-        if(r.cleared>=3)cleared.add(id);
+        if(r.cleared>=firstBoss)cleared.add(id);
     }
     const rewards=[];
     for(const [coreId,c] of Object.entries(records)){
-        c.rank=c.bestPhase<3?0:c.lifetime<c.target?1:c.proofEarned?3:2;
+        c.rank=!cleared.has(coreId)?0:c.lifetime<c.target?1:c.proofEarned?3:2;
         // Pre-mastery receipts still grant their historical phase rights, but
         // only a clear with a real V2 metric receipt unlocks currency rewards.
         c.rewardRank=verifiedClears.has(coreId)?c.rank:0;
