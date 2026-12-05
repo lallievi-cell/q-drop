@@ -2257,7 +2257,7 @@ export const useGameEngine = () => {
         const loadout=createRunLoadout({coreId:startingCore,requested:shared?.configurationId||preferences?.[startingCore],mode,profile});
         if(!loadout) return false;
         const expeditionRequested=['random','manual'].includes(mode)&&(expeditionBridge?.enabled?shared?.routeMode!=='classic':options.expedition===true);
-        if(expeditionBridge?.canStart&&!expeditionBridge.canStart({enabled:expeditionRequested}))return false;
+        if(expeditionBridge?.canStart&&!expeditionBridge.canStart({enabled:expeditionRequested,discardExisting:options.discardExisting===true}))return false;
         const initialRules = resolveCoreRules(startingCore,loadout.configurationId);
         setRunLoadout(loadout);
         writeCorePhaseState(emptyCorePhaseState());
