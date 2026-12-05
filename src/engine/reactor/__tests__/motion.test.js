@@ -70,3 +70,24 @@ it('projects prism, repulsor, white hole and exchange endpoints for original tra
         {r:2,c:2,key:'exchange',values:{toR:0,toC:0}},
     ]);
 });
+
+
+it('preserves actual bent gravity paths, spawned origins and teleport identities in committed motion',()=>{
+    const q={id:'b',r:0,c:1,val:4,isFrozen:false},spawn={id:'new',r:3,c:3,val:2,isFrozen:false};
+    const frame={kind:'settle',before:{angle:0,blocks:[q]},after:{angle:0,blocks:[{...q,r:4,c:0},spawn]},
+        routes:[{id:'b',points:[{r:0,c:1},{r:2,c:1},{r:2,c:0},{r:4,c:0}]}],
+        effects:[{type:'emission',id:'new',r:3,c:3,values:{from:{r:2,c:3},value:2}}]};
+    const sprites=motionPlan([frame])[0].sprites;
+    expect(sprites.find(s=>s.id==='b').path).toEqual([{r:0,c:1},{r:2,c:1},{r:2,c:0},{r:4,c:0}]);
+    expect(sprites.find(s=>s.id==='new')).toMatchObject({from:{r:2,c:3},to:{r:3,c:3}});
+    const swap={kind:'settle',before:{angle:0,blocks:[q,spawn]},after:{angle:0,blocks:[{...q,r:3,c:3},{...spawn,r:0,c:1}]},
+        effects:[{type:'exchange',r:0,c:1,values:{toR:3,toC:3},ids:['b','new']}]};
+    expect(motionPlan([swap])[0].sprites.every(s=>s.teleport)).toBe(true);
+});
+it('uses original hazard pitch contours with cancellable bounded gain',()=>{
+    const cues=reactorCue({kind:'launch',terrainContacts:['mutation','absorb','exchange','freeze']});
+    expect(cues).toContainEqual({freq:760,to:1240,duration:.28,offset:.10,volume:.09,type:'sine'});
+    expect(cues).toContainEqual({freq:100,to:22,duration:.70,offset:.08,volume:.10,type:'sawtooth'});
+    expect(cues).toContainEqual({freq:600,to:320,duration:.20,offset:.10,volume:.09,type:'square'});
+    expect(cues.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+});

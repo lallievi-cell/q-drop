@@ -4,6 +4,8 @@ import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY} f
 import {validTerrain,planThermalFields,planTerrain,terrainSeed} from '../terrain.js';
 import {createSeededRng} from '../../prng';
 import {planShieldPurge} from '../shieldPurge.js';
+import {mapVisualToBoardCoords} from '../../grid';
+import {motionPlan} from '../motion.js';
 const fresh=()=>createInitialReactorDraft({runId:'terrain-test',seed:'terrain-test'});
 const block=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
 function db(){const m=new Map();let fail=false;return {getItem:k=>m.get(k)??null,setItem:(k,v)=>{if(fail)throw Error('quota');m.set(k,v);},fail:v=>{fail=v;}};}
@@ -178,5 +180,56 @@ describe('Canonical terrain generation and administrative boundaries',()=>{
         expect(plan.hasLegalEntry).toBe(true);
         expect(plan.blocks.some(b=>b.r===4&&b.c===0)).toBe(false);
         expect(plan.blocks.find(b=>b.id==='high')).toMatchObject({r:2,c:0,val:4});
+    });
+});
+
+
+describe('Mixed terrain stress and committed travel traces',()=>{
+    it('replays 336 combinations of two fields, four orientations and three seeds without invalid state',()=>{
+        const types=['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole'];
+        let total=0;
+        for(let i=0;i<types.length;i++)for(let j=i+1;j<types.length;j++)for(const angle of [0,90,180,270])for(let seed=0;seed<3;seed++){
+            const s=createInitialReactorDraft({runId:'mixed-'+total,seed:'mixed-'+seed});
+            const cell=(r,c)=>mapVisualToBoardCoords(c,r,angle);
+            s.board.angle=angle;s.board.nextPiece=4;
+            s.board.blocks=[{id:'a',...cell(4,0),val:2,isFrozen:false},{id:'b',...cell(4,4),val:5,isFrozen:false}];
+            s.board.fields=[{type:types[i],...cell(4,2)},{type:types[j],...cell(3,2)}];
+            if(seed===2){s.board.rotationRemaining=1;s.board.nextRotationDelta=90;}
+            const a=db(),b=db(),pa=pending(s,a),pb=pending(s,b),original=pa.raw;
+            const x=commit(a,pa),y=commit(b,pb);
+            expect(x.ok,JSON.stringify({i,j,angle,seed,error:x.error})).toBe(true);
+            expect(y.raw).toBe(x.raw);expect(JSON.stringify(pa.snapshot)).toBe(original);
+            expect(validDraft(x.snapshot)).toBe(true);
+            expect(x.snapshot.encounter.energy.spent).toBe(1);
+            const {blocks,fields}=x.snapshot.board;
+            expect(new Set(blocks.map(q=>q.id)).size).toBe(blocks.length);
+            expect(new Set(blocks.map(q=>q.r+':'+q.c)).size).toBe(blocks.length);
+            expect(blocks.every(q=>!fields.some(v=>v.type==='blackhole'&&v.r===q.r&&v.c===q.c))).toBe(true);
+            const plan=motionPlan(x.feedback.motion);
+            expect(plan.reduce((n,step)=>n+step.ms,0)).toBeLessThanOrEqual(850);
+            total++;
+        }
+        expect(total).toBe(336);
+    },60000);
+    it('shows the actual settled absorption endpoint and real repulsor waypoints',()=>{
+        const s=fresh();s.board.blocks=[block('falling',0,1,4),block('lost',0,4,5)];
+        s.board.fields=[{type:'repulsor',r:2,c:1},{type:'blackhole',r:3,c:4}];
+        const d=db(),done=commit(d,pending(s,d));expect(done.ok).toBe(true);
+        const sprites=motionPlan(done.feedback.motion).flatMap(f=>f.sprites);
+        expect(sprites.find(q=>q.id==='lost'&&q.removed).to).toEqual({r:3,c:4});
+        expect(sprites.some(q=>q.id==='falling'&&q.path.some(v=>v.r===2&&v.c===0))).toBe(true);
+    });
+    it('absorbs a prism fragment born in a black hole without double counting or rewards',()=>{
+        const s=fresh();s.board.nextPiece=4;
+        s.board.fields=[{type:'prism',r:4,c:2},{type:'blackhole',r:3,c:2}];
+        // Direct launch is deliberately stopped above a hole; place the
+        // parent beside it and launch elsewhere to exercise settling contact.
+        s.board.blocks=[block('parent',4,2,4)];
+        const d=db(),p=initializeDraft(d,s);expect(p.ok).toBe(true);
+        const staged=stageDraft(d,{expectedRaw:p.raw,expectedRevision:p.snapshot.revision,command:{kind:'launch',lane:0,rotation:null}});
+        const done=commit(d,staged);expect(done.ok).toBe(true);
+        expect(done.feedback.terrainContacts).toEqual(['refract','absorb']);
+        expect(done.snapshot.board.blocks.find(q=>q.id==='parent')).toMatchObject({val:3,isPrismed:true});
+        expect(done.snapshot.board.blocks).toHaveLength(2);expect(done.snapshot.encounter.wallet).toBe(0);
     });
 });

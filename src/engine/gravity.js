@@ -30,7 +30,7 @@ export function mutateInNebula(block, protectedByParadox, rng) {
 /**
  * Applies one gravity settling pass on currentBlocks in place and returns { moved, events }.
  */
-export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random } = {}) {
+export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null } = {}) {
     const grid = buildGrid(currentBlocks);
     let moved = false;
     const newFragments = [];
@@ -50,6 +50,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         let currR = r;
         let currC = c;
         let fellIntoBlackhole = false;
+        const route = recordMotion ? [{r,c}] : null;
 
         while (true) {
             const nextR = currR + dr;
@@ -98,6 +99,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     const lr = nextR + ldr;
                     const lc = nextC + ldc;
                     if (lr >= 0 && lr < GRID_SIZE && lc >= 0 && lc < GRID_SIZE && !grid[lr][lc]) {
+                        if(route)route.push({r:nextR,c:nextC},{r:lr,c:lc});
                         currR = lr;
                         currC = lc;
                         events.push({ c: nextC, r: nextR, key: 'repulse', values: { dx: ldc, dy: ldr } });
@@ -116,6 +118,10 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
             currC = nextC;
         }
 
+        if(route&&(currR!==r||currC!==c||fellIntoBlackhole)){
+            route.push({r:currR,c:currC});
+            recordMotion({id:movingBlock.id,points:route});
+        }
         if (fellIntoBlackhole) {
             movingBlock.isDestroyed = true;
             movingBlock.isBlackholed = true;
@@ -179,6 +185,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 };
                 grid[fragmentCell.r][fragmentCell.c] = fragment;
                 newFragments.push(fragment);
+                if(recordMotion)recordMotion({id:fragment.id,points:[{r:currR,c:currC},{...fragmentCell}]});
                 events.push({ c: currC, r: currR, key: 'refract', values: {
                     to: fragmentCell, before: splitVal + 1, after: splitVal, fragment: fragment.val,
                 } });

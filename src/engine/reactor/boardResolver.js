@@ -21,12 +21,13 @@ const clean=blocks=>blocks.filter(b=>!b.isDestroyed).map(cleanTerrainBlock);
 const signature=blocks=>JSON.stringify(clean(blocks).sort((a,b)=>a.r-b.r||a.c-b.c));
 const mergeFactor=n=>n>=6?3:n===5?2:n===4?1.5:1;
 const level=(s,id)=>s.relics.find(r=>r.id===id)?.level??0;
-const physicalSettle=(blocks,dir,rng,fields,events)=>{
+const physicalSettle=(blocks,dir,rng,fields,events,onPass)=>{
     const seen=new Set();
     for(let i=0;i<25;i++){
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
-        const step=applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:fields,rng});
+        const before=clean(blocks),start=events.length,routes=[];
+        const step=applyGravityStep(blocks,dir,{activeRelics:[],gridHazards:fields,rng,recordMotion:route=>routes.push(route)});
         for(const e of step.events)events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
         // A newly refracted cube can be born directly in an absorbing hole.
         // Resolve that contact once before another pass or a durable snapshot.
@@ -36,6 +37,7 @@ const physicalSettle=(blocks,dir,rng,fields,events)=>{
                 cube.isDestroyed=true;absorbed=true;events.push({type:'absorb',r:cube.r,c:cube.c,values:{value:cube.val}});
             }
         }
+        if(step.moved||absorbed||events.length>start)onPass({before,after:clean(blocks),effects:events.slice(start),routes});
         if(!step.moved&&!absorbed)return clean(blocks);
     }
     throw new Error('Gravity safety limit');
@@ -93,9 +95,9 @@ function resolveBoard(s,command,actionId){
         motion.push({kind,before,after,...extra});
     };
     const settlePhysical=dir=>{
-        const before=capture(),start=events.length;
-        b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events);
-        frame('settle',before,{effects:events.slice(start)});
+        b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{
+            frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:pass.effects,routes:pass.routes});
+        });
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;

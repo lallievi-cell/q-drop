@@ -38,12 +38,22 @@ export function motionPlan(frames,mode='standard'){
         const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
         const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
         const rotating=f.kind==='rotation'&&f.delta!==0;
+        const routes=new Map();
+        for(const route of f.routes??[]){
+            const previous=routes.get(route.id)??[];
+            const points=route.points.map(c=>pos(c,f.after.angle));
+            routes.set(route.id,[...previous,...points].filter((c,i,all)=>i===0||!equal(c,all[i-1])));
+        }
+        const emitted=new Map((f.effects??[]).filter(e=>e.type==='emission'&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
+        const teleporting=new Set((f.effects??[]).filter(e=>e.type==='exchange').flatMap(e=>e.ids??[]));
         const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
             const a=old.get(id),b=next.get(id),m=merging.get(id);
-            const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):pos(a,f.before.angle);
-            const from=a?pos(a,f.before.angle):id===f.id&&f.kind==='launch'?{r:-1,c:f.lane}:to;
+            const route=routes.get(id)??[];
+            const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
+            const from=a?pos(a,f.before.angle):id===f.id&&f.kind==='launch'?{r:-1,c:f.lane}:route[0]??emitted.get(id)??to;
+            const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
             return {id,value:(a??b).val,frozen:(a??b).isFrozen,from,to:rotating?from:to,
-                removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
+                path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
@@ -65,15 +75,16 @@ export function reactorCue(f){
         note(freq,freq*1.06,.22,.11,.095);note(freq*1.5,freq*1.5,.20,.12,.065,'triangle');
         if(f.waveCount>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.16,.19,.04);
     }
-    if(f.terrainContacts?.includes('mutation'))note(510,230,.16,.12,.045,'triangle');
+    // Original V1 pitch contours, with bounded gain/duration and cancellable scheduling.
+    if(f.terrainContacts?.includes('mutation'))note(760,1240,.28,.10,.09,'sine');
     if(f.terrainContacts?.some(k=>k==='corrode'||k==='erode'))note(210,80,.18,.12,.05,'sawtooth');
-    if(f.terrainContacts?.includes('absorb'))note(190,32,.26,.12,.08,'sine');
+    if(f.terrainContacts?.includes('absorb'))note(100,22,.70,.08,.10,'sawtooth');
     if(f.terrainContacts?.includes('hotzone'))note(620,930,.18,.12,.055,'triangle');
     if(f.terrainContacts?.includes('refract'))note(660,1080,.18,.1,.045,'triangle');
     if(f.terrainContacts?.includes('repulse'))note(180,420,.15,.1,.05,'triangle');
     if(f.terrainContacts?.includes('emission'))note(330,760,.22,.1,.05);
-    if(f.terrainContacts?.includes('exchange'))note(720,240,.22,.1,.055,'triangle');
-    if(f.terrainContacts?.includes('freeze'))note(900,600,.18,.1,.04);
+    if(f.terrainContacts?.includes('exchange'))note(600,320,.20,.10,.09,'square');
+    if(f.terrainContacts?.includes('freeze')){note(1200,1200,.10,.10,.05);note(1000,1000,.20,.10,.05,'triangle');}
     if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
     if(f.refunds)note(800,1200,.16,.24,.055);
     if(f.singularity){note(95,28,.48,.12,.10,'sawtooth');note(523,1046,.27,.25,.07);}
