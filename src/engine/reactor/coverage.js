@@ -1,0 +1,37 @@
+// Coverage is deliberately NOT a claim of parity. "restricted" means a
+// candidate implementation exists but the full GDD/relic interaction audit
+// remains open. "fixture" means not available in the ordinary run economy.
+// Every original catalog ID must be listed; absence is a test failure.
+export const RELIC_COVERAGE=Object.freeze({
+    survey_coil:'missing',survey_tracker:'missing',counterweight:'fixture',precision_chuck:'missing',
+    multiplier:'restricted',golden_contract:'missing',bulldozer:'missing',discount:'missing',scavenger:'missing',
+    twin_drop:'missing',recycler:'restricted',permafrost:'missing',condensatore:'missing',metronomo:'missing',
+    dimensional_pocket:'fixture',thermal_core:'missing',gravity_bounce:'restricted',architect:'missing',
+    critical_mass:'missing',combustion_engine:'restricted',quake:'missing',last_breath:'missing',ballast:'missing',
+    time_warp:'missing',capitalist:'missing',giroscopio:'fixture',slingshot:'fixture',sniper:'missing',magnet:'missing',
+    mirror:'missing',phase_tuner:'missing',cascade_amp:'missing',modular_interface:'missing',resonance:'missing',
+    quantum_infuser:'missing',sequencer:'missing',sbriciolatore:'missing',mobius_strip:'missing',assimilation:'missing',
+    extreme_pressure:'missing',diagonal:'missing',phoenix:'missing',overdrive:'missing',eclipse:'missing',
+    apocalypse:'missing',entanglement:'missing',superconduttore:'missing',
+    parallax_recall:'missing',breach_bit:'missing',unstable_core:'missing',temporal_echo:'reward-only',
+    entropic_shield:'reward-only',supernova:'missing',wormhole:'missing',big_bang:'missing',
+    time_stasis:'missing',controlled_paradox:'missing',ritual_sacrifice:'missing',
+});
+export const CORE_COVERAGE=Object.freeze({
+    core_standard:'restricted',core_caliber:'missing',core_cartographer:'missing',core_heavy:'missing',
+    core_chaotic:'missing',core_greedy:'missing',
+});
+export const CONFIG_COVERAGE=Object.freeze({
+    'core_standard:equilibrium':'restricted','core_standard:synthesis':'missing','core_standard:resonance':'missing',
+    'core_caliber:mandrel':'missing','core_caliber:frequency':'missing','core_caliber:compression':'missing',
+    'core_cartographer:tracker':'missing','core_cartographer:geometer':'missing','core_cartographer:explorer':'missing',
+    'core_heavy:demolisher':'missing','core_heavy:recycler':'missing','core_heavy:titan':'missing',
+    'core_chaotic:vortex':'missing','core_chaotic:inversion':'missing','core_chaotic:pendulum':'missing',
+    'core_greedy:merchant':'missing','core_greedy:investor':'missing','core_greedy:transmuter':'missing',
+});
+export const ANOMALY_COVERAGE=Object.freeze({
+    parallax:'missing',gatekeeper:'missing',kinetic:'restricted',entropic:'missing',petrifying:'missing',
+    photonic:'restricted',event_horizon:'missing',seismic:'missing',mutant:'missing',
+});
+export const GADGET_COVERAGE=Object.freeze({disruptor:'restricted',dark_matter:'restricted'});
+export const admittedRelicIds=Object.freeze(Object.keys(RELIC_COVERAGE).filter(id=>RELIC_COVERAGE[id]!=='missing'));
