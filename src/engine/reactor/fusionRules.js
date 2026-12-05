@@ -32,6 +32,10 @@ export function fusionGroupFactor(f){
 export function fusionModifiers(f,relics){
     const critical=level(relics,'critical_mass'),discount=level(relics,'discount'),frost=level(relics,'permafrost');
     const diagonal=level(relics,'diagonal'),mobius=level(relics,'mobius_strip');
+    const arch=level(relics,'architect'),center=f.center;
+    const outerRow=center.r===0||center.r===4,outerCol=center.c===0||center.c===4;
+    const position=arch&&outerRow&&outerCol?'corner':arch>=2&&(outerRow||outerCol)?'edge':null;
+    const archFactor=position==='corner'?3:position==='edge'?(arch===3?2:1.5):1;
     const thawed=f.group.filter(b=>b.isFrozen);
     const sources=[];
     if(discount&&f.val<=discount&&f.group.length<3+Number(critical>0))sources.push('discount');
@@ -41,9 +45,11 @@ export function fusionModifiers(f,relics){
     if(mobius&&f.isParadox)sources.push('mobius_strip');
     if(f.isSequential)sources.push('sequencer');
     if(f.isAssimilation)sources.push('assimilation');
-    return {factor:(critical===1?2:critical>=2?3:1)*(frost>=2&&thawed.length?2:1)*(diagonal>=2&&f.isDiagonal?2:1)*(mobius===3&&f.isParadox?3:1),
+    if(position)sources.push('architect');
+    return {factor:(critical===1?2:critical>=2?3:1)*(frost>=2&&thawed.length?2:1)*(diagonal>=2&&f.isDiagonal?2:1)*(mobius===3&&f.isParadox?3:1)*archFactor,
+        position,archFactor,
         diagonalGold:diagonal>=2&&f.isDiagonal,paradox:mobius>0&&f.isParadox,paradoxTriple:mobius===3&&f.isParadox,
-        promotion:critical===3?2:1,thawed,sources,refreeze:frost===3&&thawed.length>0};
+        promotion:arch===3&&position==='corner'?3:critical===3?2:1,thawed,sources,refreeze:frost===3&&thawed.length>0};
 }
 
 

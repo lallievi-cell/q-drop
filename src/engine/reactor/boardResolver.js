@@ -11,7 +11,7 @@ import {drawNextPiece,resolveStreak} from '../turnRules';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
 import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission} from './cascadeRelics.js';
-import {scavengerRoll,bulldozerReward,pressureBonus} from './economyRelics.js';
+import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {createEncounter,settleEncounter,nextActionId} from './encounter.js';
 import {createGadgetLedger} from './gadgets.js';
@@ -102,7 +102,9 @@ function resolveBoard(s,command,actionId){
         });
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
-    let precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false;
+    let precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
+    const capital=capitalistBonus(level(s,'capitalist'),s.encounter.wallet);
+    const breath=lastBreathFactor(level(s,'last_breath'),s.encounter.energy.current,{launching,overrun:Boolean(s.encounter.portal)});
     const condenser=level(s,'condensatore'),metronome=level(s,'metronomo'),amplifier=level(s,'cascade_amp');
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
@@ -143,7 +145,7 @@ function resolveBoard(s,command,actionId){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
-            const multiplier=calculateStreakMultiplier(b.streak,metronome?[{id:'metronomo',level:metronome}]:[])*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra)*(s.encounter.contract.anomalyId==='photonic'?3:1);
+            const multiplier=calculateStreakMultiplier(b.streak,metronome?[{id:'metronomo',level:metronome}]:[])*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital)*breath*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
             const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
@@ -160,6 +162,9 @@ function resolveBoard(s,command,actionId){
                 const n=f.group.length,val=f.val,center=f.center;
                 const {points,rules,heat}=scoreFusion(f,s.relics,b.fields,scoring);
                 if(amplifier)rules.sources.push('cascade_amp');
+                if(capital)rules.sources.push('capitalist');
+                if(breath>1)rules.sources.push('last_breath');
+                if(rules.position)emit(rules.position,{r:center.r,c:center.c,values:{relic:'architect',factor:rules.archFactor}});
                 if(metronome&&b.streak>0)rules.sources.push('metronomo');
                 if(canRechargeJoker&&!jokerTriggered&&condensatoreRoll(condenser,n,rng)){
                     jokerTriggered=true;emit('joker_ready',{r:center.r,c:center.c,values:{relic:'condensatore'}});
@@ -175,6 +180,9 @@ function resolveBoard(s,command,actionId){
                 }
                 if(pressureExtra){rules.sources.push('extreme_pressure');emit('pressure',{r:center.r,c:center.c,values:{relic:'extreme_pressure',count:occupied,factor:pressureExtra}});}
                 if(launching&&pressure===3&&occupied>=23&&!pressureProposed){propose('extreme_pressure',1);pressureProposed=true;}
+                const resonance=resonanceReward(level(s,'resonance'),waves,b.resonanceGold,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal),paid:resonancePaid,heated:heat.cells.length>0,fragmentPaid:resonanceFragment});
+                if(resonance.gold){b.resonanceGold+=resonance.gold;addGold(resonance.gold);resonancePaid=true;emit('resonance_gold',{r:center.r,c:center.c,values:{count:resonance.gold,relic:'resonance'}});}
+                if(resonance.fragment){eventFragments=add(eventFragments,1);resonanceFragment=true;emit('resonance-fragment',{r:center.r,c:center.c,values:{count:1,relic:'resonance'}});}
                 if(rules.diagonalGold){
                     const bonus=diagonalBonus(paidHeat.gold,b.diagonalGold);
                     if(bonus){b.diagonalGold+=bonus;addGold(bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}

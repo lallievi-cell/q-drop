@@ -231,3 +231,7 @@ Parent b397ffd CI 47518935711 lint, unit suite, build, Reactor browser, provider
 
 ### M3.2b2 — Charges, productive streak and amplified cascade (2026-12-05)
 Parent 8eb7bf6 CI 47519566581 lint/test/build, Reactor browser, provider/PWA and six legacy trace jobs passed; verify home browser running at initial check. Candidate admits Condensatore, Metronomo, Cascade Amp as fixtures (31/58), shared charge ledger with atomic consume/refill, productive-launch streak and one shield/phase, real combo steps and bounded wave5 emission. Schema17; older preview drafts retained fail closed. Six test groups; CI not certified, long-cascade actual wave5 browser coverage pending. Next verify CI then Resonance, remaining scoring/economic modifiers and deeper physical family. No public deploy, comparative human QA open.
+
+
+### M3.2c1 — Snapshot scoring and resonance (2026-12-05)
+Parent c73599f CI 47520026423 all ten applicable jobs success. Candidate admits Capitalism, Last Breath, Architect, Resonance as fixture-owned (35/58); shared score priority includes positional factors, money/energy snapshot, real third-wave resonance with phase cap and shared fragments. Schema18. Architect L3 preserves original corner-only +3 total, nonstacking with Critical Mass; explicit design choice. Six test groups added, new CI not certified. Next verify CI then Superconductor plus remaining scoring/economy effects, then physical family; human comparative visual QA remains open. No shop/public release.
