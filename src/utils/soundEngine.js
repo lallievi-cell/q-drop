@@ -10,12 +10,14 @@ class SoundEngine {
         this.bgm = null;
         this.bgmUrl = null;
         this.bgmIntendedPlay = false;
+        this.atlasVoices = new Set();
     }
 
     updateVolumes(master, music, sfx) {
         this.masterVolume = master;
         this.musicVolume = music;
         this.sfxVolume = sfx;
+        if(master===0||sfx===0)this.stopAtlasCue();
         if (this.bgm) {
             this.bgm.volume = this.masterVolume * this.musicVolume;
         }
@@ -176,8 +178,52 @@ class SoundEngine {
         this.playTone(540, 'triangle', 0.22, 0.05, 160);
     }
 
+    // Original, scheduled Expedition sound design. No external files,
+    // timers or persistent loop. Audio voices can be cancelled as a group.
+    stopAtlasCue(){
+        for(const voice of this.atlasVoices){
+            try{voice.osc.stop();}catch{/* already ended */}
+            try{voice.osc.disconnect();voice.gain.disconnect();}catch{/* already disconnected */}
+        }
+        this.atlasVoices.clear();
+    }
+    atlasCue(parts){
+        if(!this.ctx||this.ctx.state!=='running'||this.masterVolume===0||this.sfxVolume===0||
+            (typeof document!=='undefined'&&document.hidden))return;
+        this.stopAtlasCue();
+        const now=this.ctx.currentTime;
+        for(const {freq,to,duration,offset=0,volume,type='sine'} of parts){
+            const osc=this.ctx.createOscillator(),gain=this.ctx.createGain(),start=now+offset;
+            osc.type=type;
+            osc.frequency.setValueAtTime(freq,start);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20,to||freq),start+duration);
+            gain.gain.setValueAtTime(.0001,start);
+            gain.gain.linearRampToValueAtTime(Math.max(.0001,volume*this.masterVolume*this.sfxVolume),start+Math.min(.035,duration*.18));
+            gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+            osc.connect(gain);gain.connect(this.filter||this.compressor||this.ctx.destination);
+            const voice={osc,gain};this.atlasVoices.add(voice);
+            osc.onended=()=>{this.atlasVoices.delete(voice);try{osc.disconnect();gain.disconnect();}catch{/* already disconnected */}};
+            osc.start(start);osc.stop(start+duration+.01);
+        }
+    }
+    playAtlasSelect(type){
+        const root=({transit:523,shelter:440,overload:622,drift:494,quarry:392,boss:330})[type]||523;
+        this.atlasCue([{freq:root,to:root*1.04,duration:.10,volume:.045,type:'triangle'},
+            {freq:root*1.5,to:root*1.5,duration:.09,offset:.035,volume:.028}]);
+    }
+    playAtlasJump(type,durationMs){
+        const d=Math.min(.52,Math.max(.065,durationMs/1000*.91)),root=type==='boss'?83:type==='quarry'?110:138;
+        this.atlasCue([
+            {freq:root,to:root*2.7,duration:d*.96,volume:.086,type:'triangle'},
+            {freq:root*3,to:root*6,duration:d*.71,offset:d*.07,volume:.048},
+            {freq:root*4.5,to:root*3,duration:d*.49,offset:d*.44,volume:.044,type:'sine'},
+            {freq:root*2,to:root*.92,duration:d*.44,offset:d*.52,volume:.055,type:'triangle'},
+        ]);
+    }
+
     toggleMute() {
         this.masterVolume = this.masterVolume > 0 ? 0 : 1;
+        if(this.masterVolume===0)this.stopAtlasCue();
         if (this.bgm) {
             this.bgm.volume = this.masterVolume * this.musicVolume;
         }

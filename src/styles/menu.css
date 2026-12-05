@@ -435,3 +435,9 @@
 .qdrop-config-tactics{grid-column:1/-1;border-top:1px solid #ffffff15;padding-top:7px;margin-top:0;grid-template-columns:minmax(0,1fr);gap:3px}
 .qdrop-config-tactics span{font-size:12px;line-height:1.4}
 @media(max-width:359px){.qdrop-config-card{grid-template-columns:70px minmax(0,1fr);padding:9px;gap:7px}.qdrop-config-art{width:70px;height:70px}}
+
+/* Status is an overlay on the existing 44px settings target, never a new row. */
+.qdrop-menu-header [data-update-ready=true]{position:relative;}
+.qdrop-update-indicator{position:absolute;width:9px;height:9px;border-radius:50%;right:6px;top:6px;background:#a5edd7;border:1px solid #14242c;box-shadow:0 0 0 2px #a5edd729;pointer-events:none;}
+
+.qdrop-home-call-sign {white-space:nowrap;}

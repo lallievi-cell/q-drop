@@ -4,9 +4,10 @@ import { motion } from 'framer-motion';
 import { Settings, Volume2, Monitor, Database, X, CheckCircle2, AlertTriangle, Download, Upload } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { CORES_DB, RELICS_DB } from '../../utils/constants';
-import { exportProfileBackup, parseProfileBackup, DEFAULT_META, DEFAULT_STATS } from '../../utils/storage';
+import { exportProfileBackup, parseProfileBackup, DEFAULT_META, DEFAULT_STATS,readActiveRunStatus } from '../../utils/storage';
 import { useDialogEscape } from '../../hooks/useDialogEscape';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useGameUpdate,checkGameUpdate } from '../../hooks/useGameUpdate';
 
 const SettingsModal = ({ onClose }) => {
     const { 
@@ -27,7 +28,10 @@ const SettingsModal = ({ onClose }) => {
         clearSavedRunState,
     } = useGame();
     
-    const { t } = useTranslation();
+    const { t,lang } = useTranslation();
+    const updateStatus=useGameUpdate();
+    const profileLocked=readActiveRunStatus().status==='expedition';
+    const canEditProfile=gameState==='menu'&&!profileLocked;
 
     const [activeTab, setActiveTab] = useState('audio');
     const [confirmReset, setConfirmReset] = useState(false);
@@ -54,10 +58,11 @@ const SettingsModal = ({ onClose }) => {
 
     const handleImportBackup = async (e) => {
         const file = e.target.files?.[0];
-        if (!file || gameState !== 'menu') return;
+        if (!file || !canEditProfile) return;
         try {
             const text = await file.text();
             const restored = parseProfileBackup(text);
+            if(readActiveRunStatus().status==='expedition')throw new Error('Protected checkpoint');
             setQuantumFragments(restored.meta.quantumFragments);
             setUnlockedCores(restored.meta.unlockedCores);
             setSelectedCore(restored.meta.selectedCore);
@@ -165,6 +170,14 @@ const SettingsModal = ({ onClose }) => {
 
                     {activeTab === 'data' && (
                         <div className="space-y-4">
+                            <section className="qdrop-update-card" data-pwa-status={updateStatus} aria-label={t('pwa.title')}>
+                                <header><span className="qdrop-update-light" aria-hidden="true"/><h4>{t('pwa.title')}</h4><small>{(import.meta.env.VITE_BUILD_ID||'dev').slice(0,7)}</small></header>
+                                <div role="status" aria-live="polite">
+                                    <strong>{t('pwa.'+updateStatus)}</strong>
+                                    <p>{t(updateStatus==='waiting'?'pwa.close_all':updateStatus==='unsupported'?'pwa.unsupported_desc':'pwa.safe_desc')}</p>
+                                </div>
+                                {updateStatus!=='unsupported'&&updateStatus!=='waiting'&&<button type="button" className="qdrop-button qdrop-data-action" disabled={['checking','installing','downloading'].includes(updateStatus)} onClick={()=>void checkGameUpdate()}>{t('pwa.check')}</button>}
+                            </section>
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     onClick={handleExportBackup}
@@ -173,7 +186,7 @@ const SettingsModal = ({ onClose }) => {
                                     <Download size={14} /> {t('settings.export_backup', 'Esporta')}
                                 </button>
                                 <button
-                                    disabled={gameState !== 'menu'}
+                                    disabled={!canEditProfile}
                                     onClick={() => fileInputRef.current?.click()}
                                     className="qdrop-button qdrop-data-action"
                                 >
@@ -187,7 +200,7 @@ const SettingsModal = ({ onClose }) => {
                                     className="hidden"
                                 />
                             </div>
-                            {gameState !== 'menu' && <p className="text-[11px] text-center text-slate-300">{t('mastery.profile_menu_only')}</p>}
+                            {!canEditProfile && <p className="text-[11px] text-center text-slate-300">{profileLocked?(lang==='it'?'Completa o abbandona la Expedition prima di modificare il profilo.':'Finish or abandon the Expedition before changing the profile.'):t('mastery.profile_menu_only')}</p>}
                             {backupStatus && (
                                 <p className={`text-[11px] font-bold text-center ${backupStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
                                     {backupStatus.text}
@@ -206,11 +219,13 @@ const SettingsModal = ({ onClose }) => {
 
                             <button
                                 onClick={() => {
+                                    if(profileLocked)return;
                                     setQuantumFragments(99999);
                                     setMetaUpgrades({ shopSlots: 4, startingGoldLevel: 0, gadgetSlots: 2, relicSlots: 6 });
                                     setUnlockedCores(CORES_DB.map(c => c.id));
                                     setUnlockedRelics(RELICS_DB.filter(r => r.isUnlockable).map(r => r.id));
                                 }}
+                                disabled={profileLocked}
                                 className="qdrop-button qdrop-data-action w-full"
                             >
                                 <CheckCircle2 size={16} /> {t('settings.unlock_all')}
@@ -218,7 +233,7 @@ const SettingsModal = ({ onClose }) => {
                             
                             {!confirmReset ? (
                                 <button
-                                    disabled={gameState !== 'menu'}
+                                    disabled={!canEditProfile}
                                     onClick={() => setConfirmReset(true)}
                                     className="qdrop-button qdrop-danger-button w-full"
                                 >
@@ -237,9 +252,9 @@ const SettingsModal = ({ onClose }) => {
                                             {t('shop.cancel', 'Annulla')}
                                         </button>
                                         <button
-                                            disabled={gameState !== 'menu'}
+                                            disabled={!canEditProfile}
                                             onClick={() => {
-                                                if (gameState !== 'menu') return;
+                                                if (!canEditProfile||readActiveRunStatus().status==='expedition') return;
                                                 setQuantumFragments(DEFAULT_META.quantumFragments);
                                                 setMetaUpgrades({ ...DEFAULT_META.metaUpgrades });
                                                 setUnlockedCores([...DEFAULT_META.unlockedCores]);

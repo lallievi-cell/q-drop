@@ -221,3 +221,119 @@ jobs:
           name: stress-${{ matrix.core }}
           path: stress.json
           retention-days: 30
+
+  expedition-provider:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_BUILD_ID: ${{ github.sha }}
+      VITE_QDROP_EXPEDITION_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Generate canonical visual fixtures
+        env:
+          QDROP_ATLAS_FIXTURES: atlas-visual-fixtures.json
+        run: npm test -- src/engine/__tests__/atlasView.test.js
+      - run: node scripts/check-expedition-provider.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expedition-provider-results
+          path: expedition-screenshots
+          retention-days: 7
+
+  expedition-pwa:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_QDROP_EXPEDITION_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compile first real release
+        env:
+          VITE_BUILD_ID: pwa-A
+        run: npm run build
+      - name: Compile second real release using rendered artwork
+        env:
+          VITE_BUILD_ID: pwa-B
+        run: npx vite build --outDir dist-pwa-b
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/check-safe-pwa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expedition-pwa-results
+          path: pwa-qa
+          retention-days: 7
+
+  atlas-smoke:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/quantum-expedition' && contains(github.event.pull_request.title, '[atlas-smoke]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        core: [core_standard, core_caliber, core_cartographer, core_heavy, core_chaotic, core_greedy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Paired 10-seed Atlas smoke study
+        env:
+          QDROP_ATLAS_STUDY: '1'
+          QDROP_ATLAS_SEEDS: '10'
+          QDROP_ATLAS_CORE: ${{ matrix.core }}
+          QDROP_ATLAS_STAGE: smoke
+          QDROP_ATLAS_PHASE_CAP: '9'
+          QDROP_ATLAS_OUTPUT: atlas-study.json
+        run: npm test -- src/engine/__tests__/runBalance.test.js -t "runs paired Atlas route-policy study" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-smoke-${{ matrix.core }}
+          path: atlas-study.json
+          retention-days: 30
+
+  atlas-smoke-report:
+    needs: atlas-smoke
+    if: needs.atlas-smoke.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: atlas-smoke-*
+          path: atlas-study-artifacts
+      - run: node scripts/analyze-atlas-study.mjs atlas-study-artifacts atlas-smoke-report.json 10
+      - run: cat atlas-smoke-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-smoke-report
+          path: atlas-smoke-report.*
+          retention-days: 30

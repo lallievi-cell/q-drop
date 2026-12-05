@@ -5,7 +5,7 @@ import QDropGame from './components/game/QDropGame';
 
 const App = () => {
     return (
-        <GameProvider sfx={sfx}>
+        <GameProvider sfx={sfx} expeditionEnabled={import.meta.env.VITE_QDROP_EXPEDITION_TEST === '1'}>
             <QDropGame />
         </GameProvider>
     );

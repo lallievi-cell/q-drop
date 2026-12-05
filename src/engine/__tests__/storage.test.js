@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { legacyRunLoadout } from '../coreConfigurations';
 import { createMasteryRun, recordMasteryEvent } from '../mastery';
+import { createExpeditionRoute } from '../routeProgress';
+import { emptyPhaseJournal } from '../expeditionSave';
 import {
     ACTIVE_RUN_VERSION,
     normalizeRunCounters,
@@ -11,6 +13,8 @@ import {
     loadActiveRun,
     saveActiveRun,
     clearActiveRun,
+    readActiveRunStatus,
+    exportActiveRunRaw,
     exportProfileBackup,
     parseProfileBackup,
 } from '../../utils/storage';
@@ -131,6 +135,54 @@ describe('storage persistence and backups', () => {
         meta=loadMetaSave();expect(meta.configurationProgress.records[runLoadout.configurationId]).toEqual({runsStarted:1,runsCompleted:1,bestPhase:4,bestScore:4200});
         saveMetaSave(meta);expect(localStorage.getItem('qdrop_active_run')).toBeNull();
         expect(parseProfileBackup(exportProfileBackup()).meta.configurationProgress).toEqual(meta.configurationProgress);
+    });
+    it('migrates V3 alternatives to a Classic V4 envelope without changing loadout or RNG',()=>{
+        const runLoadout={coreId:'core_standard',configurationId:'core_standard:synthesis',rulesVersion:1,mode:'random'};
+        const run=createMasteryRun('core_standard','v3-classic',true);
+        const snapshot={version:3,gameState:'shop',phase:4,runLoadout,masteryRun:run,rngState:321,
+            blocks:[{id:'one',r:4,c:0,val:2}],quarryRoute:true};
+        localStorage.setItem('qdrop_active_run',JSON.stringify(snapshot));
+        const loaded=loadActiveRun();
+        expect(loaded).toMatchObject({version:4,runRoute:{version:0,mode:'classic'},phaseJournal:null,runLoadout,rngState:321,quarryRoute:true});
+        expect(saveActiveRun(loaded)).toBe(true);
+        expect(JSON.parse(localStorage.getItem('qdrop_active_run')).version).toBe(4);
+        expect(loadMetaSave().configurationProgress.records[runLoadout.configurationId].runsStarted).toBe(1);
+    });
+    it('preserves V3 terminal configuration receipt reconciliation after the version bump',()=>{
+        const runLoadout={coreId:'core_standard',configurationId:'core_standard:synthesis',rulesVersion:1,mode:'random'};
+        const run=recordMasteryEvent(createMasteryRun('core_standard','v3-terminal',true),{type:'finish',score:4200});
+        localStorage.setItem('qdrop_active_run',JSON.stringify({version:3,gameState:'gameover',runLoadout,masteryRun:run}));
+        const meta=loadMetaSave();
+        expect(meta.configurationProgress.records[runLoadout.configurationId].runsCompleted).toBe(1);
+        expect(saveMetaSave(meta)).toBe(true);
+        expect(localStorage.getItem('qdrop_active_run')).toBeNull();
+    });
+    it('protects an actual Expedition checkpoint and its profile from the Classic provider',()=>{
+        const raw=JSON.stringify({version:4,gameState:'playing',phase:1,score:400,targetScore:1000,baseMoves:25,movesLeft:22,gold:0,
+            blocks:[],boardAngle:0,rngState:123,runSeed:'QD-TEST',activeRelics:[],shopOffer:[],
+            runLoadout:{coreId:'core_standard',configurationId:'core_standard:equilibrium',rulesVersion:1,mode:'random'},
+            masteryRun:createMasteryRun('core_standard','run-1',true),
+            runRoute:createExpeditionRoute('QD-TEST','run-1'),phaseJournal:emptyPhaseJournal()});
+        localStorage.setItem('qdrop_active_run',raw);
+        localStorage.setItem('qdrop_meta_save',JSON.stringify({quantumFragments:100}));
+        expect(readActiveRunStatus().status).toBe('expedition');
+        expect(loadActiveRun()).toBeNull();
+        expect(saveActiveRun({gameState:'playing',phase:1})).toBe(false);
+        expect(saveMetaSave({...DEFAULT_META,quantumFragments:0})).toBe(false);
+        expect(clearActiveRun()).toBe(false);
+        expect(exportActiveRunRaw()).toBe(raw);
+        expect(loadMetaSave().quantumFragments).toBe(100);
+    });
+    it('does not silently overwrite or delete unsupported or corrupt saves',()=>{
+        for(const [raw,status] of [['{"version":99,"gameState":"playing"}','unsupported'],['{broken','invalid']]){
+            localStorage.setItem('qdrop_active_run',raw);
+            expect(readActiveRunStatus().status).toBe(status);
+            expect(loadActiveRun()).toBeNull();
+            expect(saveActiveRun({gameState:'playing',phase:1})).toBe(false);
+            expect(clearActiveRun()).toBe(false);
+            expect(exportActiveRunRaw()).toBe(raw);
+            expect(clearActiveRun({explicitDiscard:true})).toBe(true);
+        }
     });
     it('exports and parses valid profile backup JSON and rejects invalid payloads', () => {
         saveMetaSave({ ...DEFAULT_META, quantumFragments: 777 });

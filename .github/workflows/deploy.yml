@@ -39,6 +39,7 @@ jobs:
         env:
           VITE_BASE_PATH: "${{ steps.pages.outputs.base_path }}/"
           VITE_BUILD_ID: "${{ github.sha }}"
+          VITE_QDROP_EXPEDITION_TEST: "1" # owner-approved playable Expedition beta
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

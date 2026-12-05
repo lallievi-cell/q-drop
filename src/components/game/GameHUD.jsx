@@ -12,6 +12,7 @@ import { getRelicActivations } from '../../engine/boardFeedback';
 import { precisionRules, INITIAL_NAVIGATION } from '../../engine/navigation';
 import { getConfiguration } from '../../engine/coreConfigurations';
 import { resolveCoreRules, phaseInterest } from '../../engine/coreRules';
+import { sectorForPhase,themeForPhase } from '../../engine/atlasCatalog';
 import { QUARRY } from '../../engine/phaseBoard';
 import BlockVisual from './BlockVisual';
 import AnomalyEffect from '../ui/AnomalyEffect';
@@ -32,7 +33,7 @@ const directionControls = [
 
 const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
     const {
-        phase, selectedCore, runLoadout, readCorePhaseState, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
+        phase, selectedCore, runLoadout, runRoute,readCorePhaseState, navigation = INITIAL_NAVIGATION, moveCounter = 0, hasExchangedThisTurn, quarryRoute, score, targetScore, movesLeft, nextPiece, reservedPiece, reservedPieceGlow,
         movesToGravityShift, activeRelics, activeGadget, activeAnomaly, phaseScoreMultiplier,
         twinDropCounter, gadgetCooldowns, launchStreak, metaUpgrades, setIsAlmanacOpen,
         nextRotationDelta, forcedRotation, setForcedRotation, isChoosingRotation, isNextPiecePromoted,
@@ -110,7 +111,7 @@ const GameHUD = ({ actions, onOpenRules, onOpenSettings, showEffects }) => {
 
             <div className="qdrop-scoreboard">
                 <div className="qdrop-objective">
-                    <span className="qdrop-label">{t(phase === QUARRY.phase && quarryRoute ? 'route.quarry' : 'ui.target')}</span>
+                    <span className="qdrop-label atlas-target-label">{t(phase === QUARRY.phase && quarryRoute ? 'route.quarry' : 'ui.target')}{runRoute?.mode==='expedition'&&<span className="atlas-hud-location" title={t('atlas.sector.'+themeForPhase(phase))+' · '+t('atlas.route.'+runRoute.activeNode.type+'.name')}><span>{t('atlas.sector',{sector:sectorForPhase(phase)})}</span><strong>{t(sectorForPhase(phase)>4?'atlas.sector.deep':'atlas.sector.'+themeForPhase(phase))}</strong></span>}</span>
                     <div className="qdrop-score-line">
                         <strong className="qdrop-score qdrop-number score-indicator">
                             {showEffects ? (
