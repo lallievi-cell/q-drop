@@ -22,9 +22,9 @@ function MotionCube({sprite:s,ms}){
         const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
         return ()=>animation.cancel();
     },[s,ms]);
-    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined}
+    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined}
         style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
-        <BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/>
+        <BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>
     </span>;
 }
 
@@ -46,6 +46,7 @@ export default function ReactorMotionLayer({steps,onFinish}){
         <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
             {step.fields.map(f=><span key={f.r+':'+f.c} className="rx-motion-field" style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
             {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
+            {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
             <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={step.fields} relics={[]}/>
             {step.impacts.map((m,i)=><span key={i} className="rx-motion-score" style={{left:(m.c+.5)*20+'%',top:(m.r+.5)*20+'%'}}>+{m.points}</span>)}
             {step.singularity.map((cell,i)=><SingularityLens key={i} cell={cell}/>)}

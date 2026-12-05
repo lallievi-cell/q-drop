@@ -307,3 +307,7 @@ Parent cc1731a CI 47526300281 lint/test and six legacy traces succeeded at initi
 
 ### M3.4c5a — Rare ability dock and browser coverage (2026-12-05)
 Parent 842ec13 CI 47526678121 lint/test/build and six legacy traces passed at initial check, remaining browser/provider/home pending. Fixed same-grid-area overlap for rare dock, added Escape and consistent target reset, meaningful-target arm gates. Extended existing Chromium script with all five real rare commands on explicit ownership fixtures and 14 responsive bilingual layouts, original art decoding, targeting/cancel/cooldown/reload assertions. CI pending, schema24 unchanged. Dedicated rare motion/audio observation and human comparative QA remain open; next verify CI and then finish rare audiovisual checks before core expansion. No public deploy.
+
+
+### M3.4c5b — Rare audiovisual integration (2026-12-05)
+Parent e501620 CI 47527045038 lint/test, six legacy traces, Reactor browser build and full Chromium script passed at initial check (artifact upload/provider/home still running). Candidate adds missing global rare overlays, actual promotion pulse and committed per-rare cue identity using original pitch contours with bounded mixer; custom stasis expiry. Unit projection/cue checks and five normal-motion Chromium fixtures with no replay on reload. New CI pending; no schema or public deploy. Human visual/audio comparison and full original music remain open. Next verify CI before M3.5 core expansion.

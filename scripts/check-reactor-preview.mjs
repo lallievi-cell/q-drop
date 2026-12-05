@@ -359,4 +359,40 @@ try{
     assert.equal(state.encounter.energy.spent,1);assert.ok((await rare.locator('[data-rx-stasis]').innerText()).includes('4'));
     assert.deepEqual(rareErrors,[]);await rareContext.close();
     console.log('Rare dock fixtures: five real active abilities, 14 viewport/language layouts, targeting/cancel, charge and reload');
+    // Dedicated normal-motion rare fixture. Observe transient committed
+    // DOM effects instead of guessing when a single screenshot will land.
+    const fxContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
+    const fx=await fxContext.newPage(),fxErrors=[];fx.on('pageerror',e=>fxErrors.push(e.message));
+    await fx.goto(url);await fx.locator('[data-rx-start]').click();
+    for(const id of ['big_bang','time_stasis','supernova','wormhole','unstable_core']){
+        const fixture=structuredClone(blank);
+        fixture.relics=[{id,level:1}];fixture.initialRelics=structuredClone(fixture.relics);fixture.gadgets.rareOwned=[id];
+        fixture.board.blocks=[piece('a',0,1),piece('b',4,8)];fixture.board.maxBlock=8;fixture.board.nextPiece=7;
+        await fx.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
+        await fx.reload();await fx.locator('[data-rx-resume]').click();
+        await fx.evaluate(()=>{
+            window.__rareFxSeen=[];
+            const observe=()=>{
+                for(const e of document.querySelectorAll('.rx-motion-layer [data-rx-rare-fx],.rx-motion-layer [data-effect],.rx-motion-layer [data-upgraded=true],.rx-motion-layer [data-teleport=true]')){
+                    window.__rareFxSeen.push(e.dataset.rxRareFx||e.dataset.effect||(e.dataset.upgraded?'upgrade-sprite':'teleport-sprite'));
+                }
+            };
+            new MutationObserver(observe).observe(document.body,{subtree:true,childList:true});
+        });
+        if(id==='supernova')await fx.locator('[data-rx-evolver]').click();
+        else if(id==='wormhole'){await fx.locator('[data-rx-rare="wormhole"]').click();await fx.locator('[data-rx-cell="20"]').click();await fx.locator('[data-rx-cell="24"]').click();}
+        else if(id==='unstable_core'){await fx.locator('[data-rx-blast]').click();await fx.locator('[data-rx-cell="20"]').click();}
+        else await fx.locator('[data-rx-rare="'+id+'"]').click();
+        const expected={big_bang:'big_bang',time_stasis:'stasis_start',supernova:'upgrade-sprite',wormhole:'portal',unstable_core:'blast'}[id];
+        await fx.waitForFunction(expected=>window.__rareFxSeen.includes(expected),expected);
+        const committedRare=await fx.evaluate(k=>localStorage.getItem(k),key);
+        assert.equal(JSON.parse(committedRare).gadgets.rareUses[id],1);
+        await fx.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+        assert.equal(await fx.evaluate(k=>localStorage.getItem(k),key),committedRare);
+        await fx.reload();await fx.locator('[data-rx-resume]').click();
+        assert.equal(await fx.locator('[data-rx-motion-stage]').count(),0);
+        assert.equal(await fx.evaluate(k=>localStorage.getItem(k),key),committedRare);
+    }
+    assert.deepEqual(fxErrors,[]);await fxContext.close();
+    console.log('Rare normal-motion fixtures: real committed optical events and no replay after reload');
 }finally{await browser?.close();server.kill();}

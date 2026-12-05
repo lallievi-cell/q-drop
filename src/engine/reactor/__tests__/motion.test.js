@@ -99,3 +99,29 @@ it('projects simultaneous twin trajectories from independent launch lanes with o
     const step=motionPlan([frame])[0];expect(step.sprites.map(s=>s.from)).toEqual([{r:-1,c:1},{r:-1,c:2}]);
     expect(step.originalEvents[0]).toMatchObject({key:'twin',values:{lanes:frame.effects[0].values.lanes}});
 });
+
+
+describe('Rare audiovisual projection',()=>{
+    it('uses committed rare events and the actual transformed coordinates and promotion values',()=>{
+        const a={id:'a',r:4,c:0,val:4,isFrozen:false};
+        const frame={kind:'settle',before:{angle:90,blocks:[a]},after:{angle:90,blocks:[{...a,val:5}]},effects:[
+            {type:'rare-upgrade',id:'a',r:4,c:0,values:{relic:'supernova',value:5}},
+            {type:'blast',r:4,c:0,values:{relic:'unstable_core'}},
+            {type:'big_bang',r:2,c:2,ids:[],values:{relic:'big_bang'}},
+            {type:'stasis_start',r:2,c:2,values:{relic:'time_stasis'}}
+        ]};
+        const before=JSON.stringify(frame),step=motionPlan([frame])[0];
+        expect(step.sprites[0]).toMatchObject({value:4,nextValue:5});
+        expect(step.rareFx).toEqual([{type:'blast',r:0,c:0},{type:'big_bang',r:2,c:2},{type:'stasis_start',r:2,c:2}]);
+        expect(motionPlan([frame],'off')).toEqual([]);expect(JSON.stringify(frame)).toBe(before);
+    });
+    it('prioritizes distinct original rare cue contours over generic gadget sound and bounds every phrase',()=>{
+        const cases=[['blast',95,38],['supernova',300*Math.pow(1.05946,4),300*Math.pow(1.05946,4)*1.06],['big_bang',110,55],['wormhole',600,320],['stasis_start',800,800],['stasis_end',1200,1200],['sacrifice',300*Math.pow(1.05946,12),300*Math.pow(1.05946,12)*1.06],['paradox_boost',760,1240]];
+        for(const [event,freq,to] of cases){
+            const cue=reactorCue({kind:'gadget',rareEffects:[event],terrainContacts:event==='wormhole'?['exchange']:[]});
+            expect(cue[0]).toMatchObject({freq,to});expect(cue.filter(x=>x.freq===600&&x.to===320)).toHaveLength(event==='wormhole'?1:0);
+            expect(cue.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
+        }
+        expect(reactorCue({kind:'gadget',rareEffects:cases.map(x=>x[0]),fusionCount:3,waveCount:8,portalOpened:true}).length).toBeLessThanOrEqual(10);
+    });
+});

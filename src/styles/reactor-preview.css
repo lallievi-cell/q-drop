@@ -467,3 +467,18 @@
 @media(min-width:780px), (orientation:landscape) and (max-height:550px){
     .rx-app .rx-dock-group{grid-area:dock;align-self:start}
 }
+
+
+/* Reactor-specific global overlays for original rare command events.
+   No persistent DOM state and no animation-driven gameplay. */
+.rx-rare-fx{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.rx-rare-fx i,.rx-rare-fx b{position:absolute;display:block;pointer-events:none}
+.rx-rare-fx[data-rx-rare-fx="big_bang"] i,.rx-rare-fx[data-rx-rare-fx="big_bang"] b{inset:6%;border:2px solid #d6bcff;border-radius:50%;box-shadow:0 0 18px #956cff,inset 0 0 18px #956cff;animation:rx-rare-orbit var(--rx-ms) ease-out both}
+.rx-rare-fx[data-rx-rare-fx="big_bang"] b{inset:19%;border-style:dashed;animation-direction:reverse}
+.rx-rare-fx[data-rx-rare-fx="stasis_start"] i,.rx-rare-fx[data-rx-rare-fx="stasis_end"] i{inset:2%;border:3px solid #a9e8ff;border-radius:8px;box-shadow:inset 0 0 32px #65caff9c,0 0 18px #65caff;animation:rx-rare-frost var(--rx-ms) ease-out both}
+.rx-rare-fx[data-rx-rare-fx="stasis_end"] i{animation-direction:reverse}
+.rx-rare-fx[data-rx-rare-fx="blast"] i{left:calc((var(--fx-col) - 1)*20%);top:calc((var(--fx-row) - 1)*20%);width:60%;height:60%;border:2px solid #ffbd7c;background:radial-gradient(circle,#fff6c240, #f2914450 35%,transparent 75%);box-shadow:inset 0 0 20px #f49b5b80;border-radius:8px;animation:rx-rare-frost var(--rx-ms) ease-out both}
+.rx-motion-cube[data-upgraded=true] .qdrop-piece-face.glossy-block{animation:rx-rare-upgrade var(--rx-ms) ease-out both}
+@keyframes rx-rare-orbit{0%{opacity:0;transform:rotate(-30deg) scale(.5)}35%{opacity:1}100%{opacity:0;transform:rotate(100deg) scale(1.2)}}
+@keyframes rx-rare-frost{0%{opacity:.1}35%{opacity:1}100%{opacity:0}}
+@keyframes rx-rare-upgrade{0%{filter:brightness(.85);transform:scale(.88)}40%{filter:brightness(1.75);transform:scale(1.1)}100%{filter:none;transform:scale(1)}}

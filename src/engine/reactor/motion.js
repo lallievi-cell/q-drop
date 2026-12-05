@@ -74,19 +74,21 @@ export function motionPlan(frames,mode='standard'){
         }
         const emitted=new Map((f.effects??[]).filter(e=>['emission','duplicate'].includes(e.type)&&e.id).map(e=>[e.id,pos(e.values.from,f.after.angle)]));
         const teleporting=new Set((f.effects??[]).filter(e=>['exchange','big_bang'].includes(e.type)).flatMap(e=>e.ids??[]));
+        const promoted=new Set((f.effects??[]).filter(e=>e.type==='rare-upgrade').map(e=>e.id));
+        const rareFx=(f.effects??[]).filter(e=>['big_bang','stasis_start','stasis_end','blast'].includes(e.type)).map(e=>({type:e.type,...pos(e,f.after.angle)}));
         const sprites=[...new Set([...old.keys(),...next.keys()])].map(id=>{
             const a=old.get(id),b=next.get(id),m=merging.get(id);
             const route=routes.get(id)??[];
             const to=b?pos(b,f.after.angle):m?pos(m,f.after.angle):route.at(-1)??pos(a,f.before.angle);
             const from=a?pos(a,f.before.angle):f.kind==='launch'&&(launchLanes.has(id)||id===f.id)?{r:-1,c:launchLanes.get(id)??f.lane}:route[0]??emitted.get(id)??to;
             const path=[from,...route,to].filter((c,i,all)=>i===0||!equal(c,all[i-1]));
-            return {id,value:(a??b).val,frozen:(a??b).isFrozen,from,to:rotating?from:to,
+            return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),frozen:(a??b).isFrozen,from,to:rotating?from:to,
                 path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
         return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
             delta:rotating?f.delta:0,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
             fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
-            originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
+            rareFx,originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};
     });
 }
 // Cancellable WebAudio phrases use the existing original sound engine's
@@ -96,7 +98,18 @@ export function reactorCue(f){
     const tones=[];
     const note=(freq,to,duration,offset,volume,type='sine')=>tones.push({freq,to,duration,offset,volume,type});
     if(f.kind==='launch')note(170,65,.14,0,.10,'triangle');
-    if(f.kind==='gadget'){note(95,38,.22,0,.10,'square');note(340,160,.06,.02,.035,'triangle');}
+    const rare=new Set(f.rareEffects??[]);
+    const mergeTone=combo=>{const freq=Math.min(3000,300*Math.pow(1.05946,combo*4));note(freq,freq*1.06,.28,0,.10);note(freq*1.5,freq*1.5,.25,0,.09,'triangle');if(combo>=3)note(Math.min(3200,freq*2),Math.min(3200,freq*2),.22,.055,.07);};
+    // Distinct V1 pitch contours, scheduled through the cancellable mixer.
+    if(rare.has('blast')){note(95,38,.25,0,.10,'square');note(140,45,.18,0,.08,'sawtooth');}
+    if(rare.has('supernova'))mergeTone(1);
+    if(rare.has('big_bang'))note(110,55,.45,0,.09,'sawtooth');
+    if(rare.has('wormhole'))note(600,320,.20,0,.09,'square');
+    if(rare.has('stasis_start')){note(800,800,.10,0,.05);note(1200,1200,.15,.04,.05);}
+    if(rare.has('stasis_end')){note(1200,1200,.10,0,.05);note(800,800,.15,.04,.05);}
+    if(rare.has('sacrifice'))mergeTone(3);
+    if(rare.has('paradox_boost'))note(760,1240,.28,.10,.09);
+    if(f.kind==='gadget'&&!rare.size){note(95,38,.22,0,.10,'square');note(340,160,.06,.02,.035,'triangle');}
     if(f.kind==='reserve')note(620,760,.09,0,.045);
     if(f.fusionCount){
         const freq=Math.min(3000,300*Math.pow(1.05946,Math.min(f.waveCount,12)*4));
@@ -111,7 +124,7 @@ export function reactorCue(f){
     if(f.terrainContacts?.includes('refract'))note(660,1080,.18,.1,.045,'triangle');
     if(f.terrainContacts?.includes('repulse'))note(180,420,.15,.1,.05,'triangle');
     if(f.terrainContacts?.includes('emission'))note(330,760,.22,.1,.05);
-    if(f.terrainContacts?.includes('exchange'))note(600,320,.20,.10,.09,'square');
+    if(f.terrainContacts?.includes('exchange')&&!rare.has('wormhole'))note(600,320,.20,.10,.09,'square');
     if(f.terrainContacts?.includes('freeze')){note(1200,1200,.10,.10,.05);note(1000,1000,.20,.10,.05,'triangle');}
     if(f.rotation)note(110,55,.30,.18,.065,'sawtooth');
     if(f.refunds)note(800,1200,.16,.24,.055);

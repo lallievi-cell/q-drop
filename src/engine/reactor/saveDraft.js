@@ -307,6 +307,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             shield:!s.encounter.shieldUsed&&encounter.shieldUsed||p.command.kind==='shield',
             changedIds:events.filter(e=>e.type==='fusion').flatMap(e=>e.ids),
             launchId:events.find(e=>e.type==='launch')?.id??null,
+            rareEffects:[...new Set(events.flatMap(e=>['blast','supernova','big_bang','stasis_start','stasis_end','sacrifice','paradox_boost'].includes(e.type)?[e.type]:e.type==='exchange'&&e.values?.relic==='wormhole'?['wormhole']:[]))],
             motion:structuredClone(motion),navigationEvents:events.filter(e=>e.type==='beacon'||e.type==='breach'||e.type==='thaw'||e.type==='freeze'&&e.values?.source==='parallax').map(e=>e.type),terrainContacts:events.filter(e=>['hotzone','mutation','corrode','erode','absorb','refract','repulse','emission','exchange','freeze'].includes(e.type)).map(e=>e.type),singularity:events.some(e=>e.type==='singularity')}};
     }catch{return fail('resolution-error');}
 }
