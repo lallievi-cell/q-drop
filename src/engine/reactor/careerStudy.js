@@ -1,6 +1,6 @@
 // Repeated-run economy diagnostic. No manufactured receipts or profile rights.
 import {runNaturalStudy} from './naturalStudy.js';
-import {P14_ATLAS,P14_TARGET_ATLAS} from './atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from './atlas.js';
 import {readMetaResearch,metaProjectState,purchaseMetaResearch,researchGroups,getMetaProject} from './metaResearch.js';
 import {prepareProfileRun,readReactorProfile,LEGACY_PROFILE_KEY} from './profileBridge.js';
 import {readReactorProgress,terminalReceipt,receiptClaimState,claimTerminalReceipt} from './progressionReceipts.js';
@@ -62,7 +62,7 @@ async function spend(db,lock,arm){
     return bought;
 }
 export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS}){
-    assert(CAREER_CONFIGS.includes(configurationId)&&CAREER_ARMS.includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&[P14_ATLAS,P14_TARGET_ATLAS].includes(atlasMode)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
+    assert(CAREER_CONFIGS.includes(configurationId)&&CAREER_ARMS.includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS].includes(atlasMode)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     let error=null;
     try{

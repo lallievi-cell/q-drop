@@ -1,8 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_TARGET_PERCENT} from '../campaignLayout.js';
+import {campaignLayout,CAMPAIGN_LENGTHS,PREFERRED_CAMPAIGN_LENGTH,referenceBoss,referencePreviousBosses,campaignForId,campaignPhase,campaignRoute,campaignBudget,REFERENCE_CAMPAIGN_ID,P14_CAMPAIGN_ID,P16_CAMPAIGN_ID,P14_TARGET_CAMPAIGN_ID,P14_GROWTH_CAMPAIGN_ID,P14_TARGET_PERCENT} from '../campaignLayout.js';
 import {TARGETS,canonicalBudget,baseGold,pct,ROUTES} from '../rules.js';
 import {createContract} from '../contract.js';
-import {P14_ATLAS,P14_TARGET_ATLAS,atlasDestinations} from '../atlas.js';
+import {P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,atlasDestinations} from '../atlas.js';
 import {buildResearchSnapshot} from '../marketResearch.js';
 import {createInitialReactorDraft} from '../boardResolver.js';
 import {validDraft} from '../saveDraft.js';
@@ -115,5 +115,33 @@ describe('Immutable P14 target-only experiment',()=>{
         expect(validDraft(a)).toBe(true);expect(validDraft(b)).toBe(true);
         expect(a.encounter.contract.campaignId).toBe(P14_CAMPAIGN_ID);expect(b.encounter.contract.campaignId).toBe(P14_TARGET_CAMPAIGN_ID);
         expect(validDraft({...a,atlasMode:P14_TARGET_ATLAS})).toBe(false);expect(validDraft({...b,atlasMode:P14_ATLAS})).toBe(false);
+    });
+});
+
+describe('Immutable sustained battery contract experiment',()=>{
+    it('changes only equipped battery energy after the first boss, with strict capacity',()=>{
+        expect(campaignForId(P14_GROWTH_CAMPAIGN_ID)).toEqual(campaignForId(P14_TARGET_CAMPAIGN_ID));
+        for(const row of campaignForId(P14_GROWTH_CAMPAIGN_ID).phases)for(const initialBoost of [0,1,2])for(const carryIn of row.phase===1?[0]:[0,4,8]){
+            for(const type of row.boss?['boss']:row.phase===1?['transit']:['transit','shelter','overload','drift']){
+                for(const anomalyId of row.boss?['photonic','kinetic']:[null]){
+                    const args={phase:row.phase,type,anomalyId,carryIn,modifiers:{initialBoost}};
+                    const old=createContract({...args,campaignId:P14_TARGET_CAMPAIGN_ID}),candidate=createContract({...args,campaignId:P14_GROWTH_CAMPAIGN_ID});
+                    const bonus=row.phase>=4?initialBoost*(anomalyId==='photonic'?1:2):0;
+                    expect(candidate.energy.start).toBe(Math.min(48,old.energy.start+bonus));
+                    expect(candidate.energy.recharge).toBe(old.energy.recharge+bonus);
+                    expect({...candidate,energy:old.energy,campaignId:old.campaignId}).toEqual(old);
+                    expect(candidate.energy.maximum).toBeLessThanOrEqual(48);
+                }
+            }
+        }
+    });
+    it('admits only the explicit new campaign identity without reinterpreting earlier saves',()=>{
+        const seed='growth-contract',configurationId='core_standard:equilibrium',research=buildResearchSnapshot({seed,configurationId});
+        const opts={runId:'growth-contract',seed,configurationId,research,progressionMode:'random',preparation:'prep_energy_2'};
+        const old=createInitialReactorDraft({...opts,atlasMode:P14_TARGET_ATLAS}),candidate=createInitialReactorDraft({...opts,atlasMode:P14_GROWTH_ATLAS});
+        expect(validDraft(old)).toBe(true);expect(validDraft(candidate)).toBe(true);
+        expect(validDraft({...old,atlasMode:P14_GROWTH_ATLAS})).toBe(false);
+        expect(validDraft({...candidate,atlasMode:P14_TARGET_ATLAS})).toBe(false);
+        expect(candidate.encounter.energy.start).toBe(27);
     });
 });

@@ -1,6 +1,6 @@
 import {coreRefundLevel} from './coreLoadout.js';
 import {REACTOR_RULES,add,clamp,count,integer,pct,requireThat} from './rules.js';
-import {campaignBudget,campaignRoute} from './campaignLayout.js';
+import {campaignBudget,campaignRoute,P14_GROWTH_CAMPAIGN_ID} from './campaignLayout.js';
 
 // Each source has one identity and one ceiling. Eligibility is supplied by the
 // deterministic resolver; the ledger independently enforces amounts, priorities
@@ -34,10 +34,14 @@ export function entryEnergy({phase,type,anomalyId=null,carryIn=0,modifiers={},ca
     const initialBoost=modifiers.initialBoost??0;
     requireThat(count(initialBoost)&&initialBoost<=2,'Invalid initial energy boost');
     const photonic=anomalyId==='photonic';
-    const recharge=phase===1?base+initialBoost:base-Math.floor(base/6);
+    // Growth A: the already-owned, single equipped battery additionally
+    // supplies later encounters. No bonus without it, no first-sector change,
+    // no altered rules in old saves. Photonic uses half the normal boost.
+    const sustained=campaignId===P14_GROWTH_CAMPAIGN_ID&&phase>=4?initialBoost*(photonic?1:2):0;
+    const recharge=phase===1?base+initialBoost:base-Math.floor(base/6)+sustained;
     const carryUsed=phase===1?0:Math.min(carryIn,limit,Math.floor(base/(photonic?5:3)));
     const routeEnergy=phase===1||photonic?0:rule.energy;
-    const maximum=phase===1?base+initialBoost:photonic?base+Math.floor(base/6):base+4;
+    const maximum=Math.min(48,(phase===1?base+initialBoost:photonic?base+Math.floor(base/6):base+4)+sustained);
     const start=clamp(recharge+carryUsed+routeEnergy,pct(base,75,true),maximum);
     return Object.freeze({base,recharge,carryIn,carryUsed,routeEnergy,maximum,start});
 }
