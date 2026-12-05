@@ -389,3 +389,21 @@ describe('Sector mission on a real Forge journal boundary',()=>{
         expect(stage(db,clear,{kind:'extract'}).ok).toBe(false);
     });
 });
+
+describe('Quantum control paid action lifecycle',()=>{
+    it('consumes bonus lasers, restores remaining charges and refills only on next phase entry',()=>{
+        const db=storage(),seed='control-phase-entry',research=buildResearchSnapshot({seed,configurationId});
+        const initial=createInitialReactorDraft({runId:'control-phase',seed,configurationId,research,atlasMode:P14_POWER_ATLAS,progressionMode:'random',preparation:'prep_control_2'});
+        expect(initial.gadgets.initial.disruptor).toBe(3);
+        const t=structuredClone(initial);t.board.blocks=[cube('control-target',4,4,1)];
+        let current=initializeDraft(db,t);expect(current.ok).toBe(true);
+        current=act(db,current,{kind:'gadget',id:'disruptor',r:4,c:4});
+        expect(current.snapshot.gadgets.charges.disruptor).toBe(2);expect(current.snapshot.encounter.energy.spent).toBe(0);
+        expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+        current=extract(db,current.snapshot);
+        expect(current.snapshot.gadgets.charges.disruptor).toBe(2);
+        current=act(db,current,{kind:'enter',type:'transit',maintenance:[]});
+        expect(current.snapshot.gadgets).toMatchObject({controlLevel:2,initial:{disruptor:3},charges:{disruptor:3},baseUsed:{disruptor:0}});
+        expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
+    });
+});

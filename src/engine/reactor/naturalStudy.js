@@ -124,7 +124,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
     const research=career?prepared.options?.research:buildResearchSnapshot({seed,configurationId,unlockedRelics:unlocks});
     const options={runId:career?.runId??'natural-study',seed,configurationId,research,atlasMode,progressionMode:'random',...(career?prepared.options:profile==='prepared'?{preparation:'prep_energy_2'}:{})};
     let result=career&&!prepared.ok?{ok:false,error:prepared.error}:rt.initialize(options),actions=0,lastReserve=null,command=null;
-    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={};
+    const counts={},phaseActions={},routeChoices=[],purchases=[],environment={},phaseOutcomes={},gadgetUses={laser:0,joker:0};
     const track=(phase)=>environment[phase]??={rotations:0,fieldSnapshots:{},contacts:{},entryWalls:{},maxWalls:0,maxOccupancy:0};
     const row=(status,error=null)=>{
         const s=rt.read(),e=s?.encounter;
@@ -132,7 +132,7 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
         return {seed,configurationId,policy,profile,status,error,...(status==='blocked'&&resolutionDetail?{resolutionDetail}:{}),cleared,phase:e?.contract.phase??0,actions,
             score:s?[...s.history,e].reduce((n,x)=>n+x.score,0):0,
             paidLaunches:s?[...s.history,e].reduce((n,x)=>n+x.energy.spent-(x.portal?.launchesUsed??0),0):0,
-            counts,phaseActions,routeChoices,purchases,finalRelics:s?.relics??[],lastCommand:command,
+            counts,phaseActions,routeChoices,purchases,gadgetUses:{...gadgetUses},finalRelics:s?.relics??[],lastCommand:command,
             ...(comparison?{length:layout.length,atlasMode,sectorClears:layout.bossPhases.filter(p=>p<=cleared).length,referenceClears:layout.phases.filter(p=>!p.inserted&&p.phase<=cleared).length,environment,phaseOutcomes,fragments:s?(terminalReceipt(s)?.fragments??[...s.history,e].reduce((n,x)=>n+x.eventFragments+(x.reward?.breakdown.fragments??0),0)):0}:{})};
     };
     try{
@@ -174,6 +174,8 @@ export function runNaturalStudy({seed,configurationId,policy='visible-greedy',pr
                 for(const contact of feedback?.terrainContacts??[])q.contacts[contact]=(q.contacts[contact]??0)+1;
                 if(command.kind==='extract'||after.status==='gameover')phaseOutcomes[after.contract.phase]={status:after.status,score:after.score,target:after.contract.target,paid:after.energy.spent-(after.portal?.launchesUsed??0),energy:after.energy.current,wallCount:next.board.blocks.filter(b=>b.val<0).length};
             }
+            if(command.kind==='gadget'&&command.id==='disruptor')gadgetUses.laser++;
+            if(command.kind==='launch'&&command.joker===true)gadgetUses.joker++;
             actions++;counts[command.kind]=(counts[command.kind]??0)+1;phaseActions[phase]=(phaseActions[phase]??0)+1;
             if(command.kind==='reserve')lastReserve=phase+':'+s.board.launchCount;
             if(command.kind==='enter')routeChoices.push({phase:phase+1,type:command.type,anomalyId:command.anomalyId??null});

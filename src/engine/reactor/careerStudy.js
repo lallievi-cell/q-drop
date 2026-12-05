@@ -11,11 +11,15 @@ export const LATE_CAREER_ARMS=Object.freeze(['save','battery-only','research-onl
 export const LATE_CAREER_MODES=Object.freeze([P14_FINALE_ATLAS,P14_BALANCE_ATLAS]);
 export const POWER_CAREER_MODES=Object.freeze([P14_BALANCE_ATLAS,P14_POWER_ATLAS]);
 export const LOGISTICS_ARMS=Object.freeze(['save','battery-only','logistics-only','logistics-first']);
+export const STRATEGY_ARMS=Object.freeze(['save','battery-only','logistics-only','control-only','battery-first','logistics-first','control-first']);
 export const CAREER_CONFIGS=Object.freeze(['core_standard:equilibrium','core_caliber:mandrel','core_cartographer:tracker']);
 const researchOrder=Object.freeze([...new Set(['discount','recycler','condensatore','permafrost','precision_chuck','survey_tracker',...researchGroups.flatMap(g=>[...g.nodes,...g.special].map(p=>p.id))])]);
 const batteryOrder=['prep_energy_1','prep_energy_2'];
 const supplyOrder=['prep_supply','prep_supply_2','prep_supply_3'];
 const logisticsArm=arm=>arm==='logistics-only'||arm==='logistics-first';
+const controlOrder=['prep_control_1','prep_control_2'];
+const controlArm=arm=>arm==='control-only'||arm==='control-first';
+const equipControl=state=>[...controlOrder].reverse().find(id=>state.protocols.includes(id))??'none';
 const equipSupply=state=>[...supplyOrder].reverse().find(id=>state.protocols.includes(id))??'none';
 function storage(){
     const m=new Map();
@@ -46,6 +50,15 @@ async function spend(db,lock,arm){
         assert(result.state.balance===state.balance-cost,'purchase accounting');
         bought.push({id,cost});
     };
+    if(controlArm(arm)){
+        for(const id of controlOrder){
+            const state=readMetaResearch(db);
+            if(state.owned.includes(id))continue;
+            if(metaProjectState(state,id)!=='available')return bought;
+            await buy(id);
+        }
+        if(arm==='control-only')return bought;
+    }
     if(logisticsArm(arm)){
         for(const id of supplyOrder){
             const state=readMetaResearch(db);
@@ -79,14 +92,14 @@ async function spend(db,lock,arm){
     return bought;
 }
 export async function runCareerStudy({sequence,configurationId,policy='visible-tactical',arm='battery-first',runs=8,atlasMode=P14_TARGET_ATLAS,stage='legacy'}){
-    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:stage==='logistics-tune'?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
+    assert(CAREER_CONFIGS.includes(configurationId)&&(stage==='legacy'?CAREER_ARMS:stage==='logistics-tune'?LOGISTICS_ARMS:stage==='strategy-tune'?STRATEGY_ARMS:LATE_CAREER_ARMS).includes(arm)&&['random-legal','visible-greedy','visible-tactical'].includes(policy)&&(stage==='legacy'?[P14_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS]:['logistics-tune','strategy-tune'].includes(stage)?[P14_POWER_ATLAS]:stage==='power-tune'?POWER_CAREER_MODES:LATE_CAREER_MODES).includes(atlasMode)&&['legacy','late-tune','power-tune','logistics-tune','strategy-tune'].includes(stage)&&Number.isInteger(runs)&&runs>=1&&runs<=30&&Number.isInteger(sequence)&&sequence>=0,'Invalid career cell');
     const db=storage(),lock=locks(),rows=[];
     let error=null;
     try{
         for(let i=0;i<runs;i++){
             const start=readMetaResearch(db),archive=readReactorProgress(db);
             assert(start.ok&&archive.ok&&archive.receipts.length===i&&db.getItem(DRAFT_KEY)===null,'Invalid career start');
-            const preparation=logisticsArm(arm)?equipSupply(start):equip(start),seed=(stage==='logistics-tune'?'career-logistics-tune-v1-':stage==='legacy'?'career-tune-v1-':stage==='power-tune'?'career-power-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
+            const preparation=controlArm(arm)?equipControl(start):logisticsArm(arm)?equipSupply(start):equip(start),seed=(stage==='strategy-tune'?'career-strategy-tune-v1-':stage==='logistics-tune'?'career-logistics-tune-v1-':stage==='legacy'?'career-tune-v1-':stage==='power-tune'?'career-power-tune-v1-':'career-finale-tune-v1-')+sequence+'-'+i,runId='career-'+sequence+'-'+i;
             const prepared=prepareProfileRun(db,{seed,configurationId,preparation});
             assert(prepared.ok,'career-profile:'+prepared.error);
             const row=runNaturalStudy({seed,configurationId,policy,comparison:true,atlasMode,career:{storage:db,runId,preparation}});
@@ -180,4 +193,21 @@ export function summarizeLateCareers(careers,{campaignModes=LATE_CAREER_MODES,st
     return {version:'reactor-late-career-v1',careers:careers.length,runs:careers.reduce((n,c)=>n+c.completed,0),
         blocked:modes.flatMap(m=>m.report.blocked.map(b=>({...b,atlasMode:m.atlasMode}))),
         modes:modes.map(({atlasMode,report,contrasts})=>({atlasMode,report,contrasts}))};
+}
+
+// Same seed sequences and policy, compare each exclusive preparation directly.
+export function summarizeStrategies(careers){
+    const report=summarizeCareers(careers,STRATEGY_ARMS),mean=(xs,f)=>xs.length?xs.reduce((n,x)=>n+f(x),0)/xs.length:null;
+    assert(careers.length>0&&careers.every(c=>c.stage==='strategy-tune'&&c.atlasMode===P14_POWER_ATLAS),'Invalid strategy study');
+    const groups=new Map();
+    for(const c of careers){const k=JSON.stringify([c.sequence,c.configurationId,c.policy,c.requested]),g=groups.get(k)??new Map();g.set(c.arm,c);groups.set(k,g);}
+    const complete=[...groups.values()].filter(g=>[...g.values()].every(c=>!c.error&&c.completed===c.requested));
+    const comparisons=STRATEGY_ARMS.filter(a=>a!=='save').map(arm=>{
+        const pairs=complete.flatMap(g=>g.get(arm).rows.slice(1).map((r,i)=>({r,base:g.get('save').rows[i+1]})));
+        return {arm,n:pairs.length,postFirstDelta:mean(pairs,x=>x.r.cleared-x.base.cleared),meanBestDelta:mean(complete,g=>Math.max(...g.get(arm).rows.map(r=>r.cleared))-Math.max(...g.get('save').rows.map(r=>r.cleared))),
+            improved:pairs.filter(x=>x.r.cleared>x.base.cleared).length,regressed:pairs.filter(x=>x.r.cleared<x.base.cleared).length,
+            meanLaserUses:mean(pairs,x=>x.r.gadgetUses.laser),meanJokerUses:mean(pairs,x=>x.r.gadgetUses.joker),
+            meanPurchases:mean(pairs,x=>x.r.purchases.length),prepared:pairs.filter(x=>x.r.preparation!=='none').length};
+    });
+    return {...report,studyVersion:'reactor-strategies-v1',completeGroups:complete.length,comparisons};
 }

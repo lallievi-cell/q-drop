@@ -604,6 +604,19 @@ try{
     await masteryPage.locator('[data-rx-configuration]').selectOption('core_standard:synthesis');await masteryPage.locator('[data-rx-preparation]').selectOption('prep_supply_3');await openPractice(masteryPage);await masteryPage.locator('#rx-seed').fill('mastery-browser');await masteryPage.locator('[data-rx-research-start]').click();
     const masteryRun=await masteryPage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(masteryRun.configurationId,'core_standard:synthesis');assert.equal(masteryRun.preparation,'prep_supply_3');assert.equal(masteryRun.encounter.wallet,80);assert.equal(masteryRun.encounter.energy.start,25);assert.equal(await masteryPage.evaluate(()=>localStorage.getItem('qdrop_meta_save')),null);await masteryContext.close();
     console.log('Mastery browser: prepared terminal receipt, derived rank currency, actual research and earned specialization start');
+    const controlContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),controlPage=await controlContext.newPage();
+    await controlPage.goto(url);await controlPage.evaluate(()=>localStorage.setItem('qdrop_reactor_receipt_v1:control-earned',JSON.stringify({version:1,runId:'control-earned',seed:'control',revision:60,configurationId:'core_standard:equilibrium',outcome:'sector-clear',cleared:3,score:6000,paidLaunches:35,fragments:10,discoveries:[],mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0}})));
+    await controlPage.reload();await controlPage.locator('[data-rx-research-open]').click();
+    assert.ok(await controlPage.locator('[data-rx-protocol-buy="prep_control_2"]').isDisabled());
+    for(const id of ['prep_control_1','prep_control_2']){await controlPage.locator('[data-rx-protocol-buy="'+id+'"]').click();await controlPage.locator('[data-rx-protocol-id="'+id+'"][data-state="researched"]').waitFor();}
+    assert.equal(await controlPage.locator('[data-rx-research-balance]').innerText(),'13');
+    await controlPage.locator('[data-rx-research-close]').click();await controlPage.locator('[data-rx-preparation]').selectOption('prep_control_2');
+    await openPractice(controlPage);await controlPage.locator('#rx-seed').fill('control-browser');await controlPage.locator('[data-rx-research-start]').click();
+    await controlPage.locator('[data-rx-laser]').waitFor();assert.equal(await controlPage.locator('[data-rx-laser] .qdrop-gadget-count').innerText(),'3');
+    const controlRaw=await controlPage.evaluate(k=>localStorage.getItem(k),key);assert.equal(JSON.parse(controlRaw).gadgets.controlLevel,2);
+    await controlPage.reload();await controlPage.locator('[data-rx-laser]').waitFor();assert.equal(await controlPage.locator('[data-rx-laser] .qdrop-gadget-count').innerText(),'3');
+    assert.equal(await controlPage.evaluate(k=>localStorage.getItem(k),key),controlRaw);
+    await controlPage.screenshot({path:'reactor-screenshots/control-protocol-390x844-it.png'});await controlContext.close();
     const trialContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),trialPage=await trialContext.newPage();
     await trialPage.goto(url);await trialPage.evaluate(()=>localStorage.setItem('qdrop_reactor_receipt_v1:trial-earned',JSON.stringify({version:1,runId:'trial-earned',seed:'trial',revision:90,configurationId:'core_standard:equilibrium',outcome:'checkpoint-clear',cleared:6,score:40000,paidLaunches:60,fragments:25,discoveries:[],mastery:{fusions:110,precisionFusions:0,beaconCaptures:0,wallsDestroyed:0,productiveRotations:0,validPurchases:0},proof:{gravityMask:7,purchases:[]}})));
     await trialPage.reload();assert.equal(await trialPage.locator('[data-rx-meta-fragments]').innerText(),'55 frammenti disponibili');

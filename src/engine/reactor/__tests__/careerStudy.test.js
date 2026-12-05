@@ -1,7 +1,7 @@
 import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
-import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,runCareerStudy,summarizeCareers,summarizeLateCareers} from '../careerStudy.js';
+import {CAREER_ARMS,CAREER_CONFIGS,LATE_CAREER_ARMS,LATE_CAREER_MODES,POWER_CAREER_MODES,LOGISTICS_ARMS,STRATEGY_ARMS,runCareerStudy,summarizeCareers,summarizeLateCareers,summarizeStrategies} from '../careerStudy.js';
 import {P14_TARGET_ATLAS,P14_GROWTH_ATLAS} from '../atlas.js';
 describe('Natural repeated expedition progression',()=>{
     it('starts fresh, claims only real receipts and compares actual affordable purchases',async()=>{
@@ -142,5 +142,31 @@ describe('Logistics progression versus energy on Power C',()=>{
         expect(report.careers).toBe(configs.length*16);expect(report.runs).toBe(configs.length*96);
         writeFileSync('reactor-logistics-career.json',JSON.stringify({report,careers},null,2));
         console.log('REACTOR_LOGISTICS_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Matched exclusive progression strategies',()=>{
+    it('compares earned paths on identical initial expeditions',async()=>{
+        const opts={sequence:0,configurationId:CAREER_CONFIGS[0],policy:'visible-greedy',runs:3,stage:'strategy-tune',atlasMode:POWER_CAREER_MODES[1]};
+        const careers=[];
+        for(const arm of STRATEGY_ARMS)careers.push(await runCareerStudy({...opts,arm}));
+        expect(careers.every(c=>!c.error&&c.completed===3),JSON.stringify(careers.map(c=>({arm:c.arm,error:c.error})))).toBe(true);
+        const first=careers[0].rows[0];
+        for(const c of careers)expect(c.rows[0]).toMatchObject({cleared:first.cleared,score:first.score,preparation:'none'});
+        const control=careers.find(c=>c.arm==='control-only');
+        expect(control.rows.some(r=>r.preparation.startsWith('prep_control'))).toBe(true);
+        expect(control.rows.every(r=>r.unlockedAtStart.length===0&&r.metaPurchases.every(p=>p.id.startsWith('prep_control')))).toBe(true);
+        expect(summarizeStrategies(careers)).toMatchObject({careers:7,runs:21,blocked:[],completeGroups:1});
+        expect(()=>summarizeStrategies(careers.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_STRATEGIES==='1')('compares three permanent preparation branches',async()=>{
+        const configs=CAREER_CONFIGS.filter(c=>!process.env.QDROP_REACTOR_CAREER_CORE||c.startsWith(process.env.QDROP_REACTOR_CAREER_CORE+':'));
+        expect(configs.length).toBeGreaterThan(0);const careers=[];
+        for(const configurationId of configs)for(const policy of ['visible-greedy','visible-tactical'])for(let sequence=0;sequence<2;sequence++)for(const arm of STRATEGY_ARMS)
+            careers.push(await runCareerStudy({sequence,configurationId,policy,arm,runs:6,atlasMode:POWER_CAREER_MODES[1],stage:'strategy-tune'}));
+        const report=summarizeStrategies(careers);
+        expect(report.careers).toBe(configs.length*28);expect(report.runs).toBe(configs.length*168);
+        writeFileSync('reactor-strategy-career.json',JSON.stringify({report,careers},null,2));
+        console.log('REACTOR_STRATEGY_CAREER_REPORT',JSON.stringify(report));expect(report.blocked).toEqual([]);
     },1200000);
 });
