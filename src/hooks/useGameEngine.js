@@ -96,9 +96,11 @@ export const useGameEngine = () => {
         setIsDailyRun,
         initRunRng, copyRunRng, runSeed, navigation, setNavigation, setAlternateAnomaly,
         nextRand, readRunCounter, writeRunCounter, resetRunCounters,
-        expeditionBridge // Optional; enabled only in the isolated test build or harness.
+        expeditionBridge, // Optional; enabled only in the isolated test build or harness.
+        turnEffectObserver // Optional diagnostic observer; not installed by the production provider.
     } = useGame();
 
+    const observeTurnEffect=useCallback((effect)=>{turnEffectObserver?.(effect);},[turnEffectObserver]);
     const configurationId = gameState==='menu'?undefined:runLoadout?.configurationId;
     const coreRules = useMemo(()=>resolveCoreRules(selectedCore,configurationId),[selectedCore,configurationId]);
     const precisionRule = useMemo(()=>precisionRules(selectedCore,activeRelics,configurationId),[selectedCore,activeRelics,configurationId]);
@@ -528,6 +530,7 @@ export const useGameEngine = () => {
                     if (slingshotMult > 1) {
                         emitBoardEvent(f.center.c, f.center.r, 'slingshot', { factor: slingshotMult });
                         if (slingshotRelic?.level === 3 && f.group.length >= 4) {
+                            observeTurnEffect({type:'refund',sourceId:'slingshot',level:3,amount:1,eligible:true});
                             slingshotRefund += 1;
                             emitBoardEvent(f.center.c, f.center.r, 'move', { relic: 'slingshot' });
                             sfx.playPowerup();
@@ -544,6 +547,7 @@ export const useGameEngine = () => {
 
                         if (shouldTrigger) {
                             const movesToAdd = cLvl === 3 ? 2 : 1;
+                            observeTurnEffect({type:'refund',sourceId:'combustion_engine',level:cLvl,amount:movesToAdd,eligible:f.group.length>=3,groupSize:f.group.length,value:f.val});
                             setMovesLeft(m => Math.min(baseMoves, m + movesToAdd));
                             totalMovesGained += movesToAdd;
                             emitBoardEvent(f.center.c, f.center.r, 'moves', { count: movesToAdd, relic: 'combustion_engine' });
@@ -803,6 +807,7 @@ export const useGameEngine = () => {
                             // Se il "tiro di dado" ha successo, diamo 1 singola mossa
                             if (nextRand() <= chance) {
                                 const moveBonus = 1; // Hard cap a 1 mossa per fusione
+                                observeTurnEffect({type:'refund',sourceId:'recycler',level:recyclerLvl,amount:1,eligible:true});
                                 setMovesLeft(m => Math.min(baseMoves, m + moveBonus));
                                 totalMovesGained += moveBonus;
                                 emitBoardEvent(bc.c, bc.r, 'moves', { count: moveBonus, relic: 'recycler' });
@@ -1223,7 +1228,7 @@ export const useGameEngine = () => {
         setBlocks([...currentBlocks]);
 
         return { blocks: currentBlocks, fusionOccurred: fusionOccurredInThisProcess, combo, fusionSteps, streak: localStreak, movesGained: totalMovesGained, slingshotRefund };
-    }, [writeCorePhaseState,rewardConfigurationWall,coreRules,precisionRule,readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery]);
+    }, [writeCorePhaseState,rewardConfigurationWall,coreRules,precisionRule,readRunCounter, writeRunCounter, moveCounter, navigation.lastPrecision, setNavigation, strikeWall, setReservedPiece, findFusions, findSequentialFusions, gold, activeRelics, sfx, emitBoardEvent, triggerShake, setBlocks, setScore, setGold, applyGravity, buildGrid, gridHazards, activeAnomaly, phaseScoreMultiplier, earnFragments, setPhaseScoreMultiplier, setSingularityActive, baseMoves, maxBlockReached, movesLeft, paceDelay, phase, selectedCore, setGadgets, setGridHazards, setMaxBlockReached, setMovesLeft, setSessionStats, setTotalWallsDestroyed, totalWallsDestroyed, nextRand, recordMastery,observeTurnEffect]);
 
     const handleSeismicShift = useCallback(async (currentBlocks, gravDir) => {
         const numericBlocks = currentBlocks.filter(b => !b.isDestroyed && b.val > 0 && !b.isFrozen);
@@ -1321,10 +1326,12 @@ export const useGameEngine = () => {
         let currentScore = readScore();
         const hasLane = board => Array.from({length:GRID_SIZE},(_,lane)=>lane).some(lane=>!isEntryBlocked(board,currentAngle,lane));
         let blocked = !hasLane(finalBlocks);
+        observeTurnEffect({type:'boundary',phase,score:currentScore,target:currentTargetScore,legacyRemaining:currentMovesLeft,hasGeometricEntry:!blocked});
         // Score wins before either terminal condition. A shield must restore a playable
         // board as well as a positive move budget when both failure conditions occur.
         if(currentScore < currentTargetScore && (currentMovesLeft<=0||blocked)
             && !entropicShieldUsed && activeRelics.some(r=>r.id==='entropic_shield')){
+            observeTurnEffect({type:'legacy-shield',phase});
             setEntropicShieldUsed(true);
             const halfMoves=Math.max(5,Math.floor(baseMoves/2));
             currentMovesLeft=halfMoves;
@@ -1429,7 +1436,7 @@ export const useGameEngine = () => {
                 maxMerge:Math.max(persistentStats.maxMerge,maxBlockReached)
             });
         }
-    }, [expeditionBridge,coreRules,readCorePhaseState,writeCorePhaseState,readGold,setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery]);
+    }, [expeditionBridge,coreRules,readCorePhaseState,writeCorePhaseState,readGold,setAlternateAnomaly, sfx, activeRelics, setLastEarnedGold, setGold, generateShopOffer, setGameState, readScore, quarryRoute, getGravityDir, phase, gadgets, activeAnomaly, setActiveAnomaly, setPendingRareDraft, entropicShieldUsed, setEntropicShieldUsed, baseMoves, setMovesLeft, emitBoardEvent, triggerShake, earnFragments, selectedCore, setPendingAnomaly, processFusionsAndGravity, launchStreak, maxBlockReached, persistentStats.bestPhase, persistentStats.bestScore, persistentStats.maxCombo, persistentStats.maxMerge, persistentStats.totalFusions, persistentStats.totalPoints, persistentStats.totalWallsDestroyed, sessionStats.maxComboReached, sessionStats.totalFusions, setBlocks, setGameOverReason, setRerollCost, totalWallsDestroyed, updatePersistentStats, isDailyRun, nextRand, persistentStats.dailyBestScore, persistentStats.dailyLastDate, recordMastery,observeTurnEffect]);
 
     const finishLaunchMoves = useCallback((free, otherGains, slingshotRefund) => {
         // Other relics credit moves during resolution. Slingshot refunds the launch that caused the rotation.
@@ -1443,23 +1450,29 @@ export const useGameEngine = () => {
         const state=readCorePhaseState();
         const result=beaconRefund(state,coreRules,{captured:signal.captured,captures:signal.navigation.captures,
             spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
+        if(signal.captured&&signal.navigation.captures>0&&signal.navigation.captures%coreRules.beaconRefundEvery===0){
+            observeTurnEffect({type:'refund',sourceId:'geometer',level:1,amount:1,eligible:true,legacyGranted:result.refund});
+        }
         if(result.refund){
             writeCorePhaseState(trackConfigurationEvent(result.state));
             setMovesLeft(value=>Math.min(baseMoves,value+1));
             emitBoardEvent(2,0,'moves',{count:1});
         }
         return Math.min(baseMoves,movesAfter+result.refund);
-    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,setMovesLeft,emitBoardEvent]);
+    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,setMovesLeft,emitBoardEvent,observeTurnEffect]);
 
     const applyRotationCompletion=useCallback((rotation,free,slingshotRefund,movesAfter)=>{
         if(!coreRules.alternatingInterval||!rotation) return movesAfter;
         const state=readCorePhaseState();
         const result=rotationCompletion(state,coreRules,{...rotation,spentMoves:free||slingshotRefund>0?0:1,movesAfter,baseMoves});
+        if(rotation.delta%360!==0&&!rotation.interval.overridden&&coreRules.rotationRefund&&rotation.interval.short&&rotation.productive){
+            observeTurnEffect({type:'refund',sourceId:'pendulum',level:1,amount:1,eligible:true,legacyGranted:result.refund});
+        }
         writeCorePhaseState(result.refund?trackConfigurationEvent(result.state):result.state);
         setMovesToGravityShift(rotationInterval(coreRules,activeRelics,activeAnomaly,result.state.intervalIndex).moves);
         if(result.refund){setMovesLeft(value=>Math.min(baseMoves,value+1));emitBoardEvent(2,0,'moves',{count:1});}
         return Math.min(baseMoves,movesAfter+result.refund);
-    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,activeRelics,activeAnomaly,setMovesToGravityShift,setMovesLeft,emitBoardEvent]);
+    },[coreRules,readCorePhaseState,writeCorePhaseState,baseMoves,activeRelics,activeAnomaly,setMovesToGravityShift,setMovesLeft,emitBoardEvent,observeTurnEffect]);
 
     const handleDrop = useCallback(async (btnIndex) => {
         if (processingRef.current || gameState !== 'playing' || movesLeft <= 0 || lanePlan.gate === btnIndex) return;
@@ -1488,6 +1501,7 @@ export const useGameEngine = () => {
             const bounceChance = bounceLvl === 1 ? 0.3 : bounceLvl === 2 ? 0.6 : 1.0;
             if (nextRand() < bounceChance) {
                 isBounceTriggered = true;
+                observeTurnEffect({type:'refund',sourceId:'gravity_bounce',level:bounceLvl,amount:1,eligible:true});
                 if (bounceLvl === 3) {
                     setGold(g => g + 10);
                 }
@@ -1549,6 +1563,7 @@ export const useGameEngine = () => {
                     // Sniper L3: Neutralize hazard
                     setGridHazards(prev => prev.filter(h => !(h.r === b.r && h.c === b.c)));
                     emitBoardEvent(b.c, b.r, 'neutralize');
+                    observeTurnEffect({type:'legacy-only-refund',sourceId:'sniper',level:3,amount:1});
                     setMovesLeft(m => Math.min(baseMoves, m + 1));
                     b.isDestroyed = true;
                 } else {
@@ -2041,6 +2056,7 @@ export const useGameEngine = () => {
             }
         }
 
+        if(isFreeMoveEcho)observeTurnEffect({type:'refund',sourceId:'temporal_echo',level:1,amount:1,eligible:true});
         const freeLaunch=isFreeMoveEcho||isBounceTriggered;
         const afterBeacon=applyBeaconRefund(signal,freeLaunch,slingshotRefund,finishLaunchMoves(freeLaunch,movesGainedInTurn,slingshotRefund));
         const effectiveMovesLeft=applyRotationCompletion(completedRotation,freeLaunch,slingshotRefund,afterBeacon);
@@ -2068,7 +2084,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [coreRules,readCorePhaseState,writeCorePhaseState,applyBeaconRefund,applyRotationCompletion,rewardConfigurationWall,readRunCounter, writeRunCounter, lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand, recordMastery]);
+    }, [coreRules,readCorePhaseState,writeCorePhaseState,applyBeaconRefund,applyRotationCompletion,rewardConfigurationWall,readRunCounter, writeRunCounter, lanePlan, navigation, setNavigation, selectedCore, hasExchangedThisTurn, strikeWall, gameState, movesLeft, blocks, boardAngle, nextPiece, movesToGravityShift, finishLaunchMoves, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, getBaseMovesToShift, setBoardAngle, setMovesToGravityShift, setMovesLeft, triggerShake, activeRelics, emitBoardEvent, processFusionsAndGravity, applyGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, activeAnomaly, moveCounter, setMoveCounter, spawnHazards, nextRotationDelta, setNextRotationDelta, forcedRotation, setIsChoosingRotation, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, handleRitualSacrifice, setSessionStats, baseMoves, generateWallValue, gridHazards, isNextPiecePromoted, launchStreak, phase, reservedPiece, setGadgetCooldowns, setGold, setGridHazards, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setScore, setStasisMovesLeft, setTwinDropCounter, stasisMovesLeft, twinDropCounter, setOverdriveMovesLeft, nextRand, recordMastery,observeTurnEffect]);
 
     const setManualGravity = useCallback(async (dir) => {
         if (!isChoosingRotation || processingRef.current) return;
@@ -2228,6 +2244,7 @@ export const useGameEngine = () => {
         // 3. Final Stability Check
         const pendingBeacon=pendingBeaconRef.current;
         pendingBeaconRef.current=null;
+        if(isFreeMoveEcho)observeTurnEffect({type:'refund',sourceId:'temporal_echo',level:1,amount:1,eligible:true});
         const free=isFreeMoveEcho||Boolean(pendingBeacon?.bounce);
         const afterBeacon=applyBeaconRefund(pendingBeacon?.signal,free,res.slingshotRefund,finishLaunchMoves(free,movesGainedInTurn,res.slingshotRefund));
         const effectiveMovesLeftFinal=applyRotationCompletion({delta,productive:res.fusionOccurred||postHazardRes.fusionOccurred,interval},free,res.slingshotRefund,afterBeacon);
@@ -2240,7 +2257,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [applyBeaconRefund,applyRotationCompletion,coreRules,readCorePhaseState,activeAnomaly,isChoosingRotation, boardAngle, blocks, moveCounter, finishLaunchMoves, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand, recordMastery]);
+    }, [applyBeaconRefund,applyRotationCompletion,coreRules,readCorePhaseState,activeAnomaly,isChoosingRotation, boardAngle, blocks, moveCounter, finishLaunchMoves, targetScore, activeRelics, setBlocks, setBoardAngle, setMovesToGravityShift, setMoveCounter, sfx, triggerShake, processFusionsAndGravity, setNextRotationDelta, checkGameState, setIsAnimating, setIsChoosingRotation, emitBoardEvent, setHasExchangedThisTurn, setIsNextPiecePromoted, handleSeismicShift, handleMutantDecay, setSessionStats, activeAnomaly?.id, buildGrid, generateWallValue, gridHazards, handleRitualSacrifice, phase, setGadgetCooldowns, spawnHazards, setOverdriveMovesLeft, nextRand, recordMastery,observeTurnEffect]);
 
 
     const startRun = useCallback((options = {}) => {
@@ -2747,6 +2764,7 @@ export const useGameEngine = () => {
             setMovesLeft(m => m - 1);
         }
 
+        if(isFreeMoveEcho)observeTurnEffect({type:'refund',sourceId:'temporal_echo',level:1,amount:1,eligible:true});
         const effectiveMovesLeft = isFreeMoveEcho ? movesLeft + movesGainedInTurn : movesLeft - 1 + movesGainedInTurn;
 
         // 🎒 Relic: Tasca Dimensionale - Passive Growth (Wormhole)
@@ -2771,7 +2789,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [readRunCounter, writeRunCounter, hasExchangedThisTurn, wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, emitBoardEvent, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand]);
+    }, [readRunCounter, writeRunCounter, hasExchangedThisTurn, wormholeAvailable, gameState, blocks, boardAngle, nextPiece, sfx, setIsAnimating, setBlocks, setNextPiece, getNextPieceLocal, getGravityDir, buildGrid, setMovesLeft, processFusionsAndGravity, checkGameState, targetScore, activeGadget, setGadgets, setActiveGadget, setWormholeAvailable, emitBoardEvent, moveCounter, setMoveCounter, activeRelics, movesLeft, paceDelay, isNextPiecePromoted, launchStreak, reservedPiece, setIsNextPiecePromoted, setLaunchStreak, setReservedPiece, setReservedPieceGlow, setSessionStats, nextRand,observeTurnEffect]);
 
     const armDarkMatter = useCallback(() => {
         if (!gadgets.includes('dark_matter')) return;
