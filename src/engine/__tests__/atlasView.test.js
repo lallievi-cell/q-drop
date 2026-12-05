@@ -1,4 +1,7 @@
 import {describe,it,expect} from 'vitest';
+import process from 'node:process';
+import {writeFileSync} from 'node:fs';
+import {createMasteryRun} from '../mastery';
 import {buildAtlasView} from '../atlasView';
 import {createExpeditionRoute,clearExpeditionPhase,prepareRouteIntent,commitRouteIntent,bindNextBoss} from '../routeProgress';
 const enter=(s,id)=>{const a=prepareRouteIntent(s,{nodeId:id,expectedRevision:s.revision,quarryFeasible:true,fingerprint:'test',rngState:1});return commitRouteIntent(a,a.pendingIntent.txId);};
@@ -23,4 +26,22 @@ describe('Atlas visual projection',()=>{
         expect(v.nodes.find(n=>n.type==='quarry').status).toBe('blocked');
         expect(buildAtlasView(s,true).nodes.find(n=>n.type==='quarry').status).toBe('available');
     });
+});
+it('builds validated controlled visual fixtures for the four sectors',()=>{
+    const fixtures=[];
+    let route=createExpeditionRoute('ATLAS-VISUAL','visual-run');
+    const masteryRun=createMasteryRun('core_standard','visual-run',false);
+    for(let p=1;p<=12;p++){
+        if([1,4,7,10].includes(p))fixtures.push({route,masteryRun,kind:'arena'});
+        const shop=clearExpeditionPhase(route,p);
+        let s=shop;
+        if((p+1)%3===0)s=bindNextBoss(s,['kinetic','gatekeeper']);
+        if([1,3,6,9].includes(p))fixtures.push({route:s,masteryRun,kind:'atlas'});
+        if(p<12){
+            const node=buildAtlasView(s,true).nodes.find(n=>n.status==='available'&&(n.type==='transit'||n.type==='boss'&&n.slot===0));
+            expect(node).toBeTruthy();route=enter(s,node.id);
+        }
+    }
+    expect(fixtures).toHaveLength(8);
+    if(process.env.QDROP_ATLAS_FIXTURES)writeFileSync(process.env.QDROP_ATLAS_FIXTURES,JSON.stringify(fixtures));
 });
