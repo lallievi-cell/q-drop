@@ -295,3 +295,7 @@ Parent 92bc0da CI 47525377698 lint/test/build and six legacy traces succeeded at
 
 ### M3.4c3 corrective gate (2026-12-05)
 Parent 7740f8a CI 47525649690 lint succeeded, test 449 passed/2 failed/3 skipped; six legacy traces succeeded. Root cause confirmed in source: receipt validation was inserted into phase-entry path, not normal action path. Moved exact event/ID delta guard to actual action branch; opening requires reset counters and excludes those events. Added actual P1 ten-fusion→extract→P2 regression with two seeded pre-existing phase counters, three tampered resets and preserved run multiplier. No schema/balance/public change. Corrective CI pending; do not extend economic audit until verified.
+
+
+### M3.4c4a — Economic reconciliation (2026-12-05)
+Parent 0332aa4 CI 47525934246 lint/test/build and six legacy traces succeeded; browser/home/provider not all complete at initial check. Candidate reconciles per-source gold offers with phase counters and real credited gold/fragments, suppresses postportal fragment offers and opening diagonal relic gold, strengthens Joker/Tuner recharge receipts, exposes actual credit and refund records in feedback. Five real/tampered economy regression groups, CI not certified; schema24 unchanged. Isolated journal fixture now zero gold instead of unsupported synthetic 3; real economy tests cover actual credits. Next verify CI then full phase reset and refund/charge stress; browser rare fixtures and comparative visual QA open. No public deploy.

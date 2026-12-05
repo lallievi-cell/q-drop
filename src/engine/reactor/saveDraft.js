@@ -2,6 +2,7 @@
 // It deliberately uses its own key and schema. Full relic/core/anomaly,
 // shop, route graph and meta receipts must be added before enabling in App.
 import {count,requireThat} from './rules.js';
+import {validateEconomyReceipts} from './economyReceipts.js';
 import {validEncounter,nextActionId,settleEncounter,settleShield,settleReserve,extractEncounter,nextEncounter} from './encounter.js';
 import {validGadgets,canActivate,consumeGadget,baseGadgetUse,createGadgetLedger,rechargeGadgets,realRotation} from './gadgets.js';
 import {portalActionAllowed} from './portal.js';
@@ -193,7 +194,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
     if(!p)return fail('no-pending-command');
     try{
         let encounter=s.encounter,board=s.board,gadgets=s.gadgets,history=s.history,market=s.market,relics=s.relics;
-        let events=[],records=[],motion=[];
+        let events=[],records=[],motion=[],offeredGold=0,creditedGold=0,offeredFragments=0,creditedFragments=0;
         const localRevision=s.encounter.revision;
         if(p.command.kind==='reserve'){
             requireThat(typeof resolveReserve==='function','Missing reserve resolver');
@@ -221,11 +222,13 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             board=result.board;
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
+            validateEconomyReceipts(s.board,board,s.relics,result,{kind:'opening'});
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
             const opening=settleEncounter(next,{...result.evidence,expectedRevision:0,actionId:nextActionId(next),kind:'opening',
                 eventFragments:0,hasLegalEntry:hasEntry(board,s.seed,next.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
             encounter=opening.encounter;events=result.events??[];records=opening.records;
+            offeredGold=result.evidence.eventGold??0;creditedGold=opening.creditedGold;creditedFragments=opening.creditedFragments;
             board={...board,shieldUsed:encounter.shieldUsed};
             gadgets=createGadgetLedger({coreId:'core_standard',rareOwned:admittedRareActives(s.relics),supernovaUsed:s.gadgets.supernovaUsed,phaseTunerLevel:s.relics.find(r=>r.id==='phase_tuner')?.level??0,condensatoreLevel:s.relics.find(r=>r.id==='condensatore')?.level??0});
             history=[...history,s.encounter];
@@ -257,20 +260,27 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(board.phoenixRespawns-s.board.phoenixRespawns===rebirths.length&&new Set(rebirths.map(e=>e.id)).size===rebirths.length&&rebirths.every(e=>originalIds.has(e.id))&&
                 board.mirrorClones-s.board.mirrorClones===clones.length&&new Set(clones.map(e=>e.id)).size===clones.length&&clones.every(e=>!originalIds.has(e.id))&&
                 board.apocalypseEvents-s.board.apocalypseEvents===devastations.length,'Invalid destruction relic receipts');
+            validateEconomyReceipts(s.board,board,s.relics,result,{kind:p.command.kind,overrun:Boolean(s.encounter.portal)});
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned refund source');
             encounter=settleEncounter(s.encounter,{...result.evidence,expectedRevision:localRevision,actionId:p.actionId,kind:p.command.kind,
                 hasLegalEntry:hasEntry(board,s.seed,s.encounter.contract.phase,s.relics),shieldAvailable:s.relics.some(x=>x.id==='entropic_shield')});
-            records=encounter.records;events=result.events??[];motion=result.motion??[];encounter=encounter.encounter;
+            records=encounter.records;events=result.events??[];motion=result.motion??[];
+            offeredGold=result.evidence.eventGold??0;offeredFragments=result.evidence.eventFragments??0;
+            creditedGold=encounter.creditedGold;creditedFragments=encounter.creditedFragments;encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
             else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
             const jokerTriggered=result.evidence.jokerTriggered??false;
-            requireThat(typeof jokerTriggered==='boolean'&&(!jokerTriggered||p.command.kind==='launch'&&s.relics.some(r=>r.id==='condensatore')),'Invalid Joker recharge evidence');
+            const jokerReceipts=events.filter(e=>e.type==='joker_ready'&&e.values?.relic==='condensatore');
+            requireThat(typeof jokerTriggered==='boolean'&&jokerReceipts.length===Number(jokerTriggered)&&(!jokerTriggered||p.command.kind==='launch'&&s.relics.some(r=>r.id==='condensatore')&&events.some(e=>e.type==='fusion'&&e.size>=4)&&gadgets.charges.dark_matter===0),'Invalid Joker recharge evidence');
             const bigFusions=result.evidence.bigFusions??0;
             const expectedBig=p.command.kind==='launch'&&s.gadgets.phaseTunerLevel===3?events.filter(e=>e.type==='fusion'&&e.value>=4).length:0;
             requireThat(count(bigFusions)&&bigFusions===expectedBig,'Invalid tuner recharge evidence');
-            gadgets=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered,bigFusions}).ledger;
+            const recharged=rechargeGadgets(gadgets,{kind:p.command.kind,jokerTriggered,bigFusions});
+            const tunerReceipts=events.filter(e=>e.type==='tuner-ready'&&e.values?.relic==='phase_tuner');
+            requireThat(tunerReceipts.length===Number(recharged.credited.tuner>0)&&(!tunerReceipts.length||tunerReceipts[0].values.count===recharged.credited.tuner)&&recharged.credited.condensatore===Number(jokerTriggered),'Invalid recharge receipt');
+            gadgets=recharged.ledger;
             if(p.command.kind==='launch')gadgets=realRotation(gadgets,board.angle-s.board.angle);
         }
         const committed=write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,market,relics,pending:null});
@@ -278,7 +288,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
         // Presentation output only. Never serialized, never a gameplay input.
         return {...committed,feedback:{revision:committed.snapshot.revision,kind:p.command.kind,
             scoreDelta:p.command.kind==='enter'?encounter.score:encounter.score-s.encounter.score,
-            refunds:records.reduce((n,r)=>n+r.accepted,0),
+            refunds:records.reduce((n,r)=>n+r.accepted,0),refundRecords:structuredClone(records),offeredGold,creditedGold,offeredFragments,creditedFragments,
             jokerRecharge:p.command.kind==='launch'?gadgets.recharges.condensatore-s.gadgets.recharges.condensatore:0,
             laserRecharge:p.command.kind==='launch'?gadgets.recharges.tuner-s.gadgets.recharges.tuner:0,
             fusionCount:events.filter(e=>e.type==='fusion').length,

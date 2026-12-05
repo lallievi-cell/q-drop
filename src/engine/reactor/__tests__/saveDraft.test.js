@@ -21,7 +21,7 @@ function resolve(s,c){
     const board={...s.board,blocks:[{id:'cube-'+s.revision,r:4,c:c.lane,val:1,isFrozen:false}],
         launchCount:s.board.launchCount+1,rotationRemaining:4,rngState:(Math.imul(s.board.rngState,1664525)+1013904223)>>>0,
         angle:c.rotation==='right'?90:0};
-    return {board,evidence:{score:1000,eventGold:3}};
+    return {board,evidence:{score:1000,eventGold:0}};
 }
 const stage=(db,r,command)=>stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});
 const commit=(db,r)=>commitDraft(db,{expectedRaw:r.raw,resolve});
@@ -40,10 +40,10 @@ describe('V5 restricted draft journal',()=>{
         expect(chooseDraftRotation(a,{expectedRaw:ca.raw,direction:'left'}).error).toBe('invalid-rotation');
         const ea=commit(a,ca),eb=commit(b,readDraft(b));
         expect(ea.ok).toBe(true);expect(eb.raw).toBe(ea.raw);
-        expect(ea.snapshot.encounter).toMatchObject({status:'portal',energy:{spent:1,current:24},wallet:3});
+        expect(ea.snapshot.encounter).toMatchObject({status:'portal',energy:{spent:1,current:24},wallet:0});
         expect(ea.snapshot.board).toMatchObject({angle:90,launchCount:1});
         const ex=stage(a,ea,{kind:'extract'});const done=commit(a,ex);
-        expect(done.ok).toBe(true);expect(done.snapshot.encounter.wallet).toBe(48);
+        expect(done.ok).toBe(true);expect(done.snapshot.encounter.wallet).toBe(45);
         expect(stage(a,done,{kind:'extract'}).ok).toBe(false);
     });
     it('preserves pending bytes on write failure and rejects stale or invalid commands',()=>{

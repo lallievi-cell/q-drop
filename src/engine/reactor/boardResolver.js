@@ -139,12 +139,13 @@ function resolveBoard(s,command,actionId){
         proposals.push({sourceId,actionId,eventId:'e'+String(proposals.length).padStart(4,'0'),amount,eligible,level:level(s,sourceId)});
     };
     const emit=(type,values)=>events.push({type,...values});
-    const addGold=n=>{eventGold=add(eventGold,n);};
+    const addGold=(source,n)=>{if(n){eventGold=add(eventGold,n);emit('gold-offer',{source,amount:n});}};
+    const offerFragment=source=>{if(command.kind!=='opening'&&!s.encounter.portal){eventFragments=add(eventFragments,1);emit('fragment-offer',{source,amount:1});}};
     let catalystWallAwards=0,wallSpawnIndex=0;
     const destroyedWalls=new Set();
     const rewardWall=(wall,source,destroyed)=>{
         const reward=bulldozerReward(level(s,'bulldozer'),b.bulldozerGold,destroyed,source,{opening:command.kind==='opening'});
-        if(reward.gold){b.bulldozerGold+=reward.gold;addGold(reward.gold);emit('relic-gold',{r:wall.r,c:wall.c,values:{count:reward.gold,relic:'bulldozer'}});}
+        if(reward.gold){b.bulldozerGold+=reward.gold;addGold('bulldozer',reward.gold);emit('relic-gold',{r:wall.r,c:wall.c,values:{count:reward.gold,relic:'bulldozer'}});}
         if(reward.spawn){
             // ID is stable, independent of RNG and never copied from the wall.
             let id;do{id=actionId+'-bulldozer-'+wallSpawnIndex++;}while(b.blocks.some(x=>x.id===id));
@@ -163,7 +164,7 @@ function resolveBoard(s,command,actionId){
             b.crusherWalls=Math.min(30,b.crusherWalls+1);
             if(crusher===3&&crusherAwards<2){score=add(score,500);crusherAwards++;emit('crusher-bonus',{r:wall.r,c:wall.c,values:{points:500,relic:'sbriciolatore'}});}
         }
-        if(policy.fragment)eventFragments=add(eventFragments,1);
+        if(policy.fragment)offerFragment('wall');
         rewardWall(wall,source,true);
     };
     const removeWall=(wall,source)=>{
@@ -221,18 +222,18 @@ function resolveBoard(s,command,actionId){
                 if(rules.refreeze)refreezeRequested=true;
                 const paidHeat=thermalReward(heat,thermal,b.thermalGold,{opening:command.kind==='opening'});
                 if(heat.cells.length){
-                    b.thermalGold+=paidHeat.relicGold;addGold(paidHeat.gold);
+                    b.thermalGold+=paidHeat.relicGold;addGold('thermal_core',paidHeat.relicGold);addGold('terrain',paidHeat.gold-paidHeat.relicGold);
                     emit('hotzone',{r:center.r,c:center.c,...heat,gold:paidHeat.gold,...(paidHeat.heatedByRelic?{relic:'thermal_core'}:{})});
                     if(paidHeat.heatedByRelic)rules.sources.push('thermal_core');
                 }
                 if(pressureExtra){rules.sources.push('extreme_pressure');emit('pressure',{r:center.r,c:center.c,values:{relic:'extreme_pressure',count:occupied,factor:pressureExtra}});}
                 if(launching&&pressure===3&&occupied>=23&&!pressureProposed){propose('extreme_pressure',1);pressureProposed=true;}
                 const resonance=resonanceReward(level(s,'resonance'),waves,b.resonanceGold,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal),paid:resonancePaid,heated:heat.cells.length>0,fragmentPaid:resonanceFragment});
-                if(resonance.gold){b.resonanceGold+=resonance.gold;addGold(resonance.gold);resonancePaid=true;emit('resonance_gold',{r:center.r,c:center.c,values:{count:resonance.gold,relic:'resonance'}});}
-                if(resonance.fragment){eventFragments=add(eventFragments,1);resonanceFragment=true;emit('resonance-fragment',{r:center.r,c:center.c,values:{count:1,relic:'resonance'}});}
-                if(rules.diagonalGold){
+                if(resonance.gold){b.resonanceGold+=resonance.gold;addGold('resonance',resonance.gold);resonancePaid=true;emit('resonance_gold',{r:center.r,c:center.c,values:{count:resonance.gold,relic:'resonance'}});}
+                if(resonance.fragment){offerFragment('resonance');resonanceFragment=true;emit('resonance-fragment',{r:center.r,c:center.c,values:{count:1,relic:'resonance'}});}
+                if(rules.diagonalGold&&command.kind!=='opening'){
                     const bonus=diagonalBonus(paidHeat.gold,b.diagonalGold);
-                    if(bonus){b.diagonalGold+=bonus;addGold(bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}
+                    if(bonus){b.diagonalGold+=bonus;addGold('diagonal',bonus);emit('gold_double',{r:center.r,c:center.c,values:{count:bonus,relic:'diagonal'}});}
                 }
                 if(f.isSequential)emit('straight',{r:center.r,c:center.c,values:{count:f.length,relic:'sequencer'}});
                 if(f.isAssimilation)emit('assimilation',{r:center.r,c:center.c,values:{relic:'assimilation'}});
@@ -241,10 +242,10 @@ function resolveBoard(s,command,actionId){
                 score=add(score,points);
                 emit('fusion',{wave:waves,ids:f.group.map(x=>x.id),value:val,size:n,points,rotation,...(rules.sources.length?{relics:rules.sources}:{})});
                 merges.push({ids:f.group.map(x=>x.id),centerId:center.id,r:center.r,c:center.c,value:val,points,...(rules.sources.length?{relics:rules.sources}:{})});
-                if(n>=6&&!f.isAssimilation&&!f.isSequential)eventFragments=add(eventFragments,1);
+                if(n>=6&&!f.isAssimilation&&!f.isSequential)offerFragment('large-fusion');
                 const loot=scavengerRoll(level(s,'scavenger'),b.scavengerGold,rng,{opening:command.kind==='opening',overrun:Boolean(s.encounter.portal)});
-                if(loot.gold){b.scavengerGold+=loot.gold;addGold(loot.gold);emit('relic-gold',{r:center.r,c:center.c,values:{count:loot.gold,relic:'scavenger'}});}
-                if(loot.fragment)eventFragments=add(eventFragments,loot.fragment);
+                if(loot.gold){b.scavengerGold+=loot.gold;addGold('scavenger',loot.gold);emit('relic-gold',{r:center.r,c:center.c,values:{count:loot.gold,relic:'scavenger'}});}
+                if(loot.fragment)offerFragment('scavenger');
                 if(slingshot===3&&n>=4)propose('slingshot',1);
                 const recycler=level(s,'recycler');
                 if(recycler&&(center.r===0||center.r===4||center.c===0||center.c===4)&&rng()<[0,.25,.5,1][recycler])propose('recycler',1);
@@ -275,7 +276,7 @@ function resolveBoard(s,command,actionId){
                     emit('reserve-copy',{value:b.reservedPiece});
                 }
                 if(immediate&&promoted&&level(s,'dimensional_pocket')===3&&b.pocketGoldEvents<2){
-                    b.pocketGoldEvents++;addGold(15);emit('pocket-gold',{amount:15});
+                    b.pocketGoldEvents++;addGold('dimensional_pocket',15);emit('pocket-gold',{amount:15});
                 }
                 if(val>=10){
                     score=add(score,5000);
@@ -399,7 +400,7 @@ function resolveBoard(s,command,actionId){
         const bounce=level(s,'gravity_bounce');
         if(bounce&&path.cellsTraveled>=4&&rng()<[0,.3,.6,1][bounce]){
             propose('gravity_bounce',1);
-            if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold(10);}
+            if(bounce===3&&b.bounceGoldEvents<2){b.bounceGoldEvents++;addGold('gravity_bounce',10);}
         }
         const currentMax=Math.max(1,...b.blocks.map(x=>x.val));
         b.nextPiece=reactorNextPiece(currentMax,s.relics,rng);
@@ -434,7 +435,7 @@ function resolveBoard(s,command,actionId){
             if(index===0){
                 const stop=b.blocks.find(x=>x.id===shot.stopId);
                 const signal=primarySignal(b,piece,command.lane,lanePlan,s.relics,stop);
-                addGold(signal.gold);events.push(...signal.events);
+                addGold('survey_tracker',signal.gold);events.push(...signal.events);
                 if(signal.wallHit){strikeWall(stop,'breach_bit');emit('breach',{r:stop.r,c:stop.c,values:{relic:'breach_bit'},id:stop.id});}
                 b.maxBlock=Math.max(b.maxBlock,piece.val);
             }
