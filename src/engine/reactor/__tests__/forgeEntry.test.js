@@ -16,7 +16,7 @@ import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
 import {captureEchoHandoff,readEchoHandoff,ECHO_HANDOFF_KEY} from '../echoHandoff.js';
-import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,claimEchoRecord,readEchoRecords,releaseEchoRun,ECHO_RECORD_PREFIX,ECHO_RUN_KEY} from '../echoRuntime.js';
+import {startEchoRun,readEchoRun,createEchoRuntime,advanceEchoRun,claimEchoRecord,readEchoRecords,releaseEchoRun,recoverArchivedEchoHandoff,projectEchoArchive,ECHO_RECORD_PREFIX,ECHO_RUN_KEY} from '../echoRuntime.js';
 import {readMarket} from '../market.js';
 import {createReactorRuntime} from '../runtime.js';
 import {quarryFeasible} from '../phaseEntry.js';
@@ -400,6 +400,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             // all three stages. These are explicitly NOT natural wins.
             let echoState=readEchoRun(db);
             expect(claimEchoRecord(db,echoState.raw).error).toBe('echo-not-terminal');
+            expect(recoverArchivedEchoHandoff(db).error).toBe('echo-run-exists');
             expect(releaseEchoRun(db,echoState.raw).error).toBe('echo-record-unclaimed');
             for(let index=0;index<3;index++){
                 expect(echoState.ok,JSON.stringify(echoState.error)).toBe(true);
@@ -461,7 +462,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             detached.setItem(ECHO_HANDOFF_KEY,'{broken');expect(readEchoHandoff(detached).error).toBe('invalid-echo-handoff');
             expect(projectEndgame(progress,campaignId)).toMatchObject({unlocked:true,highestRank:0});
             expect(projectEndgame(progress).unlocked).toBe(false);
-            if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));writeFileSync('reactor-ascent-terminal.json',sourceRaw);}
+            if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));writeFileSync('reactor-ascent-terminal.json',sourceRaw);writeFileSync('reactor-echo-record.json',echoState.raw);}
             const fresh=storage(),options={runId:'ascent-oath-after-win',seed,configurationId,research,atlasMode:P14_ASCENT_DUAL_ATLAS,progressionMode:'random'};
             expect(createReactorRuntime(fresh).initialize(options).error).toBe('oath-locked');
             expect(createReactorRuntime(fresh).initialize({...options,atlasMode:P14_ASCENT_COMPRESSION_ATLAS}).error).toBe('oath-locked');
@@ -476,6 +477,8 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             expect(readEchoRun(db).error).toBe('missing');expect(readEchoHandoff(db).error).toBe('missing');
             expect(readEchoRecords(db).records).toEqual([echoRecord.record]);
             db.setItem(ECHO_HANDOFF_KEY,captured.raw);expect(startEchoRun(db).error).toBe('echo-already-recorded');
+            expect(recoverArchivedEchoHandoff(db).ok).toBe(true);expect(readEchoHandoff(db).error).toBe('missing');
+            expect(projectEchoArchive(readEchoRecords(db))).toMatchObject([{rules:'reactor-echo-v1',attempts:1,victories:1,bestCleared:3,bestScore:echoState.score,rows:[echoRecord.record]}]);
             const recordRaw=db.getItem(ECHO_RECORD_PREFIX+r.runId);db.setItem(ECHO_RECORD_PREFIX+r.runId,'{}');expect(readEchoRecords(db).ok).toBe(false);db.setItem(ECHO_RECORD_PREFIX+r.runId,recordRaw);
             expect(readReactorProgress(db)).toEqual(progress);
         }

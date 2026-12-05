@@ -813,6 +813,16 @@ try{
     assert.equal(await ep.evaluate(()=>localStorage.getItem('qdrop_reactor_echo_run_v1')),echoRaw);
     assert.equal(await ep.evaluate(k=>localStorage.getItem(k),key),ascentTerminalRaw);
     await ec.close();
+    const arc=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),arp=await arc.newPage();
+    await arp.goto(url);
+    const echoRecordRaw=await readFile('reactor-echo-record.json','utf8');
+    await arp.evaluate(({r,raw})=>{localStorage.setItem('qdrop_reactor_receipt_v1:'+r.runId,JSON.stringify(r));localStorage.setItem('qdrop_reactor_echo_record_v1:'+r.runId,raw);},{r:ascentReceipt,raw:echoRecordRaw});
+    await arp.reload();await arp.locator('[data-rx-echo-archive] > summary').click();
+    assert.equal(await arp.locator('[data-rx-echo-record-group="reactor-echo-v1"]').count(),1);
+    await arp.locator('[data-rx-echo-record="victory"] > summary').click();
+    assert.equal(await arp.locator('.rx-echo-record-stage').count(),3);
+    await arp.screenshot({path:'reactor-screenshots/echo-archive-390x844.png',fullPage:true});
+    await arc.close();
     console.log('Echo B: actual claimed source, inherited arena, reserve and independent exact resume');
     console.log('Ascent oaths: isolated earned rights, combined start and exact restore');
     console.log('Entropy Core: all 3 real committed barrier actions on prepared snapshots, 24 responsive IT/EN stage screenshots, no transition replay on restore');

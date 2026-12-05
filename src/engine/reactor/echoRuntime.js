@@ -167,3 +167,27 @@ export function releaseEchoRun(storage,expectedRaw){
         return {ok:true};
     }catch{return fail('storage-write');}
 }
+
+// Recover only the exact archived handoff left by an interrupted release.
+// A pending, unclaimed or mismatched source is never removed.
+export function recoverArchivedEchoHandoff(storage){
+    const handoff=readEchoHandoff(storage);if(!handoff.ok)return handoff;
+    try{
+        if(storage.getItem(ECHO_RUN_KEY)!==null)return fail('echo-run-exists');
+        const key=ECHO_RECORD_PREFIX+handoff.plan.source.runId,raw=storage.getItem(key);
+        if(raw===null)return fail('echo-record-unclaimed');
+        const archive=decode(storage,raw,true);
+        if(!archive.ok||!archivedEcho(storage,key,raw).ok||archive.envelope.sourceRaw!==handoff.sourceRaw||archive.envelope.rules!==handoff.plan.rules)return fail('echo-record-conflict');
+        if(storage.getItem(ECHO_RUN_KEY)!==null||storage.getItem(ECHO_HANDOFF_KEY)!==handoff.raw||storage.getItem(key)!==raw)return fail('stale-echo');
+        storage.removeItem(ECHO_HANDOFF_KEY);
+        return {ok:true};
+    }catch{return fail('storage-write');}
+}
+// Scores from different target/energy schedules are not interchangeable.
+export function projectEchoArchive(archive){
+    if(!archive?.ok)return [];
+    return [ECHO_BALANCE_VERSION,ECHO_RULES_VERSION].flatMap(rules=>{
+        const rows=archive.records.filter(r=>r.rules===rules).sort((a,b)=>b.cleared-a.cleared||b.score-a.score||a.sourceRunId.localeCompare(b.sourceRunId));
+        return rows.length?[{rules,attempts:rows.length,victories:rows.filter(r=>r.outcome==='victory').length,bestCleared:rows[0].cleared,bestScore:Math.max(...rows.map(r=>r.score)),rows}]:[];
+    });
+}

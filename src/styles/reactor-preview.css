@@ -1180,3 +1180,17 @@
 .rx-app .rx-echo-track i{flex:1;display:grid;place-items:center;height:20px;border:1px solid #9c79c466;border-radius:4px;font-size:10px;font-style:normal;color:#a49ab7}
 .rx-app .rx-echo-track i[data-state=current]{background:#674c89;color:#fff}
 .rx-app .rx-echo-track i[data-state=cleared]{background:#315c51;color:#bce9d5}
+
+.rx-app .rx-echo-archive>summary,.rx-app .rx-echo-record>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0}
+.rx-app .rx-echo-archive>summary::-webkit-details-marker,.rx-app .rx-echo-record>summary::-webkit-details-marker{display:none}
+.rx-app .rx-echo-archive>summary>span{flex:1;font-size:11px;letter-spacing:.04em;color:#d0b1e9}
+.rx-app .rx-echo-archive>summary>b{font-size:11px;white-space:nowrap}
+.rx-app .rx-echo-archive>section{display:grid;gap:7px;margin-top:8px;padding-top:8px;border-top:1px solid #9c79c444}
+.rx-app .rx-echo-archive-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rx-app .rx-echo-record{border:1px solid #9c79c444;border-radius:6px;padding:7px}
+.rx-app .rx-echo-record>summary>span{flex:1;display:grid;gap:2px;min-width:0}
+.rx-app .rx-echo-record>summary>svg,.rx-app .rx-echo-record>summary>img{width:26px;height:26px;flex-shrink:0}
+.rx-app .rx-echo-record strong{font-size:12px;color:#edccfc}
+.rx-app .rx-echo-record small{font-size:10px;color:#aebbd0}
+.rx-app .rx-echo-record-stage{display:grid;grid-template-columns:auto 1fr;gap:3px 6px;font-size:11px;padding-top:6px;margin-top:6px;border-top:1px solid #9c79c433}
+.rx-app .rx-echo-record-stage>span{text-align:right}.rx-app .rx-echo-record-stage>small{grid-column:1/-1}

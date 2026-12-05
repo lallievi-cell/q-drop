@@ -6,8 +6,8 @@ import {motionPlan,reactorCue} from '../../engine/reactor/motion.js';
 import {sfx} from '../../utils/soundEngine';
 import {createReactorRuntime} from '../../engine/reactor/runtime.js';
 import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
-import {captureEchoHandoff,readEchoHandoff,ECHO_BALANCE_VERSION} from '../../engine/reactor/echoHandoff.js';
-import {createEchoRuntime,startEchoRun,readEchoRun,advanceEchoRun,claimEchoRecord,releaseEchoRun,readEchoRecords,ECHO_RUN_KEY} from '../../engine/reactor/echoRuntime.js';
+import {captureEchoHandoff,readEchoHandoff,ECHO_BALANCE_VERSION,ECHO_HANDOFF_KEY} from '../../engine/reactor/echoHandoff.js';
+import {createEchoRuntime,startEchoRun,readEchoRun,advanceEchoRun,claimEchoRecord,releaseEchoRun,readEchoRecords,recoverArchivedEchoHandoff,projectEchoArchive,ECHO_RUN_KEY,ECHO_RECORD_PREFIX} from '../../engine/reactor/echoRuntime.js';
 import {mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell,absorbingHoles} from '../../engine/grid.js';
 import {blastTargets,supernovaTargets,wormholePair} from '../../engine/reactor/rareRelics.js';
 import {canActivate} from '../../engine/reactor/gadgets.js';
@@ -311,6 +311,7 @@ export default function ReactorPreview(){
         if(!echoState.ok)return;
         const result=claimEchoRecord(window.localStorage,echoState.raw);setEchoError(result.ok?null:result.error);refreshEcho();
     }
+    function recoverEcho(){const result=recoverArchivedEchoHandoff(window.localStorage);setEchoError(result.ok?null:result.error);refreshEcho();}
     function leaveEcho(release=false){
         if(release){const result=releaseEchoRun(window.localStorage,echoState.raw);if(!result.ok){setEchoError(result.error);return;}}
         window.location.reload();
@@ -354,7 +355,9 @@ export default function ReactorPreview(){
     const conquestRecap=projectConquestRecap(progress,receipt,receiptState);
     const echoEligible=claimed&&receipt?.campaignId===atlasCampaignId(P14_ASCENT_ATLAS)&&receipt.outcome==='victory'&&!echoActive&&echoRecords.ok&&!echoRecords.records.some(r=>r.sourceRunId===receipt.runId);
     const echoRecorded=echoState.ok&&echoRecords.ok&&echoRecords.records.some(r=>r.sourceRunId===echoState.plan.source.runId&&r.rules===echoState.plan.rules);
-    const echoAvailable=echoState.ok||echoHandoff.ok;
+    const orphanEcho=echoState.error==='missing'&&echoHandoff.ok&&echoRecords.ok&&echoRecords.records.some(r=>r.sourceRunId===echoHandoff.plan.source.runId&&r.rules===echoHandoff.plan.rules);
+    const echoAvailable=echoState.ok||echoHandoff.ok&&!orphanEcho;
+    const echoArchive=projectEchoArchive(echoRecords);
     const echoStages=echoState.ok?echoState.plan.stages:[];
     const conquestName=id=>id==='standard'?(lang==='it'?'Vittoria standard':'Standard victory'):(oathTrialsFor(conquestRecap?.base).find(o=>o.id===id)?.[lang]??id);
     const newMasteryRewards=receiptState==='pending'&&progress.ok?previewMasteryRewards(progress.receipts,receipt):[];
@@ -368,9 +371,11 @@ export default function ReactorPreview(){
     }
     useEffect(()=>{
         function refreshArchive(ev){if(!ev||ev.key===null||ev.key?.startsWith(RECEIPT_PREFIX)||ev.key==='qdrop_reactor_research_v1'||ev.key==='qdrop_meta_save'){setProgress(readReactorProgress(window.localStorage));setMetaResearch(readMetaResearch(window.localStorage));setProfileRead(readReactorProfile(window.localStorage));}}
+        function refreshEchoArchive(ev){if(!ev||ev.key===null||ev.key===ECHO_HANDOFF_KEY||ev.key===ECHO_RUN_KEY||ev.key?.startsWith(ECHO_RECORD_PREFIX)){setEchoRecords(readEchoRecords(window.localStorage));setEchoHandoff(readEchoHandoff(window.localStorage));}}
+        window.addEventListener('storage',refreshEchoArchive);
         window.addEventListener('storage',refreshArchive);
-        const focus=()=>refreshArchive();window.addEventListener('focus',focus);
-        return ()=>{window.removeEventListener('storage',refreshArchive);window.removeEventListener('focus',focus);};
+        const focus=()=>{refreshArchive();refreshEchoArchive();};window.addEventListener('focus',focus);
+        return ()=>{window.removeEventListener('storage',refreshEchoArchive);window.removeEventListener('storage',refreshArchive);window.removeEventListener('focus',focus);};
     },[]);
     const navigationOnly=Boolean(project?.routeOffers.length&&!project.shop&&e?.status==='shop');
     const shop=project?.shop??(navigationOnly?{wallet:project.wallet,offers:[],saleOffers:[],rerollPrice:null}:null);
@@ -421,6 +426,8 @@ export default function ReactorPreview(){
             <header className="rx-header"><GameBrand className="rx-brand"/><div><h1>{t.title}</h1><p>{(lang==='it'?'PROTOTIPO INTERNO':'INTERNAL PROTOTYPE')+(echoActive?' · ECHO '+(echoState.ok?echoState.envelope.stage+1:1)+'/3':' · P1–P'+activeLength)}</p></div><div className="rx-header-actions"><button onClick={()=>setLang(lang==='it'?'en':'it')} aria-label="Language">{lang.toUpperCase()}</button><a href={home}>{t.home}</a></div></header>
             {echoError&&<aside className="rx-alert" role="alert" data-rx-echo-error>{echoError}</aside>}
             {!snapshot&&echoAvailable&&<section className="rx-panel rx-echo-card" data-rx-echo-resume-card><small>ECHO · {lang==='it'?'SPEDIZIONE SEPARATA':'SEPARATE EXPEDITION'}</small><h2>{lang==='it'?'Riprendi oltre l’Entropia':'Resume beyond Entropy'}</h2><button className="rx-primary" data-rx-echo-resume onClick={()=>openEcho(true)}>{lang==='it'?'Riprendi ECHO':'Resume ECHO'}</button></section>}
+            {!snapshot&&orphanEcho&&<section className="rx-panel rx-echo-card" data-rx-echo-recover><small>ECHO · {lang==='it'?'RISULTATO ARCHIVIATO':'RECORD SAVED'}</small><p>{lang==='it'?'Il risultato è già registrato. Completa la chiusura del salvataggio ECHO.':'Your result is already recorded. Finish closing the Echo save.'}</p><button onClick={recoverEcho}>{lang==='it'?'Completa chiusura':'Finish closing'}</button></section>}
+            {!snapshot&&echoArchive.length>0&&<details className="rx-panel rx-echo-card rx-echo-archive" data-rx-echo-archive><summary><span>ECHO · {lang==='it'?'ARCHIVIO':'ARCHIVE'}</span><b>{echoRecords.records.length} {lang==='it'?'risultati':'records'}</b><ChevronDown size={16}/></summary>{echoArchive.map(group=><section key={group.rules} data-rx-echo-record-group={group.rules}><h3>{lang==='it'?'Variante':'Variant'} {group.rules===ECHO_BALANCE_VERSION?'B':'A'}</h3><div className="rx-echo-archive-stats"><Metric label={lang==='it'?'Vittorie':'Victories'} value={group.victories+'/'+group.attempts}/><Metric label={lang==='it'?'Miglior percorso':'Best journey'} value={group.bestCleared+'/3'}/><Metric label={lang==='it'?'Record punti':'Best score'} value={number(group.bestScore,lang)}/></div>{group.rows.map(r=><details key={r.sourceRunId} className="rx-echo-record" data-rx-echo-record={r.outcome}><summary><EntityVisual id={r.configurationId.split(':')[0]}/><span><strong>{profileWords['core.'+r.configurationId.split(':')[0]+'.name']??r.configurationId.split(':')[0]}</strong><small>{profileWords['config.'+r.configurationId.split(':')[1]+'.name']??r.configurationId.split(':')[1]} · {r.outcome==='victory'?(lang==='it'?'Vittoria':'Victory'):(lang==='it'?'Sconfitta':'Lost')}</small></span><b>{r.cleared}/3</b></summary>{r.stages.map(stage=><div key={stage.index} className="rx-echo-record-stage"><b>ECHO {stage.index}</b><span>{number(stage.score,lang)} / {number(stage.target,lang)}</span><small>{stage.launches} {lang==='it'?'lanci':'launches'}{stage.reason?' · '+({grid:lang==='it'?'Plancia':'Board',energy:lang==='it'?'Energia':'Energy','shield-failed':lang==='it'?'Scudo':'Shield'}[stage.reason]??stage.reason):''}</small></div>)}</details>)}</section>)}</details>}
             {error&&<aside className="rx-alert" role="alert">{t.error} <code>{error}</code><button onClick={()=>run(()=>rt.restore(),true)}>{t.recover}</button><button onClick={exportSave}>{t.export}</button></aside>}
             {!snapshot&&researchOpen?<ResearchObservatory lang={lang} names={names} effect={effect} campaignId={atlasCampaignId(campaignMode)} preparation={preparation} close={()=>{setResearchOpen(false);setMetaResearch(readMetaResearch(window.localStorage));setProgress(readReactorProgress(window.localStorage));}}/>:!snapshot?<section className="rx-panel rx-start rx-preflight" data-rx-preflight>
                 <div className="rx-preflight-hero"><img className="rx-preflight-landscape" src={fractureLandscape} alt=""/><div className="rx-preflight-hero-copy"><small>REACTOR EXPEDITION</small><h2>{lang==='it'?'Oltre la Frattura':'Beyond the Fracture'}</h2><p>{lang==='it'?'Quattro settori. Una spedizione. Raggiungi il cuore di Entropia.':'Four sectors. One expedition. Reach the heart of Entropy.'}</p></div><img className="rx-preflight-emblem" src={transitArt} alt=""/></div>
