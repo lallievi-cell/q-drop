@@ -1,8 +1,3 @@
-/* Quantum Atlas: same instrument-metal language as the shop, new cartographic layer. */
-[data-sector-theme="fracture"] {--sector-ink:#8be8ef;--sector-dark:#17333d;--sector-panel:#101e29;--sector-art:url('../assets/art/sectors/fracture.svg');}
-[data-sector-theme="forge"] {--sector-ink:#f4bd86;--sector-dark:#3c2923;--sector-panel:#251d1e;--sector-art:url('../assets/art/sectors/forge.svg');}
-[data-sector-theme="probability"] {--sector-ink:#c3b4ff;--sector-dark:#322b51;--sector-panel:#201e32;--sector-art:url('../assets/art/sectors/probability.svg');}
-[data-sector-theme="entropy"] {--sector-ink:#f3a5bb;--sector-dark:#3b2330;--sector-panel:#231b29;--sector-art:url('../assets/art/sectors/entropy.svg');}
 .qdrop-atlas.qdrop-shop {background:linear-gradient(90deg,#090f18e6,#111a23a8,#090e17e6),var(--sector-art) center/cover,#0a1019;}
 .qdrop-atlas-shell {display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,1080px);min-height:0;min-width:0;margin-inline:auto;}
 .qdrop-atlas-header {border-color:#5b6870;}
