@@ -197,7 +197,7 @@ try{
     // They exercise all themes, not naturally played deep-phase runs.
     const visualFixtures=JSON.parse(await readFile('atlas-visual-fixtures.json','utf8'));
     const sizes=[[320,568],[360,640],[390,700],[390,844],[430,932],[844,390],[1280,800]];
-    for(const f of visualFixtures){
+    for(const f of visualFixtures)for(const language of ['it','en']){
         const route=f.route,phase=route.activeNode.p,spec=route.activeNode.spec;
         const shop=f.kind==='atlas',sector=shop?Math.floor(phase/3)+1:Math.floor((phase-1)/3)+1;
         const theme=['fracture','forge','probability','entropy'][(sector-1)%4];
@@ -208,13 +208,13 @@ try{
             score:shop?spec.target:Math.floor(spec.target*.28),gold:100,activeAnomaly:null,
             pendingAnomaly:null,alternateAnomaly:null,blocks:[{id:'vis-1',r:4,c:0,val:1},{id:'vis-2',r:4,c:1,val:3},{id:'vis-3',r:4,c:2,val:5},{id:'vis-4',r:4,c:3,val:-1},{id:'vis-5',r:3,c:1,val:2}],
             phaseJournal:{version:1,sequence:0,receipt:null}};
-        await vp.addInitScript(s=>{
+        await vp.addInitScript(({snapshot:s,language})=>{
             if(sessionStorage.getItem('visual-fixture'))return;
             sessionStorage.setItem('visual-fixture','1');
             localStorage.setItem('qdrop_meta_save',JSON.stringify({hasSeenTutorial:true,quantumFragments:100}));
-            localStorage.setItem('qdrop_settings_save',JSON.stringify({language:'it',masterVolume:0,vfxEnabled:false,turboMode:true}));
+            localStorage.setItem('qdrop_settings_save',JSON.stringify({language,masterVolume:0,vfxEnabled:false,turboMode:true}));
             localStorage.setItem('qdrop_active_run',JSON.stringify(s));
-        },snapshot);
+        },{snapshot,language});
         await vp.goto(url);
         await vp.locator('.qdrop-menu-actions[data-resume=true] .qdrop-play-button').first().click();
         if(shop){await vp.locator('.qdrop-next-phase').click();await vp.locator('[data-atlas=true]').waitFor();}
@@ -223,7 +223,7 @@ try{
         assert.equal(await vp.locator(themeSelector).getAttribute('data-sector-theme'),theme);
         for(const [width,height] of sizes){
             await vp.setViewportSize({width,height});
-            await vp.evaluate(()=>document.fonts.ready);
+            await vp.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
             const layout=await vp.evaluate(({shop})=>{
                 const bounds=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};};
                 const root=document.querySelector(shop?'.qdrop-atlas-shell':'.qdrop-arena-layout');
@@ -236,8 +236,8 @@ try{
                 return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,root:bounds(root),count:elements.length,overflow,
                     overlaps,buttons:buttons.map(bounds),missingArt:[...root.querySelectorAll('img')].filter(i=>!i.complete||!i.naturalWidth).length};
             },{shop});
-            await vp.screenshot({path:'expedition-screenshots/'+f.kind+'-'+theme+'-'+width+'x'+height+'.png'});
-            assert.ok(layout.scrollWidth<=width+1,f.kind+' '+theme+' '+width+' horizontal overflow '+JSON.stringify(layout.overflow));
+            await vp.screenshot({path:'expedition-screenshots/'+f.kind+'-'+theme+'-'+width+'x'+height+(language==='en'?'-en':'')+'.png'});
+            assert.ok(layout.scrollWidth<=width+1,f.kind+' '+theme+' '+language+' '+width+' horizontal overflow '+JSON.stringify(layout.overflow));
             assert.ok(layout.root.x>=-1&&layout.root.right<=width+1,theme+' root overflow');
             assert.equal(layout.missingArt,0,theme+' missing art');
             if(shop){
@@ -248,7 +248,62 @@ try{
             }
         }
         assert.deepEqual(issues,[],theme+' uncaught browser errors');
-        out.push({case:'controlled '+f.kind+' '+theme,viewports:sizes.length,ok:true});
+        out.push({case:'controlled '+f.kind+' '+theme,language,viewports:sizes.length,ok:true});
+        if(shop&&phase===1){
+            await vp.setViewportSize({width:390,height:844});
+            // Test real keyboard close / focus return, then reopen the lazy Atlas.
+            await vp.locator('#atlas-title').focus();
+            await vp.keyboard.press('Escape');
+            await vp.locator('.qdrop-next-phase').waitFor();
+            await vp.waitForFunction(()=>document.activeElement?.classList.contains('qdrop-next-phase'));
+            await vp.keyboard.press('Enter');
+            await vp.locator('[data-atlas=true]').waitFor();
+            if(language==='it'){
+                const samples=[];
+                for(let i=0;i<20;i++){
+                    await vp.locator('#atlas-title').focus();await vp.keyboard.press('Escape');
+                    await vp.locator('.qdrop-next-phase').waitFor();
+                    await vp.evaluate(()=>{
+                        window.qaAtlasMountMs=null;
+                        const button=document.querySelector('.qdrop-next-phase');
+                        button.addEventListener('click',()=>{
+                            const start=performance.now();
+                            const watcher=new MutationObserver(()=>{
+                                if(document.querySelector('[data-atlas=true]')){window.qaAtlasMountMs=performance.now()-start;watcher.disconnect();}
+                            });
+                            watcher.observe(document.body,{childList:true,subtree:true});
+                        },{once:true});
+                    });
+                    await vp.locator('.qdrop-next-phase').click();
+                    await vp.waitForFunction(()=>window.qaAtlasMountMs!==null);
+                    samples.push(await vp.evaluate(()=>window.qaAtlasMountMs));
+                }
+                samples.sort((a,b)=>a-b);
+                out.push({case:'warm Atlas DOM mount, CI desktop Chromium only',samples,p95Ms:samples[Math.ceil(samples.length*.95)-1]});
+            }
+            // EN fixture exercises the 110ms turbo presentation; IT exercises
+            // the 80ms reduced-motion/VFX-off path. No changed rule or RNG.
+            if(language==='en'){
+                await vp.emulateMedia({reducedMotion:'no-preference'});
+                await vp.evaluate(()=>{const s=JSON.parse(localStorage.getItem('qdrop_settings_save'));localStorage.setItem('qdrop_settings_save',JSON.stringify({...s,vfxEnabled:true,turboMode:true}));});
+                await resume(vp);await vp.locator('.qdrop-next-phase').click();await vp.locator('[data-atlas=true]').waitFor();
+            }
+            await vp.evaluate(()=>{
+                window.qaJumpDurations=[];
+                const observer=new MutationObserver(()=>{
+                    const el=document.querySelector('[data-expedition-jump]');
+                    if(el&&!window.qaJumpDurations.includes(el.dataset.duration))window.qaJumpDurations.push(el.dataset.duration);
+                });
+                observer.observe(document.body,{childList:true,subtree:true});
+            });
+            await vp.locator('[data-route-type=transit]').click();
+            await vp.locator('[data-confirm-route]').click();
+            await waitStable(vp,'phase',2);
+            assert.deepEqual(await vp.evaluate(()=>window.qaJumpDurations),language==='en'?['110']:[]);
+            assert.equal((await read(vp)).targetScore,2000);
+            out.push({case:language==='en'?'turbo 110ms cinematic':'reduced-motion/VFX-off no cinematic',ok:true});
+        }
+        assert.deepEqual(issues,[],theme+' '+language+' uncaught browser errors');
         await vp.close();
     }
 }finally{
