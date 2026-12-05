@@ -79,7 +79,7 @@ function tacticalScore(s,lane,joker=false){
 function chooseShot(s,policy,rng,allowReserve){
     const lanes=legalLanes(s);
     if(!lanes.length)throw Error('Playing without legal lane');
-    const rotations=rotationOptions(s),rotation=rotations.length?rotations[0]:null;
+    const rotation=null; // submit first; resolve a manual rotation only after the runtime prompt
     const randomShot=()=>({kind:'launch',lane:lanes[Math.floor(rng()*lanes.length)],rotation});
     if(policy==='random-legal'||!reserveAvailable(s.encounter.contract.anomalyId))return randomShot();
     const score=policy==='visible-tactical'?tacticalScore:aimScore;

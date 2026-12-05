@@ -4,7 +4,6 @@ import {getGravityDir} from '../grid';
 import {reactorFusions,scoreFusion} from './fusionRules.js';
 import {planSpecialLaunch} from './specialLaunch.js';
 import {legalReactorLane,predictedSignalValue} from './navigation.js';
-import {rotationOptions} from './temporalRelics.js';
 import {reserveAvailable} from './anomalyLoadout.js';
 import {canActivate} from './gadgets.js';
 import {supernovaTargets} from './rareRelics.js';
@@ -37,7 +36,7 @@ function best(s,joker=false){
     return lanes(s).map(lane=>({lane,...visibleWave(s,lane,joker)})).sort((a,b)=>b.rank-a.rank||a.lane-b.lane)[0];
 }
 export function chooseVisiblePilot(s,{allowReserve=true,portal=false}={}){
-    const e=s.encounter,b=s.board,normal=best(s),rotation=rotationOptions(s)[0]??null;
+    const e=s.encounter,b=s.board,normal=best(s),rotation=null; // rotation is a separate journal prompt
     if(!normal)return portal?{kind:'extract'}:null;
     const reserve=allowReserve&&reserveAvailable(e.contract.anomalyId)&&b.reservedPiece!==null&&b.reservedPiece!==b.nextPiece?
         best({...s,board:{...b,nextPiece:b.reservedPiece}}):null;

@@ -206,3 +206,10 @@ describe('Visible pilot fusion contract and phase loss accounting',()=>{
         expect(()=>diagnosePhaseFailures([{status:'lost',phase:2,cleared:1,phaseOutcomes:{}}])).toThrow();
     });
 });
+
+describe('Natural manual-rotation transaction regression',()=>{
+    it('replays the exact P4 pilot drift failure without an invalid initial rotation command',()=>{
+        const row=runNaturalStudy({seed:'pilot-tune-v1-0',configurationId:'core_standard:equilibrium',profile:'starter',atlasMode:P14_SYNERGY_ATLAS,policy:PILOT_POLICY,comparison:true});
+        expect(['lost','victory'],JSON.stringify({phase:row.phase,error:row.error,lastCommand:row.lastCommand})).toContain(row.status);
+    },90000);
+});
