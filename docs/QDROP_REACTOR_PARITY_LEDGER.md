@@ -443,3 +443,6 @@ Read-only actual wall/event/board-diff projection, layer reveal, distinct shatte
 
 ### M7d.4 — special-cell presentation
 Original field assets and transfer effects retained. Actual terrain replacement animates only added/removed cells, unchanged fields stable; distinct bounded contacts based on resolver events, no false persistent field from instant ice/exchange. Stasis retains original art and mechanics (no fabricated contact). Pure and real nebula browser regression pending CI, no gameplay changes.
+
+### M7d.5 — action relic attribution
+Full committed event evidence and accepted refund records, owned explicit sources only; no guesses about passive bonuses or per-relic share of capped currency. Original loadout art highlights active participants, actual aggregate rewards distinct. No state/timing/rule changes; silent recovery clears highlights. Pure and real Sequencer browser tests added, pending CI. Unlabelled/passive interactions not exhaustively attributed.

@@ -1067,3 +1067,13 @@
 @keyframes rx-terrain-prism{0%{opacity:0;transform:rotate(45deg) scale(.6)}35%{opacity:.9}100%{opacity:0;transform:rotate(45deg) scale(1.35)}}
 @keyframes rx-terrain-ice{0%{opacity:0;transform:scale(.8)}50%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.02)}}
 @media(prefers-reduced-motion:reduce){.rx-terrain-accent{display:none}}
+
+/* M7d.5 — action-local relic attribution, original icons retained. No
+   additional board controls or time; readable even with motion disabled. */
+.rx-app .rx-relic-ledger{align-items:center;gap:4px 7px;margin:0 0 6px;padding:5px 6px;background:#172b31;border:1px solid #6fae9c60;border-radius:4px}
+.rx-app .rx-relic-ledger p{flex:1;min-width:120px;color:#b7dfd2;font-size:10px;line-height:1.2}
+.rx-app .rx-relic-ledger small{font-size:10px;color:#e5c285;font-variant-numeric:tabular-nums}
+.rx-app .rx-loadout [data-rx-relic-triggered=true]{border-color:#9bdac3;background:linear-gradient(115deg,#25463c,#142732);color:#e1f4ec}
+.rx-app .rx-relic-signal{color:#abe4cd;font:700 10px/1 ui-monospace,monospace;white-space:nowrap}
+.rx-app[data-vfx=on] .rx-loadout [data-rx-relic-triggered=true]{animation:rx-relic-trigger .38s ease-out both}
+@keyframes rx-relic-trigger{0%{box-shadow:0 0 0 #b0f2d200}35%{box-shadow:0 0 7px #b0f2d266}100%{box-shadow:0 0 0 #b0f2d200}}

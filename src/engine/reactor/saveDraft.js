@@ -26,6 +26,7 @@ import {admittedRareActives,hasControlledParadox,blastTargets,supernovaTargets,w
 import {phoenixCap} from './destructionRelics.js';
 import {encounterMission,advanceBossProgress} from './bossMissions.js';
 import {finalBossFeedback} from './finalBoss.js';
+import {relicActivations} from './relicFeedback.js';
 import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery,advanceGravityMask,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
@@ -422,6 +423,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             refunds:records.reduce((n,r)=>n+r.accepted,0),refundRecords:structuredClone(records),offeredGold,creditedGold,offeredFragments,creditedFragments,
             jokerRecharge:p.command.kind==='launch'?gadgets.recharges.condensatore-s.gadgets.recharges.condensatore:0,
             laserRecharge:p.command.kind==='launch'?gadgets.recharges.tuner-s.gadgets.recharges.tuner+gadgets.recharges.tracker-s.gadgets.recharges.tracker:0,
+            relicActivations:relicActivations(s.relics,events,records,p.command.kind),
             fusionCount:events.filter(e=>e.type==='fusion').length,
             waveCount:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.wave)),
             maxMerge:Math.max(0,...events.filter(e=>e.type==='fusion').map(e=>e.size)),

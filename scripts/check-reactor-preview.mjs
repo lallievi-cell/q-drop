@@ -289,9 +289,10 @@ try{
     const fusionRaw=await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionResult=JSON.parse(fusionRaw);
     assert.equal(fusionResult.encounter.score,337);assert.equal(fusionResult.board.blocks.length,1);assert.equal(fusionResult.board.blocks[0].val,4);
     const accents=await fusionPage.evaluate(()=>window.__fusionAccents);assert.ok(accents.some(a=>a.result===4&&a.size===3&&a.wave>=1),JSON.stringify(accents));
+    const activated=fusionPage.locator('[data-rx-owned-relic="sequencer"]');assert.equal(await activated.getAttribute('data-rx-relic-triggered'),'true');assert.ok((await activated.getAttribute('data-rx-relic-reasons')).split(',').includes('fusion'));assert.equal(await fusionPage.locator('[data-rx-relic-ledger]').count(),1);assert.equal(Object.hasOwn(fusionResult,'relicActivations'),false);
     await fusionPage.screenshot({path:'reactor-screenshots/sequencer-committed-fixture-390x844-it.png'});
     await fusionPage.reload();await fusionPage.locator('[data-rx-resume]').click();assert.equal(await fusionPage.evaluate(k=>localStorage.getItem(k),key),fusionRaw);
-    assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.equal(await fusionPage.locator('[data-rx-fusion-accent]').count(),0);assert.deepEqual(fusionErrors,[]);
+    assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.equal(await fusionPage.locator('[data-rx-fusion-accent]').count(),0);assert.equal(await fusionPage.locator('[data-rx-relic-triggered=true]').count(),0);assert.deepEqual(fusionErrors,[]);
     await fusionContext.close();
     console.log('Reactor Sequencer fixture: original fusion optics, exact durable score and no replay after reload');
     // Rare ownership fixtures use a genuine blank snapshot and the real
