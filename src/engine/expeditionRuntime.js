@@ -131,6 +131,7 @@ export function createExpeditionRuntime({storage,metaDefaults,statsDefaults,onEr
             if(!route)return fail('classic');
             if(blocked)return fail(blocked);
             if(route.pendingIntent)return {ok:true,pending:true};
+            if(baseline?.gameState==='gameover')return {ok:true,unchanged:true};
             const next={...snapshot,version:4,runRoute:route,phaseJournal:journal};
             const signature=gameplaySignature(next);
             if(!initializing&&settledSignature===signature&&!Object.keys(statsMax).length&&!Object.keys(statsAdd).length)return {ok:true,unchanged:true};
