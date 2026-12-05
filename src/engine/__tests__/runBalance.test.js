@@ -14,6 +14,18 @@ import { createMasteryRun, recordMasteryEvent, MASTERY_RULES, gravityCount } fro
 import { createExpeditionRoute,clearExpeditionPhase,bindNextBoss,commitRouteIntent } from '../routeProgress';
 import { availableNodes } from '../atlasGraph';
 import { planRouteEntry } from '../phaseJournal';
+import { describeBoardCondition } from '../boardCondition';
+
+// A simulation-only calibration override. Neither the shipped catalog nor
+// active V1 save interpretation changes. Candidate is explicit in every output.
+vi.mock('../atlasCatalog',async importOriginal=>{
+    const actual=await importOriginal();
+    const variant=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
+    if(variant==='v1')return actual;
+    if(variant!=='drift90')throw new Error('Unknown Atlas experiment '+variant);
+    return {...actual,ROUTE_CATALOG:Object.freeze({...actual.ROUTE_CATALOG,
+        drift:Object.freeze({...actual.ROUTE_CATALOG.drift,movesPercent:90})})};
+});
 
 // A lightweight hook adapter for the real engine, not a second implementation
 // of its rules. Refs survive renders; effects run after each synthetic render.
@@ -442,6 +454,7 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
     expect(Number.isInteger(seeds)&&seeds>=1&&seeds<=1000).toBe(true);
     expect(['smoke','tune','holdout','stress','probe'].includes(stage)).toBe(true);
     const records=[],incomplete=[];
+    const experiment=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
     for(const [core,names] of Object.entries(catalog)){
         if(selected&&selected!==core)continue;
         for(const name of names)for(const policy of shotPolicies)for(const profile of profiles)for(const routePolicy of routePolicies){
@@ -459,7 +472,7 @@ it.skipIf(!atlasStudy)('runs paired Atlas route-policy study with real engine ho
                     totalScore:result.totalScore,goldEarned:result.goldEarned,fragments:result.fragments,purchases:result.purchases,
                     proofAtClear:Boolean(result.proofAtClear?.tier3),phases:result.phases,decisions:result.routeDecisions,stopped:result.stopped});
             }
-            records.push({core,configurationId,policy,profile,routePolicy,stage,phaseCap,results});
+            records.push({core,configurationId,policy,profile,routePolicy,stage,phaseCap,experiment,economyMetric:'gross-income-v2',results});
             console.info('QDROP Atlas study',JSON.stringify({configurationId,policy,profile,routePolicy,stage,seeds,
                 reached:[1,3,6,9,12].map(p=>results.filter(r=>r.cleared>=p).length),
                 meanGold:results.reduce((a,r)=>a+r.goldEarned,0)/seeds,
@@ -477,6 +490,7 @@ it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-sho
     const selected=process.env.QDROP_ATLAS_CORE;
     const seeds=Number(process.env.QDROP_ATLAS_PROBE_SEEDS||12);
     const policy=process.env.QDROP_ATLAS_PROBE_POLICY||'specialist';
+    const experiment=process.env.QDROP_ATLAS_EXPERIMENT||'v1';
     const rows=[],coverage={unreached:0,unavailable:0,paired:0};
     for(const [core,names] of Object.entries(catalog)){
         if(selected&&selected!==core)continue;
@@ -503,13 +517,15 @@ it.skipIf(!probeStudy)('compares alternate routes from exactly replayed post-sho
                     expect(outcome(trial).earned).toBe(outcome(trial).walletDelta);
                     coverage.paired++;
                     rows.push({seed,configurationId,profile,policy,phase,type:node.type,base:outcome(base),trial:outcome(trial),
-                        beforeGold:base.probeBefore.gold,spec:node.spec});
+                        beforeGold:base.probeBefore.gold,spec:node.spec,
+                        condition:describeBoardCondition(base.probeBefore.snapshot.blocks,base.probeBefore.snapshot.boardAngle),
+                        previousMoves:base.probeBefore.snapshot.movesLeft,previousBaseMoves:base.probeBefore.snapshot.baseMoves});
                 }
             }
         }
     }
     expect(rows.length).toBeGreaterThan(0);
-    if(process.env.QDROP_ATLAS_PROBE_OUTPUT)writeFileSync(process.env.QDROP_ATLAS_PROBE_OUTPUT,JSON.stringify({rows,coverage}));
+    if(process.env.QDROP_ATLAS_PROBE_OUTPUT)writeFileSync(process.env.QDROP_ATLAS_PROBE_OUTPUT,JSON.stringify({rows,coverage,experiment,economyMetric:'gross-income-v2'}));
     console.info('QDROP matched shop probes',JSON.stringify({selected,policy,seeds,coverage}));
 },1800000);
 
