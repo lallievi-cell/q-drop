@@ -9,7 +9,7 @@ import {planShieldPurge} from './shieldPurge.js';
 import {isEntryBlocked} from '../grid';
 
 export const DRAFT_KEY='qdrop_reactor_v5_draft_m1';
-export const DRAFT_SCHEMA='reactor-v5-draft-3';
+export const DRAFT_SCHEMA='reactor-v5-draft-4';
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const token=(x,max=120)=>typeof x==='string'&&x.length>0&&x.length<=max&&[...x].every(ch=>ch.charCodeAt(0)>=32);
@@ -26,8 +26,8 @@ const keys=['schema','version','runId','seed','revision','configurationId','enco
 function validBoard(b){
     if(!exact(b,boardKeys)||!Array.isArray(b.blocks)||b.blocks.length>25||!Number.isSafeInteger(b.angle)||b.angle%90!==0||
         !uint32(b.rngState)||!piece(b.nextPiece)||!(b.reservedPiece===null||piece(b.reservedPiece))||!count(b.launchCount)||
-        !count(b.rotationRemaining)||b.rotationRemaining>8||![null,-90,90,180].includes(b.nextRotationDelta)||
-        !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2)return false;
+        !count(b.rotationRemaining)||b.rotationRemaining<1||b.rotationRemaining>5||![null,-90,90,180].includes(b.nextRotationDelta)||
+        !count(b.streak)||!piece(b.maxBlock)||b.maxBlock<1||!count(b.runMultiplier)||b.runMultiplier<1||b.runMultiplier>6||!bool(b.shieldUsed)||!count(b.bounceGoldEvents)||b.bounceGoldEvents>2||!count(b.combustionWalls)||b.combustionWalls>2)return false;
     return b.blocks.every(x=>exact(x,blockKeys)&&safeId(x.id)&&coord(x.r)&&coord(x.c)&&Number.isInteger(x.val)&&x.val>=-3&&x.val<=10&&bool(x.isFrozen))&&
         new Set(b.blocks.map(x=>x.id)).size===b.blocks.length&&new Set(b.blocks.map(x=>x.r+':'+x.c)).size===b.blocks.length;
 }
@@ -45,7 +45,7 @@ function validCommand(c,s){
     if(c.kind==='shield')return exact(c,['kind'])&&e.status==='shield';
     if(c.kind==='extract')return exact(c,['kind'])&&['portal','extract'].includes(e.status);
     if(!e.openingResolved||!['playing','portal'].includes(e.status)||e.portal&&!portalActionAllowed(e.portal,c.kind))return false;
-    if(c.kind==='launch')return exact(c,['kind','lane','rotation'])&&coord(c.lane)&&e.energy.current>0&&!isEntryBlocked(b.blocks,b.angle,c.lane)&&
+    if(c.kind==='launch')return (exact(c,['kind','lane','rotation'])||exact(c,['kind','lane','rotation','joker'])&&c.joker===true&&canActivate(s.gadgets,'dark_matter','launch'))&&coord(c.lane)&&e.energy.current>0&&!isEntryBlocked(b.blocks,b.angle,c.lane)&&
         [null,'down','right','up','left'].includes(c.rotation)&&
         (c.rotation===null||b.rotationRemaining===1&&s.relics.some(r=>r.id==='giroscopio'&&r.level===3));
     if(c.kind==='gadget')return exact(c,['kind','id','r','c'])&&c.id==='disruptor'&&coord(c.r)&&coord(c.c)&&
@@ -60,7 +60,8 @@ export function validDraft(s){
             s.encounter.contract.modifiers.accumulatorLevel!==0||s.encounter.contract.modifiers.merchant||
             !validBoard(s.board)||s.board.shieldUsed!==s.encounter.shieldUsed||s.board.launchCount!==s.encounter.energy.spent||
             !validGadgets(s.gadgets)||s.gadgets.coreId!=='core_standard'||s.gadgets.rareOwned.length||
-            s.gadgets.phaseTunerLevel||s.gadgets.condensatoreLevel||!Array.isArray(s.relics)||s.relics.length>allowedRelics.length||
+            s.gadgets.phaseTunerLevel||s.gadgets.condensatoreLevel||s.gadgets.charges.disruptor!==1-s.gadgets.baseUsed.disruptor||
+            s.gadgets.charges.dark_matter!==1-s.gadgets.baseUsed.dark_matter||!Array.isArray(s.relics)||s.relics.length>allowedRelics.length||
             !s.relics.every(r=>exact(r,['id','level'])&&allowedRelics.includes(r.id)&&count(r.level)&&r.level>=1&&r.level<=3&&
                 (!['temporal_echo','entropic_shield'].includes(r.id)||r.level===1)&&(r.id!=='giroscopio'||r.level!==2))||
             new Set(s.relics.map(r=>r.id)).size!==s.relics.length)return false;
@@ -173,6 +174,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry}){
             encounter=encounter.encounter;
             board={...board,shieldUsed:encounter.shieldUsed};
             if(p.command.kind==='gadget')gadgets=consumeGadget(gadgets,{id:p.command.id,kind:'gadget'});
+            else if(p.command.joker===true)gadgets=consumeGadget(gadgets,{id:'dark_matter',kind:'launch'});
         }
         return write(storage,r.raw,{...s,revision:s.revision+1,encounter,board,gadgets,history,pending:null});
     }catch{return fail('resolution-error');}
