@@ -84,13 +84,18 @@ export function emitWhiteHoles(blocks,fields,rng,actionId){
 }
 // The original portal is a rotation-triggered exchange, not persistent
 // teleport pads. Ice and portal are explicit one-shot fixture intents.
-export function resolveInstantTerrain(blocks,type,phase,rng){
+export function resolveInstantTerrain(blocks,type,phase,rng,entanglement=0){
     const candidates=blocks.filter(b=>!b.isDestroyed&&b.val>0&&(type!=='ice'||!b.isFrozen));
     if(type==='portal'&&candidates.length>=2){
-        const [a,b]=shuffleArray(candidates,rng);
-        const from={r:a.r,c:a.c},to={r:b.r,c:b.c};
-        Object.assign(a,to);Object.assign(b,from);
-        return [{type:'exchange',...from,values:{toR:to.r,toC:to.c},ids:[a.id,b.id]}];
+        const shuffled=shuffleArray(candidates,rng),events=[];
+        for(let i=0;i<(entanglement===3?2:1)&&shuffled.length>=2;i++){
+            const a=shuffled.shift(),b=shuffled.shift();
+            const from={r:a.r,c:a.c},to={r:b.r,c:b.c},equal=a.val===b.val;
+            if(entanglement){a.val=Math.min(10,a.val+1);b.val=Math.min(10,b.val+1);}
+            Object.assign(a,to);Object.assign(b,from);
+            events.push({type:'exchange',...from,values:{toR:to.r,toC:to.c,...(entanglement?{relic:'entanglement',promoted:[a.val,b.val]}:{})},ids:[a.id,b.id],...(entanglement>=2&&equal?{equalPair:true}:{})});
+        }
+        return events;
     }
     if(type==='ice'&&candidates.length){
         return shuffleArray(candidates,rng).slice(0,phase>=10?3:phase>=6?2:1).map(b=>{

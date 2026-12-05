@@ -71,3 +71,15 @@ export function sealSniperField(fields,cell,permanent){
     if(index<0)return false;
     fields.splice(index,1);return true;
 }
+
+
+// Only the new gravity-facing edge after a nonzero rotation. Deterministic
+// ordering for the random single target; no draw on empty/all-target modes.
+export function quakeTargets(blocks,dir,level,rng){
+    if(!level)return [];
+    const edge=b=>dir==='down'?b.r===4:dir==='up'?b.r===0:dir==='right'?b.c===4:dir==='left'&&b.c===0;
+    const targets=blocks.filter(b=>!b.isDestroyed&&edge(b)&&(level===3?b.val<0:b.val===1))
+        .sort((a,b)=>a.r-b.r||a.c-b.c||a.id.localeCompare(b.id));
+    if(!targets.length||level===2)return targets;
+    return [targets[Math.floor(rng()*targets.length)]];
+}

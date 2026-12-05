@@ -251,3 +251,7 @@ CI 47521492631 verify failed one unit assertion (385 passed, 1 failed, 3 skipped
 
 ### M3.3b1 — Ballast and Sniper (2026-12-05)
 Parent 2c079be CI 47521812080 lint/test/build, Reactor browser, provider/PWA and six legacy traces passed; responsive home still running at initial check. Candidate admits Ballast/Sniper (42/58), shared gravity swaps/crush, real primary long-shot center promotion with once/action guard, L3 durable mark and triple score, transient sealing without implicit energy refund. Schema21. Six targeted test groups added, new CI not certified. Next check CI then Quake/Entanglement, physical destruction-source audit and remaining relics. No ordinary shop/public deploy; comparative human QA open.
+
+
+### M3.3b2 — Quake and Entanglement (2026-12-05)
+Parent 8019d4b CI 47522235009 lint/test/build and six legacy traces passed at initial check; remaining browser/provider/PWA pending. Candidate admits Quake/Entanglement (44/58), true rotation edge effects and bounded disjoint portal pairs with genuine equal-pair fusion multiplier. Six test groups, new CI not certified, no schema/shop/main change. GDD interpretation documented. Next verify CI then Eclipse/Time Warp/Phoenix and remaining ordinary/rare effects; physical destruction-source audit and comparative human QA open.

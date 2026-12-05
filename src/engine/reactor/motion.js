@@ -24,6 +24,7 @@ export function originalImpactEvents(frame){
         else if(['ballast','crush','sealed','neutralize','triple'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='sniper-upgrade')impacts.push(projected(event,'upgrade',event.values));
         else if(event.type==='sniper-points')impacts.push(projected(event,'points',event.values));
+        else if(['quake','transform','resonance'].includes(event.type))impacts.push(projected(event,event.type,event.values));
         else if(event.type==='pressure')impacts.push(projected(event,'pressure',event.values));
         else if(event.type==='relic-gold')impacts.push(projected(event,'gold',event.values));
         else if(event.type==='wall-spawn')impacts.push(projected(event,'upgrade',event.values));
@@ -35,7 +36,7 @@ export function originalImpactEvents(frame){
         else if(event.type==='emission')impacts.push(projected(event,'emission',{...event.values,from:pos(event.values.from,angle)}));
         else if(event.type==='exchange'){
             const to=pos({r:event.values.toR,c:event.values.toC},angle);
-            impacts.push(projected(event,'exchange',{toR:to.r,toC:to.c}));
+            impacts.push(projected(event,'exchange',{...event.values,toR:to.r,toC:to.c}));
         }else if(event.type==='repulse'){
             const from=pos(event,angle),to=pos({r:event.r+event.values.dy,c:event.c+event.values.dx},angle);
             impacts.push(projected(event,'repulse',{dx:to.c-from.c,dy:to.r-from.r}));

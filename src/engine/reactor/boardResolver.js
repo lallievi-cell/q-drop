@@ -4,7 +4,7 @@
 // cores, anomalies, relics, gadgets and rotations must fail closed.
 import {buildGrid,getGravityDir} from '../grid';
 import {applyGravityStep,mutateInNebula} from '../gravity';
-import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField} from './physicalRelics.js';
+import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
@@ -114,6 +114,7 @@ function resolveBoard(s,command,actionId){
     let rotated=false,crusherAwards=0,mirrorTriggered=false,mirrorIndex=0;
     const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror'),sniper=level(s,'sniper');
     let sniperQualified=false,sniperUsed=false;
+    const entangledPairs=[];
     const canRechargeJoker=launching&&condenser>0&&(command.joker===true||s.gadgets.charges.dark_matter===0)&&s.gadgets.recharges.condensatore<[0,1,2,2][condenser];
     const thermal=level(s,'thermal_core'),permanent=permanentThermal(thermal);
     const recalled=launching&&!command.joker&&b.reserveRecalled,promoted=launching&&!command.joker&&b.nextPromoted;
@@ -159,7 +160,7 @@ function resolveBoard(s,command,actionId){
             const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
             const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?3:1);
             const slingshot=rotation?level(s,'slingshot'):0;
-            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1};
+            const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
             if(!fusions.length)return;
             requireThat(waves<REACTOR_RULES.cascadeLimit,'Cascade safety limit');waves++;combo+=comboIncrement(amplifier);fused=true;
@@ -182,6 +183,7 @@ function resolveBoard(s,command,actionId){
                 if(driveFactor>1){rules.sources.push('overdrive');emit('overdrive',{r:center.r,c:center.c,values:{relic:'overdrive',factor:driveFactor}});}
                 if(capital)rules.sources.push('capitalist');
                 if(breath>1)rules.sources.push('last_breath');
+                if(rules.sources.includes('entanglement'))emit('resonance',{r:center.r,c:center.c,values:{relic:'entanglement',factor:2,count:points}});
                 if(rules.sniperTriple)emit('triple',{r:center.r,c:center.c,values:{relic:'sniper'}});
                 if(rules.position)emit(rules.position,{r:center.r,c:center.c,values:{relic:'architect',factor:rules.archFactor}});
                 if(metronome&&b.streak>0)rules.sources.push('metronomo');
@@ -421,11 +423,32 @@ function resolveBoard(s,command,actionId){
                 const beforeInstant=capture(),instantStart=events.length;
                 // Explicit fixture intent uses the existing board RNG; normal
                 // terrain generation uses its own stream, including instant effects.
-                events.push(...resolveInstantTerrain(b.blocks,b.rotationHazard??planned.instant,phase,b.rotationHazard===null?terrainRng:rng));
+                const exchanges=resolveInstantTerrain(b.blocks,b.rotationHazard??planned.instant,phase,b.rotationHazard===null?terrainRng:rng,level(s,'entanglement'));
+                events.push(...exchanges);
+                for(const e of exchanges)if(e.equalPair)entangledPairs.push(e.ids);
+                if(level(s,'entanglement'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
                 b.rotationHazard=null;
                 frame('settle',beforeInstant,{effects:events.slice(instantStart)});
             }
             resolveWaves(getGravityDir(b.angle),delta%360!==0);
+            if(rotated&&level(s,'quake')){
+                const beforeQuake=capture(),start=events.length,quake=level(s,'quake');
+                const targets=quakeTargets(b.blocks,getGravityDir(b.angle),quake,rng);
+                for(const target of targets){
+                    if(quake===3){
+                        removeWall(target,'quake',false);
+                        // Convert the actual wall in place; no additional wall
+                        // fragment or direct Bulldozer reward is issued.
+                        const replacement={id:target.id,r:target.r,c:target.c,val:1,isFrozen:false};
+                        b.blocks=b.blocks.map(x=>x===target?replacement:x);
+                        emit('transform',{id:replacement.id,r:replacement.r,c:replacement.c,values:{relic:'quake',value:1}});
+                    }else{
+                        target.isDestroyed=true;score=add(score,50);
+                        emit('quake',{id:target.id,r:target.r,c:target.c,values:{relic:'quake',points:50}});
+                    }
+                }
+                if(targets.length){b.blocks=b.blocks.filter(x=>!x.isDestroyed);frame('settle',beforeQuake,{effects:events.slice(start)});resolveWaves(getGravityDir(b.angle),true);}
+            }
             if(!s.encounter.portal&&delta%360!==0&&waves>beforeRotationWaves)b.productiveRotations=Math.min(2,b.productiveRotations+1);
         }
         if(level(s,'temporal_echo')&&b.launchCount%4===0)propose('temporal_echo',1);
