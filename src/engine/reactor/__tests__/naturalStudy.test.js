@@ -2,7 +2,7 @@ import process from 'node:process';
 import {describe,it,expect} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import {CORE_CONFIGURATIONS} from '../../coreConfigurations';
-import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy} from '../naturalStudy.js';
+import {runNaturalStudy,summarizeNaturalStudy,STUDY_POLICIES,STUDY_PROFILES,COMPARISON_MODES,COMPARISON_POLICIES,summarizeLengthComparison,TARGET_STUDY_MODES,GROWTH_PROFILES,summarizeTargetStudy,summarizeBalanceStudy,PILOT_POLICY,summarizePilotStudy} from '../naturalStudy.js';
 import {P14_FINALE_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS} from '../atlas.js';
 const full=process.env.QDROP_REACTOR_NATURAL==='1';
 describe('Natural P12 runtime diagnostic',()=>{
@@ -170,6 +170,27 @@ describe('Synergy D matched natural market experiment',()=>{
             console.log('REACTOR_SYNERGY_REPORT',JSON.stringify({stage,...reports[stage]}));
         }
         writeFileSync('reactor-synergy-study.json',JSON.stringify({reports,rows:all},null,2));
+        for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
+    },1200000);
+});
+
+describe('Visible first-wave pilot diagnostic',()=>{
+    const policies=['visible-tactical',PILOT_POLICY];
+    it('replays a natural matched pair deterministically without prepared boards',()=>{
+        const opts={seed:'pilot-smoke-v1',configurationId:'core_standard:equilibrium',profile:'starter',atlasMode:P14_SYNERGY_ATLAS,comparison:true};
+        const rows=policies.map(policy=>runNaturalStudy({...opts,policy}));
+        expect(summarizePilotStudy(rows)).toMatchObject({n:2,pairs:1,validPairs:1,blocked:[]});
+        expect(runNaturalStudy({...opts,policy:PILOT_POLICY})).toEqual(rows[1]);
+        expect(()=>summarizePilotStudy(rows.slice(1))).toThrow();
+    },90000);
+    it.runIf(process.env.QDROP_REACTOR_VISIBLE_PILOT==='1')('compares visible first wave pilot to tactical baseline',()=>{
+        const rows=[],configs=CORE_CONFIGURATIONS.filter(c=>c.original);
+        for(const c of configs)for(const profile of GROWTH_PROFILES)for(const seed of ['pilot-tune-v1-0','pilot-holdout-v1-0'])for(const policy of policies)
+            rows.push(runNaturalStudy({seed,configurationId:c.id,profile,policy,atlasMode:P14_SYNERGY_ATLAS,comparison:true}));
+        const reports=Object.fromEntries(['tune','holdout'].map(stage=>[stage,summarizePilotStudy(rows.filter(r=>r.seed.includes('-'+stage+'-')))]));
+        expect(rows).toHaveLength(72);
+        for(const [stage,report] of Object.entries(reports))console.log('REACTOR_VISIBLE_PILOT_REPORT',JSON.stringify({stage,...report}));
+        writeFileSync('reactor-visible-pilot.json',JSON.stringify({reports,rows},null,2));
         for(const report of Object.values(reports))expect(report.blocked).toEqual([]);
     },1200000);
 });

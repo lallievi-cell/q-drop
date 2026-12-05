@@ -720,3 +720,25 @@ jobs:
           name: reactor-synergy-study
           path: reactor-synergy-study.json
           retention-days: 30
+
+  reactor-visible-pilot:
+    if: github.event_name == 'pull_request' && github.head_ref == 'qdrop/reactor-v2-foundations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Visible first-wave pilot diagnostic (72 matched runs)
+        env:
+          QDROP_REACTOR_VISIBLE_PILOT: '1'
+        run: npm test -- src/engine/reactor/__tests__/naturalStudy.test.js -t "compares visible first wave pilot to tactical baseline" --reporter=verbose --silent=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-visible-pilot
+          path: reactor-visible-pilot.json
+          retention-days: 30
