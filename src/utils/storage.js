@@ -124,7 +124,7 @@ function blocksLegacyWrite(status) {
 // the provider is upgraded to reconcile and adopt journal state.
 function legacyProfileWrite(key,value) {
     const status=readActiveRunStatus().status;
-    if(status==='expedition'||status==='unavailable')return false;
+    if(blocksLegacyWrite(status))return false;
     try{
         const raw=localStorage.getItem(key);
         const old=raw===null?null:JSON.parse(raw);
