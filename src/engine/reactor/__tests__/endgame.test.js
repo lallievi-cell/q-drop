@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,campaignForId} from '../campaignLayout.js';
+import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,campaignForId,campaignBaseSlots,batteryRechargeBonus,complementaryMarketCampaign} from '../campaignLayout.js';
 import {createContract,extractionReward} from '../contract.js';
 import {campaignExitCarry} from '../energyLedger.js';
 import {projectEndgame,oathFor,oathConditions,oathCampaignFor} from '../endgame.js';
@@ -57,5 +57,37 @@ describe('Independent and combined oaths',()=>{
         expect(e.highestRank).toBe(2);expect(e.records['dual-oath']).toMatchObject({seal:true,victories:1});
         expect(e.records['void-oath']).toMatchObject({seal:false,attempts:0});
         expect(e.records['scarcity-oath']).toMatchObject({seal:false,attempts:1,bestPhase:10});
+    });
+});
+
+describe('Ascent-specific endgame',()=>{
+    const base=P14_ASCENT_CAMPAIGN_ID,voidId=P14_ASCENT_VOID_CAMPAIGN_ID,scarcity=P14_ASCENT_SCARCITY_CAMPAIGN_ID,dual=P14_ASCENT_DUAL_CAMPAIGN_ID;
+    it('isolates rights and seal records from Finale A',()=>{
+        const receipts=[victory(P14_FINALE_CAMPAIGN_ID),victory(P14_DUAL_CAMPAIGN_ID)];
+        expect(projectEndgame({ok:true,receipts},base)).toMatchObject({unlocked:false,highestRank:0});
+        receipts.push(victory(dual));expect(projectEndgame({ok:true,receipts},base).unlocked).toBe(false);
+        receipts.push(victory(base));
+        const projection=projectEndgame({ok:true,receipts},dual);
+        expect(projection).toMatchObject({unlocked:true,highestRank:2});
+        expect(projection.records['dual-oath']).toMatchObject({victories:1,seal:true});
+        expect(projection.records['void-oath'].seal).toBe(false);
+        expect(projectEndgame({ok:true,receipts},P14_FINALE_CAMPAIGN_ID).records['dual-oath'].victories).toBe(1);
+        expect(projectEndgame({ok:true,receipts:[victory(base)]}).unlocked).toBe(false);
+        expect([oathCampaignFor(false,false,base),oathCampaignFor(true,false,base),oathCampaignFor(false,true,base),oathCampaignFor(true,true,base)]).toEqual([base,voidId,scarcity,dual]);
+    });
+    it('inherits actual Ascent slots, market, targets and battery schedule; changes only oath conditions',()=>{
+        for(const campaignId of [voidId,scarcity,dual]){
+            expect(campaignForId(campaignId)).toEqual(campaignForId(base));
+            expect(complementaryMarketCampaign(campaignId)).toBe(true);
+            for(const row of campaignForId(base).phases)for(const initialBoost of [0,1,2]){
+                const phase=row.phase,args={phase,type:row.boss?'boss':'transit',anomalyId:row.boss?'photonic':null,modifiers:{initialBoost}};
+                const baseline=createContract({...args,campaignId:base}),trial=createContract({...args,campaignId});
+                expect({...trial,campaignId:base,baseGold:baseline.baseGold}).toEqual(baseline);
+                expect(trial.baseGold).toBe(phase>=4&&campaignId!==voidId?Math.floor(baseline.baseGold*.75):baseline.baseGold);
+                expect(campaignBaseSlots(campaignId,phase)).toBe(campaignBaseSlots(base,phase));
+                expect(batteryRechargeBonus(campaignId,phase,initialBoost,true)).toBe(batteryRechargeBonus(base,phase,initialBoost,true));
+                expect(campaignExitCarry(10,trial)).toBe(phase>=3&&campaignId!==scarcity?0:campaignExitCarry(10,baseline));
+            }
+        }
     });
 });

@@ -758,5 +758,25 @@ try{
     assert.equal(oathDraft.encounter.contract.campaignId,'reactor-p14-dual-oath-v1');
     await op.reload();await op.locator('[data-rx-resume]').click();assert.equal(await op.locator('[data-rx-active-oath]').count(),1);
     await oc.close();console.log('Void oath: locked fresh profile, earned finale receipt unlock, real start and restore');
+    const ascentReceipt=JSON.parse(await readFile('reactor-ascent-earned.json','utf8')),ac=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),ap=await ac.newPage();
+    await ap.goto(url);
+    await ap.evaluate(r=>localStorage.setItem('qdrop_reactor_receipt_v1:'+r.runId,JSON.stringify(r)),ascentReceipt);
+    await ap.reload();assert.equal(await ap.locator('[data-rx-oath-select]').isDisabled(),true);
+    await ap.locator('[data-rx-campaign="14"]').click();
+    await ap.locator('[data-rx-campaign-variant]').selectOption('seeded-p14-ascent-e-v1');
+    assert.equal(await ap.locator('[data-rx-oath-family]').getAttribute('data-rx-oath-family'),'ascent');
+    assert.equal(await ap.locator('[data-rx-oath-select]').isEnabled(),true);
+    await ap.locator('[data-rx-oath-select]').click();
+    await ap.locator('[data-rx-oath-condition="scarcity"]').click();
+    assert.equal(await ap.locator('[data-rx-oath-rank]').getAttribute('data-rx-oath-rank'),'2');
+    await ap.screenshot({path:'reactor-screenshots/ascent-oath-unlocked-390x844.png',fullPage:true});
+    await ap.locator('[data-rx-research-start]').click();await ap.locator('[data-rx-board]').waitFor();
+    const ascentRaw=await ap.evaluate(k=>localStorage.getItem(k),key);
+    assert.equal(JSON.parse(ascentRaw).atlasMode,'seeded-p14-ascent-dual-v1');
+    await ap.reload();await ap.locator('[data-rx-resume]').click();
+    assert.equal(await ap.locator('[data-rx-active-oath]').count(),1);
+    assert.equal(await ap.evaluate(k=>localStorage.getItem(k),key),ascentRaw);
+    await ac.close();
+    console.log('Ascent oaths: isolated earned rights, combined start and exact restore');
     console.log('Entropy Core: all 3 real committed barrier actions on prepared snapshots, 24 responsive IT/EN stage screenshots, no transition replay on restore');
 }finally{await browser?.close();server.kill();}

@@ -31,7 +31,7 @@ import {validResearchSnapshot,researchRareDraft} from './marketResearch.js';
 import {preparationFor} from './preparation.js';
 import {emptyReactorMastery,validMasteryTotals,advanceReactorMastery,advanceGravityMask,validProofEvidence,validMasteryCheckpoint} from './masteryProgress.js';
 import {routeMissionEvidence} from './routeIdentity.js';
-import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
+import {routeAdmitted,OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,seededAtlas,availableAtlasDestinations} from './atlas.js';
 import {validQuarryBoard,quarrySurvivors,quarryDestruction} from './quarry.js';
 export const DRAFT_SCHEMA='reactor-v5-draft-35';
 export const EXPANDED_DRAFT_SCHEMA='reactor-v5-draft-36';
@@ -125,7 +125,7 @@ export function validDraft(s){
             !validPilotRelics(s.relics)||!validPilotRelics(s.initialRelics))return false;
         if(reactorCoreRules(s.configurationId).starterBulldozer&&!s.initialRelics.some(r=>r.id==='bulldozer'))return false;
         if(s.research!==null&&!validResearchSnapshot(s.research,s.seed,s.configurationId))return false;
-        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
+        if(![OPEN_ATLAS,SEEDED_ATLAS,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,P14_TARGET_ATLAS,P14_GROWTH_ATLAS,P14_SECTOR_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(s.atlasMode)||seededAtlas(s.atlasMode)&&!s.research)return false;
         const protocol=preparationFor(s.preparation);if(!protocol||!s.research&&s.preparation!=='none'||(s.gadgets.controlLevel??0)!==(protocol.control??0))return false;
         if(!['practice','random'].includes(s.progressionMode)||s.progressionMode==='random'&&(!s.research||JSON.stringify(s.initialRelics)!==JSON.stringify(reactorStarterRelics(s.configurationId,[]))))return false;
         const phase=s.encounter.contract.phase;

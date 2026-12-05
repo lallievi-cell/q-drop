@@ -35,7 +35,7 @@ export function createReactorRuntime(storage,{onResolutionError}={}){
                     if(!rights.ok||!rights.protocols.includes(options.preparation))return {ok:false,error:rights.ok?'preparation-locked':rights.error};
                 }
                 if(oathFor(atlasCampaignId(options.atlasMode))){
-                    const rights=projectEndgame(readReactorProgress(storage));
+                    const rights=projectEndgame(readReactorProgress(storage),atlasCampaignId(options.atlasMode));
                     if(!rights.available||!rights.unlocked)return {ok:false,error:rights.available?'oath-locked':'oath-archive-unavailable'};
                 }
                 return publish(initializeDraft(storage,createInitialReactorDraft(options)));

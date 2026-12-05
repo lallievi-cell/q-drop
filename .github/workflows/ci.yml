@@ -407,7 +407,7 @@ jobs:
       - name: Generate prepared finale fixtures through the real journal
         env:
           QDROP_REACTOR_FINALE_FIXTURE: '1'
-        run: npm test -- src/engine/reactor/__tests__/forgeEntry.test.js -t "crosses all four boss gates and claims one durable victory in seeded-p14-finale-a-v1"
+        run: npm test -- src/engine/reactor/__tests__/forgeEntry.test.js -t "crosses all four boss gates and claims one durable victory in seeded-p14-(finale-a|ascent-e)-v1"
       - name: Play a real Reactor sector in Chromium
         run: node scripts/check-reactor-preview.mjs
       - uses: actions/upload-artifact@v4

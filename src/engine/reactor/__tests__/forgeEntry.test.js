@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import process from 'node:process';
 import {writeFileSync} from 'node:fs';
-import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,atlasCampaignId} from '../atlas.js';
+import {atlasDestinations,availableAtlasDestinations,FORGE_ATLAS,FORGE_COMPLETE_ATLAS,PROBABILITY_ATLAS,FULL_ATLAS,SEEDED_ATLAS,P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,atlasCampaignId} from '../atlas.js';
 import {buildResearchSnapshot,researchNormalLimit} from '../marketResearch.js';
 import {createInitialReactorDraft,resolveReactorBoard,resolveReserve} from '../boardResolver.js';
 import {initializeDraft,stageDraft,commitDraft,readDraft,validDraft,DRAFT_KEY,EXPANDED_DRAFT_SCHEMA} from '../saveDraft.js';
@@ -11,7 +11,7 @@ import {readRareDraft} from '../market.js';
 import {terminalReceipt,claimTerminalReceipt,readReactorProgress,validTerminalReceipt} from '../progressionReceipts.js';
 import {legalReactorLane} from '../navigation.js';
 import {rankThreeProof} from '../masteryProgress.js';
-import {campaignForId} from '../campaignLayout.js';
+import {campaignForId,ascentFamily} from '../campaignLayout.js';
 import {permanentFields} from '../terrain.js';
 import {projectFinalBoss} from '../finalBoss.js';
 import {projectEndgame} from '../endgame.js';
@@ -243,7 +243,7 @@ describe('Complete P12 Entropy campaign and terminal victory',()=>{
 });
 
 describe('M6b5 expanded campaigns via actual journal actions on prepared boards',()=>{
-    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
+    it.each([P14_ATLAS,P16_ATLAS,P14_MISSION_ATLAS,P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS])('crosses all four boss gates and claims one durable victory in %s',atlasMode=>{
         const campaignId=atlasCampaignId(atlasMode),layout=campaignForId(campaignId),seed='expanded-prepared-v1',db=storage();
         const research=buildResearchSnapshot({seed,configurationId});
         const initial=createInitialReactorDraft({runId:'expanded-'+layout.length,seed,configurationId,research,atlasMode,progressionMode:'random'});
@@ -259,11 +259,11 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             }
             expect(current.snapshot.schema).toBe(EXPANDED_DRAFT_SCHEMA);
             expect(projectReactorRun(current.snapshot).capacityReward).toBeUndefined();
-            if(atlasMode===P14_ASCENT_ATLAS)expect(researchNormalLimit([],campaignId,phase)).toBe(4+layout.bossPhases.filter(p=>p<phase).length);
+            if(ascentFamily(campaignId))expect(researchNormalLimit([],campaignId,phase)).toBe(4+layout.bossPhases.filter(p=>p<phase).length);
             expect(current.snapshot.encounter.contract).toMatchObject({phase,campaignId,target:row.target});
             expect(validDraft(current.snapshot)).toBe(true);
             expect(createReactorRuntime(db).restore().snapshot).toEqual(current.snapshot);
-            if([P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS].includes(atlasMode)&&[5,9,13].includes(phase)){
+            if([P14_SIGNATURE_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)&&[5,9,13].includes(phase)){
                 expect(projectReactorRun(current.snapshot).signatureEncounter).toBeTruthy();
                 const pulse=structuredClone(current.snapshot);pulse.board.angle=0;pulse.board.rotationRemaining=1;pulse.board.nextRotationDelta=90;
                 pulse.board.blocks=[cube('pulse-existing',4,0,3)];pulse.board.nextPiece=1;
@@ -276,7 +276,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             // Controlled near-clear boundary, not a natural gameplay win.
             // Every launch, extraction, purchase, rare and entry below is
             // processed by the real staged resolver and durable journal.
-            if([P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS].includes(atlasMode)&&phase===14){
+            if([P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P14_BALANCE_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)&&phase===14){
                 const browserFixtures=[];
                 for(let stageIndex=0;stageIndex<3;stageIndex++){
                     const final=projectFinalBoss(current.snapshot.encounter);
@@ -312,7 +312,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             if(phase>=layout.masteryCheckpoint)expect(current.snapshot.masteryCheckpoint).toEqual(checkpoint);
             if(row.boss){
                 const reward=projectReactorRun(current.snapshot).capacityReward;
-                if(atlasMode===P14_ASCENT_ATLAS&&phase<layout.length){
+                if(ascentFamily(campaignId)&&phase<layout.length){
                     const from=4+layout.bossPhases.filter(p=>p<phase).length;
                     expect(reward).toMatchObject({from,to:from+1,gain:1});
                     expect(projectReactorRun(createReactorRuntime(db).restore().snapshot).capacityReward).toEqual(reward);
@@ -359,6 +359,29 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
             const started=createReactorRuntime(db).initialize(options);
             expect(started.ok).toBe(true);expect(started.snapshot.atlasMode).toBe(P14_VOID_ATLAS);
             expect(createReactorRuntime(db).restore().snapshot).toEqual(started.snapshot);
+        }
+        if(atlasMode===P14_ASCENT_ATLAS){
+            const progress=readReactorProgress(db);
+            expect(projectEndgame(progress,campaignId)).toMatchObject({unlocked:true,highestRank:0});
+            expect(projectEndgame(progress).unlocked).toBe(false);
+            if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')writeFileSync('reactor-ascent-earned.json',JSON.stringify(r));
+            const fresh=storage(),options={runId:'ascent-oath-after-win',seed,configurationId,research,atlasMode:P14_ASCENT_DUAL_ATLAS,progressionMode:'random'};
+            expect(createReactorRuntime(fresh).initialize(options).error).toBe('oath-locked');
+            db.removeItem(DRAFT_KEY);
+            expect(createReactorRuntime(db).initialize({...options,atlasMode:P14_DUAL_ATLAS}).error).toBe('oath-locked');
+            const started=createReactorRuntime(db).initialize(options);
+            expect(started.ok).toBe(true);
+            expect(createReactorRuntime(db).restore().snapshot).toEqual(started.snapshot);
+        }
+        if([P14_ASCENT_VOID_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)){
+            expect(s.history.slice(2).every(e=>e.reward.breakdown.carry===0)).toBe(true);
+            expect([...s.history,s.encounter].slice(3).every(e=>e.contract.energy.carryIn===0)).toBe(true);
+        }
+        if([P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS].includes(atlasMode)){
+            const endgame=projectEndgame(readReactorProgress(db),campaignId);
+            expect(endgame.unlocked).toBe(false);
+            expect(Object.values(endgame.records).reduce((n,r)=>n+r.victories,0)).toBe(1);
+            expect(endgame.highestRank).toBe(0);
         }
         if([P14_VOID_ATLAS,P14_DUAL_ATLAS].includes(atlasMode)){
             expect(s.history.slice(2).every(e=>e.reward.breakdown.carry===0)).toBe(true);
