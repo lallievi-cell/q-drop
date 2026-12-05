@@ -1,8 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,campaignForId,campaignBaseSlots,batteryRechargeBonus,complementaryMarketCampaign} from '../campaignLayout.js';
+import {P14_VOID_CAMPAIGN_ID,P14_SCARCITY_CAMPAIGN_ID,P14_DUAL_CAMPAIGN_ID,P14_FINALE_CAMPAIGN_ID,P14_SIGNATURE_CAMPAIGN_ID,P14_ASCENT_CAMPAIGN_ID,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,P14_ASCENT_DUAL_CAMPAIGN_ID,P14_ASCENT_COMPRESSION_CAMPAIGN_ID,campaignForId,campaignBaseSlots,batteryRechargeBonus,complementaryMarketCampaign} from '../campaignLayout.js';
 import {createContract,extractionReward} from '../contract.js';
 import {campaignExitCarry} from '../energyLedger.js';
-import {projectEndgame,projectConquests,oathFor,oathConditions,oathCampaignFor} from '../endgame.js';
+import {projectEndgame,projectConquests,oathFor,oathConditions,oathCampaignFor,toggleOathCampaign} from '../endgame.js';
 import {createEncounter} from '../encounter.js';
 import {projectFinalBoss} from '../finalBoss.js';
 const id=P14_VOID_CAMPAIGN_ID;
@@ -97,15 +97,38 @@ describe('Receipt-derived conquest atlas',()=>{
     it('counts unique configuration and campaign pairs, without granting individual seals from combined wins',()=>{
         const receipts=[victory(base),victory(base),victory(dual),victory(P14_FINALE_CAMPAIGN_ID),{...victory(P14_ASCENT_VOID_CAMPAIGN_ID),outcome:'lost',cleared:10}];
         const p=projectConquests({ok:true,receipts},base);
-        expect(p).toMatchObject({earned:2,total:72,completeConfigurations:0,completeFamilies:0});
-        expect(p.rows.find(r=>r.configurationId==='core_standard:equilibrium').marks.map(m=>m.earned)).toEqual([true,false,false,true]);
-        expect(p.families[0]).toMatchObject({coreId:'core_standard',earned:2,total:12});
+        expect(p).toMatchObject({earned:2,total:90,completeConfigurations:0,completeFamilies:0});
+        expect(p.rows.find(r=>r.configurationId==='core_standard:equilibrium').marks.map(m=>m.earned)).toEqual([true,false,false,true,false]);
+        expect(p.families[0]).toMatchObject({coreId:'core_standard',earned:2,total:15});
         expect(projectConquests({ok:true,receipts}).earned).toBe(1);
         expect(projectConquests({ok:false,receipts},base).earned).toBe(0);
         expect(projectConquests({ok:true,receipts:[victory(dual)]},base).earned).toBe(0);
     });
     it('recognizes full conquest of all three specializations in a family',()=>{
-        const receipts=['equilibrium','synthesis','resonance'].flatMap(name=>[base,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,dual].map(campaignId=>({...victory(campaignId),configurationId:'core_standard:'+name})));
-        expect(projectConquests({ok:true,receipts},base)).toMatchObject({earned:12,total:72,completeConfigurations:3,completeFamilies:1});
+        const receipts=['equilibrium','synthesis','resonance'].flatMap(name=>[base,P14_ASCENT_VOID_CAMPAIGN_ID,P14_ASCENT_SCARCITY_CAMPAIGN_ID,dual,P14_ASCENT_COMPRESSION_CAMPAIGN_ID].map(campaignId=>({...victory(campaignId),configurationId:'core_standard:'+name})));
+        expect(projectConquests({ok:true,receipts},base)).toMatchObject({earned:15,total:90,completeConfigurations:3,completeFamilies:1});
+    });
+});
+
+describe('Standalone Compression oath',()=>{
+    const base=P14_ASCENT_CAMPAIGN_ID,id=P14_ASCENT_COMPRESSION_CAMPAIGN_ID;
+    it('never combines compression with existing oaths or changes old campaign rules',()=>{
+        expect(toggleOathCampaign(base,'compression')).toBe(id);
+        expect(toggleOathCampaign(P14_ASCENT_DUAL_CAMPAIGN_ID,'compression')).toBe(id);
+        expect(toggleOathCampaign(id,'compression')).toBe(base);
+        expect(toggleOathCampaign(id,'void')).toBe(P14_ASCENT_VOID_CAMPAIGN_ID);
+        expect(toggleOathCampaign(id,'scarcity')).toBe(P14_ASCENT_SCARCITY_CAMPAIGN_ID);
+        expect(toggleOathCampaign(P14_FINALE_CAMPAIGN_ID,'compression')).toBe(P14_FINALE_CAMPAIGN_ID);
+        expect(oathConditions(id)).toEqual(['compression']);
+        expect(campaignForId(id)).toEqual(campaignForId(base));
+        expect(complementaryMarketCampaign(id)).toBe(true);
+        for(const row of campaignForId(base).phases){
+            expect(campaignBaseSlots(id,row.phase)).toBe(4);
+            expect(batteryRechargeBonus(id,row.phase,2,false)).toBe(batteryRechargeBonus(base,row.phase,2,false));
+            const args={phase:row.phase,type:row.boss?'boss':'transit',anomalyId:row.boss?'kinetic':null};
+            expect({...createContract({...args,campaignId:id}),campaignId:base}).toEqual(createContract({...args,campaignId:base}));
+        }
+        expect(projectEndgame({ok:true,receipts:[victory(base),victory(id)]},id).records['compression-oath'].seal).toBe(true);
+        expect(projectEndgame({ok:true,receipts:[victory(id)]},id).unlocked).toBe(false);
     });
 });

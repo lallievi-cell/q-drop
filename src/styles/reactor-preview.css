@@ -1141,7 +1141,7 @@
 .rx-app .rx-conquest-atlas summary strong{font-size:12px;color:#edccfc}
 .rx-app .rx-conquest-atlas summary b{font-size:15px;color:#edccfc;white-space:nowrap}
 .rx-app .rx-conquest-atlas p,.rx-app .rx-conquest-atlas small{font-size:10px;line-height:1.35;color:#c6bbd5}
-.rx-app .rx-conquest-legend,.rx-app .rx-conquest-row{display:grid;grid-template-columns:minmax(0,1.65fr) repeat(4,minmax(0,1fr));align-items:center;gap:3px;font-size:10px}
+.rx-app .rx-conquest-legend,.rx-app .rx-conquest-row{display:grid;grid-template-columns:minmax(0,1.65fr) repeat(var(--rx-conquest-columns,4),minmax(0,1fr));align-items:center;gap:3px;font-size:10px}
 .rx-app .rx-conquest-legend{margin:8px 0 4px}
 .rx-app .rx-conquest-legend small{text-align:center;overflow-wrap:anywhere}
 .rx-app .rx-conquest-family{margin:4px 0;padding:5px;border:1px solid #806c9a44;border-radius:5px}
