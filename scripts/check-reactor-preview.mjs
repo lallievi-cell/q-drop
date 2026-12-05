@@ -272,4 +272,91 @@ try{
     assert.equal(await fusionPage.locator('[data-rx-motion-stage]').count(),0);assert.deepEqual(fusionErrors,[]);
     await fusionContext.close();
     console.log('Reactor Sequencer fixture: original fusion optics, exact durable score and no replay after reload');
+    // Rare ownership fixtures use a genuine blank snapshot and the real
+    // renderer/runtime. No test-only ability endpoint or mocked reducer.
+    const rareContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const rare=await rareContext.newPage(),rareErrors=[];
+    rare.on('pageerror',e=>rareErrors.push(e.message));
+    await rare.goto(url);await rare.locator('[data-rx-start]').click();
+    const blank=await rare.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    const allRare=['big_bang','supernova','time_stasis','unstable_core','wormhole'];
+    const piece=(id,c,val)=>({id,r:4,c,val,isFrozen:false});
+    const rareRaw=()=>rare.evaluate(k=>localStorage.getItem(k),key);
+    const rareState=async()=>JSON.parse(await rareRaw());
+    const cell=i=>rare.locator('[data-rx-cell="'+i+'"]');
+    const tool=id=>rare.locator('[data-rx-rare="'+id+'"]');
+    async function installRare(blocks,extra={}){
+        const fixture=structuredClone(blank);
+        fixture.relics=allRare.map(id=>({id,level:1}));fixture.initialRelics=structuredClone(fixture.relics);
+        fixture.gadgets.rareOwned=[...allRare];fixture.board.blocks=blocks;
+        fixture.board.maxBlock=Math.max(1,...blocks.map(b=>b.val));fixture.board.nextPiece=8;
+        Object.assign(fixture.board,extra);
+        await rare.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
+        await rare.reload();await rare.locator('[data-rx-resume]').click();
+        await rare.locator('[data-rx-board]').waitFor();
+        assert.equal(await rareRaw(),JSON.stringify(fixture));
+        assert.equal(await rare.locator('[data-rx-motion-stage]').count(),0);
+    }
+    await installRare([piece('low',0,1),piece('wall',1,-2),piece('a',2,5),piece('b',4,8)]);
+    // All five ability buttons have original art, do not overlap, and
+    // remain reachable on narrow portrait and landscape in both languages.
+    for(const [width,height] of [[320,568],[360,640],[390,700],[390,844],[430,932],[844,390],[1280,800]]){
+        await rare.setViewportSize({width,height});
+        for(const lang of ['it','en']){
+            if(await rare.locator('.rx-app').getAttribute('lang')!==lang)await rare.getByRole('button',{name:'Language',exact:true}).click();
+            const buttons=rare.locator('[data-rx-dock-group] button');
+            assert.equal(await buttons.count(),7);
+            for(const btn of await buttons.all()){
+                await btn.scrollIntoViewIfNeeded();
+                const box=await btn.boundingBox();assert.ok(box&&box.width>0&&box.height>0&&box.x>=-1&&box.x+box.width<=width+1,JSON.stringify({width,height,lang,box}));
+                const img=btn.locator('img').first();await img.evaluate(x=>x.decode());
+                assert.ok(await img.evaluate(x=>x.naturalWidth>0));
+            }
+            const metrics=await rare.evaluate(()=>{
+                const boxes=[...document.querySelectorAll('[data-rx-dock-group] button')].map(e=>e.getBoundingClientRect());
+                const overlaps=boxes.some((a,i)=>boxes.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+                return {overlaps,overflow:document.documentElement.scrollWidth-innerWidth,appOverflow:document.querySelector('.rx-app').scrollWidth-document.querySelector('.rx-app').clientWidth};
+            });
+            assert.ok(!metrics.overlaps&&metrics.overflow<=1&&metrics.appOverflow<=1,JSON.stringify({width,height,lang,metrics}));
+            await rare.locator('[data-rx-dock-group]').scrollIntoViewIfNeeded();
+            await rare.screenshot({path:'reactor-screenshots/rare-dock-'+width+'x'+height+'-'+lang+'.png'});
+        }
+    }
+    await rare.setViewportSize({width:390,height:844});
+    const stableRare=await rareRaw();
+    await tool('wormhole').click();await cell(22).click();
+    assert.equal(await cell(22).getAttribute('aria-pressed'),'true');
+    assert.equal(await rare.locator('[data-rx-worm-source]').count(),1);
+    await rare.keyboard.press('Escape');
+    assert.equal(await tool('wormhole').getAttribute('aria-pressed'),'false');assert.equal(await rareRaw(),stableRare);
+    await tool('wormhole').click();await cell(22).click();await cell(22).click();
+    assert.equal(await cell(22).getAttribute('aria-pressed'),'false');assert.equal(await rareRaw(),stableRare);
+    await cell(22).click();await cell(24).click();
+    let state=await rareState();
+    assert.equal(state.board.blocks.find(x=>x.id==='a').c,4);assert.equal(state.board.blocks.find(x=>x.id==='b').c,2);
+    assert.equal(state.gadgets.rareUses.wormhole,1);assert.equal(state.encounter.energy.spent,0);assert.ok(await tool('wormhole').isDisabled());
+    await rare.locator('[data-rx-blast]').click();await cell(16).focus();
+    assert.equal(await rare.locator('.qdrop-target-cell').count(),9);
+    const beforeBlast=await rareRaw();await rare.keyboard.press('Escape');assert.equal(await rareRaw(),beforeBlast);
+    await rare.locator('[data-rx-blast]').click();await cell(16).click();
+    state=await rareState();assert.equal(state.gadgets.rareUses.unstable_core,1);assert.equal(state.gadgets.unstableCooldown,2);
+    assert.equal(state.board.blocks.some(x=>x.id==='low'),false);assert.equal(state.board.blocks.find(x=>x.id==='wall').val,-1);
+    assert.equal(state.encounter.energy.spent,0);assert.ok(await rare.locator('[data-rx-blast]').isDisabled());
+    const beforeReload=await rareRaw();await rare.reload();await rare.locator('[data-rx-resume]').click();assert.equal(await rareRaw(),beforeReload);
+    assert.ok(await rare.locator('[data-rx-blast]').isDisabled());assert.equal(await rare.locator('[data-rx-motion-stage]').count(),0);
+    await installRare([piece('a',0,3),piece('b',4,8)]);
+    await rare.locator('[data-rx-evolver]').click();state=await rareState();
+    assert.equal(state.gadgets.supernovaUsed,true);assert.equal(state.board.supernovaPhase,1);
+    assert.deepEqual(state.board.blocks.map(b=>b.val).sort((a,b)=>a-b),[4,9]);assert.ok(await rare.locator('[data-rx-evolver]').isDisabled());
+    await installRare([piece('a',0,3),piece('b',4,8)]);
+    await tool('big_bang').click();state=await rareState();
+    assert.equal(state.gadgets.rareUses.big_bang,1);assert.deepEqual(state.board.blocks.map(b=>b.id).sort(),['a','b']);
+    assert.ok(await tool('big_bang').isDisabled());assert.equal(state.encounter.energy.spent,0);
+    await installRare([piece('a',4,9)],{rotationRemaining:1,nextRotationDelta:90});
+    await tool('time_stasis').click();assert.equal((await rareState()).board.stasisLaunches,5);assert.ok(await tool('time_stasis').isDisabled());
+    await rare.locator('[data-rx-lane="0"]').click();state=await rareState();
+    assert.equal(state.board.stasisLaunches,4);assert.equal(state.board.rotationRemaining,1);assert.equal(state.board.angle,0);
+    assert.equal(state.encounter.energy.spent,1);assert.ok((await rare.locator('[data-rx-stasis]').innerText()).includes('4'));
+    assert.deepEqual(rareErrors,[]);await rareContext.close();
+    console.log('Rare dock fixtures: five real active abilities, 14 viewport/language layouts, targeting/cancel, charge and reload');
 }finally{await browser?.close();server.kill();}

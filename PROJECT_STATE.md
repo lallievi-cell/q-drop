@@ -303,3 +303,7 @@ Parent 0332aa4 CI 47525934246 lint/test/build and six legacy traces succeeded; b
 
 ### M3.4c4b — Historical energy and phase reset audit (2026-12-05)
 Parent cc1731a CI 47526300281 lint/test and six legacy traces succeeded at initial check; remaining build/browser/provider/home pending. Candidate validates refund credits against pre-encounter ownership including historical market upgrades, shares explicit phase reset registry between planner and journal, protects run progression and queue. Four regression groups, 512 deterministic mixed-source ledger sequences, real phase transition and forged reset tests. CI pending, schema24 unchanged. Next verify CI then rare dock browser integration and remaining phase/core parity; economy balance study and comparative audiovisual QA still open. No public deploy.
+
+
+### M3.4c5a — Rare ability dock and browser coverage (2026-12-05)
+Parent 842ec13 CI 47526678121 lint/test/build and six legacy traces passed at initial check, remaining browser/provider/home pending. Fixed same-grid-area overlap for rare dock, added Escape and consistent target reset, meaningful-target arm gates. Extended existing Chromium script with all five real rare commands on explicit ownership fixtures and 14 responsive bilingual layouts, original art decoding, targeting/cancel/cooldown/reload assertions. CI pending, schema24 unchanged. Dedicated rare motion/audio observation and human comparative QA remain open; next verify CI and then finish rare audiovisual checks before core expansion. No public deploy.
