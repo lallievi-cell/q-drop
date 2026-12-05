@@ -118,3 +118,21 @@
 .atlas-node[aria-pressed=true] .atlas-node-frame {outline-color:var(--sector-ink);}
 .qdrop-atlas-footer .qdrop-button-primary {background:linear-gradient(108deg,#e1f3f5,var(--sector-ink));}
 .qdrop-atlas-footer .qdrop-button-primary:not(:disabled):hover {background:linear-gradient(108deg,#f5fcfe,var(--sector-ink));}
+
+/* Route types carry a second, stable palette independent of the sector.
+   Silhouette, name and state ring remain the non-color signals. */
+.atlas-node[data-route-type=transit]{--route-ink:#8deaf2;}
+.atlas-node[data-route-type=shelter]{--route-ink:#8ee4b6;}
+.atlas-node[data-route-type=overload]{--route-ink:#d7adff;}
+.atlas-node[data-route-type=drift]{--route-ink:#9bbaff;}
+.atlas-node[data-route-type=quarry]{--route-ink:#ffc58c;}
+.atlas-node[data-route-type=boss]{--route-ink:#edb3cb;}
+.atlas-node[data-status=available] .atlas-node-frame {border-color:var(--route-ink,var(--sector-ink));background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--route-ink,var(--sector-ink)) 20%,#101924),#101924 74%);box-shadow:inset 0 1px #e4faff20,0 4px 12px #02060bcc;}
+.atlas-node[data-status=available] .atlas-node-name{color:var(--route-ink,var(--sector-ink));}
+.atlas-node[aria-pressed=true] .atlas-node-frame {outline-color:var(--route-ink,var(--sector-ink));box-shadow:0 0 18px color-mix(in srgb,var(--route-ink,var(--sector-ink)) 42%,transparent);}
+.atlas-node[aria-pressed=true] .atlas-node-name{background:var(--route-ink,var(--sector-ink));color:#10202a;}
+.atlas-chart-heading {background:linear-gradient(110deg,color-mix(in srgb,var(--sector-dark) 92%,#17242b),#14212b);}
+.atlas-map {background:linear-gradient(0deg,#070e17b5,#0d18227a),var(--sector-art) center/cover;}
+@media(orientation:portrait){.atlas-map{background:linear-gradient(0deg,#070e17bf,#0d18227d),var(--sector-portrait) center/cover;}}
+.atlas-chart,.atlas-inspector{box-shadow:0 8px 24px #02070bc9,inset 0 1px #d8f6fa12;border-color:color-mix(in srgb,var(--sector-ink) 32%,#465763);}
+.atlas-inspector-art{box-shadow:inset 0 0 10px #02070baf,0 2px 6px #0007;border-color:color-mix(in srgb,var(--sector-ink) 38%,#53616b);}
