@@ -1,7 +1,7 @@
 import {useState,useRef} from 'react';
 import {createReactorRuntime} from '../../engine/reactor/runtime.js';
 import {readDraft,DRAFT_KEY} from '../../engine/reactor/saveDraft.js';
-import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords} from '../../engine/grid.js';
+import {isEntryBlocked,mapBoardToVisualCoords,mapVisualToBoardCoords,predictLandingCell} from '../../engine/grid.js';
 import {generateRandomSeed} from '../../engine/prng.js';
 import BlockVisual from '../game/BlockVisual';
 import {EntityVisual} from '../ui/EntitySvgArtwork';
@@ -25,6 +25,13 @@ function effect(id,lv,lang){
     if(id==='combustion_engine')return (lv===3?'+2':'+1')+' '+(it?'energia da fusione di almeno 3 cubi':'energy on fusion of at least 3 cubes')+' ['+(lv===1?'1':'1–2')+'] · '+[0,3,4,5][lv]+' / '+(it?'fase':'phase')+(lv===3?(it?' · distruzione muro limitata':' · bounded wall destruction'):'');
     return '';
 }
+const routeNotes={
+    transit:['Percorso neutro. Conserva la flessibilità della build.','Neutral route. Preserve build flexibility.'],
+    shelter:['Obiettivo −5%, +3 energia entro il cap; premio base 65%.','Target −5%, +3 energy within cap; 65% base reward.'],
+    overload:['Obiettivo +12%. Bonus rischio +45% dell’oro base (max 45); +15 per una fusione da almeno 4.','Target +12%. Risk bonus +45% base gold (max 45); +15 for a fusion of at least 4.'],
+    kinetic:['Rotazione ogni 2 lanci; +10 oro per due rotazioni produttive.','Rotation every 2 launches; +10 gold for two productive rotations.'],
+    photonic:['Fusioni ×3, budget ridotto; +10 oro estraendo con almeno 2 energia.','Fusions ×3, reduced energy; +10 gold for extracting with at least 2 energy.']
+};
 const art={transit:transitArt,shelter:shelterArt,overload:overloadArt};
 const routeKey=r=>r?.anomalyId??r?.type;
 const number=(n,lang='it')=>Number(n).toLocaleString(lang==='it'?'it-IT':'en-US');
@@ -39,12 +46,15 @@ function Meter({value,max}){
 }
 function Board({snapshot,mode,disabled,onLane,onCell,t}){
     const b=snapshot.board;
+    const [aim,setAim]=useState(null);
+    const hit=aim!==null&&!disabled&&mode!=='laser'?predictLandingCell(b.blocks,b.angle,aim):null;
+    const landing=hit?mapBoardToVisualCoords(hit.r,hit.c,b.angle):null;
     const displayed=new Map(b.blocks.map(x=>{const p=mapBoardToVisualCoords(x.r,x.c,b.angle);return [p.r*5+p.c,x];}));
     return <div className="rx-board-wrap">
-        <div className="rx-lanes">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane" data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onClick={()=>onLane(i)} aria-label={t.lane+' '+(i+1)}>↓ <span>{i+1}</span></button>)}</div>
+        <div className="rx-lanes">{Array.from({length:5},(_,i)=><button key={i} className="rx-lane" data-rx-lane={i} disabled={disabled||mode==='laser'||isEntryBlocked(b.blocks,b.angle,i)} onPointerEnter={()=>setAim(i)} onPointerLeave={()=>setAim(null)} onFocus={()=>setAim(i)} onBlur={()=>setAim(null)} onClick={()=>{setAim(null);onLane(i);}} aria-label={t.lane+' '+(i+1)}>↓ <span>{i+1}</span></button>)}</div>
         <div className="rx-bezel"><div className="rx-grid" data-rx-board data-angle={b.angle}>{Array.from({length:25},(_,i)=>{
             const x=displayed.get(i),p=mapVisualToBoardCoords(i%5,Math.floor(i/5),b.angle);
-            return <button key={i} type="button" className="rx-cell" data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x&&<Piece value={x.val} frozen={x.isFrozen}/>}</button>;
+            return <button key={i} type="button" className="rx-cell" data-landing={landing&&landing.r*5+landing.c===i?true:undefined} data-rx-cell={i} data-value={x?.val??''} disabled={disabled||mode!=='laser'||!x} onClick={()=>onCell(p)} aria-label={t.cell+' '+(i+1)+(x?' · '+(x.val<0?t.wall:x.val):'')}>{x?<Piece value={x.val} frozen={x.isFrozen}/>:landing&&landing.r*5+landing.c===i?<span className="rx-ghost"><Piece value={mode==='joker'?0:b.nextPiece}/></span>:null}</button>;
         })}</div></div>
     </div>;
 }
@@ -119,7 +129,8 @@ export default function ReactorPreview(){
             {terminal?<section className="rx-panel rx-recap"><h2>{project.sliceComplete?t.complete:t.lost}</h2><p>{t.limit}</p><div className="rx-recap-metrics"><Metric label={t.total} value={number(project.totalScore,lang)}/><Metric label={t.fragments} value={project.fragments}/><Metric label={t.gross} value={project.grossGold}/><Metric label={t.spent} value={project.spentGold}/></div><button className="rx-primary" onClick={discard}>{t.newRun}</button><button onClick={exportSave}>{t.export}</button></section>
             :shop?<div className="rx-shop">
                 <section className="rx-panel"><div className="rx-section-title"><h2>{t.shop}</h2><span>{t.clearReward} +{e.reward.breakdown.gold}</span></div><p>{t.skip} · {t.carry}: {e.reward.breakdown.carry}</p><div className="rx-offers">{shop.offers.map(o=><article key={o.id} className="rx-offer"><EntityVisual id={o.id} className="rx-art"/><div><h3>{names(o.id,lang)} · L{o.level}</h3><p>{effect(o.id,o.level,lang)}</p></div><button data-rx-buy={o.id} disabled={blocked||!o.available} onClick={()=>dispatch({kind:'buy',id:o.id})}>{o.level===1?t.buy:t.upgrade} · {o.price}</button></article>)}</div><button data-rx-reroll disabled={blocked||shop.rerollPrice===null||shop.wallet<shop.rerollPrice} onClick={()=>dispatch({kind:'reroll'})}>{t.reroll} {shop.rerollPrice??'—'}</button></section>
-                <section className="rx-panel"><h2>{t.route}</h2><div className="rx-route-list">{routes.map(r=><button key={routeKey(r)} className="rx-route" data-rx-route={routeKey(r)} aria-pressed={routeKey(chosen)===routeKey(r)} onClick={()=>{setSelected(routeKey(r));setMaintenance([]);}} disabled={blocked}>{r.anomalyId?<EntityVisual id={r.anomalyId} className="rx-route-art"/>:<img className="rx-route-art" src={art[r.type]} alt=""/>}<strong>{t[routeKey(r)]}</strong><small>{number(r.target,lang)} / {r.startEnergy} E / {r.baseGold} G</small></button>)}</div>
+                <section className="rx-panel"><h2>{t.route}</h2><p>{t.routeDetail}</p><div className="rx-route-list">{routes.map(r=><button key={routeKey(r)} className="rx-route" data-rx-route={routeKey(r)} aria-pressed={routeKey(chosen)===routeKey(r)} onClick={()=>{setSelected(routeKey(r));setMaintenance([]);}} disabled={blocked}>{r.anomalyId?<EntityVisual id={r.anomalyId} className="rx-route-art"/>:<img className="rx-route-art" src={art[r.type]} alt=""/>}<strong>{t[routeKey(r)]}</strong><small>{number(r.target,lang)} / {r.startEnergy} E / {r.baseGold} G</small></button>)}</div>
+                {chosen&&<p className="rx-route-note">{routeNotes[routeKey(chosen)][lang==='it'?0:1]} · {t.carry}: {chosen.carryUsed}</p>}
                 {chosen?.type==='shelter'&&<div className="rx-maintenance"><p>{t.maintenance}</p><div>{b.blocks.filter(x=>x.val===1||x.val===2||x.val<0).map(x=><button key={x.id} aria-pressed={selectedMaintenance.includes(x.id)} onClick={()=>toggleMaintenance(x)} disabled={blocked}>{x.val} · {x.r+1},{x.c+1}</button>)}</div></div>}
                 {chosen&&<button className="rx-primary" data-rx-enter disabled={blocked} onClick={()=>{const command={kind:'enter',type:chosen.type,maintenance:selectedMaintenance,...(chosen.anomalyId?{anomalyId:chosen.anomalyId}:{})};dispatch(command);setSelected(null);setMaintenance([]);}}>{t.enter} · {t[routeKey(chosen)]}</button>}</section>
             </div>:<div className="rx-arena">
