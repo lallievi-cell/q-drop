@@ -48,7 +48,7 @@ class Scene{
         const edge=Math.pow(1-Math.max(0,dot(normal,view)),2);
         const spec=Math.pow(Math.max(0,dot(normal,norm(add(this.light,view)))),lerp(12,65,1-mat.rough));
         const light=rgb(this.theme.accent),base=rgb(mat.color);
-        let c=mult(base,.46+lambert*.82);
+        let c=mult(base,.48+lambert*.92);
         c=add(c,mult(rgb('#d8e5ee'),spec*(.28+(.65-mat.rough)*.3)));
         c=add(c,mult(light,(Math.max(0,dot(normal,this.rim))*.12+edge*.11)));
         c=mix(c,base,mat.emissive);
@@ -111,11 +111,88 @@ class Scene{
         }).join('');
         const geometry=this.faces.sort((a,b)=>b.z-a.z).map(x=>x.svg).join('');
         const atmosphere='<ellipse cx="'+w/2+'" cy="'+h*.45+'" rx="'+w*.52+'" ry="'+h*.48+'" fill="url(#quiet)"/><rect width="'+w+'" height="'+h+'" fill="url(#vignette)"/>';
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+background+cloud+stars+geometry+atmosphere+'</svg>';
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+background+cloud+stars+(this.sky||'')+geometry+atmosphere+'</svg>';
     }
 }
+// Distinct celestial silhouettes, painted behind the physical chamber.
+// Everything is baked into the static WebP: no runtime shader or filter.
+function sectorSky(id,w,h,t){
+    const R=Math.min(w,h),X=w*.5,Y=h*.23,r=rand(t.seed+991);
+    let s='<defs><radialGradient id="sky-halo"><stop stop-color="'+t.hot+'" stop-opacity=".48"/><stop offset=".18" stop-color="'+t.accent+'" stop-opacity=".23"/><stop offset=".53" stop-color="'+t.nebula+'" stop-opacity=".15"/><stop offset="1" stop-color="'+t.nebula+'" stop-opacity="0"/></radialGradient><linearGradient id="sky-glass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="'+t.hot+'" stop-opacity=".82"/><stop offset=".31" stop-color="'+t.accent+'" stop-opacity=".26"/><stop offset="1" stop-color="'+t.dark+'" stop-opacity=".04"/></linearGradient><radialGradient id="sky-sun"><stop stop-color="#fff5c3"/><stop offset=".56" stop-color="#ffd187"/><stop offset=".88" stop-color="#dd783f"/><stop offset="1" stop-color="#80402c"/></radialGradient></defs>';
+    const ellipse=(x,y,rx,ry,fill,opacity=1,angle=0)=>'<ellipse cx="'+n(x)+'" cy="'+n(y)+'" rx="'+n(rx)+'" ry="'+n(ry)+'" fill="'+fill+'" opacity="'+opacity+'" transform="rotate('+angle+' '+n(x)+' '+n(y)+')"/>';
+    const path=(d,stroke,width,opacity,fill='none')=>'<path d="'+d+'" stroke="'+stroke+'" stroke-width="'+n(width)+'" opacity="'+opacity+'" fill="'+fill+'" stroke-linecap="round" stroke-linejoin="round"/>';
+    s+=ellipse(X,Y,R*.66,R*.42,'url(#sky-halo)',.8);
+    if(id==='fracture'){
+        // A fractured planetary ice shell, lit from the exposed core.
+        for(let i=0;i<38;i++){
+            const angle=r()*Math.PI*2,dist=R*(.1+r()*.4);
+            const x=X+Math.cos(angle)*dist,y=Y+Math.sin(angle)*dist*.65;
+            const size=R*(.02+r()*.07),height=size*(1.9+r()*2.2);
+            const ps=[[x-size*.62,y+height*.4],[x-size*.9,y-height*.18],[x,y-height*.68],[x+size*.81,y-height*.2],[x+size*.46,y+height*.42]];
+            s+=poly(ps,'url(#sky-glass)',t.rim,.7);
+            s+=poly([ps[0],ps[2],ps[3],ps[4]],'#183746','#7bc6dc',.6);
+            s+=path('M'+attr(ps[2])+'L'+attr([x-size*.04,y+height*.25]),t.hot,1.1,.55);
+        }
+        for(let i=0;i<14;i++){
+            const a=i*Math.PI*2/14,x=X+Math.cos(a)*R*.15,y=Y+Math.sin(a)*R*.09;
+            const x2=X+Math.cos(a+.13)*R*(.35+r()*.13),y2=Y+Math.sin(a+.13)*R*.25;
+            s+=path('M'+attr([x,y])+'Q'+attr([lerp(x,x2,.47)+R*.02,lerp(y,y2,.47)-R*.03])+' '+attr([x2,y2]),t.accent,1.2,.35);
+        }
+        s+=ellipse(X,Y,R*.16,R*.105,'url(#sky-halo)',1);
+    }else if(id==='forge'){
+        // Molten star, concentric containment arcs, ribs and hot sparks.
+        s+=ellipse(X,Y,R*.34,R*.34,'url(#sky-halo)',1);
+        s+=ellipse(X,Y,R*.105,R*.105,'url(#sky-sun)',.82);
+        for(let i=0;i<13;i++){
+            const a=i*Math.PI*2/13,rr=R*(.15+(i%3)*.035);
+            const q=[X+Math.cos(a)*rr,Y+Math.sin(a)*rr];
+            const q2=[X+Math.cos(a+.48)*rr*1.6,Y+Math.sin(a+.48)*rr*1.6];
+            s+=path('M'+attr(q)+'Q'+attr([X+Math.cos(a+.2)*rr*1.3,Y+Math.sin(a+.2)*rr*1.3])+' '+attr(q2),i%2?t.accent:t.hot,R*.003,.48);
+        }
+        for(let i=0;i<5;i++){
+            const rx=R*(.21+i*.047),ry=rx*.27;
+            s+='<ellipse cx="'+n(X)+'" cy="'+n(Y)+'" rx="'+n(rx)+'" ry="'+n(ry)+'" transform="rotate(-22 '+n(X)+' '+n(Y)+')" stroke="'+t.accent+'" stroke-width="'+n(1.3+i*.3)+'" fill="none" opacity="'+(.6-i*.075)+'"/>';
+        }
+        for(let i=0;i<125;i++){
+            const a=r()*Math.PI*2,rr=R*(.11+r()*.45),x=X+Math.cos(a)*rr,y=Y+Math.sin(a)*rr*.63;
+            s+=line(x,y,x+Math.cos(a)*(2+r()*9),y+Math.sin(a)*(2+r()*9),t.hot,.7+r(),.22+r()*.45);
+        }
+    }else if(id==='probability'){
+        // Interference bands form a standing wave; not the same ring motif.
+        for(let j=0;j<14;j++){
+            let d='';
+            for(let i=0;i<=100;i++){
+                const u=i/100,x=w*u,y=Y+Math.sin(u*Math.PI*4+j*.34)*R*(.045+j*.006)+Math.sin(u*Math.PI*2-j*.11)*R*.07+(j-7)*R*.012;
+                d+=(i?'L':'M')+attr([x,y]);
+            }
+            s+=path(d,j%4===0?t.hot:t.accent,j%4===0?2.1:1,.16+j*.016);
+        }
+        for(let j=0;j<7;j++){
+            const x=X+(j-3)*R*.096,y=Y+Math.sin(j*.9)*R*.066;
+            s+=ellipse(x,y,R*.07,R*.07,'url(#sky-halo)',.8);
+            s+=poly([[x,y-R*.034],[x+R*.018,y],[x,y+R*.034],[x-R*.018,y]],t.rim,t.hot,.7);
+        }
+    }else{
+        // Eclipsed singularity with a torn, asymmetric accretion disk.
+        s+=ellipse(X,Y,R*.34,R*.24,'url(#sky-halo)',1,-18);
+        for(let j=0;j<30;j++){
+            const a=r()*Math.PI*2,rx=R*(.14+r()*.25),ry=rx*(.25+r()*.18),len=.35+r()*1.7;
+            const x1=X+rx*Math.cos(a),y1=Y+ry*Math.sin(a),x2=X+rx*Math.cos(a+len),y2=Y+ry*Math.sin(a+len);
+            s+='<g transform="rotate(-18 '+n(X)+' '+n(Y)+')">'+path('M'+attr([x1,y1])+'A'+n(rx)+' '+n(ry)+' 0 0 1 '+attr([x2,y2]),j%3?t.accent:t.hot,1+r()*3,.23+r()*.36)+'</g>';
+        }
+        s+=ellipse(X,Y,R*.105,R*.105,'#03050a',1);
+        s+='<circle cx="'+n(X)+'" cy="'+n(Y)+'" r="'+n(R*.108)+'" fill="none" stroke="'+t.hot+'" stroke-opacity=".65" stroke-width="1.7"/>';
+        for(let i=0;i<23;i++){
+            const a=r()*Math.PI*2,rr=R*(.26+r()*.3),x=X+Math.cos(a)*rr,y=Y+Math.sin(a)*rr*.7,d=R*(.007+r()*.014);
+            s+=poly([[x-d,y+d*.5],[x+d*.4,y-d],[x+d,y+d*.1]],'#4e2c40',t.rim,.5);
+        }
+    }
+    return s;
+}
+
 function environment(id,w,h){
     const t=THEMES[id],s=new Scene(w,h,t,t.seed+(w<h?71:0)),r=s.random,portrait=w<h;
+    s.sky=sectorSky(id,w,h,t);
     const metal=material(t.metal,0,.44),dark=material(hex(mix(rgb(t.metal),rgb('#0a101c'),.58)),0,.62);
     const alloy=material(hex(mix(rgb(t.metal),rgb('#bdc6c8'),.35)),0,.27);
     const emit=material(t.accent,.67,.22);
@@ -366,7 +443,7 @@ async function renderAll(){
             assets.push({name,kind:'route',width:size,height:size,bytes:result.bytes.length,quality:result.quality,sha256:createHash('sha256').update(result.bytes).digest('hex')});
         }
     }
-    const manifest={version:2,source:'scripts/render-expedition-art.mjs',provenance:'Original deterministic offline perspective mesh render and machined chassis; no external asset source',assets,totalBytes:assets.reduce((s,a)=>s+a.bytes,0)};
+    const manifest={version:3,source:'scripts/render-expedition-art.mjs',provenance:'Original deterministic painted celestial scenery, perspective mesh render and machined chassis; no external asset source',assets,totalBytes:assets.reduce((s,a)=>s+a.bytes,0)};
     if(manifest.totalBytes>1.5*1024*1024)throw Error('Total expedition art budget exceeded');
     const payload=JSON.stringify(manifest,null,2)+'\n';
     await writeFile(path.join(out,'manifest.json'),payload);
