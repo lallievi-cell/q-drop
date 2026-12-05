@@ -358,7 +358,7 @@ describe('M6b5 expanded campaigns via actual journal actions on prepared boards'
         }
         if([P14_SCARCITY_ATLAS,P14_DUAL_ATLAS].includes(atlasMode)){
             expect([...s.history,s.encounter].slice(3).every(e=>e.reward.breakdown.base===e.contract.baseGold)).toBe(true);
-            expect(projectEndgame(readReactorProgress(db)).records[atlasMode===P14_SCARCITY_ATLAS?'scarcity-oath':'dual-oath']).victories).toBe(1);
+            expect(projectEndgame(readReactorProgress(db)).records[atlasMode===P14_SCARCITY_ATLAS?'scarcity-oath':'dual-oath'].victories).toBe(1);
         }
         const forged=structuredClone(s);forged.history[0].contract.campaignId=undefined;expect(validDraft(forged)).toBe(false);
         const missing=structuredClone(s);missing.market=missing.market.filter(a=>!(a.kind==='claim-rare'&&a.phase===layout.bossPhases[0]));expect(validDraft(missing)).toBe(false);
