@@ -114,3 +114,8 @@
 @media(max-width:350px){.rx-header{gap:5px}.rx-header-actions{flex-direction:column;gap:3px}.rx-header-actions button,.rx-header-actions a{min-height:27px}.rx-instruments{gap:6px}.rx-instruments span{font-size:9px}.rx-portal-ring{display:none}.rx-offer{gap:5px}.rx-art{width:34px;height:34px}}
 @media(orientation:landscape) and (max-height:550px){.rx-shell{max-width:800px}.rx-arena{display:grid;grid-template-columns:1fr 1fr;align-items:start}.rx-board-wrap{grid-column:1;grid-row:1 / span 5;width:min(100%,calc(100dvh - 55px))}.rx-instruments,.rx-dock,.rx-portal,.rx-hint,.rx-manual{grid-column:2}.rx-header .rx-brand{height:30px;width:44px}}
 @media(prefers-reduced-motion:reduce){.rx-app *, .rx-app *::before,.rx-app *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.rx-metric-detail{font-size:10px;color:var(--rx-muted)}
+.rx-app .rx-cell[data-landing=true]{border:1px dashed #b6f4ee;box-shadow:inset 0 0 12px #63d1cb4a}
+.rx-ghost{position:absolute;inset:0;opacity:.38;pointer-events:none}
+.rx-route-note{border-left:2px solid var(--rx-ink);padding-left:8px}
