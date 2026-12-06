@@ -22,9 +22,28 @@ const server=createServer(async(req,res)=>{
 });
 const raw=(page,key)=>page.evaluate(k=>localStorage.getItem(k),key);
 const newPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));return p;};
-const waiting=page=>page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration('/q-drop/'))?.waiting),{},{timeout:30000});
-const captureWaiting=page=>page.evaluate(async()=>{window.qaWaitingWorker=(await navigator.serviceWorker.getRegistration('/q-drop/'))?.waiting;if(!window.qaWaitingWorker)throw Error('Missing waiting worker');});
-const activate=page=>page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/q-drop/');return window.qaWaitingWorker?.state==='activated'&&r?.active?.state==='activated'&&!r.waiting&&!r.installing;},{},{timeout:30000});
+// Poll resolved values explicitly: an async waitForFunction predicate can
+// complete on the Promise itself before the registration state is true.
+async function pollWorker(page,phase){
+    const until=Date.now()+30000;
+    while(Date.now()<until){
+        const ready=await page.evaluate(async phase=>{
+            const r=await navigator.serviceWorker.getRegistration('/q-drop/');
+            if(phase==='waiting')return Boolean(r?.waiting?.state==='installed');
+            if(phase==='capture'){
+                if(r?.waiting?.state!=='installed')return false;
+                window.qaWaitingWorker=r.waiting;return true;
+            }
+            return Boolean(window.qaWaitingWorker?.state==='activated'&&r?.active?.state==='activated'&&!r.waiting&&!r.installing);
+        },phase);
+        if(ready===true)return;
+        await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    throw Error('Timed out waiting for service worker '+phase);
+}
+const waiting=page=>pollWorker(page,'waiting');
+const captureWaiting=page=>pollWorker(page,'capture');
+const activate=page=>pollWorker(page,'activated');
 const checkUpdate=page=>page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/q-drop/');await r.update();});
 const watch=page=>page.evaluate(()=>{window.qaChanges=0;window.qaInstance=crypto.randomUUID();navigator.serviceWorker.addEventListener('controllerchange',()=>window.qaChanges++);return window.qaInstance;});
 const stableReactor=(p,rev)=>p.waitForFunction(({key,rev})=>{const s=JSON.parse(localStorage.getItem(key)||'null');return s&&s.revision>rev&&s.pending===null;},{key:reactorKey,rev},{timeout:20000});
