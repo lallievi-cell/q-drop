@@ -23,7 +23,8 @@ const server=createServer(async(req,res)=>{
 const raw=(page,key)=>page.evaluate(k=>localStorage.getItem(k),key);
 const newPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));return p;};
 const waiting=page=>page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration('/q-drop/'))?.waiting),{},{timeout:30000});
-const activate=page=>page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/q-drop/');return r?.active?.state==='activated'&&!r.waiting&&!r.installing;},{},{timeout:30000});
+const captureWaiting=page=>page.evaluate(async()=>{window.qaWaitingWorker=(await navigator.serviceWorker.getRegistration('/q-drop/'))?.waiting;if(!window.qaWaitingWorker)throw Error('Missing waiting worker');});
+const activate=page=>page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration('/q-drop/');return window.qaWaitingWorker?.state==='activated'&&r?.active?.state==='activated'&&!r.waiting&&!r.installing;},{},{timeout:30000});
 const checkUpdate=page=>page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/q-drop/');await r.update();});
 const watch=page=>page.evaluate(()=>{window.qaChanges=0;window.qaInstance=crypto.randomUUID();navigator.serviceWorker.addEventListener('controllerchange',()=>window.qaChanges++);return window.qaInstance;});
 const stableReactor=(p,rev)=>p.waitForFunction(({key,rev})=>{const s=JSON.parse(localStorage.getItem(key)||'null');return s&&s.revision>rev&&s.pending===null;},{key:reactorKey,rev},{timeout:20000});
@@ -51,7 +52,7 @@ try{
     const observer=await newPage();await observer.goto(origin+'/monitor');
     assert.equal(await observer.evaluate(()=>navigator.serviceWorker.controller),null);
     release='dist-pwa-reactor';
-    await checkUpdate(first);await waiting(first);
+    await checkUpdate(first);await waiting(first);await captureWaiting(observer);
     assert.equal(await first.evaluate(()=>window.qaInstance),instance);
     assert.equal(await first.evaluate(()=>window.qaChanges),0);
     assert.equal(await raw(first,legacyKey),oldRun);
@@ -95,7 +96,7 @@ try{
     const other=await newPage();await other.goto(url);await checkEA(other,'pwa-new');
     const eaInstance=await watch(ea),otherInstance=await watch(other);
     release='dist-pwa-reactor-next';
-    await checkUpdate(other);await waiting(other);
+    await checkUpdate(other);await waiting(other);await captureWaiting(observer);
     assert.equal(await ea.evaluate(()=>window.qaInstance),eaInstance);
     assert.equal(await other.evaluate(()=>window.qaInstance),otherInstance);
     assert.equal(await ea.evaluate(()=>window.qaChanges),0);
@@ -122,7 +123,14 @@ try{
     assert.equal(await raw(offline,reactorKey),progressed);
     assert.deepEqual(errors,[]);
     results.push({case:'offline new release resumes V2 and round-trips Classic without overwriting either run',ok:true});
-}catch(error){results.push({ok:false,error:String(error),stack:error.stack});throw error;}
+}catch(error){
+    const pages=[];
+    for(const p of context?.pages()??[]){
+        try{pages.push(await p.evaluate(async()=>({url:location.href,text:document.body.innerText.slice(0,800),scripts:[...document.scripts].map(x=>x.src).filter(Boolean),worker:navigator.serviceWorker.controller?.scriptURL,registrations:(await navigator.serviceWorker.getRegistrations()).map(r=>({scope:r.scope,active:r.active?.state,waiting:r.waiting?.state,installing:r.installing?.state}))})));}catch{/* preserve original failure */}
+    }
+    console.error('PWA diagnostic',JSON.stringify({errors,pages}));
+    results.push({ok:false,error:String(error),stack:error.stack,errors,pages});throw error;
+}
 finally{
     await mkdir('reactor-pwa-qa',{recursive:true});
     await writeFile('reactor-pwa-qa/results.json',JSON.stringify(results,null,2));
