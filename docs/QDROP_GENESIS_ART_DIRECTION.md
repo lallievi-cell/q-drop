@@ -63,3 +63,9 @@ Ione portrait detail pass: replace 240×240 crop with visually inspected 384×38
 
 ## Entropy environment — 0.7
 Dedicated standalone generated Quarantine citadel panorama, 1672×941 source, optimized 1279×720 WebP (239172 bytes, SHA-256 ad7379ce72f71d1cce5b797b924ccf9b104fe2498c2b42690cf5b556225788db). Three concentric architectural rings, monumental graphite infrastructure and warm-white fracture beyond. No baked UI or character. Replace Entropy narrative plate and shared route, transition, recap and ECHO environment landscape, remove the redundant floating entropic icon. Preserve SVGs used for board surfaces, rules and final-boss depiction. Actual browser screenshot review required. All four sectors now have raster landscape sources; launch and remaining character plates are separate outstanding assets.
+
+
+## Nadir and Sera portrait detail — 0.8
+Two visually reviewed clean crops from a generated composite concept, approximately 250×250 native pixels (previously 116×116). No text, borders, fake interface or progress percentages retained. Preserve existing speaker IDs and spoiler gates. Higher-detail candidate portraits only; not full-resolution individual expression/model sheets.
+- nadir-portrait.webp: 23436 bytes; SHA-256 371959978b973d0933357c14ff2c05ce369c14a004c608f62f0cc5ea6ca7a76f
+- sera-portrait.webp: 20196 bytes; SHA-256 592751d9badbb64cc8288008e22ceadb1571720e21121708447fddbccc152ea9
