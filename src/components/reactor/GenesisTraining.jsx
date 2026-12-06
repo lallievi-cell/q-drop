@@ -20,7 +20,8 @@ const lessonNumber=[1,2,3,4,5,5,6];
 
 // Shared Board is supplied by ReactorPreview. No second renderer or copy
 // of collision, gravity, fusion, score or charge rules lives here.
-function Exercise({id,Board,t,lang,motionMode,onNext,onExit,last}){
+function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last}){
+    const Board=boardComponent;
     const it=lang==='it',L=(a,b)=>it?a:b,k=it?0:1,copy=lessons[id];
     const [session]=useState(()=>createTrainingSession(id));
     const [view,setView]=useState(()=>session.read());

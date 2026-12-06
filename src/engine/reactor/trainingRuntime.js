@@ -10,7 +10,6 @@ import {terminalReceipt} from './progressionReceipts.js';
 
 export const LESSON_IDS=Object.freeze(['launch','merge','reserve','rotation','laser','joker','portal']);
 const block=(id,r,c,val)=>({id,r,c,val,isFrozen:false});
-const shot=(lane,joker=false)=>({kind:'launch',lane,rotation:null,...(joker?{joker:true}:{})});
 function lessonDraft(id){
     if(!LESSON_IDS.includes(id))throw Error('Unknown lesson');
     const seed='LUME-TRAINING-'+id;
