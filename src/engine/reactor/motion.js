@@ -1,7 +1,27 @@
 // Pure presentation projection. Real frame coordinates originate in the
 // committed resolver. No RNG, scoring or durable state modifications.
 import {mapBoardToVisualCoords} from '../grid';
-const duration={launch:160,fusion:140,settle:100,rotation:280,laser:130,terrain:140};
+const duration={launch:210,fusion:220,settle:220,rotation:500,laser:190,terrain:190};
+const turboDuration={launch:160,fusion:140,settle:100,rotation:280,laser:130,terrain:140};
+const turnDuration=delta=>Math.min(800,500+Math.max(0,Math.abs(delta)-90)*1.7);
+// Do not squeeze a mechanical turn or its immediate gravity response into
+// a global cascade budget. Ordinary actions retain a bounded duration.
+export function motionDurations(frames,mode){
+    if(mode==='turbo'){
+        const weights=frames.map(f=>turboDuration[f.kind]??100),sum=weights.reduce((a,b)=>a+b,0);
+        return weights.map(n=>Math.max(1,Math.floor(n*Math.min(1,120/sum))));
+    }
+    let waitingForGravity=false;
+    const weights=frames.map(f=>{
+        if(f.kind==='rotation'&&f.delta%360!==0){waitingForGravity=true;return {ms:Math.round(turnDuration(f.delta)),fixed:true};}
+        if(f.kind==='settle'&&waitingForGravity){waitingForGravity=false;return {ms:300,fixed:true};}
+        return {ms:duration[f.kind]??160,fixed:false};
+    });
+    const fixed=weights.reduce((n,w)=>n+(w.fixed?w.ms:0),0),flex=weights.filter(w=>!w.fixed),total=flex.reduce((n,w)=>n+w.ms,0);
+    const budget=Math.max(1800,fixed+flex.length*90),remaining=budget-fixed-flex.length*90;
+    const extra=total-flex.length*90;
+    return weights.map(w=>w.fixed?w.ms:90+Math.floor((w.ms-90)*Math.min(1,extra>0?remaining/extra:1)));
+}
 const pos=(block,angle)=>mapBoardToVisualCoords(block.r,block.c,angle);
 const equal=(a,b)=>a.r===b.r&&a.c===b.c;
 
@@ -136,9 +156,8 @@ export function terrainAccents(frame,mode='standard'){
 }
 export function motionPlan(frames,mode='standard'){
     if(mode==='off'||!Array.isArray(frames)||!frames.length)return [];
-    const selected=frames.slice(0,12),budget=mode==='turbo'?120:850;
-    const total=selected.reduce((sum,f)=>sum+(duration[f.kind]??100),0);
-    return selected.map(f=>{
+    const selected=frames.slice(0,12),durations=motionDurations(selected,mode);
+    return selected.map((f,index)=>{
         const old=new Map(f.before.blocks.map(x=>[x.id,x])),next=new Map(f.after.blocks.map(x=>[x.id,x]));
         const merging=new Map((f.merges??[]).flatMap(m=>m.ids.map(id=>[id,m])));
         const turn=rotationAccent(f,mode),rotating=Boolean(turn);
@@ -163,7 +182,7 @@ export function motionPlan(frames,mode='standard'){
             return {id,value:(a??b).val,...(a&&b&&promoted.has(id)&&a.val!==b.val?{nextValue:b.val}:{}),...(f.kind==='fusion'&&m?.centerId===id&&a&&b&&a.val!==b.val?{fusionResult:{value:b.val,frozen:b.isFrozen}}:{}),frozen:(a??b).isFrozen,...(destroyed.get(id)?.kind==='shatter'?{destruction:destroyed.get(id).source}:{}),...(destroyed.get(id)?.kind==='fracture'&&a?.val<0&&b?.val<0&&a.val!==b.val?{wallResult:{value:b.val,frozen:b.isFrozen}}:{}),...(rotating&&a?.isFrozen&&b&&!b.isFrozen?{turnThawed:true}:{}),from,to:rotating?from:to,
                 path:rotating?[]:path,teleport:teleporting.has(id),removed:!b,added:!a,merging:Boolean(m),moves:!equal(from,to)};
         });
-        return {kind:f.kind,ms:Math.max(1,Math.floor((duration[f.kind]??100)*Math.min(1,budget/total))),
+        return {kind:f.kind,ms:durations[index],
             delta:rotating?f.delta:0,turn,sprites,impacts:(f.merges??[]).map(m=>({...pos(m,f.after.angle),value:m.value,points:m.points})),
             fields:((f.kind==='terrain'?f.after.fields:f.before.fields)??[]).map(field=>({...pos(field,f.kind==='terrain'?f.after.angle:f.before.angle),type:field.type})),
             rareFx,destruction,terrainTransitions:terrainTransitions(f,mode),terrainAccents:terrainAccents(f,mode),fusionAccents:fusionAccents(f,mode),originalEvents:originalImpactEvents(f),singularity:(f.effects??[]).filter(e=>e.type==='singularity').map(e=>pos(e,f.after.angle))};

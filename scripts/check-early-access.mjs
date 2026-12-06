@@ -121,7 +121,7 @@ try{
                     const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2);
                     const fixed=document.querySelector('[data-rx-board]>.rx-cell');
                     const matrix=new DOMMatrix(getComputedStyle(tray).transform);
-                    window.qaTurn.push({distance:d,fixedHidden:getComputedStyle(fixed).visibility==='hidden',angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,sockets:wells.length});
+                    window.qaTurn.push({duration:parseFloat(tray.style.getPropertyValue('--rx-ms')),distance:d,fixedHidden:getComputedStyle(fixed).visibility==='hidden',angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,sockets:wells.length});
                 }
             }
             if(!seen||tray)requestAnimationFrame(sample);
@@ -133,7 +133,7 @@ try{
     await animated.waitForFunction(()=>window.qaTurn.some(s=>s.angle>15&&s.angle<75));
     await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
     const samples=await animated.evaluate(()=>window.qaTurn);
-    assert.ok(samples.length>=2&&samples.every(s=>s.distance<1.5&&s.fixedHidden&&s.sockets===25),'rotation socket alignment '+JSON.stringify(samples));
+    assert.ok(samples.length>=2&&samples.every(s=>s.duration>=500&&s.distance<1.5&&s.fixedHidden&&s.sockets===25),'rotation socket alignment '+JSON.stringify(samples));
     const turned=await animated.evaluate(k=>localStorage.getItem(k),key);
     assert.equal(JSON.parse(turned).board.angle,beforeTurn.board.angle+90);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
@@ -141,6 +141,51 @@ try{
     assert.deepEqual(errors,[]);
     await motionContext.close();
     console.log('Rigid rotation: '+samples.length+' browser frame samples, socket centres aligned, exact restore');
+
+    // Actual public outcome via last paid launch. Prepare only valid
+    // pre-action fixtures; all terminal changes go through the runtime.
+    const outcomeContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    const outcomePage=await outcomeContext.newPage();outcomePage.on('pageerror',e=>errors.push(e.message));
+    await outcomePage.goto(url);await outcomePage.locator('[data-rx-research-start]').click();
+    await outcomePage.locator('[data-rx-board]').waitFor();
+    const baseOutcome=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    for(const clear of [false,true]){
+        const fixture=structuredClone(baseOutcome);
+        fixture.encounter.energy.spent=fixture.encounter.energy.start-1;
+        fixture.encounter.energy.current=1;
+        fixture.encounter.revision=fixture.encounter.energy.spent+1;
+        fixture.revision=fixture.encounter.revision;
+        fixture.board.launchCount=fixture.encounter.energy.spent;
+        fixture.board.rotationRemaining=4;
+        fixture.board.blocks=clear?[{id:'qa-a',r:4,c:1,val:2,isFrozen:false},{id:'qa-b',r:4,c:3,val:2,isFrozen:false}]:[];
+        fixture.board.nextPiece=clear?2:8;fixture.board.maxBlock=clear?2:8;
+        fixture.encounter.score=clear?fixture.encounter.contract.target-1:0;
+        await outcomePage.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
+        await outcomePage.reload();await outcomePage.locator('[data-rx-resume]').click();
+        await outcomePage.locator('[data-rx-lane="2"]').click();
+        if(clear){
+            await outcomePage.locator('[data-rx-auto-clear]').waitFor();
+            const actual=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+            assert.equal(actual.encounter.energy.current,0);
+            assert.ok(actual.encounter.score>=actual.encounter.contract.target);
+            assert.equal(actual.encounter.status,'shop');
+            assert.equal(await outcomePage.locator('[data-rx-open-atlas]').count(),0);
+            await outcomePage.locator('[data-rx-confirm-extraction]').click();
+            await outcomePage.locator('[data-rx-open-atlas]').waitFor();
+        }else{
+            await outcomePage.locator('[data-rx-outcome=lost]').waitFor();
+            const actual=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+            assert.equal(actual.encounter.energy.current,0);
+            assert.ok(actual.encounter.score<actual.encounter.contract.target);
+            assert.equal(actual.encounter.status,'gameover');
+            assert.equal(actual.encounter.reason,'energy');
+            assert.equal(actual.encounter.reward,null);
+            assert.equal(await outcomePage.locator('[data-rx-open-atlas],[data-rx-auto-clear]').count(),0);
+        }
+    }
+    await outcomeContext.close();
+    assert.deepEqual(errors,[]);
+    console.log('Final energy: actual public loss without target; automatic extraction requires a real clear and explicit confirmation');
     // Internal comparison route remains available to automated development.
     await page.goto(url+'?reactor=preview');
     await page.locator('.rx-app').waitFor();

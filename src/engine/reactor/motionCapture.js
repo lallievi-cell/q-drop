@@ -15,9 +15,16 @@ function priority(frame){
 export function appendMotionFrame(history,frame){
     history.push(frame);
     if(history.length<=LIMIT)return;
+    // The first real gravity pass after a turn is essential to reading it.
+    const protectedGravity=new Set();let waiting=false;
+    for(let i=0;i<history.length;i++){
+        if(history[i].kind==='rotation'&&history[i].delta%360!==0)waiting=true;
+        else if(waiting&&history[i].kind==='settle'){protectedGravity.add(i);waiting=false;}
+    }
+    const rank=i=>protectedGravity.has(i)?95:priority(history[i]);
     let discard=EDGE;
     for(let i=EDGE+1;i<history.length-EDGE;i++){
-        if(priority(history[i])<priority(history[discard]))discard=i;
+        if(rank(i)<rank(discard))discard=i;
     }
     history.splice(discard,1);
 }
