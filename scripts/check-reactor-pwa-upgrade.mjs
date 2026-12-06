@@ -58,6 +58,34 @@ try{
     await first.close();await activate(observer);
     const ea=await newPage();await ea.goto(url);await checkEA(ea,'pwa-new');
     assert.equal(await raw(ea,legacyKey),oldRun);assert.equal(await raw(ea,profileKey),oldProfile);
+    await mkdir('reactor-pwa-qa',{recursive:true});
+    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+        await ea.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await ea.locator('.rx-app').getAttribute('lang')!==lang)await ea.getByRole('button',{name:'Language',exact:true}).click();
+            const start=await ea.locator('[data-rx-research-start]').boundingBox();
+            assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
+            assert.equal(await ea.locator('select:visible').count(),0);
+            assert.ok(await ea.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+            const core=ea.locator('[data-rx-choice=configuration]');
+            await core.click();
+            const sheet=ea.locator('dialog[open]');
+            await sheet.waitFor();
+            assert.equal(await sheet.locator('[data-rx-choice-option]').count(),18);
+            assert.ok(await sheet.locator('[data-locked=true]:disabled').count()>0);
+            await ea.screenshot({path:'reactor-pwa-qa/core-'+viewport.width+'-'+lang+'.png'});
+            await ea.keyboard.press('Escape');
+            await sheet.waitFor({state:'hidden'});
+            await ea.locator('[data-rx-choice=preparation]').click();
+            await sheet.waitFor();
+            await sheet.locator('[data-rx-choice-option=none]').click();
+            await sheet.waitFor({state:'hidden'});
+            await ea.screenshot({path:'reactor-pwa-qa/home-'+viewport.width+'-'+lang+'.png'});
+        }
+    }
+    await ea.setViewportSize({width:390,height:844});
+    await ea.getByRole('button',{name:'Language',exact:true}).click();
+    results.push({case:'public preflight CTA in viewport at three phone sizes in IT/EN; illustrated dialogs, locked choices and Escape',ok:true});
     await ea.locator('[data-rx-research-start]').click();await ea.locator('[data-rx-board]').waitFor();
     await launch(ea);
     const saved=await raw(ea,reactorKey);
