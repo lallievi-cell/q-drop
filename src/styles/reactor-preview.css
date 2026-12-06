@@ -1477,3 +1477,11 @@
 .rx-app .rx-field-guide article strong{font-size:14px;color:#e4d7b8}
 .rx-app .rx-field-guide article p{margin:4px 0 0;font-size:13px;line-height:1.45}
 .rx-app .rx-choice-list .rx-choice-card .rx-choice-text small:last-child{white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-workshop-section-title{grid-column:1;grid-row:1;display:grid;gap:2px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock-footer{grid-column:2;grid-row:1;display:grid;justify-items:end;gap:1px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock{grid-column:1/-1;grid-row:2}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock-footer button{font-size:12px;width:100%;justify-content:center}
+}
