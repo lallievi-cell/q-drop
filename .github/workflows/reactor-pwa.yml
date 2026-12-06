@@ -33,6 +33,9 @@ jobs:
           cache: npm
       - run: npm ci
       # Stacked Genesis PRs do not target main; validate training here as well.
+      - name: Lint Genesis training integration
+        if: ${{ hashFiles('src/components/reactor/GenesisTraining.jsx') != '' }}
+        run: npm run lint
       - name: Validate isolated Genesis training lessons
         if: ${{ hashFiles('src/engine/reactor/__tests__/trainingRuntime.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/trainingRuntime.test.js
