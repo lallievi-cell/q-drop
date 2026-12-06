@@ -35,17 +35,17 @@ jobs:
         env:
           VITE_BUILD_ID: pwa-old
           VITE_QDROP_REACTOR_EARLY_ACCESS: '0'
-        run: npx vite build --outDir dist-pwa-classic
+        run: npm run build -- --outDir dist-pwa-classic
       - name: Build Early Access release
         env:
           VITE_BUILD_ID: pwa-new
           VITE_QDROP_REACTOR_EARLY_ACCESS: '1'
-        run: npx vite build --outDir dist-pwa-reactor
+        run: npm run build -- --outDir dist-pwa-reactor
       - name: Build subsequent Early Access release
         env:
           VITE_BUILD_ID: pwa-end
           VITE_QDROP_REACTOR_EARLY_ACCESS: '1'
-        run: npx vite build --outDir dist-pwa-reactor-next
+        run: npm run build -- --outDir dist-pwa-reactor-next
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/check-reactor-pwa-upgrade.mjs
