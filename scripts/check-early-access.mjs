@@ -258,6 +258,7 @@ try{
                 for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]','[data-rx-panel-open=offer-effect]']){
                     const box=await market.locator(selector).boundingBox();
                     assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+                    assert.ok(await market.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return [0.25,0.5,0.75].every(f=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*f)));}),'workshop control visually covered '+viewport.width+' '+lang+' '+selector);
                 }
                 await market.locator('[data-rx-panel-open=offer-effect]').click();
                 const info=market.locator('dialog[open][data-rx-panel=offer-effect]');await info.waitFor();
@@ -283,6 +284,7 @@ try{
                 assert.equal(await routeButtons.nth(i).getAttribute('aria-pressed'),'true');
                 const go=await market.locator('[data-rx-enter]').boundingBox();
                 assert.ok(go&&go.y>=0&&go.y+go.height<=viewport.height+1,'atlas enter outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(go));
+                assert.ok(await market.locator('[data-rx-enter]').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'atlas enter covered');
             }
             await market.screenshot({path:'reactor-arena-qa/atlas-'+viewport.width+'-'+lang+'.png'});
             await market.locator('[data-rx-back-shop]').click();
