@@ -186,14 +186,14 @@ try{
     await outcomeContext.close();
     assert.deepEqual(errors,[]);
     console.log('Final energy: actual public loss without target; automatic extraction requires a real clear and explicit confirmation');
-    // Actual final-energy fusion creates a genuine market and route offers.
+    // Actual target-reaching fusion with 12 energy left creates a genuine market.
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
     await market.goto(url);await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
     await market.evaluate(k=>{
         const s=JSON.parse(localStorage.getItem(k));
-        s.encounter.energy.spent=s.encounter.energy.start-1;s.encounter.energy.current=1;
+        s.encounter.energy.spent=s.encounter.energy.start-13;s.encounter.energy.current=13;
         s.encounter.revision=s.encounter.energy.spent+1;s.revision=s.encounter.revision;s.board.launchCount=s.encounter.energy.spent;
         s.board.rotationRemaining=4;
         s.board.blocks=[{id:'qa-a',r:4,c:1,val:2,isFrozen:false},{id:'qa-b',r:4,c:3,val:2,isFrozen:false}];
@@ -201,11 +201,14 @@ try{
         localStorage.setItem(k,JSON.stringify(s));
     },key);
     await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-lane="2"]').click();
-    // Compatible with the independent last-energy feedback hotfix.
-    if(await market.locator('[data-rx-confirm-extraction]').count())await market.locator('[data-rx-confirm-extraction]').click();
+    await market.locator('[data-rx-extract]').click();
     await market.locator('[data-rx-open-atlas]').waitFor();
     const marketApp=market.locator('.rx-app');
     const marketRaw=await market.evaluate(k=>localStorage.getItem(k),key);
+    const cleared=JSON.parse(marketRaw).encounter;
+    assert.equal(cleared.energy.current,12);
+    assert.equal(cleared.reward.breakdown.carry,6);
+    assert.ok(cleared.score>=cleared.contract.target);
     for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await market.setViewportSize(viewport);
         for(const lang of ['it','en']){
@@ -254,9 +257,24 @@ try{
         await market.keyboard.press('Escape');
     }
     await market.locator('[data-rx-open-atlas]').click();
+    const transit=market.locator('[data-rx-route][data-route-type=transit]');
+    await transit.click();
+    const previewEnergy=Number(await transit.getAttribute('data-rx-route-energy'));
+    const previewTarget=Number(await transit.getAttribute('data-rx-route-target'));
+    assert.equal(previewEnergy,26);assert.equal(previewTarget,2000);
     await market.locator('[data-rx-enter]').click();
     await market.locator('[data-rx-board]').waitFor();
     assert.equal(await marketApp.getAttribute('data-rx-phase'),'2');
+    const next=await market.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.deepEqual(next.history[0],cleared);
+    assert.equal(next.encounter.contract.energy.carryIn,6);
+    assert.equal(next.encounter.energy.start,previewEnergy);
+    assert.equal(next.encounter.contract.target,previewTarget);
+    assert.equal(next.encounter.energy.current,previewEnergy);
+    const rawNext=await market.evaluate(k=>localStorage.getItem(k),key);
+    await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-board]').waitFor();
+    assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),rawNext,'phase handoff changes on restore');
+    console.log('P1 to P2: 12 remaining → 6 carry → 26 actual starting energy, previous score preserved in history, exact restore');
     assert.deepEqual(errors,[]);
     await marketContext.close();
     console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter');
