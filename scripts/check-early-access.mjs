@@ -22,6 +22,7 @@ try{
 
     async function chooseExpedition(p){
         await p.locator('[data-rx-home-primary]').click();
+        if(await p.locator('[data-rx-story-skip]').count())await p.locator('[data-rx-story-skip]').click();
         if(await p.locator('[data-rx-onboarding-skip]').count())await p.locator('[data-rx-onboarding-skip]').click();
         await p.locator('[data-rx-research-start]').waitFor();
     }
@@ -96,12 +97,45 @@ try{
             await page.locator('[data-rx-station-back]').click();
         }
     }
+    // Real first-time prologue and read-only journal across languages.
+    const storyContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});
+    const storyPage=await storyContext.newPage();await storyPage.goto(url);
+    const storyKey='qdrop_genesis_story_v1';
+    const storyBytes=()=>storyPage.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
+    await storyPage.locator('[data-rx-home-primary]').click();
+    await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
+    const beforeStory=await storyBytes();
+    for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+        await storyPage.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await storyPage.locator('.rx-app').getAttribute('lang')!==lang)await storyPage.getByRole('button',{name:'Language',exact:true}).click();
+            const r=await storyPage.locator('[data-rx-story-next]').boundingBox();
+            assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1,'story next outside viewport');
+            await storyPage.screenshot({path:'reactor-arena-qa/prologue-'+viewport.width+'-'+lang+'.png'});
+        }
+    }
+    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-story=intro-signal]').waitFor();
+    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-story-next]').click();
+    await storyPage.locator('[data-rx-story=intro-choice]').waitFor();
+    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-onboarding]').waitFor();
+    assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
+    assert.equal(await storyPage.evaluate(k=>localStorage.getItem(k),key),null);
+    // Language changes are intentional settings writes; all other profile/run keys remain untouched.
+    assert.equal(JSON.stringify(JSON.parse(await storyBytes()).filter(([k])=>k!=='qdrop_settings_save')),JSON.stringify(JSON.parse(beforeStory).filter(([k])=>k!=='qdrop_settings_save')));
+    await storyPage.locator('[data-rx-station-back]').click();await storyPage.locator('[data-rx-story-open]').click();
+    await storyPage.locator('[data-rx-story-journal]').waitFor();
+    assert.equal(await storyPage.locator('[data-rx-story-new]').count(),0);
+    assert.equal(await storyPage.locator('[data-rx-story-archive]').count(),0);
+    await storyPage.locator('[data-rx-story-replay]').click();await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
+    await storyPage.locator('[data-rx-story-skip]').click();await storyPage.locator('[data-rx-story-journal]').waitFor();
+    assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
+    await storyContext.close();
     // Guided onboarding uses a separate fresh context, no real draft.
     const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const guided=await guidedContext.newPage();await guided.goto(url);
     const cursorKey='qdrop_genesis_training_v1';
     const actual=()=>guided.evaluate(k=>JSON.parse(localStorage.getItem(k)),cursorKey);
-    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-story-skip]').click();await guided.locator('[data-rx-onboarding-start]').click();
     await guided.locator('[data-rx-training=launch]').waitFor();
     assert.equal((await actual()).status,'active');
     await guided.locator('[data-rx-lane="1"]').click();await guided.locator('[data-rx-training-next]').click();
