@@ -15,10 +15,13 @@ describe('Genesis story registry',()=>{
     it('never reveals a future act or final answer before its actual claimed evidence',()=>{
         expect(eligibleStoryScenes(input([]))).toEqual([]);
         expect(nextStoryScene(input([receipt(0)]))?.id).toBe('return-first');
-        expect(nextStoryScene(input([receipt(3)]))?.id).toBe('fracture-memory');
-        expect(eligibleStoryScenes(input([receipt(6)])).map(s=>s.id)).toEqual(['fracture-memory','forge-origin','return-first']);
+        expect(nextStoryScene(input([receipt(1)]))?.id).toBe('fracture-contact');
+        expect(eligibleStoryScenes(input([receipt(1)])).map(s=>s.id)).toEqual(['fracture-contact','return-first']);
+        expect(nextStoryScene(input([receipt(3)]))?.id).toBe('fracture-contact');
+        expect(eligibleStoryScenes(input([receipt(6)])).map(s=>s.id)).toEqual(['fracture-contact','fracture-trace','fracture-memory','fracture-seal','forge-origin','return-first']);
         expect(eligibleStoryScenes(input([receipt(10)])).some(s=>s.id==='entropy-answer')).toBe(false);
-        expect(nextStoryScene(input([receipt(14,'victory')]))?.id).toBe('entropy-answer');
+        expect(nextStoryScene(input([receipt(14,'victory')],{seen:['fracture-contact','fracture-trace','fracture-memory','fracture-seal','forge-origin','probability-memory']}))?.id).toBe('entropy-answer');
+        expect(eligibleStoryScenes(input([receipt(14,'victory')])).map(s=>s.id)).toEqual(['fracture-contact','fracture-trace','fracture-memory','fracture-seal','forge-origin','probability-memory','entropy-answer']);
         expect(eligibleStoryScenes(input([receipt(14,'victory','reactor-p14-finale-v1')]))).toEqual([]);
     });
     it('never plays while an existing run, claim, result, recovery or Echo needs attention',()=>{
@@ -28,7 +31,8 @@ describe('Genesis story registry',()=>{
     it('defers lower priorities and omits acknowledged/dismissed scenes without mutating input',()=>{
         const x=input([receipt(6),receipt(0)],{seen:['fracture-memory'],dismissed:['return-first']});
         const before=JSON.stringify(x);
-        expect(eligibleStoryScenes(x).map(s=>s.id)).toEqual(['forge-origin','return-vela']);
+        expect(eligibleStoryScenes(x).map(s=>s.id)).toEqual(['fracture-contact','fracture-trace','fracture-seal','forge-origin','return-vela']);
         expect(JSON.stringify(x)).toBe(before);
+        expect(eligibleStoryScenes(input([receipt(0),receipt(0),receipt(0)])).map(s=>s.id)).toEqual(['return-first','return-vela','return-third']);
     });
 });

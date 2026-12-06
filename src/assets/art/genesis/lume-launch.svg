@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="480" viewBox="0 0 760 480">
+<title>Lume — reactor in the departure cradle</title>
+<defs>
+ <linearGradient id="bay" x2="0" y2="1"><stop stop-color="#0a1420"/><stop offset="1" stop-color="#24343e"/></linearGradient>
+ <linearGradient id="steel" x2=".4" y2="1"><stop stop-color="#52616a"/><stop offset=".4" stop-color="#273b46"/><stop offset="1" stop-color="#101c27"/></linearGradient>
+ <linearGradient id="ceramic" x2=".7" y2="1"><stop stop-color="#b0b6aa"/><stop offset=".4" stop-color="#63777b"/><stop offset="1" stop-color="#253b47"/></linearGradient>
+ <radialGradient id="breach"><stop stop-color="#264950"/><stop offset=".6" stop-color="#142d3b"/><stop offset="1" stop-color="#080f19"/></radialGradient>
+ <radialGradient id="matter"><stop stop-color="#d5f8e9"/><stop offset=".38" stop-color="#8ecfcb"/><stop offset="1" stop-color="#28505b"/></radialGradient>
+ <radialGradient id="glow"><stop stop-color="#9edbd7" stop-opacity=".42"/><stop offset="1" stop-color="#9edbd7" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M0 0h760v480H0z" fill="url(#bay)"/>
+<!-- The launch aperture is an architectural circle, not a second planet. -->
+<circle cx="380" cy="207" r="183" fill="#0b1720" stroke="#62737a" stroke-width="2"/>
+<circle cx="380" cy="207" r="174" fill="url(#steel)" stroke="#101c25" stroke-width="3"/>
+<circle cx="380" cy="207" r="153" fill="url(#breach)" stroke="#9b896d" stroke-width="2"/>
+<path d="M322 61l34 60-10 44 43 23-5 35 48 36 17 95" stroke="#9edbd7" stroke-width="2.5" opacity=".5" fill="none"/>
+<g fill="#c6d6d2" opacity=".5"><circle cx="277" cy="142" r="1.4"/><circle cx="479" cy="108" r="1.2"/><circle cx="511" cy="218" r="1"/><circle cx="303" cy="306" r="1.3"/><circle cx="475" cy="284" r="1.1"/></g>
+<path d="M0 0h169l78 75-44 53L0 98zM760 0H591l-78 75 44 53 203-30z" fill="url(#steel)" stroke="#0b141d" stroke-width="3"/>
+<path d="M0 110l185 30 25 42L0 158zM760 110l-185 30-25 42 210-24z" fill="#263845" stroke="#0e1923" stroke-width="4"/>
+<path d="M0 130l180 30M760 130l-180 30" stroke="#9a8668" stroke-width="2" opacity=".65"/>
+<!-- Suspended cradle, physical brackets aligned with the reactor's mass. -->
+<path d="M0 324l242-69 45 34L0 385zM760 324l-242-69-45 34 287 96z" fill="url(#steel)" stroke="#0a131b" stroke-width="4"/>
+<path d="M0 338l241-64 27 13M760 338l-241-64-27 13" fill="none" stroke="#6f8686" stroke-width="2"/>
+<path d="M228 268l52-46 29 20-37 70-35 4zM532 268l-52-46-29 20 37 70 35 4z" fill="#40525b" stroke="#0a151d" stroke-width="3"/>
+<ellipse cx="380" cy="311" rx="122" ry="36" fill="#070e17" opacity=".7"/>
+<ellipse cx="380" cy="222" rx="145" ry="146" fill="url(#glow)"/>
+<!-- Q-DROP reactor: restrained ceramic housing around a visible stabilized cube. -->
+<path d="M380 104l102 58v112l-102 59-102-59V162z" fill="#0f2430" stroke="#a2c6c3" stroke-width="2"/>
+<path d="M380 104l102 58-102 59-102-59z" fill="url(#ceramic)" stroke="#152932" stroke-width="2"/>
+<path d="M278 162l102 59v112l-102-59z" fill="#354a55" stroke="#13242d" stroke-width="2"/>
+<path d="M482 162l-102 59v112l102-59z" fill="#223945" stroke="#13242d" stroke-width="2"/>
+<path d="M380 121l81 46-81 46-81-46z" fill="#101f2a" stroke="#758f91" stroke-width="1.6"/>
+<path d="M380 139l50 28-50 29-50-29z" fill="url(#matter)" stroke="#d0ece2" stroke-width="1.7"/>
+<path d="M330 167l50 29v48l-50-29z" fill="#477c82" stroke="#a8d9d3" stroke-width="1.1"/>
+<path d="M430 167l-50 29v48l50-29z" fill="#35636d" stroke="#a8d9d3" stroke-width="1.1"/>
+<path d="M294 185l68 39v87l-68-39zM466 185l-68 39v87l68-39z" fill="#172a35" stroke="#648085" stroke-width="1.5"/>
+<path d="M305 206l46 26v43l-46-26zM455 206l-46 26v43l46-26z" fill="#25545a" stroke="#9edbd7" stroke-width="1.5"/>
+<path d="M313 224l28 16M447 224l-28 16" stroke="#9edbd7" stroke-width="2"/>
+<g fill="#e8bb7e" stroke="#efd6ad" stroke-width=".6"><path d="M298 278l8 5v6l-8-5z"/><path d="M312 286l8 5v6l-8-5z"/><path d="M326 294l8 5v6l-8-5z"/></g>
+<!-- Foreground flight deck and restrained launch light. -->
+<path d="M0 384l250-38h260l250 38v96H0z" fill="url(#steel)" stroke="#111e29" stroke-width="3"/>
+<path d="M0 414l272-53h216l272 53M157 480l144-116M603 480L459 364" fill="none" stroke="#63737a" stroke-width="1.5"/>
+<path d="M340 366h80" stroke="#e8bb7e" stroke-width="3"/>
+<path d="M0 469h760v11H0z" fill="#080f19"/>
+</svg>

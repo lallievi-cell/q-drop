@@ -152,9 +152,6 @@
 .rx-app .genesis-story-top span{display:flex;gap:6px;align-items:center}
 .rx-app .genesis-story-frame{position:relative;overflow:hidden;border:1px solid #82755d;border-radius:5px 16px 5px 5px;aspect-ratio:760/480;background:#080f19}
 .rx-app .genesis-story-frame>img:first-child{width:100%;height:100%;display:block;object-fit:cover}
-.rx-app .genesis-story-frame[data-story-art=signal]>img:first-child{filter:brightness(.38)}
-.rx-app .genesis-story-wave{position:absolute;width:90%;left:5%;top:32%;color:#9edbd7;filter:drop-shadow(0 0 6px #9edbd766)}
-.rx-app .genesis-story-reactor{position:absolute;width:30%;height:auto;left:35%;bottom:8%;filter:drop-shadow(0 8px 16px #000)}
 .rx-app .genesis-story-chapter{position:absolute;bottom:8px;left:8px;background:#080f19e8;color:#e8bb7e;padding:5px 8px;font-size:11px;letter-spacing:.12em;border:1px solid #82755d}
 .rx-app .genesis-story-content{display:grid;gap:10px;min-height:145px;border-left:2px solid #e8bb7e;padding:4px 10px}
 .rx-app .genesis-story-content h2,.rx-app .genesis-journal h2{color:#f0e5d1;font-size:clamp(23px,6vw,32px);line-height:1.13}

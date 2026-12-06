@@ -6,11 +6,13 @@ import fracture from '../../assets/art/expedition-rendered/fracture-landscape.we
 import forge from '../../assets/art/sectors/forge.svg';
 import probability from '../../assets/art/sectors/probability.svg';
 import entropy from '../../assets/art/sectors/entropy.svg';
-import reactor from '../../assets/art/expedition-rendered/route-transit-192.webp';
-const art={lume:station,signal:station,reactor:fracture,workshop:forge,fracture,forge,probability,entropy};
+import signal from '../../assets/art/genesis/lume-signal.svg';
+import launch from '../../assets/art/genesis/lume-launch.svg';
+const art={lume:station,signal,reactor:launch,workshop:forge,fracture,forge,probability,entropy};
 const titles={
     'intro-lume':['La stazione','The station'],'intro-signal':['Il segnale','The signal'],'intro-choice':['Il Custode','The Keeper'],
-    'return-first':['Ritorno a Lume','Return to Lume'],'return-vela':['Un nuovo tentativo','Another attempt'],
+    'return-first':['Ritorno a Lume','Return to Lume'],'return-vela':['Un nuovo tentativo','Another attempt'],'return-third':['Una lampada accesa','A lamp left on'],
+    'fracture-contact':['Primo contatto','First contact'],'fracture-trace':['La seconda traccia','The second trace'],'fracture-seal':['Una traccia nel sigillo','A trace in the seal'],
     'fracture-memory':['Una strada','A road'],'forge-origin':['Il circuito','The circuit'],'probability-memory':['Due ricordi','Two memories'],'entropy-answer':['Una risposta','An answer']
 };
 const title=(scene,lang)=>titles[scene.id][lang==='it'?0:1];
@@ -24,8 +26,6 @@ export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,
         <div className="genesis-story-top"><span><Radio size={15}/>{L('STAZIONE LUME','LUME STATION')}</span><small>{index+1}/{steps.length}</small></div>
         <div className="genesis-story-frame" data-story-art={step.scene.art}>
             <img src={art[step.scene.art]} alt="" width="760" height="480"/>
-            {step.scene.art==='signal'&&<svg className="genesis-story-wave" aria-hidden="true" viewBox="0 0 300 90"><path d="M0 45 H40 L49 35 L58 55 L65 45 H91 L99 20 L108 69 L116 11 L124 78 L132 32 L140 45 H165 L173 28 L181 63 L189 45 H222 L232 39 L241 50 L251 45 H300" fill="none" stroke="currentColor" strokeWidth="2"/></svg>}
-            {step.scene.art==='reactor'&&<img className="genesis-story-reactor" src={reactor} alt=""/>}
             <span className="genesis-story-chapter">{intro?L('PROLOGO','PROLOGUE'):L('TRASMISSIONE','TRANSMISSION')} · {String(step.frame+1).padStart(2,'0')}</span>
         </div>
         <div className="genesis-story-content">

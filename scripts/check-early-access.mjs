@@ -106,19 +106,25 @@ try{
     await storyPage.locator('[data-rx-home-primary]').click();
     await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
     const beforeStory=await storyBytes();
-    for(const viewport of [{width:320,height:640},{width:390,height:844}]){
-        await storyPage.setViewportSize(viewport);
-        for(const lang of ['it','en']){
-            if(await storyPage.locator('.rx-app').getAttribute('lang')!==lang)await storyPage.getByRole('button',{name:'Language',exact:true}).click();
-            const r=await storyPage.locator('[data-rx-story-next]').boundingBox();
-            assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1,'story next outside viewport');
-            await storyPage.screenshot({path:'reactor-arena-qa/prologue-'+viewport.width+'-'+lang+'.png'});
+    for(let frame=0;frame<4;frame++){
+        const expected=['intro-lume','intro-signal','intro-signal','intro-choice'][frame];
+        await storyPage.locator('[data-rx-story='+expected+']').waitFor();
+        for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+            await storyPage.setViewportSize(viewport);
+            for(const lang of ['it','en']){
+                if(await storyPage.locator('.rx-app').getAttribute('lang')!==lang)await storyPage.getByRole('button',{name:'Language',exact:true}).click();
+                await storyPage.locator('.rx-app').evaluate(e=>{e.scrollTop=0;});
+                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]']){
+                    const r=await storyPage.locator(selector).boundingBox();
+                    assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1&&r.x>=0&&r.x+r.width<=viewport.width+1,'story control outside viewport '+selector+' '+frame+' '+viewport.width+' '+lang+' '+JSON.stringify(r));
+                }
+                assert.equal(await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+                await storyPage.screenshot({path:'reactor-arena-qa/prologue-'+frame+'-'+viewport.width+'-'+lang+'.png'});
+            }
         }
+        await storyPage.locator('[data-rx-story-next]').click();
     }
-    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-story=intro-signal]').waitFor();
-    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-story-next]').click();
-    await storyPage.locator('[data-rx-story=intro-choice]').waitFor();
-    await storyPage.locator('[data-rx-story-next]').click();await storyPage.locator('[data-rx-onboarding]').waitFor();
+    await storyPage.locator('[data-rx-onboarding]').waitFor();
     assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
     assert.equal(await storyPage.evaluate(k=>localStorage.getItem(k),key),null);
     // Language changes are intentional settings writes; all other profile/run keys remain untouched.

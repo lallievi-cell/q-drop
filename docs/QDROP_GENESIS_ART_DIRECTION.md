@@ -15,3 +15,18 @@ Lume is an inhabited **orbital listening station**, not a cyberpunk command dash
 |---|---|---|
 | src/assets/art/genesis/lume-station.svg | Home hero; portrait viewport uses same composition | Original hand-authored SVG for Q-DROP, editable paths; no external assets |
 Existing research emblem, entity/relic imagery and brand are reused from the repository. New character portraits and audio deferred to G4–G6; no generated assets introduced in G1.
+
+## Prologue sequence — composition pass 0.2
+| Asset | Shot | Visual function |
+|---|---|---|
+| lume-station.svg | Wide observation aperture | Establish human scale and fractured world |
+| lume-signal.svg | Close-up of physical listening console | Three amber lamps and a single cyan signal, same station material palette |
+| lume-launch.svg | Symmetric departure cradle | Ceramic reactor housing enclosing a stabilized cube; fractured light beyond |
+All three authored SVGs are original and editable. No external image, generated face, or gameplay screenshot. Static by design; later parallax must respect reduced motion. The waveform is illustrative art, not a real audio measurement. Native phone crop and all four dialogue lines must be reviewed in Chromium before approval.
+
+## Character design contract — before portrait production
+- Ione: station operations lead, mature adult, practical dark cropped hair, a single bronze ear-mounted receiver, matte slate flight jacket with three amber stitched marks. Controlled, tired warmth rather than glamorous hero pose; light from left amber, rim light cold cyan. Voice: short, direct, never pretends certainty.
+- Vela: engineer, broad workwear silhouette, rolled sleeves and ceramic tool brace, muted ochre accents; dry wit and pragmatic optimism. No weapon, no ornamental armor.
+- Nadir: cartographer, long angular coat with graphite seams, cyan map lens, asymmetric collar, restrained violet accents; speaks in concrete spatial images, distrusts perfect maps.
+- Sera: memory fragment, ordinary research uniform, recognizable human face, fractured cyan reflection rather than translucent fantasy ghost. Preserve features in alternate expressions; reveal identity only after actual act-3 evidence.
+- Portraits share a 3:4 upper-body crop, eye line at 32% height, torso turned slightly toward dialogue, plain station backdrop, strong readable silhouette at 100–180 px, no text baked in. Make a reviewed expression/model sheet first, then export consistent portraits. Do not mix illustrative styles or treat these design notes as finished assets.
