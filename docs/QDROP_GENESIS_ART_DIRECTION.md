@@ -1,0 +1,17 @@
+# GENESIS — Art direction lock 0.1
+Owner approved implementation and explicitly rejects inconsistent generic AI artwork. This document is the visual contract for future contributors. G1 introduces a hand-authored vector composition (source controlled and editable); no generated portraits or stock moodboard imagery enter the build. Approval of the general story direction does not constitute visual signoff of each asset.
+
+## Signature
+Lume is an inhabited **orbital listening station**, not a cyberpunk command dashboard. A monumental broken circular observation window faces a fractured celestial body. The fracture is a recognisable thin cyan fault, not a random purple nebula. Three warm amber signal lamps are the recurring rescue motif. An asymmetrical foreground console provides human scale. Art relies on value grouping, silhouette, negative space and a single point of interest, not noise or tiny greebles.
+- Materials: dark blued steel, matte ceramic, worn bronze edge trim. Use narrow highlights on structural edges, not glowing outlines around everything.
+- Palette: vacuum #080f19, steel #1b2b38, ceramic #41515a, amber #e8bb7e (human systems and primary actions), cyan #9edbd7 (stabilised matter), violet #a39ac6 (anomalies). Warm light and cold space should remain distinct. Text ivory #f0e5d1. Existing sector/relic palette stays recognizable.
+- Composition: focal aperture upper centre, deep space beyond, dark foreground with the three lamp motif. No text, letters, glyph soup, fake interface readouts, photoreal people or extraneous symbols baked into art. Typography is real accessible UI.
+- Station screen: cinematic illustration above one dominant action; secondary destinations differentiated by existing artwork, not inconsistent emoji/icons. Readable UI with 44px minimum touch targets. Motion only where meaningful, no looping decorative distraction by default.
+- Asset delivery: source SVG with controlled gradients, paths and reusable components; no rasterized screenshots. Preserve original gameplay artwork, audio and GameBrand. New portraits require a shared model sheet per character (silhouette, proportions, palette swatches, clothing details, three expressions), consistent lighting and framing; don't independently prompt five unrelated portraits. Validate at native phone sizes, on dark and light surroundings, and against existing game art. Keep source and attribution/licensing manifest. No use of third-party game assets.
+- Acceptance: can identify station and rescue motif at 320px width; no ambiguous text baked in; no texture artifacts or arbitrary decorative objects; contrast and crop remain purposeful across viewports; actual rendered review required. The initial vector key art is a deliberate authored candidate, not final approved character art. Later refinements must preserve its silhouette/palette unless an explicit art-direction revision is agreed.
+
+## Asset registry
+| File | Role | Origin |
+|---|---|---|
+| src/assets/art/genesis/lume-station.svg | Home hero; portrait viewport uses same composition | Original hand-authored SVG for Q-DROP, editable paths; no external assets |
+Existing research emblem, entity/relic imagery and brand are reused from the repository. New character portraits and audio deferred to G4–G6; no generated assets introduced in G1.
