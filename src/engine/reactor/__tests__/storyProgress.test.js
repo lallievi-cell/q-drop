@@ -1,0 +1,49 @@
+import {describe,it,expect} from 'vitest';
+import {STORY_KEY,readStoryProgress,nextStoryProgress,saveStoryProgress,projectStoryJournal,shouldOfferPrologue} from '../storyProgress.js';
+const db=()=>{const map=new Map([['qdrop_meta_save','original'],['qdrop_reactor_v5_draft_m1','draft']]);return {map,get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};};
+const locks={request:async(key,options,fn)=>{expect(key).toBe(STORY_KEY);expect(options.mode).toBe('exclusive');return fn();}};
+const evidence=(cleared,outcome='lost')=>({ok:true,receipts:[{campaignId:'reactor-p14-ascent-e-v1',version:2,cleared,outcome}]});
+describe('Genesis isolated story journal',()=>{
+    it('does not force prologue for returning or legacy players, and never regresses a read intro',async()=>{
+        const s=db(),fresh=readStoryProgress(s);
+        expect(shouldOfferPrologue({state:fresh.state,stationKind:'first',validProgress:true})).toBe(true);
+        for(const extra of [{legacy:true},{returning:true},{validProgress:false},{stationKind:'resume'},{stationKind:'claim'},{stationKind:'recover'},{stationKind:'echo'}])
+            expect(shouldOfferPrologue({state:fresh.state,stationKind:'first',validProgress:true,...extra})).toBe(false);
+        let r=await saveStoryProgress(s,locks,{kind:'intro-skip'});
+        expect(r.state.intro).toBe('skipped');
+        expect(projectStoryJournal({progress:evidence(0),state:r.state})).toHaveLength(3);
+        r=await saveStoryProgress(s,locks,{kind:'intro-seen'});
+        expect(r.state.intro).toBe('seen');
+        expect((await saveStoryProgress(s,locks,{kind:'intro-skip'})).state.intro).toBe('seen');
+        expect([...s.map].filter(([k])=>k!==STORY_KEY)).toEqual([...db().map]);
+    });
+    it('only acknowledges actual eligible story beats and supports idempotent replay',()=>{
+        const state=readStoryProgress(db()).state;
+        expect(nextStoryProgress(state,{kind:'scene-seen',id:'entropy-answer'},evidence(10))).toBeNull();
+        expect(nextStoryProgress(state,{kind:'scene-seen',id:'unknown'},evidence(14,'victory'))).toBeNull();
+        const dismissed=nextStoryProgress(state,{kind:'scene-dismiss',id:'fracture-memory'},evidence(3));
+        expect(dismissed.dismissed).toEqual(['fracture-memory']);
+        const seen=nextStoryProgress(dismissed,{kind:'scene-seen',id:'fracture-memory'},evidence(3));
+        expect(seen).toMatchObject({seen:['fracture-memory'],dismissed:[]});
+        expect(nextStoryProgress(seen,{kind:'scene-seen',id:'fracture-memory'},evidence(3))).toEqual(seen);
+        expect(nextStoryProgress(seen,{kind:'scene-dismiss',id:'fracture-memory'},evidence(3))).toEqual(seen);
+        expect(projectStoryJournal({progress:evidence(3),state:seen}).map(x=>x.scene.id)).toEqual(['fracture-memory']);
+        expect(projectStoryJournal({progress:evidence(0),state:seen})).toEqual([]);
+    });
+    it('verifies real durable receipts again before accepting a persisted scene acknowledgement',async()=>{
+        const s=db();
+        expect(await saveStoryProgress(s,locks,{kind:'scene-seen',id:'entropy-answer'})).toEqual({ok:false,error:'invalid-transition'});
+        expect(s.map.has(STORY_KEY)).toBe(false);
+    });
+    it('preserves invalid or future data, fails closed on unsupported storage, never fabricates rewards',async()=>{
+        const s=db(),initial=readStoryProgress(s).state;
+        for(const raw of ['{broken',JSON.stringify({...initial,version:2}),JSON.stringify({...initial,seen:['entropy-answer'],dismissed:['entropy-answer']}),JSON.stringify({...initial,seen:['unknown']}),JSON.stringify({...initial,fragments:100})]){
+            s.map.set(STORY_KEY,raw);
+            expect(readStoryProgress(s).ok).toBe(false);
+            expect((await saveStoryProgress(s,locks,{kind:'intro-seen'})).ok).toBe(false);
+            expect(s.map.get(STORY_KEY)).toBe(raw);
+        }
+        expect((await saveStoryProgress(db(),null,{kind:'intro-seen'})).error).toBe('locks-unavailable');
+        expect((await saveStoryProgress({...db(),setItem(){throw Error('quota');}},locks,{kind:'intro-seen'})).error).toBe('write-failed');
+    });
+});

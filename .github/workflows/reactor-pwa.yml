@@ -48,6 +48,12 @@ jobs:
       - name: Validate isolated hint preferences
         if: ${{ hashFiles('src/engine/reactor/__tests__/hintPreferences.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/hintPreferences.test.js
+      - name: Validate narrative registry and spoiler gates
+        if: ${{ hashFiles('src/engine/reactor/__tests__/storyRegistry.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/storyRegistry.test.js
+      - name: Validate isolated narrative journal
+        if: ${{ hashFiles('src/engine/reactor/__tests__/storyProgress.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/storyProgress.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old
