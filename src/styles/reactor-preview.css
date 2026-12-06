@@ -1447,3 +1447,25 @@
     .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger{padding:4px;gap:4px}
     .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger strong{white-space:normal;line-height:1.2}
 }
+
+/* Inventory in the public header is reachable regardless of offer length.
+   Full capacity and sale details remain in its sheet. */
+.rx-app .rx-workshop-header-inventory{grid-column:1/-1;width:100%;min-width:0}
+.rx-app .rx-workshop-header-inventory .rx-panel-trigger{min-height:44px}
+.rx-app .rx-workshop-header-inventory .rx-workshop-capacity-detail{font-size:13px;margin-bottom:9px}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-panel-trigger{justify-content:flex-start}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini>span:nth-child(n+4){display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini:empty{display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-stock-footer{padding:0}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-stock-footer button{min-height:44px}
+}
+@media(max-width:600px) and (max-height:700px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory{grid-column:1/-1}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-workshop-kicker{display:none}
+    .rx-app[data-rx-early-access=true] .rx-stock-option.qdrop-offer{display:grid;grid-template-columns:1fr auto;justify-items:center;gap:2px;align-content:center;min-height:70px}
+    .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-art{grid-column:1/-1;height:30px}
+    .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name{grid-column:1/-1}
+    .rx-app[data-rx-early-access=true] .rx-stock .rx-stock-lock{grid-column:1/-1}
+}
