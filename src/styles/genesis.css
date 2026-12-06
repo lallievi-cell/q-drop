@@ -138,3 +138,6 @@
 .rx-app .genesis-context-copy button{min-height:44px}
 .rx-app [data-rx-hints-toggle]{min-height:44px}
 @media(max-width:350px){.rx-app .rx-header-actions:has([data-rx-panel-open=context-hint]){flex-direction:row;gap:3px}}
+
+/* Override the compact arena dock rules only inside flight school. */
+.rx-app[data-rx-screen=training] .genesis-training .rx-dock.qdrop-dock .qdrop-button{min-height:44px;height:auto;padding:4px 7px}
