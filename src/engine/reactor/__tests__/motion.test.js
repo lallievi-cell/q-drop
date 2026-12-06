@@ -158,7 +158,7 @@ describe('Committed fusion intensity and promotion reveal',()=>{
         expect(fusionAccents({...f,kind:'settle'})).toEqual([]);
         for(const mode of ['standard','turbo']){
             const plan=motionPlan(Array.from({length:14},()=>f),mode);
-            expect(plan).toHaveLength(12);expect(plan.reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(mode==='turbo'?120:850);
+            expect(plan).toHaveLength(12);expect(plan.reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(mode==='turbo'?120:1800);
         }
         expect(motionPlan([f],'off')).toEqual([]);
     });
@@ -176,13 +176,13 @@ describe('Committed rotation direction and thaw presentation',()=>{
             expect(JSON.stringify(frame)).toBe(raw);
         }
     });
-    it('never signals a non-rotation or adds duration',()=>{
+    it('never signals a non-rotation and protects actual turn duration',()=>{
         const frame={kind:'rotation',delta:0,before:{angle:0,blocks:[p]},after:{angle:0,blocks:[p]}};
         expect(rotationAccent(frame)).toBeNull();expect(motionPlan([frame])[0].turn).toBeNull();
         expect(rotationAccent({...frame,delta:360})).toBeNull();
         expect(rotationAccent({...frame,kind:'settle',delta:90})).toBeNull();
         expect(rotationAccent({...frame,delta:90},'off')).toBeNull();
-        expect(motionPlan(Array(12).fill({...frame,delta:90,after:{angle:90,blocks:[p]}})).reduce((n,s)=>n+s.ms,0)).toBeLessThanOrEqual(850);
+        expect(motionPlan(Array(12).fill({...frame,delta:90,after:{angle:90,blocks:[p]}})).every(s=>s.ms===500)).toBe(true);
     });
 });
 
@@ -258,7 +258,7 @@ describe('Bounded committed motion capture',()=>{
         expect(history.map(f=>f.id)).toEqual([...history.map(f=>f.id)].sort((a,b)=>a-b));
         for(const i of [17,18,22,27,30])expect(history).toContain(all[i]);
         expect(JSON.stringify(all)).toBe(raw);
-        for(const [mode,budget] of [['standard',850],['turbo',120]])expect(motionPlan(history,mode).reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(budget);
+        for(const [mode,budget] of [['standard',1800],['turbo',120]])expect(motionPlan(history,mode).reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(budget);
         expect(motionPlan(history,'off')).toEqual([]);
     });
     it('preserves every frame in a short action without reordering or cloning',()=>{
@@ -279,4 +279,21 @@ describe('Priority outcome audio',()=>{
         expect(finale.length).toBeLessThanOrEqual(10);
         expect(finale.every(n=>n.duration+n.offset<=.8&&n.volume<=.1)).toBe(true);
     });
+});
+
+it('protects real turn and its first gravity pass even in a long cascade',()=>{
+    for(const delta of [-90,90,-180,180,270]){
+        const before={angle:0,blocks:[p]},after={angle:delta,blocks:[p]};
+        const fill={kind:'fusion',before,after:before};
+        const rotation={kind:'rotation',delta,before,after};
+        const settle={kind:'settle',before:after,after:{angle:delta,blocks:[{...p,r:2}]}};
+        const history=[...Array(5).fill(fill),rotation,settle,...Array(5).fill(fill)];
+        const plan=motionPlan(history);
+        expect(plan[5].ms).toBeGreaterThanOrEqual(500);
+        expect(plan[6].ms).toBe(300);
+        expect(plan.reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(1800);
+        const captured=[];
+        for(const f of [...Array(8).fill(fill),rotation,settle,...Array(22).fill(fill)])appendMotionFrame(captured,f);
+        expect(captured).toContain(rotation);expect(captured).toContain(settle);
+    }
 });
