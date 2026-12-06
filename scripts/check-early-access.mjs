@@ -16,6 +16,7 @@ try{
     await page.goto(url);
     const app=page.locator('[data-rx-early-access=true]');
     await app.waitFor();
+    await mkdir('reactor-arena-qa',{recursive:true});
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
 
@@ -27,6 +28,7 @@ try{
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await page.locator('select:visible').count(),0);
+            await page.screenshot({path:'reactor-arena-qa/preflight-'+viewport.width+'-'+lang+'.png'});
             await page.locator('[data-rx-panel-open=help]').click();
             const guide=page.locator('dialog[open][data-rx-panel=help]');
             await guide.waitFor();
@@ -46,8 +48,10 @@ try{
                 assert.equal(await journal.locator('.rx-mastery-milestones article').count(),3);
                 assert.equal(await journal.locator('.rx-mastery-configuration-list article').count(),3);
             }
+            await journal.screenshot({path:'reactor-arena-qa/mastery-'+viewport.width+'-'+lang+'.png'});
             await journal.locator('[data-rx-mastery-tab=archive]').click();
             assert.equal(await journal.locator('[data-rx-archive-config]').count(),3);
+            await journal.screenshot({path:'reactor-arena-qa/archive-'+viewport.width+'-'+lang+'.png'});
             assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort())),beforeMastery,'mastery inspection mutated saves');
             await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
             assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
@@ -219,7 +223,9 @@ try{
     assert.deepEqual(errors,[]);
     console.log('Final energy: actual public loss without target; automatic extraction requires a real clear and explicit confirmation');
     // Actual target-reaching fusion with 12 energy left creates a genuine market.
+    for(const marketVariant of ["fixed","random"]){
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    if(marketVariant==='fixed')await marketContext.addInitScript(()=>{let state=0x9e3779b9;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
     await market.goto(url);await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
@@ -233,11 +239,16 @@ try{
         localStorage.setItem(k,JSON.stringify(s));
     },key);
     await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-lane="2"]').click();
+    const points=market.locator('[data-rx-action-points]');await points.waitFor();
+    const scored=await market.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(Number(await points.getAttribute('data-rx-action-points')),scored.encounter.score-scored.encounter.contract.target+1);
+    assert.equal(await market.locator('[data-rx-action-merge]').getAttribute('data-rx-action-merge'),'3');
     await market.locator('[data-rx-extract]').click();
     await market.locator('[data-rx-open-atlas]').waitFor();
     const marketApp=market.locator('.rx-app');
     const marketRaw=await market.evaluate(k=>localStorage.getItem(k),key);
     const cleared=JSON.parse(marketRaw).encounter;
+    console.log('Market layout fixture',marketVariant,JSON.parse(marketRaw).seed,await market.locator('[data-rx-offer]').evaluateAll(els=>els.map(el=>el.getAttribute('data-rx-offer'))));
     assert.equal(cleared.energy.current,12);
     assert.equal(cleared.reward.breakdown.carry,6);
     assert.ok(cleared.score>=cleared.contract.target);
@@ -254,6 +265,7 @@ try{
                 for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]','[data-rx-panel-open=offer-effect]']){
                     const box=await market.locator(selector).boundingBox();
                     assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+                    assert.ok(await market.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return [0.25,0.5,0.75].every(f=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*f)));}),'workshop control visually covered '+viewport.width+' '+lang+' '+selector);
                 }
                 await market.locator('[data-rx-panel-open=offer-effect]').click();
                 const info=market.locator('dialog[open][data-rx-panel=offer-effect]');await info.waitFor();
@@ -261,7 +273,7 @@ try{
                 assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
                 await market.keyboard.press('Escape');await info.waitFor({state:'hidden'});
             }
-            await market.screenshot({path:'reactor-arena-qa/workshop-'+viewport.width+'-'+lang+'.png'});
+            await market.screenshot({path:'reactor-arena-qa/workshop-'+marketVariant+'-'+viewport.width+'-'+lang+'.png'});
             await market.locator('[data-rx-panel-open=workshop-build]').click();
             const inventory=market.locator('dialog[open][data-rx-panel=workshop-build]');
             await inventory.waitFor();
@@ -279,8 +291,9 @@ try{
                 assert.equal(await routeButtons.nth(i).getAttribute('aria-pressed'),'true');
                 const go=await market.locator('[data-rx-enter]').boundingBox();
                 assert.ok(go&&go.y>=0&&go.y+go.height<=viewport.height+1,'atlas enter outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(go));
+                assert.ok(await market.locator('[data-rx-enter]').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'atlas enter covered');
             }
-            await market.screenshot({path:'reactor-arena-qa/atlas-'+viewport.width+'-'+lang+'.png'});
+            await market.screenshot({path:'reactor-arena-qa/atlas-'+marketVariant+'-'+viewport.width+'-'+lang+'.png'});
             await market.locator('[data-rx-back-shop]').click();
             assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw,'navigation inspection mutated saved run');
         }
@@ -319,7 +332,8 @@ try{
     console.log('P1 to P2: 12 remaining → 6 carry → 26 actual starting energy, previous score preserved in history, exact restore');
     assert.deepEqual(errors,[]);
     await marketContext.close();
-    console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter');
+    console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter',marketVariant);
+    }
 
     // Public observatory uses one catalog tab and a native details sheet.
     const obsContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});
@@ -334,6 +348,10 @@ try{
             await obs.locator('[data-rx-observatory-tab=research]').click();
             const groups=obs.locator('[data-rx-research-group]');
             assert.equal(await groups.count(),5);
+            for(const group of await groups.all()){
+                const geometry=await group.evaluate(el=>({id:el.dataset.rxResearchGroup,text:el.innerText,width:el.clientWidth,scrollWidth:el.scrollWidth}));
+                assert.ok(geometry.scrollWidth<=geometry.width+1,'constellation label overflow '+viewport.width+' '+lang+' '+JSON.stringify(geometry));
+            }
             for(let i=0;i<5;i++){
                 await groups.nth(i).click();
                 const project=obs.locator('[data-rx-project]:visible').first(),id=await project.getAttribute('data-rx-project');

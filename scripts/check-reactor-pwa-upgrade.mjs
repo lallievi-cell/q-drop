@@ -49,7 +49,7 @@ const watch=page=>page.evaluate(()=>{window.qaChanges=0;window.qaInstance=crypto
 const stableReactor=(p,rev)=>p.waitForFunction(({key,rev})=>{const s=JSON.parse(localStorage.getItem(key)||'null');return s&&s.revision>rev&&s.pending===null;},{key:reactorKey,rev},{timeout:20000});
 const launch=async p=>{const revision=JSON.parse(await raw(p,reactorKey)).revision;await p.locator('[data-rx-lane]:not(:disabled)').first().click();await stableReactor(p,revision);};
 const resume=async p=>{await p.locator('[data-rx-resume]').click();await p.locator('[data-rx-board]').waitFor();};
-const checkEA=async(p,id)=>{const a=p.locator('[data-rx-early-access=true]');await a.waitFor();assert.equal(await a.getAttribute('data-rx-campaign-length'),'14');assert.match(await p.locator('.rx-early-access-note').textContent(),new RegExp(id));};
+const checkEA=async(p,id)=>{const a=p.locator('[data-rx-early-access=true]');await a.waitFor();assert.equal(await a.getAttribute('data-rx-campaign-length'),'14');assert.equal(await a.getAttribute('data-rx-build'),id);};
 try{
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(4189,'127.0.0.1',ok);});
     browser=await chromium.launch();
