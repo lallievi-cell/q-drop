@@ -1611,3 +1611,16 @@
     .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini{display:none}
     .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-panel-trigger strong{font-size:13px}
 }
+
+/* Presentation-only motion: never animate geometry, the board or hit areas.
+   Respect the existing OFF mode and reduced-motion preferences. */
+@keyframes rx-panel-arrival{from{opacity:.78}to{opacity:1}}
+@keyframes rx-dialog-arrival{from{opacity:.65}to{opacity:1}}
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-workshop-v2:not([hidden]),
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-atlas-cockpit:not([hidden]),
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-rare-draft,
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-recap-v2,
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-observatory{animation:rx-panel-arrival 180ms ease-out both}
+.rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-choice-dialog[open]{animation:rx-dialog-arrival 140ms ease-out both}
+.rx-app[data-rx-early-access=true] :is(.rx-primary,.rx-panel-trigger,.rx-choice-trigger,.rx-stock-option,.rx-seal-candidate,.rx-research-node):not(:disabled){transition:background-color 120ms,border-color 120ms,filter 100ms}
+.rx-app[data-rx-early-access=true] :is(.rx-primary,.rx-panel-trigger,.rx-choice-trigger,.rx-stock-option,.rx-seal-candidate,.rx-research-node):not(:disabled):active{filter:brightness(.88)}
