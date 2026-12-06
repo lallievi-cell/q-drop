@@ -85,6 +85,16 @@ try{
         }
     }
     await page.setViewportSize({width:390,height:844});
+    const otherStation=await context.newPage();await otherStation.goto(url);
+    await otherStation.evaluate(k=>localStorage.setItem(k,'{corrupt'),key);
+    await page.locator('[data-rx-station-action=recover]').waitFor();
+    await page.locator('[data-rx-home-primary]').click();
+    assert.equal(await page.locator('[data-rx-research-start]').count(),0);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'{corrupt');
+    await page.locator('[data-rx-station-back]').click();
+    await otherStation.evaluate(k=>localStorage.removeItem(k),key);
+    await page.locator('[data-rx-station-action=first]').waitFor();
+    await otherStation.close();
     await page.locator('[data-rx-home-primary]').click();
     await page.locator('[data-rx-research-start]').click();
     await page.locator('[data-rx-board]').waitFor();
