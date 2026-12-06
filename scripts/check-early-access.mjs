@@ -186,6 +186,98 @@ try{
     await outcomeContext.close();
     assert.deepEqual(errors,[]);
     console.log('Final energy: actual public loss without target; automatic extraction requires a real clear and explicit confirmation');
+    // Actual target-reaching fusion with 12 energy left creates a genuine market.
+    const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
+    await market.goto(url);await market.locator('[data-rx-research-start]').click();
+    await market.locator('[data-rx-board]').waitFor();
+    await market.evaluate(k=>{
+        const s=JSON.parse(localStorage.getItem(k));
+        s.encounter.energy.spent=s.encounter.energy.start-13;s.encounter.energy.current=13;
+        s.encounter.revision=s.encounter.energy.spent+1;s.revision=s.encounter.revision;s.board.launchCount=s.encounter.energy.spent;
+        s.board.rotationRemaining=4;
+        s.board.blocks=[{id:'qa-a',r:4,c:1,val:2,isFrozen:false},{id:'qa-b',r:4,c:3,val:2,isFrozen:false}];
+        s.board.nextPiece=2;s.board.maxBlock=2;s.encounter.score=s.encounter.contract.target-1;
+        localStorage.setItem(k,JSON.stringify(s));
+    },key);
+    await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-lane="2"]').click();
+    await market.locator('[data-rx-extract]').click();
+    await market.locator('[data-rx-open-atlas]').waitFor();
+    const marketApp=market.locator('.rx-app');
+    const marketRaw=await market.evaluate(k=>localStorage.getItem(k),key);
+    const cleared=JSON.parse(marketRaw).encounter;
+    assert.equal(cleared.energy.current,12);
+    assert.equal(cleared.reward.breakdown.carry,6);
+    assert.ok(cleared.score>=cleared.contract.target);
+    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+        await market.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await marketApp.getAttribute('lang')!==lang)await market.getByRole('button',{name:'Language',exact:true}).click();
+            await marketApp.evaluate(e=>{e.scrollTop=0;});
+            await market.evaluate(()=>document.fonts.ready);
+            for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]']){
+                const box=await market.locator(selector).boundingBox();
+                assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+            }
+            await market.screenshot({path:'reactor-arena-qa/workshop-'+viewport.width+'-'+lang+'.png'});
+            await market.locator('[data-rx-panel-open=workshop-build]').click();
+            const inventory=market.locator('dialog[open][data-rx-panel=workshop-build]');
+            await inventory.waitFor();
+            assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
+            await market.keyboard.press('Escape');await inventory.waitFor({state:'hidden'});
+            await market.locator('[data-rx-open-atlas]').click();
+            await market.locator('[data-rx-enter]').waitFor();
+            await marketApp.evaluate(e=>{e.scrollTop=0;});
+            const routeButtons=market.locator('[data-rx-route]');
+            const count=await routeButtons.count();assert.ok(count>0);
+            for(let i=0;i<count;i++){
+                const bounds=await routeButtons.nth(i).boundingBox();
+                assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=viewport.height+1,'route card outside viewport');
+                await routeButtons.nth(i).click();
+                assert.equal(await routeButtons.nth(i).getAttribute('aria-pressed'),'true');
+                const go=await market.locator('[data-rx-enter]').boundingBox();
+                assert.ok(go&&go.y>=0&&go.y+go.height<=viewport.height+1,'atlas enter outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(go));
+            }
+            await market.screenshot({path:'reactor-arena-qa/atlas-'+viewport.width+'-'+lang+'.png'});
+            await market.locator('[data-rx-back-shop]').click();
+            assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw,'navigation inspection mutated saved run');
+        }
+    }
+    await market.setViewportSize({width:390,height:844});
+    const available=market.locator('[data-rx-offer][data-available=true]').first();
+    if(await available.count()){
+        await available.click();
+        const buy=market.locator('[data-rx-buy]'),id=await buy.getAttribute('data-rx-buy');
+        await buy.click();
+        await market.locator('[data-rx-panel-open=workshop-build]').click();
+        const inventory=market.locator('dialog[open][data-rx-panel=workshop-build]');
+        await inventory.waitFor();
+        const acquired=await market.evaluate(({key,id})=>JSON.parse(localStorage.getItem(key)).relics.some(r=>r.id===id),{key,id});
+        assert.ok(acquired,'purchase not persisted');
+        await market.keyboard.press('Escape');
+    }
+    await market.locator('[data-rx-open-atlas]').click();
+    const transit=market.locator('[data-rx-route][data-route-type=transit]');
+    await transit.click();
+    const previewEnergy=Number(await transit.getAttribute('data-rx-route-energy'));
+    const previewTarget=Number(await transit.getAttribute('data-rx-route-target'));
+    assert.equal(previewEnergy,26);assert.equal(previewTarget,2000);
+    await market.locator('[data-rx-enter]').click();
+    await market.locator('[data-rx-board]').waitFor();
+    assert.equal(await marketApp.getAttribute('data-rx-phase'),'2');
+    const next=await market.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.deepEqual(next.history[0],cleared);
+    assert.equal(next.encounter.contract.energy.carryIn,6);
+    assert.equal(next.encounter.energy.start,previewEnergy);
+    assert.equal(next.encounter.contract.target,previewTarget);
+    assert.equal(next.encounter.energy.current,previewEnergy);
+    const rawNext=await market.evaluate(k=>localStorage.getItem(k),key);
+    await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-board]').waitFor();
+    assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),rawNext,'phase handoff changes on restore');
+    console.log('P1 to P2: 12 remaining → 6 carry → 26 actual starting energy, previous score preserved in history, exact restore');
+    assert.deepEqual(errors,[]);
+    await marketContext.close();
+    console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter');
     // Internal comparison route remains available to automated development.
     await page.goto(url+'?reactor=preview');
     await page.locator('.rx-app').waitFor();
