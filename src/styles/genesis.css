@@ -37,3 +37,8 @@
  .rx-app .genesis-destinations svg:last-child{width:14px}
 }
 @media(min-width:700px){.rx-app .genesis-home{gap:14px}.rx-app .genesis-station-art img{max-height:290px}}
+
+.rx-app .genesis-save-management{display:flex;justify-content:center;padding-bottom:8px}
+.rx-app .genesis-save-management button{min-height:44px;background:transparent;border:1px solid #61747b;border-radius:4px;padding:6px 12px;color:#cbd7dc;font-size:12px}
+.rx-app[data-rx-screen=station] .rx-shell{gap:5px}
+.rx-app[data-rx-early-access=true] .rx-preflight[data-rx-preflight] .rx-profile-preparation{gap:12px}
