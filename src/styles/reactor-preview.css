@@ -429,12 +429,12 @@
 .rx-motion-cube .qdrop-piece-unit{display:block;position:absolute;inset:calc(var(--cell-gap,3px) + 3px);width:auto;height:auto}
 .rx-motion-cube .qdrop-piece-face{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%}
 .rx-motion-cube[data-removed=true]{animation-name:rx-real-consume}
-.rx-motion-tray[data-turn=true]{animation:rx-real-turn var(--rx-ms) cubic-bezier(.42,.05,.28,1) both;transform-origin:center}
+
 .rx-motion-impact{animation-duration:var(--rx-ms)!important}
 .rx-motion-impact b{position:absolute;left:50%;top:0;transform:translate(-50%,-90%);white-space:nowrap;color:#fff4d8;font:800 13px/1 var(--qdrop-display,system-ui);text-shadow:0 1px 5px #000}
 @keyframes rx-real-travel{from{transform:translate(0,0)}to{transform:translate(var(--rx-dx),var(--rx-dy))}}
 @keyframes rx-real-consume{0%{transform:translate(0,0);opacity:1}75%{opacity:.9}100%{transform:translate(var(--rx-dx),var(--rx-dy)) scale(.48);opacity:0}}
-@keyframes rx-real-turn{0%{transform:rotate(0)}50%{transform:rotate(calc(var(--rx-turn)*.5)) scale(.75)}100%{transform:rotate(var(--rx-turn))}}
+
 .rx-app .rx-presentation-settings{display:flex;justify-content:center;gap:6px;margin:6px 0}
 .rx-app .rx-presentation-settings button{font-size:10px;min-height:32px}
 .rx-app[data-rx-motion=off] *, .rx-app[data-rx-motion=off] *::before,.rx-app[data-rx-motion=off] *::after{animation:none!important;transition:none!important}
@@ -999,8 +999,8 @@
 /* M7d.2 — committed gravity shift: same angle and budget, clear direction.
    The tray is still the actual old positions; counter-rotate only inscriptions
    so numbers and wall hardware remain readable without inventing motion. */
-.rx-motion-tray[data-turn=true]{animation-timing-function:cubic-bezier(.42,.05,.28,1)}
-@keyframes rx-real-turn{0%{transform:rotate(0) scale(1)}50%{transform:rotate(calc(var(--rx-turn)*.5)) scale(.79)}100%{transform:rotate(var(--rx-turn)) scale(1)}}
+
+
 .rx-motion-tray[data-turn=true] .qdrop-upright{animation:rx-turn-upright var(--rx-ms) cubic-bezier(.42,.05,.28,1) both;transform-origin:center}
 @keyframes rx-turn-upright{from{transform:rotate(0)}to{transform:rotate(var(--rx-counter-turn))}}
 .rx-motion-tray[data-turn=true] .rx-motion-cube[data-turn-thawed=true] .qdrop-piece-ice{animation:rx-turn-thaw var(--rx-ms) ease-out both}
@@ -1232,3 +1232,12 @@
     .rx-app .rx-choice-trigger{min-height:55px;grid-template-columns:40px minmax(0,1fr) 20px;padding:5px 8px}
     .rx-app .rx-choice-trigger .rx-choice-art{width:40px;height:40px}
 }
+
+/* Classic physical rotation: all 25 sockets and their occupants share
+   one transform. The fixed well layer must not show through the rotating tray. */
+.rx-grid:has(.rx-motion-tray[data-turn=true])>.rx-cell{visibility:hidden}
+.rx-motion-tray[data-turn=true]{background:#0a1113;transform-origin:50% 50%;will-change:transform}
+.rx-motion-tray[data-turn=true] .rx-rotation-wells{position:absolute;inset:0;gap:0;pointer-events:none}
+.rx-motion-tray[data-turn=true] .rx-rotation-well{margin:var(--cell-gap);border-radius:9px;background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 45%,transparent),#10192355),url('../assets/art/board/socket.webp') center/100% 100%}
+.rx-motion-tray[data-turn=true] .rx-motion-cube{animation:none;transform:none}
+.rx-motion-tray[data-turn=true] .rx-motion-field{pointer-events:none}
