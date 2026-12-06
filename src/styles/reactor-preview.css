@@ -1597,3 +1597,17 @@
     .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-buy-button{margin-top:2px}
     .rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-shop-phase{margin:0}
 }
+
+/* Public market navigation is a parallel header action, not an overlay.
+   On 320px there is no vertical dependence on the selected relic's name. */
+.rx-app[data-rx-early-access=true] .rx-workshop-v2:not([data-rx-gateway]) .rx-workshop-header{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:6px}
+.rx-app[data-rx-early-access=true] .rx-workshop-header .qdrop-shop-balance{justify-self:end}
+.rx-app[data-rx-early-access=true] .rx-workshop-header-inventory{grid-column:1;grid-row:2}
+.rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-panel-trigger{width:100%;min-height:48px;justify-content:space-between}
+.rx-app[data-rx-early-access=true] .rx-workshop-header .rx-workshop-next{grid-column:2;grid-row:2;display:grid;justify-items:center;align-content:center;min-height:48px;gap:2px;padding:4px 5px}
+.rx-app[data-rx-early-access=true] .rx-workshop-next strong{display:flex;align-items:center;gap:3px;font-size:14px}
+.rx-app[data-rx-early-access=true] .rx-workshop-next small{font-size:10px;font-weight:600;line-height:1.15}
+@media(max-width:600px){
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini{display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-panel-trigger strong{font-size:13px}
+}
