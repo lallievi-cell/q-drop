@@ -193,3 +193,33 @@
 .rx-app .genesis-lore small{display:block;color:#e8bb7e;font-size:10px;letter-spacing:.08em;margin-bottom:5px}
 .rx-app .genesis-lore p{font-size:13px;font-style:italic;line-height:1.45;margin:0}
 .rx-app .genesis-anomaly-lore summary{color:#c6d6dc;min-height:44px;display:flex;align-items:center;font-size:12px;cursor:pointer}
+
+/* Genesis cinematic dialogue composition. Raster foreground portraits are
+   deliberately not enlarged beyond thumbnail source quality. */
+.rx-app .genesis-story-top{gap:8px;min-height:44px}
+.rx-app .genesis-story-top>span{flex:1}
+.rx-app .genesis-story-sound{flex:none;display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #82755d;background:#142431;color:#e8bb7e;padding:0;border-radius:5px}
+.rx-app .genesis-story-sound[aria-pressed=true]{background:#3a3127;border-color:#e8bb7e}
+.rx-app .genesis-story-frame{isolation:isolate;box-shadow:0 10px 24px #0005}
+.rx-app .genesis-story-frame:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#080f19a0,transparent 36%);z-index:1}
+.rx-app .genesis-story-frame[data-story-art=signal]>img{object-position:85% center}
+.rx-app .genesis-story-frame[data-story-art=workshop]>img{object-position:35% center}
+.rx-app .genesis-story-accent{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.rx-app .genesis-story-accent img{height:82%;width:auto;max-width:70%;object-fit:contain;filter:drop-shadow(0 4px 18px #0008)}
+.rx-app .genesis-story-portrait-frame{position:absolute;right:9px;bottom:9px;z-index:2;padding:3px;background:#101b28;border:1px solid #c1a477;border-radius:4px 12px 4px 4px;box-shadow:0 3px 14px #0009}
+.rx-app .genesis-story-portrait-frame .genesis-speaker-portrait{display:block;width:104px;height:104px;border:0;border-radius:2px 8px 2px 2px;box-shadow:none;object-fit:cover}
+.rx-app .genesis-story-chapter{z-index:2}
+.rx-app .genesis-story-content{min-height:124px;gap:6px;padding:10px 12px;border:1px solid #82755d70;border-left:2px solid #e8bb7e;background:linear-gradient(120deg,#172631ed,#0d1826f5);border-radius:3px 9px 3px 3px}
+.rx-app .genesis-story-content p{margin:0}
+.rx-app .genesis-story-speaker>span{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rx-app[data-rx-screen=story] .rx-shell{gap:6px}
+@media(max-height:700px) and (orientation:portrait){
+ .rx-app .genesis-story{gap:6px}
+ .rx-app .genesis-story-portrait-frame .genesis-speaker-portrait{width:72px;height:72px}
+ .rx-app .genesis-story-content{min-height:110px;padding:8px 10px}
+ .rx-app .genesis-story-content h2{font-size:23px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .rx-app[data-rx-motion=standard] .genesis-story-frame>img{animation:genesis-frame-reveal .25s ease-out both}
+ @keyframes genesis-frame-reveal{from{opacity:.55}to{opacity:1}}
+}

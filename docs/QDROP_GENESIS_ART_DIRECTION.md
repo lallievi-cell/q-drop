@@ -42,3 +42,7 @@ Generated original concept illustrations are now used as a source of five clean,
 | nadir-portrait.webp | 4532 | 5b3a9262870ec77ab883d4a4c176a4bbd79bb314bb7be983e08a112c0fe9f14b |
 | sera-portrait.webp | 4362 | cfcf3eb00de3d734040cb521cd2dedf2b30d4c24d6fee029708e785444079d26 |
 | lume-cinematic.webp | 69928 | 210f9fc2ed716436140c4ad6beda2304e70d934b65b51b46a2f2761f58e7e924 |
+
+
+## Cinematic dialogue and audio pass — 0.4
+Actual G5 screenshot review (artifact 16002706814) showed usable 320px controls but tiny speaker thumbnails and overly empty sector SVGs. Recompose existing high-quality raster assets in the transmission scenes: original orbital-workshop and machinery art, physical console raster, symbolic raster singularity and entropic object over the existing abstract sector plates. The latter are provisional atmospheric composites, not dedicated new environments or evidence of an encountered boss. Keep the original launch artwork until a standalone raster launch painting is available. Speaker portrait sits inside the image frame (72–104px) without baked text or new gameplay. Add an optional 44px audio toggle linked to existing session sound preference, six original short synthesized motifs, explicit click-only playback, stop on leaving/hiding. No music/voice acting claim. Maintain reduced-motion and full localized text. Review actual captures again after exact-head CI.

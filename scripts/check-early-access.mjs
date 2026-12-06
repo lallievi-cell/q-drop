@@ -106,6 +106,10 @@ try{
     await storyPage.locator('[data-rx-home-primary]').click();
     await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
     const beforeStory=await storyBytes();
+    const audioToggle=storyPage.locator('[data-rx-story-sound]');
+    assert.equal(await audioToggle.getAttribute('aria-pressed'),'false');
+    await audioToggle.click();assert.equal(await audioToggle.getAttribute('aria-pressed'),'true');
+    await audioToggle.click();assert.equal(await audioToggle.getAttribute('aria-pressed'),'false');
     for(let frame=0;frame<4;frame++){
         const expected=['intro-lume','intro-signal','intro-signal','intro-choice'][frame];
         await storyPage.locator('[data-rx-story='+expected+']').waitFor();
@@ -114,10 +118,11 @@ try{
             for(const lang of ['it','en']){
                 if(await storyPage.locator('.rx-app').getAttribute('lang')!==lang)await storyPage.getByRole('button',{name:'Language',exact:true}).click();
                 await storyPage.locator('.rx-app').evaluate(e=>{e.scrollTop=0;});
-                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]']){
+                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]','[data-rx-story-sound]']){
                     const r=await storyPage.locator(selector).boundingBox();
                     assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1&&r.x>=0&&r.x+r.width<=viewport.width+1,'story control outside viewport '+selector+' '+frame+' '+viewport.width+' '+lang+' '+JSON.stringify(r));
                 }
+                await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.decode());
                 assert.equal(await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
                 const speaker=frame===1?'signal':'ione';
                 assert.equal(await storyPage.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker'),speaker);
@@ -189,6 +194,7 @@ try{
         assert.equal(readIds[0],'fracture-contact');assert.equal(readIds.at(-1),'entropy-echo');
         assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
         assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        await plot.screenshot({path:'reactor-arena-qa/story-journal-complete.png'});
         assert.deepEqual([...speakerIds].sort(),['core','ione','nadir','sera','signal','vela']);
         assert.equal(await protectedBytes(),baseline,'story dialogue changed non-story storage');
         assert.equal(await plot.evaluate(k=>localStorage.getItem(k),key),terminal);

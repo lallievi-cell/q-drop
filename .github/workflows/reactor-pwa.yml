@@ -57,6 +57,9 @@ jobs:
       - name: Validate optional Genesis relic and anomaly lore
         if: ${{ hashFiles('src/engine/reactor/__tests__/genesisLore.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/genesisLore.test.js
+      - name: Validate original optional story cues
+        if: ${{ hashFiles('src/engine/reactor/__tests__/storyAudio.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/storyAudio.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old
