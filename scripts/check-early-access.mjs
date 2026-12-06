@@ -169,7 +169,7 @@ try{
         await plot.locator('[data-rx-return-station]').click();await plot.locator('[data-rx-station-action=result]').waitFor();
         await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-new=fracture-contact]').waitFor();
         const protectedBytes=()=>plot.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
-        const baseline=await protectedBytes(),readIds=[],speakerIds=new Set();
+        const baseline=await protectedBytes(),readIds=[],speakerIds=new Set(),artIds=new Set();
         for(let i=0;i<35;i++){
             const item=plot.locator('[data-rx-story-new]');await item.waitFor();
             const id=await item.getAttribute('data-rx-story-new');assert.ok(!readIds.includes(id));readIds.push(id);
@@ -177,11 +177,28 @@ try{
             for(let j=0;j<3;j++){
                 const speaker=await plot.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker');
                 speakerIds.add(speaker);
+                const frame=plot.locator('.genesis-story-frame');
+                const artId=await frame.getAttribute('data-story-art');
+                const picture=frame.locator(':scope > img');
+                const decoded=await picture.evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.currentSrc};});
+                assert.ok(decoded.width>0&&decoded.height>0,'unloaded story image '+id);
+                if(['forge','probability','entropy'].includes(artId)){
+                    assert.ok(decoded.width>=1200&&decoded.height>=700,'sector panorama lost native resolution '+artId);
+                    assert.ok(decoded.src.includes(artId+'-cinematic')&&decoded.src.endsWith('.webp'),'sector did not use dedicated raster '+artId);
+                }
+                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]','[data-rx-story-sound]']){
+                    const r=await plot.locator(selector).boundingBox();
+                    assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=845&&r.x>=0&&r.x+r.width<=391,'story control outside 390px viewport '+id+' '+selector);
+                }
+                if(!artIds.has(artId)){
+                    artIds.add(artId);
+                    await plot.screenshot({path:'reactor-arena-qa/story-environment-'+artId+'.png'});
+                }
                 if(['ione','vela','nadir','sera'].includes(speaker)){
                     const portrait=plot.locator('[data-rx-story-portrait='+speaker+']');
                     await portrait.evaluate(img=>img.decode());
-                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=116));
-                }
+                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=240&&img.naturalHeight>=240));
+                }else assert.equal(await plot.locator('[data-rx-story-portrait]').count(),0);
                 if(['fracture-contact','forge-origin','sea-name','entropy-answer'].includes(id)&&j===0)
                     await plot.screenshot({path:'reactor-arena-qa/story-earned-'+id+'.png'});
                 const next=plot.locator('[data-rx-story-next]');
@@ -196,6 +213,7 @@ try{
         assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
         await plot.screenshot({path:'reactor-arena-qa/story-journal-complete.png'});
         assert.deepEqual([...speakerIds].sort(),['core','ione','nadir','sera','signal','vela']);
+        assert.deepEqual([...artIds].sort(),['entropy','forge','fracture','lume','probability','signal','workshop']);
         assert.equal(await protectedBytes(),baseline,'story dialogue changed non-story storage');
         assert.equal(await plot.evaluate(k=>localStorage.getItem(k),key),terminal);
         await plot.reload();await plot.locator('[data-rx-story-open]').click();

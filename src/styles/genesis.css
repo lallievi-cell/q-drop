@@ -204,8 +204,6 @@
 .rx-app .genesis-story-frame:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#080f19a0,transparent 36%);z-index:1}
 .rx-app .genesis-story-frame[data-story-art=signal]>img{object-position:85% center}
 .rx-app .genesis-story-frame[data-story-art=workshop]>img{object-position:35% center}
-.rx-app .genesis-story-accent{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.rx-app .genesis-story-accent img{height:82%;width:auto;max-width:70%;object-fit:contain;filter:drop-shadow(0 4px 18px #0008)}
 .rx-app .genesis-story-portrait-frame{position:absolute;right:9px;bottom:9px;z-index:2;padding:3px;background:#101b28;border:1px solid #c1a477;border-radius:4px 12px 4px 4px;box-shadow:0 3px 14px #0009}
 .rx-app .genesis-story-portrait-frame .genesis-speaker-portrait{display:block;width:104px;height:104px;border:0;border-radius:2px 8px 2px 2px;box-shadow:none;object-fit:cover}
 .rx-app .genesis-story-chapter{z-index:2}

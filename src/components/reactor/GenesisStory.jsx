@@ -16,8 +16,8 @@ import probability from '../../assets/art/genesis/probability-cinematic.webp';
 import entropy from '../../assets/art/genesis/entropy-cinematic.webp';
 import launch from '../../assets/art/genesis/lume-launch.svg';
 const portraits={ione:ionePortrait,vela:velaPortrait,nadir:nadirPortrait,sera:seraPortrait};
-// Keep original raster artwork where available. Abstract sector composites
-// are explicitly provisional until dedicated environmental paintings exist.
+// All four sector environments use raster landscapes. The launch plate
+// retains original vector art until its standalone illustration is ready.
 const art={lume:station,signal,reactor:launch,workshop,fracture,forge,probability,entropy};
 export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,intro=false,sound=false,onSoundChange}){
     const it=lang==='it',L=(a,b)=>it?a:b;
