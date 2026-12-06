@@ -618,11 +618,13 @@ export const isStorySceneId=id=>ids.has(id);
 
 // A presentation projection may only consume the canonical validated archive.
 // An active, pending, corrupt or unclaimed expedition takes precedence.
+// A validated, already claimed result may offer optional transmissions
+// without deleting the terminal draft (including its earned ECHO handoff).
 // Earlier receipts lacking detailed boss IDs get generic milestones, never
 // invented anomaly identities. The finale is exact-campaign evidence only.
 const ASCENT_IDS=new Set(['reactor-p14-ascent-e-v1']);
 export function eligibleStoryScenes({progress,stationKind,seen=[],dismissed=[],busy=false,error=false,echo=false}={}){
-    if(!progress?.ok||busy||error||echo||!['new','first'].includes(stationKind))return [];
+    if(!progress?.ok||busy||error||echo||!['new','first','result'].includes(stationKind))return [];
     const receipts=progress.receipts.filter(r=>ASCENT_IDS.has(r.campaignId)&&r.version===2);
     const highest=receipts.reduce((n,r)=>Math.max(n,r.cleared),0);
     const losses=receipts.filter(r=>r.outcome==='lost').length;

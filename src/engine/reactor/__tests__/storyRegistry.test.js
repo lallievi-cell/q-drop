@@ -37,7 +37,8 @@ describe('Genesis story registry',()=>{
         expect(eligibleStoryScenes(input([receipt(14,'victory','reactor-p14-finale-v1')]))).toEqual([]);
     });
     it('never plays while an existing run, claim, result, recovery or Echo needs attention',()=>{
-        for(const stationKind of ['resume','claim','result','recover','echo'])expect(nextStoryScene(input([receipt(3)],{stationKind}))).toBeNull();
+        for(const stationKind of ['resume','claim','recover','echo'])expect(nextStoryScene(input([receipt(3)],{stationKind}))).toBeNull();
+        expect(nextStoryScene(input([receipt(3)],{stationKind:'result'}))?.id).toBe('fracture-contact');
         for(const extra of [{busy:true},{error:true},{echo:true},{progress:{ok:false}}])expect(nextStoryScene(input([receipt(3)],extra))).toBeNull();
     });
     it('defers lower priorities and omits acknowledged/dismissed scenes without mutating input',()=>{

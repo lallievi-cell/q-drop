@@ -145,6 +145,60 @@ try{
     await storyPage.locator('[data-rx-story-skip]').click();await storyPage.locator('[data-rx-story-journal]').waitFor();
     assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
     await storyContext.close();
+    // Real earned Ascent E terminal fixture: new plot stays unavailable
+    // until the actual canonical receipt is claimed. Then read every beat
+    // through the production dialogue UI without changing the saved run.
+    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){
+        const earned=JSON.parse(await readFile('reactor-ascent-earned.json','utf8'));
+        const terminal=await readFile('reactor-ascent-terminal.json','utf8');
+        const plotContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+        const plot=await plotContext.newPage();plot.on('pageerror',e=>errors.push(e.message));await plot.goto(url);
+        const receiptKey='qdrop_reactor_receipt_v1:'+earned.runId;
+        await plot.evaluate(({key,terminal})=>localStorage.setItem(key,terminal),{key,terminal});
+        await plot.reload();await plot.locator('[data-rx-station-action=claim]').waitFor();
+        await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-journal]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
+        await plot.locator('[data-rx-station-back]').click();await plot.locator('[data-rx-home-primary]').click();
+        await plot.locator('[data-rx-claim-progress]').click();await plot.locator('[data-rx-receipt=claimed]').waitFor();
+        assert.deepEqual(JSON.parse(await plot.evaluate(k=>localStorage.getItem(k),receiptKey)),earned);
+        await plot.locator('[data-rx-return-station]').click();await plot.locator('[data-rx-station-action=result]').waitFor();
+        await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-new=fracture-contact]').waitFor();
+        const protectedBytes=()=>plot.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
+        const baseline=await protectedBytes(),readIds=[],speakerIds=new Set();
+        for(let i=0;i<35;i++){
+            const item=plot.locator('[data-rx-story-new]');await item.waitFor();
+            const id=await item.getAttribute('data-rx-story-new');assert.ok(!readIds.includes(id));readIds.push(id);
+            await item.click();await plot.locator('[data-rx-story='+id+']').waitFor();
+            for(let j=0;j<3;j++){
+                const speaker=await plot.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker');
+                speakerIds.add(speaker);
+                if(['ione','vela','nadir','sera'].includes(speaker)){
+                    const portrait=plot.locator('[data-rx-story-portrait='+speaker+']');
+                    await portrait.evaluate(img=>img.decode());
+                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=116));
+                }
+                if(['fracture-contact','forge-origin','sea-name','entropy-answer'].includes(id)&&j===0)
+                    await plot.screenshot({path:'reactor-arena-qa/story-earned-'+id+'.png'});
+                const next=plot.locator('[data-rx-story-next]');
+                const finishing=await next.innerText().then(s=>/Concludi|Finish/.test(s));
+                await next.click();
+                if(finishing){await plot.locator('[data-rx-story-journal]').waitFor();break;}
+            }
+            await plot.locator('[data-rx-story-journal]').waitFor();
+        }
+        assert.equal(readIds[0],'fracture-contact');assert.equal(readIds.at(-1),'entropy-echo');
+        assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
+        assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        assert.deepEqual([...speakerIds].sort(),['core','ione','nadir','sera','signal','vela']);
+        assert.equal(await protectedBytes(),baseline,'story dialogue changed non-story storage');
+        assert.equal(await plot.evaluate(k=>localStorage.getItem(k),key),terminal);
+        await plot.reload();await plot.locator('[data-rx-story-open]').click();
+        await plot.locator('[data-rx-story-archive=entropy-answer]').click();await plot.locator('[data-rx-story=entropy-answer]').waitFor();
+        await plot.locator('[data-rx-story-skip]').click();await plot.locator('[data-rx-story-journal]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        assert.equal(await protectedBytes(),baseline);
+        await plotContext.close();
+    }
     // Guided onboarding uses a separate fresh context, no real draft.
     const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const guided=await guidedContext.newPage();await guided.goto(url);
