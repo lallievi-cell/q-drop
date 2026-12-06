@@ -58,12 +58,12 @@ function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last,
     return <>
         <header className="genesis-training-copy">
             <h2>{copy.title[k]}</h2>
-            <p>{view.step>0&&copy.second&&!view.complete?copy.second[k]:copy.hint[k]}</p>
+            <p>{view.complete?L('Obiettivo raggiunto. Puoi proseguire o riprovare.','Target reached. Continue or try again.'):view.step>0&&copy.second?copy.second[k]:copy.hint[k]}</p>
         </header>
         <div className="genesis-training-metrics">
             <span>{t.energy} <b data-rx-training-energy>{e.energy.current}</b></span>
             <span>{t.score} <b data-rx-training-score>{e.score}/{e.contract.target}</b></span>
-            <span><RotateCw size={14}/>{t.rotation} <b>{b.rotationRemaining}</b></span>
+            <span><span className="genesis-training-turn"><RotateCw size={12}/>{L('Rotazione','Rotation')}</span><b>{b.rotationRemaining}</b></span>
         </div>
         <div className="qdrop-piece-pair rx-piece-pair genesis-training-pieces">
             <div className="qdrop-piece-slot next-piece-indicator"><span className="qdrop-label">{t.next}</span><div className="rx-next qdrop-hud-piece"><BlockVisual value={launchPreview(s,mode==='joker').value}/></div></div>
@@ -76,13 +76,12 @@ function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last,
             <button type="button" className="qdrop-button gadget-disruptor" data-rx-training-laser data-training-highlight={id==='laser'&&!locked&&!mode||undefined} aria-pressed={mode==='laser'} disabled={locked||id!=='laser'||!s.gadgets.charges.disruptor} onClick={()=>setMode(mode==='laser'?null:'laser')}><RelicIcon id="disruptor" unframed className="qdrop-gadget-art"/><span>{t.laser}</span><strong className="qdrop-gadget-count">{s.gadgets.charges.disruptor}</strong></button>
             <button type="button" className="qdrop-button gadget-dark_matter" data-rx-training-joker data-training-highlight={id==='joker'&&!locked&&!mode||undefined} aria-pressed={mode==='joker'} disabled={locked||id!=='joker'||!s.gadgets.charges.dark_matter} onClick={()=>setMode(mode==='joker'?null:'joker')}><RelicIcon id="dark_matter" unframed className="qdrop-gadget-art"/><span>{t.joker}</span><strong className="qdrop-gadget-count">{s.gadgets.charges.dark_matter}</strong></button>
         </div>
-        {id==='portal'&&e.status==='portal'&&!view.complete&&<button className="rx-primary" data-rx-training-extract disabled={busy} onClick={()=>perform({kind:'extract'})}>{t.extract} <ChevronRight size={17}/></button>}
         <div className="genesis-training-feedback" role="status" aria-live="polite">
             {view.complete&&!busy?<><Check size={18}/><span>{last?L('Allenamento completato!','Training complete!'):L('Esercizio riuscito!','Exercise complete!')}{last&&' · '+t.carry+': '+e.reward.breakdown.carry}</span></>:notice==='retry'?L('Riprova l’esercizio.','Retry the exercise.'):notice==='hint'?L('Segui il suggerimento in alto.','Follow the hint above.'):busy?L('Attendi la fine del movimento…','Resolving movement…'):L('Allenamento: nessun premio permanente.','Practice: no permanent rewards.')}
         </div>
         <div className="genesis-training-actions">
             <button type="button" data-rx-training-retry disabled={busy||advancing} onClick={retry}>{L('Riprova','Retry')}</button>
-            {view.complete&&!busy?<button type="button" className="rx-primary" data-rx-training-next disabled={advancing} onClick={onNext}>{last?L('Concludi','Finish'):L('Continua','Continue')} <ChevronRight size={16}/></button>:<button type="button" data-rx-training-skip onClick={onExit}>{L('Esci dall’allenamento','Leave training')}</button>}
+            {view.complete&&!busy?<button type="button" className="rx-primary" data-rx-training-next disabled={advancing} onClick={onNext}>{last?L('Concludi','Finish'):L('Continua','Continue')} <ChevronRight size={16}/></button>:id==='portal'&&e.status==='portal'&&!view.complete?<button type="button" className="rx-primary" data-rx-training-extract disabled={busy} onClick={()=>perform({kind:'extract'})}>{t.extract} <ChevronRight size={17}/></button>:<button type="button" data-rx-training-skip onClick={onExit}>{L('Esci dall’allenamento','Leave training')}</button>}
         </div>
     </>;
 }
@@ -102,7 +101,7 @@ export default function GenesisTraining({Board,t,lang,motionMode,onExit,onFinish
         }finally{transition.current=false;setAdvancing(false);}
     }
     return <section className="genesis-training" data-rx-training={id}>
-        <div className="genesis-training-progress"><small>{lang==='it'?'ALLENAMENTO':'TRAINING'} · {lessonNumber[index]}/6</small><div aria-hidden="true">{LESSON_IDS.map((x,i)=><i key={x} data-done={i<index||undefined} data-current={i===index||undefined}/>)}</div></div>
+        <div className="genesis-training-top"><div className="genesis-training-progress"><small>{lang==='it'?'ALLENAMENTO':'TRAINING'} · {lessonNumber[index]}/6</small><div aria-hidden="true">{LESSON_IDS.map((x,i)=><i key={x} data-done={i<index||undefined} data-current={i===index||undefined}/>)}</div></div><button type="button" className="genesis-training-exit" data-rx-training-exit disabled={advancing} onClick={onExit}>{lang==='it'?'Esci':'Leave'}</button></div>
         {cursor&&!cursor.ok&&<p role="status" className="genesis-training-notice">{lang==='it'?'Non possiamo salvare l’allenamento su questo dispositivo. Puoi comunque continuare.':'Training progress cannot be saved on this device. You can still continue.'}</p>}
         <Exercise key={id} id={id} Board={Board} t={t} lang={lang} motionMode={motionMode} last={last} advancing={advancing} onExit={onExit} onNext={advance}/>
     </section>;

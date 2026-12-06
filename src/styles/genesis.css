@@ -105,3 +105,26 @@
 .rx-app .genesis-onboarding button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;text-align:center}
 .rx-app .genesis-onboarding [data-rx-onboarding-skip]{background:#1b2b38;border:1px solid #61747b;border-radius:5px;color:#f0e5d1}
 .rx-app .genesis-training-notice{font-size:12px;color:#e8bb7e;line-height:1.35}
+
+/* Compact flight-school cockpit: retain all controls at normal phone sizes,
+   keep scroll fallback for very short / zoomed / landscape viewports. */
+.rx-app[data-rx-screen=training] .rx-shell{gap:4px;overflow:visible}
+.rx-app .genesis-training{gap:6px;padding:4px 8px 8px}
+.rx-app .genesis-training-top{display:flex;align-items:center;gap:12px}
+.rx-app .genesis-training-top .genesis-training-progress{flex:1;min-width:0}
+.rx-app .genesis-training-exit{min-height:44px;min-width:60px;padding:5px 10px;font-size:12px;background:#1b2b38;border-color:#61747b;color:#f0e5d1}
+.rx-app .genesis-training-copy{gap:3px}
+.rx-app .genesis-training-copy p{min-height:0;font-size:13px;line-height:1.35}
+.rx-app .genesis-training-metrics{padding:4px 5px;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rx-app .genesis-training-metrics>span{display:grid;justify-items:center;align-content:center;gap:2px;white-space:nowrap;font-size:10px;line-height:1.15}
+.rx-app .genesis-training-metrics .genesis-training-turn{display:flex;flex-wrap:nowrap;gap:3px;font-size:10px}
+.rx-app .genesis-training-metrics b{font-size:13px;line-height:1.15}
+.rx-app .genesis-training-pieces .qdrop-piece-slot{min-width:65px;padding:2px 4px;gap:2px}
+.rx-app .genesis-training-board .rx-board-wrap.qdrop-board{width:min(100%,310px,max(185px,calc(100dvh - 425px)))}
+.rx-app .genesis-training-feedback{min-height:23px;font-size:12px;line-height:1.2}
+.rx-app .genesis-training-actions button{font-size:13px}
+@media(max-height:700px) and (orientation:portrait){
+    .rx-app .genesis-training{gap:4px;padding:2px 6px 6px}
+    .rx-app .genesis-training-copy h2{font-size:20px}
+    .rx-app .genesis-training-board .rx-board-wrap.qdrop-board{width:min(100%,max(185px,calc(100dvh - 445px)))}
+}
