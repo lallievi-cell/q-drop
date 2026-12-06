@@ -17,7 +17,7 @@ const metrics={
     productiveRotations:['Rotazioni con fusioni','Turns with merges'],
     validPurchases:['Acquisti diversi per reliquia e livello','Distinct relic/level purchases'],
 };
-export default function MasteryArchive({lang,words,profile,progress,selectedConfig,layout}){
+export default function MasteryArchive({lang,words,profile,progress,selectedConfig,layout,station=false}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const [inspected,setInspected]=useState(null),[tab,setTab]=useState('mastery');
     const archive=profile.masteryV2,cores=Object.keys(archive?.records??{}),core=cores.includes(inspected)?inspected:selectedConfig?.coreId??cores[0];
@@ -35,7 +35,7 @@ export default function MasteryArchive({lang,words,profile,progress,selectedConf
     const number=n=>n.toLocaleString(it?'it-IT':'en-US');
     const firstBoss=layout.bossPhases[0];
     const unlockedCount=profile.unlockedCores.length;
-    return <ReactorPanel title={L('Maestria e archivio','Mastery and archive')} lang={lang} testId="mastery-archive" trigger={<><MasteryBadge level={selectedConfig?.rank??0}/><strong>{L('Maestria e archivio','Mastery and archive')}</strong><b>{unlockedCount}/6</b><ChevronRight size={16}/></>}>
+    return <ReactorPanel title={L('Maestria e archivio','Mastery and archive')} lang={lang} testId="mastery-archive" trigger={<><MasteryBadge level={selectedConfig?.rank??0}/>{station?<span className="genesis-mastery-label"><strong>{L('Maestria','Mastery')}</strong><small>{L('Archivio','Archive')} · {unlockedCount}/6</small></span>:<><strong>{L('Maestria e archivio','Mastery and archive')}</strong><b>{unlockedCount}/6</b></>}<ChevronRight size={16}/></>}>
         <div className="rx-mastery-public">
             <div className="rx-observatory-tabs rx-mastery-tabs" role="group" aria-label={L('Sezioni progressi','Progress sections')}>
                 <button type="button" data-rx-mastery-tab="mastery" aria-pressed={tab==='mastery'} onClick={()=>setTab('mastery')}>{L('Maestria','Mastery')}</button>
