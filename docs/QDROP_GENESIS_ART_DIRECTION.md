@@ -56,3 +56,6 @@ Original generated standalone Forge painting, 1672×941 source, optimized 1279×
 Dedicated generated standalone Probability Sea panorama, 1672×941 source, optimized 1279×720 WebP. Replaces the abstract story plate and the shared landscape for Atlas, sector transition and recap; remove the redundant singularity foreground. Vela portrait upgraded from 116×116 to 384×384 with a clean close-up crop from a generated concept, no UI. This is a higher-detail candidate crop, not a fully approved character model sheet. An attempted Entropy generation instead returned an unrelated UI mockup; reject it as environment art. Keep the Entropy provisional plate until a dedicated panorama is available. Preserve existing gameplay and SVG board geometry.
 - probability-cinematic.webp: 285426 bytes; SHA-256 86080cac313616d0be2720efcf234cbb19de52c2444d6a0a23d2de6816d3ebfb
 - vela-portrait.webp: 54658 bytes; SHA-256 295cb145d3f3ecfba5a647abf6dcf5ee1e439527e0160d35d51a7243272f33e1
+
+
+Ione portrait detail pass: replace 240×240 crop with visually inspected 384×384 close-up, no UI text in crop. 55710 bytes, SHA-256 beb0a769fcc9aec58f0d259eb3907ec7458fd95b2783fd62961547e24c20ab7b. Still a concept-derived candidate, not an approved multi-expression character model. No story or gameplay changes. Repeated Entropy generation returned a hub mockup; reject as a landscape.
