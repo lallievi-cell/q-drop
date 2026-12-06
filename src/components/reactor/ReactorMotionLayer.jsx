@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {RotateCw,RotateCcw} from 'lucide-react';
 import {BoardImpacts} from '../effects/BoardFeedback';
 import SingularityLens from '../effects/SingularityLens';
@@ -23,7 +23,7 @@ function MotionCube({sprite:s,ms}){
         const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
         return ()=>animation.cancel();
     },[s,ms]);
-    return <span ref={node} className="rx-motion-cube" data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value} data-turn-thawed={s.turnThawed||undefined} data-destruction={s.destruction} data-wall-result={s.wallResult?.value}
+    return <span ref={node} className="rx-motion-cube" data-rx-motion-id={s.id} data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value} data-turn-thawed={s.turnThawed||undefined} data-destruction={s.destruction} data-wall-result={s.wallResult?.value}
         style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
         {s.fusionResult||s.wallResult?<><span className="rx-fusion-before"><BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/></span><span className="rx-fusion-after"><BlockVisual value={(s.fusionResult??s.wallResult).value} frozen={(s.fusionResult??s.wallResult).frozen}/></span></>:<BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>}
     </span>;
@@ -34,6 +34,20 @@ function MotionCube({sprite:s,ms}){
 export default function ReactorMotionLayer({steps,onFinish}){
     const [index,setIndex]=useState(0);
     const step=steps[index];
+    const tray=useRef(null);
+    // Same physical square-fit trajectory as Classic: one rigid parent for
+    // sockets, pieces and fields, never a separate piece-only zoom.
+    useLayoutEffect(()=>{
+        if(!step?.delta||!tray.current?.animate)return;
+        const node=tray.current,count=Math.ceil(Math.abs(step.delta)/15);
+        const keys=Array.from({length:count+1},(_,i)=>{
+            const angle=step.delta*i/count,radians=angle*Math.PI/180;
+            const scale=1/Math.max(1,Math.abs(Math.cos(radians))+Math.abs(Math.sin(radians)));
+            return {transform:'rotate('+angle+'deg) scale('+scale+')'};
+        });
+        const animation=node.animate(keys,{duration:step.ms,easing:'cubic-bezier(.42,.05,.28,1)',fill:'both'});
+        return ()=>animation.cancel();
+    },[step]);
     useEffect(()=>{
         if(!step)return;
         const timer=window.setTimeout(()=>{
@@ -46,7 +60,8 @@ export default function ReactorMotionLayer({steps,onFinish}){
     const arriving=new Set(step.terrainTransitions.filter(f=>f.state==='arriving').map(f=>f.type+':'+f.r+':'+f.c));
     const fields=[...step.fields.map(f=>({...f,lifecycle:arriving.has(f.type+':'+f.r+':'+f.c)?'arriving':undefined})),...step.terrainTransitions.filter(f=>f.state==='departing').map(f=>({...f,lifecycle:'departing'}))];
     return <div className="rx-motion-layer" data-rx-motion-stage={step.kind} aria-hidden="true">
-        <div key={index} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg','--rx-counter-turn':-step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
+        <div key={index} ref={tray} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg','--rx-counter-turn':-step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
+            {step.delta!==0&&<div className="rx-rotation-wells qdrop-wells">{Array.from({length:25},(_,i)=><span key={i} className="rx-rotation-well qdrop-well" data-rx-turn-well={i}/>)}</div>}
             {fields.map(f=><span key={f.type+':'+f.r+':'+f.c} className="rx-motion-field" data-rx-field-lifecycle={f.lifecycle} data-rx-field-type={f.type} style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
             {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
             {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
