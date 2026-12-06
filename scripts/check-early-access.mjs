@@ -130,6 +130,20 @@ try{
             assert.equal(await training.getAttribute('data-rx-training'),'launch');
             assert.equal(await page.locator('dialog[open]').count(),0);
             assert.equal(await training.locator('[data-rx-board] button[data-rx-cell]').count(),25);
+            // The app is a fixed scroll container; checking documentElement
+            // scrollWidth alone misses negative/overflowing implicit grid tracks.
+            const assertTrainingGeometry=async()=>{
+                const result=await training.evaluate(el=>{
+                    const visible=[...el.querySelectorAll(':scope > *, .genesis-training-board .rx-board-wrap, .genesis-training-pieces .qdrop-piece-slot, .genesis-training-actions button, .genesis-training-tools button')].filter(n=>n.getClientRects().length);
+                    const bounds=visible.map(n=>{const r=n.getBoundingClientRect();return {selector:n.className||n.tagName,x:r.x,right:r.right,width:r.width};});
+                    const sections=[...el.children].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom};});
+                    return {width:innerWidth,scroll:el.scrollWidth,client:el.clientWidth,bounds,sections};
+                });
+                assert.ok(result.scroll<=result.client+1,'training internal horizontal overflow '+JSON.stringify(result));
+                for(const b of result.bounds)assert.ok(b.x>=-1&&b.right<=result.width+1&&b.width>0,'training element clipped '+viewport.width+' '+lang+' '+JSON.stringify(b));
+                for(let i=1;i<result.sections.length;i++)assert.ok(result.sections[i].top>=result.sections[i-1].bottom-1,'training not a single ordered column '+JSON.stringify(result.sections));
+            };
+            await assertTrainingGeometry();
             await page.screenshot({path:'reactor-arena-qa/training-'+viewport.width+'-'+lang+'.png',fullPage:true});
             const startEnergy=await training.locator('[data-rx-training-energy]').innerText();
             await action('[data-rx-lane="1"]');
@@ -153,6 +167,7 @@ try{
             await action('[data-rx-training-joker]');await action('[data-rx-lane="2"]');await next();
             assert.equal(await training.getAttribute('data-rx-training'),'portal');
             await action('[data-rx-lane="2"]');await action('[data-rx-training-extract]');
+            await assertTrainingGeometry();
             await page.screenshot({path:'reactor-arena-qa/training-complete-'+viewport.width+'-'+lang+'.png',fullPage:true});
             await next();await page.locator('[data-rx-station]').waitFor();
             assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before,'training modified player storage');
@@ -230,13 +245,13 @@ try{
     await page.setViewportSize({width:390,height:844});
     await page.locator('[data-rx-panel-open=settings]').click();
     let hintsSetting=page.locator('dialog[open][data-rx-panel=settings] [data-rx-hints-toggle]');
-    await hintsSetting.click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')).enabled===false);
+    await hintsSetting.click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.enabled===false);
     await page.keyboard.press('Escape');assert.equal(await page.locator('[data-rx-panel-open=context-hint]').count(),0);
     await page.locator('[data-rx-panel-open=settings]').click();await hintsSetting.click();
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')).enabled===true);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.enabled===true);
     await page.keyboard.press('Escape');await page.locator('[data-rx-panel-open=context-hint]').click();
     await page.locator('[data-rx-hint-ack]').click();
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')).seen.includes('launch'));
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.seen?.includes('launch'));
     assert.equal(await page.locator('[data-rx-panel-open=context-hint]').count(),0);
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first);
     console.log('Arena: mobile portrait controls, contextual tip opt-out and acknowledgement, no scroll and modal save isolation verified');
