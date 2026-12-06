@@ -11,6 +11,7 @@ import {EntityVisual} from '../ui/EntitySvgArtwork';
 import archiveArt from '../../assets/art/panels/archive.webp';
 import it from '../../i18n/it.json';
 import en from '../../i18n/en.json';
+const groupShort={space:['Spazio','Space'],destruction:['Distruzione','Destruction'],gravity:['Gravità','Gravity'],mastery:['Punti','Score'],anomaly:['Anomalie','Anomalies']};
 const hues={space:'#b3a5ff',destruction:'#f2a06f',gravity:'#73d8f8',mastery:'#f0d283',anomaly:'#7fd9b6'};
 export default function ResearchObservatory({lang,close,names,effect,campaignId,preparation,earlyAccess=false}){
     const tr=lang==='it'?it:en,L=(a,b)=>lang==='it'?a:b;
@@ -43,7 +44,7 @@ export default function ResearchObservatory({lang,close,names,effect,campaignId,
         return <button type="button" className="rx-research-node" data-rx-project={x.id} data-state={s} data-selected={selected===x.id} aria-pressed={selected===x.id}
             key={x.id} onClick={()=>inspect(x.id)}>
             <span className="rx-research-orbit"><RelicIcon id={x.id} unframed/>{owned?<Check size={12}/>:s==='locked'?<LockKeyhole size={12}/>:null}</span>
-            <span className="rx-research-node-label"><small>{String(index+1).padStart(2,'0')} · T{['','I','II','III'][x.tier]} · P{x.phase}</small><strong>{names(x.id,lang)}</strong><small className="rx-research-node-status">{labels[s]}</small></span>
+            <span className="rx-research-node-label"><small>{String(index+1).padStart(2,'0')} · T{['','I','II','III'][x.tier]} · P{x.phase}</small><strong>{names(x.id,lang)}</strong><small className="rx-research-node-status">{earlyAccess&&s==='locked'?L('Serve una ricerca','Research required'):earlyAccess&&s==='unaffordable'?L('Servono frammenti','Fragments needed'):labels[s]}</small></span>
             <span className="rx-research-node-cost">{owned?<Check size={14} aria-hidden="true"/>:x.cost+' ◇'}</span>
         </button>;
     }
@@ -60,7 +61,7 @@ export default function ResearchObservatory({lang,close,names,effect,campaignId,
         <div className="rx-research-completion" data-rx-research-count={researchOwned}><span>{L('Reliquie sbloccate','Relics unlocked')}</span><b>{researchOwned}/{researchTotal}</b><div role="progressbar" aria-label={L('Ricerche sbloccate','Unlocked research')} aria-valuemin={0} aria-valuemax={researchTotal} aria-valuenow={researchOwned}><i style={{width:100*researchOwned/researchTotal+'%'}}/></div></div>
         {state.ok&&state.masteryEarned>0&&<div className="rx-observatory-source" data-rx-mastery-earned><span>{L('Premi Maestria inclusi','Mastery rewards included')}</span><strong>+{state.masteryEarned} ◇</strong></div>}</>}
         <div hidden={earlyAccess&&tab!=='research'} className="rx-observatory-research">
-        <div className="rx-research-groups" role="group" aria-label={L('Costellazioni','Constellations')}>{researchGroups.map(g=><button type="button" key={g.id} data-rx-research-group={g.id} aria-pressed={groupId===g.id} style={{'--branch':hues[g.id]}} onClick={()=>selectGroup(g)}><EntityVisual id={g.id}/><strong>{tr[g.nameKey]??g.id}</strong><small>{availableCount(g)}/{g.nodes.length+g.special.length}</small><span className="rx-research-group-meter" aria-hidden="true"><i style={{width:100*availableCount(g)/(g.nodes.length+g.special.length)+'%'}}/></span></button>)}</div>
+        <div className="rx-research-groups" role="group" aria-label={L('Costellazioni','Constellations')}>{researchGroups.map(g=><button type="button" key={g.id} data-rx-research-group={g.id} aria-label={tr[g.nameKey]??g.id} aria-pressed={groupId===g.id} style={{'--branch':hues[g.id]}} onClick={()=>selectGroup(g)}><EntityVisual id={g.id}/><strong>{earlyAccess?groupShort[g.id][lang==='it'?0:1]:tr[g.nameKey]??g.id}</strong><small>{availableCount(g)}/{g.nodes.length+g.special.length}</small><span className="rx-research-group-meter" aria-hidden="true"><i style={{width:100*availableCount(g)/(g.nodes.length+g.special.length)+'%'}}/></span></button>)}</div>
         <div className="rx-observatory-content">
             <div className="rx-constellation"><header><small>{L('COSTELLAZIONE','CONSTELLATION')} / {String(researchGroups.indexOf(group)+1).padStart(2,'0')}</small><h3>{tr[group.nameKey]}</h3><p>{tr[group.descKey]}</p><div className="rx-constellation-progress"><span>{L('Reliquie sbloccate','Relics unlocked')}</span><b>{availableCount(group)}/{group.nodes.length+group.special.length}</b></div></header>
                 <div className="rx-research-path">{group.nodes.map(node)}</div>
