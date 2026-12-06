@@ -84,6 +84,57 @@ try{
             await page.locator('[data-rx-station-back]').click();
         }
     }
+    // Optional real-engine training: complete every lesson through actual
+    // controls in both languages and verify exact player-storage isolation.
+    for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+        await page.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+            const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+            await page.locator('[data-rx-panel-open=help]').click();
+            await page.locator('[data-rx-training-open]').click();
+            const training=page.locator('[data-rx-training]');
+            await training.waitFor();
+            const action=async(selector)=>{const el=training.locator(selector);await el.click();};
+            const next=async()=>{await action('[data-rx-training-next]');};
+            assert.equal(await training.getAttribute('data-rx-training'),'launch');
+            assert.equal(await page.locator('dialog[open]').count(),0);
+            assert.equal(await training.locator('[data-rx-board] button[data-rx-cell]').count(),25);
+            await page.screenshot({path:'reactor-arena-qa/training-'+viewport.width+'-'+lang+'.png',fullPage:true});
+            const startEnergy=await training.locator('[data-rx-training-energy]').innerText();
+            await action('[data-rx-lane="1"]');
+            assert.equal(Number(await training.locator('[data-rx-training-energy]').innerText()),Number(startEnergy)-1);
+            await action('[data-rx-training-retry]');
+            assert.equal(await training.locator('[data-rx-training-energy]').innerText(),startEnergy);
+            await action('[data-rx-lane="1"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'merge');
+            assert.equal(await training.locator('[data-rx-lane="0"]').isDisabled(),true);
+            await action('[data-rx-lane="2"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'reserve');
+            await action('[data-rx-reserve]');await action('[data-rx-reserve]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'rotation');
+            const angle=await training.locator('[data-rx-board]').getAttribute('data-angle');
+            await action('[data-rx-lane="3"]');
+            assert.notEqual(await training.locator('[data-rx-board]').getAttribute('data-angle'),angle);
+            await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'laser');
+            await action('[data-rx-training-laser]');await action('[data-rx-cell="22"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'joker');
+            await action('[data-rx-training-joker]');await action('[data-rx-lane="2"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'portal');
+            await action('[data-rx-lane="2"]');await action('[data-rx-training-extract]');
+            await page.screenshot({path:'reactor-arena-qa/training-complete-'+viewport.width+'-'+lang+'.png',fullPage:true});
+            await next();await page.locator('[data-rx-station]').waitFor();
+            assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before,'training modified player storage');
+            await page.locator('[data-rx-panel-open=help]').click();
+            await page.locator('[data-rx-training-open]').click();
+            await training.waitFor();
+            await action('[data-rx-training-skip]');
+            await page.locator('[data-rx-station]').waitFor();
+            assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before,'leaving training modified player storage');
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        }
+    }
     await page.setViewportSize({width:390,height:844});
     const otherStation=await context.newPage();await otherStation.goto(url);
     await otherStation.evaluate(k=>localStorage.setItem(k,'{corrupt'),key);
