@@ -1281,6 +1281,15 @@
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-dock.qdrop-dock .qdrop-gadget-art{width:26px;height:26px}
 }
 
+/* Outcome must be readable before entering the workshop. */
+.rx-app .rx-clear-confirmation{max-width:520px;width:100%;margin-inline:auto;gap:12px;border-color:#86c5b7}
+.rx-app .rx-clear-confirmation>img{width:100%;height:clamp(90px,18dvh,155px);object-fit:cover;border-radius:5px 12px 5px 5px}
+.rx-app .rx-clear-confirmation>small{font-weight:700;letter-spacing:.13em;color:#a6e2ca}
+.rx-app .rx-clear-confirmation>h2{font-size:clamp(24px,6vw,32px);color:#e1f3ea}
+.rx-app .rx-clear-confirmation>p{font-size:14px;line-height:1.45}
+.rx-app .rx-clear-confirmation>.rx-primary{min-height:48px}
+.rx-app .rx-ending-caption{text-align:center;color:#b9d5d9;letter-spacing:.05em}
+
 /* EA.4 — mobile market and navigation: same authored art and transaction
    controls, fewer duplicated panels. Desktop/internal atlas stays unchanged. */
 .rx-app .rx-workshop-owned{display:grid;gap:7px;margin-bottom:12px}

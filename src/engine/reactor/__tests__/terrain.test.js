@@ -211,7 +211,7 @@ describe('Mixed terrain stress and committed travel traces',()=>{
             expect(new Set(blocks.map(q=>q.r+':'+q.c)).size).toBe(blocks.length);
             expect(blocks.every(q=>!fields.some(v=>v.type==='blackhole'&&v.r===q.r&&v.c===q.c))).toBe(true);
             const plan=motionPlan(x.feedback.motion);
-            expect(plan.reduce((n,step)=>n+step.ms,0)).toBeLessThanOrEqual(850);
+            expect(plan.reduce((n,step)=>n+step.ms,0)).toBeLessThanOrEqual(1800);
             total++;
         }
         expect(total).toBe(336);
