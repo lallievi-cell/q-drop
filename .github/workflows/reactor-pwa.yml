@@ -39,6 +39,9 @@ jobs:
       - name: Validate isolated Genesis training lessons
         if: ${{ hashFiles('src/engine/reactor/__tests__/trainingRuntime.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/trainingRuntime.test.js
+      - name: Validate isolated training cursor
+        if: ${{ hashFiles('src/engine/reactor/__tests__/trainingCursor.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/trainingCursor.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old
