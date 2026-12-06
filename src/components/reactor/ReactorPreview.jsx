@@ -63,7 +63,7 @@ import quarryArt from '../../assets/art/atlas/quarry.svg';
 import {isQuarryWall} from '../../engine/reactor/quarry.js';
 import fractureLandscape from '../../assets/art/expedition-rendered/fracture-landscape.webp';
 import forgeLandscape from '../../assets/art/genesis/forge-cinematic.webp';
-import probabilityLandscape from '../../assets/art/sectors/probability.svg';
+import probabilityLandscape from '../../assets/art/genesis/probability-cinematic.webp';
 import entropyLandscape from '../../assets/art/sectors/entropy.svg';
 import {atlasLimit,atlasCampaignId,atlasBossPhases,FULL_ATLAS,P14_FINALE_ATLAS,P14_VOID_ATLAS,P14_SCARCITY_ATLAS,P14_DUAL_ATLAS,P16_ATLAS,P14_POWER_ATLAS,P14_SYNERGY_ATLAS,P14_BALANCE_ATLAS,P14_ASCENT_ATLAS,P14_ASCENT_VOID_ATLAS,P14_ASCENT_SCARCITY_ATLAS,P14_ASCENT_DUAL_ATLAS,P14_ASCENT_COMPRESSION_ATLAS} from '../../engine/reactor/atlas.js';
 import {campaignForId,campaignPhase} from '../../engine/reactor/campaignLayout.js';

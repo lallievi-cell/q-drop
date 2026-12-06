@@ -50,3 +50,9 @@ Actual G5 screenshot review (artifact 16002706814) showed usable 320px controls 
 
 ## Dedicated Forge environment — 0.5
 Original generated standalone Forge painting, 1672×941 source, optimized 1279×720 WebP (213306 bytes, SHA-256 7acb8fa007a99439d741395c0545195dd1e2fddfd310229f392c83ad6f35392c). No baked UI, labels, buttons, resource values or character portrait. Replaces the Forge story plate and the shared Forge landscape in ReactorPreview (route atlas, sector transition and recap). Existing SVG remains as original editable geometry/board background; do not change physics or arena contrast. One additional attempted generation returned a full mockup and was rejected. Dedicated Probability Sea, Entropy, launch and full-resolution character plates remain to be produced. Review browser captures before production merge.
+
+
+## Probability Sea and Vela portrait — 0.6
+Dedicated generated standalone Probability Sea panorama, 1672×941 source, optimized 1279×720 WebP. Replaces the abstract story plate and the shared landscape for Atlas, sector transition and recap; remove the redundant singularity foreground. Vela portrait upgraded from 116×116 to 384×384 with a clean close-up crop from a generated concept, no UI. This is a higher-detail candidate crop, not a fully approved character model sheet. An attempted Entropy generation instead returned an unrelated UI mockup; reject it as environment art. Keep the Entropy provisional plate until a dedicated panorama is available. Preserve existing gameplay and SVG board geometry.
+- probability-cinematic.webp: 285426 bytes; SHA-256 86080cac313616d0be2720efcf234cbb19de52c2444d6a0a23d2de6816d3ebfb
+- vela-portrait.webp: 54658 bytes; SHA-256 295cb145d3f3ecfba5a647abf6dcf5ee1e439527e0160d35d51a7243272f33e1

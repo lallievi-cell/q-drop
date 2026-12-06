@@ -12,16 +12,15 @@ import fracture from '../../assets/art/expedition-rendered/fracture-landscape.we
 import forge from '../../assets/art/genesis/forge-cinematic.webp';
 import workshop from '../../assets/art/workshop-machinery.webp';
 import signal from '../../assets/art/panels/console.webp';
-import singularity from '../../assets/art/optics/singularity.webp';
 import entropyArt from '../../assets/art/encounters/entropic.webp';
-import probability from '../../assets/art/sectors/probability.svg';
+import probability from '../../assets/art/genesis/probability-cinematic.webp';
 import entropy from '../../assets/art/sectors/entropy.svg';
 import launch from '../../assets/art/genesis/lume-launch.svg';
 const portraits={ione:ionePortrait,vela:velaPortrait,nadir:nadirPortrait,sera:seraPortrait};
 // Keep original raster artwork where available. Abstract sector composites
 // are explicitly provisional until dedicated environmental paintings exist.
 const art={lume:station,signal,reactor:launch,workshop,fracture,forge,probability,entropy};
-const accents={probability:singularity,entropy:entropyArt};
+const accents={entropy:entropyArt};
 export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,intro=false,sound=false,onSoundChange}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const steps=scenes.flatMap((scene,i)=>scene.lines.map((line,j)=>({scene,line,frame:i,sub:j})));
