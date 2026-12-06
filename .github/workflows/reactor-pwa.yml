@@ -60,6 +60,9 @@ jobs:
       - name: Validate original optional story cues
         if: ${{ hashFiles('src/engine/reactor/__tests__/storyAudio.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/storyAudio.test.js
+      - name: Validate original Genesis soundtrack and transport
+        if: ${{ hashFiles('src/engine/reactor/__tests__/genesisMusic.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/genesisMusic.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old

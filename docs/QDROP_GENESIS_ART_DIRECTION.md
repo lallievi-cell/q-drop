@@ -69,3 +69,7 @@ Dedicated standalone generated Quarantine citadel panorama, 1672×941 source, op
 Two visually reviewed clean crops from a generated composite concept, approximately 250×250 native pixels (previously 116×116). No text, borders, fake interface or progress percentages retained. Preserve existing speaker IDs and spoiler gates. Higher-detail candidate portraits only; not full-resolution individual expression/model sheets.
 - nadir-portrait.webp: 23436 bytes; SHA-256 371959978b973d0933357c14ff2c05ce369c14a004c608f62f0cc5ea6ca7a76f
 - sera-portrait.webp: 20196 bytes; SHA-256 592751d9badbb64cc8288008e22ceadb1571720e21121708447fddbccc152ea9
+
+
+## Genesis score — first original instrumental pass
+Seven original eight-bar instrumental loops: Lume 64 BPM, Fracture 76, Forge 96, Probability 84, Entropy 60, anomaly 112, finale 92. Authored chord progressions, bass, pad and sparse melody, selected from current committed encounter only; no random gameplay influence. Procedural mono synthesis at 22.05 kHz, soft envelopes and bounded output, 650 ms crossfade, lazy two-buffer cache, independent opt-in Music toggle (session only, default off). Existing SFX and Classic soundtrack unchanged. Stop immediately on mute/background, dispose on unmount. Tests cover loop boundaries, bounded levels, distinct themes, transport and actual Chromium audio start/stop on user gesture. Not orchestral recording, voice acting or professionally mastered soundtrack; human listening review outstanding.

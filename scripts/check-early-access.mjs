@@ -223,6 +223,28 @@ try{
         assert.equal(await protectedBytes(),baseline);
         await plotContext.close();
     }
+    // Real Web Audio transport: no autoplay and no gameplay storage writes.
+    const musicContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    await musicContext.addInitScript(()=>{
+        window.qdropMusicQA={starts:0,stops:0};
+        const p=AudioBufferSourceNode.prototype,start=p.start,stop=p.stop;
+        p.start=function(...args){window.qdropMusicQA.starts++;return start.apply(this,args);};
+        p.stop=function(...args){window.qdropMusicQA.stops++;return stop.apply(this,args);};
+    });
+    const musicPage=await musicContext.newPage();await musicPage.goto(url);
+    const audioCounts=()=>musicPage.evaluate(()=>({...window.qdropMusicQA}));
+    assert.deepEqual(await audioCounts(),{starts:0,stops:0});
+    const beforeMusic=await musicPage.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await musicPage.locator('[data-rx-panel-open=station-settings]').click();
+    const musicControl=musicPage.locator('[data-rx-music]');
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'false');
+    await musicControl.click();await musicPage.waitForFunction(()=>window.qdropMusicQA.starts===1);
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'true');
+    assert.equal(await musicPage.locator('.rx-app').getAttribute('data-rx-music-theme'),'station');
+    await musicControl.click();await musicPage.waitForFunction(()=>window.qdropMusicQA.stops>=1);
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'false');
+    assert.equal(await musicPage.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeMusic);
+    await musicContext.close();
     // Guided onboarding uses a separate fresh context, no real draft.
     const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const guided=await guidedContext.newPage();await guided.goto(url);
