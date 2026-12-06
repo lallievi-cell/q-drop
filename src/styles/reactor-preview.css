@@ -1405,3 +1405,8 @@
     .rx-app .rx-observatory[data-rx-public=true] .rx-constellation header p{font-size:12px}
 }
 @media(max-width:350px){.rx-app .rx-observatory[data-rx-public=true] .rx-research-node{display:grid;grid-template-columns:30px minmax(0,1fr)}.rx-app .rx-observatory[data-rx-public=true] .rx-research-node-cost{grid-column:2;justify-self:start}}
+
+.rx-app .rx-seal-reward{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rx-app .rx-seal-reward>span{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px;border:1px solid #8e7ba866;background:#161c30;border-radius:4px;color:#cfc4df;font-size:11px}
+.rx-app .rx-seal-reward b{color:#f2d5a5;font-variant-numeric:tabular-nums}
+.rx-app .rx-seal-candidates{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
