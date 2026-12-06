@@ -1539,3 +1539,40 @@
 .rx-app .rx-archive-overview b{font-size:clamp(15px,4vw,20px);color:#e5c285;overflow-wrap:anywhere}
 .rx-app .rx-archive-config{grid-template-columns:36px minmax(0,1fr)}
 .rx-app .rx-mastery-public .rx-mastery-footnote{font-size:12px;color:#bfd0d9}
+
+/* EA.7 — visual pass based on actual Chromium captures at 390×844.
+   Preserve game artwork, improve hierarchy and avoid word fragmentation. */
+.rx-app[data-rx-early-access=true] .rx-header h1{letter-spacing:.045em}
+.rx-app[data-rx-early-access=true] .rx-header p{font-size:10px;font-weight:650;color:#d6bb92;letter-spacing:.06em}
+.rx-app[data-rx-early-access=true] .rx-metric strong{font-variant-numeric:tabular-nums}
+.rx-app[data-rx-early-access=true] .rx-route-note{line-height:1.45}
+.rx-app[data-rx-early-access=true] .rx-atlas-inspector .rx-metric{border-color:#587581}
+.rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-showcase-stage{isolation:isolate}
+.rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-exhibit-model{display:grid;place-items:center;align-self:center;justify-self:center}
+.rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-exhibit-model .qdrop-relic-image{max-width:100%;max-height:100%;object-fit:contain}
+.rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name{word-break:normal;overflow-wrap:normal;hyphens:auto}
+.rx-app[data-rx-early-access=true] .rx-stock-lock{font-size:10px;line-height:1.1}
+.rx-app[data-rx-early-access=true] .rx-research-groups strong{font-size:11px;line-height:1.2;overflow-wrap:normal;word-break:normal}
+.rx-app[data-rx-early-access=true] .rx-research-groups small{font-size:11px}
+.rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-node{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:3px 6px;padding:8px 6px;min-height:84px}
+.rx-app[data-rx-early-access=true] .rx-research-node .rx-research-orbit{grid-column:1;grid-row:1;align-self:center;width:30px;height:30px}
+.rx-app[data-rx-early-access=true] .rx-research-node .rx-research-node-label{grid-column:2;grid-row:1/span 2;align-content:center}
+.rx-app[data-rx-early-access=true] .rx-research-node-label strong{font-size:13px;overflow-wrap:normal;word-break:normal;hyphens:auto}
+.rx-app[data-rx-early-access=true] .rx-research-node-label .rx-research-node-status{font-size:11px;line-height:1.25}
+.rx-app[data-rx-early-access=true] .rx-research-node .rx-research-node-cost{grid-column:1;grid-row:2;justify-self:center;font-size:11px}
+.rx-app[data-rx-early-access=true] .rx-observatory .rx-constellation header p{font-size:13px;line-height:1.4}
+.rx-app[data-rx-early-access=true] .rx-choice-dialog .rx-choice-sheet header h2{line-height:1.16;overflow-wrap:break-word}
+.rx-app[data-rx-early-access=true] .rx-panel-trigger:focus-visible,.rx-app[data-rx-early-access=true] .rx-choice-trigger:focus-visible,.rx-app[data-rx-early-access=true] .rx-research-node:focus-visible{outline:2px solid #e8f4ec;outline-offset:2px}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-groups{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+    .rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-groups button{grid-column:span 2;display:grid;grid-template-columns:24px minmax(0,1fr);align-content:center;justify-items:start;gap:3px 4px;min-height:54px;padding:6px}
+    .rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-groups button:nth-last-child(-n+2){grid-column:span 3}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button>svg,.rx-app[data-rx-early-access=true] .rx-research-groups button>img{grid-row:1/span 2;align-self:center;width:22px;height:22px}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button strong,.rx-app[data-rx-early-access=true] .rx-research-groups button small{grid-column:2;text-align:left}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button .rx-research-group-meter{grid-column:1/-1;width:100%}
+}
+@media(max-width:350px){
+    .rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-groups button{grid-template-columns:20px minmax(0,1fr);padding:4px;gap:2px}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button strong{font-size:10px;hyphens:auto}
+    .rx-app[data-rx-early-access=true] .rx-research-node-label strong{font-size:12px}
+}
