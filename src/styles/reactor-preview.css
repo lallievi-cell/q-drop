@@ -1241,3 +1241,42 @@
 .rx-motion-tray[data-turn=true] .rx-rotation-well{margin:var(--cell-gap);border-radius:9px;background:linear-gradient(140deg,color-mix(in srgb,var(--sector-dark) 45%,transparent),#10192355),url('../assets/art/board/socket.webp') center/100% 100%}
 .rx-motion-tray[data-turn=true] .rx-motion-cube{animation:none;transform:none}
 .rx-motion-tray[data-turn=true] .rx-motion-field{pointer-events:none}
+
+/* EA.3 — Arena decision-first. Full relic descriptions and AV controls
+   live in native modal sheets; no gameplay commands are issued by them. */
+.rx-board-slot{display:contents}
+.rx-app .rx-arena-tools{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px;min-width:0}
+.rx-app .rx-panel-entry{min-width:0}
+.rx-app .rx-panel-trigger{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;width:100%;padding:5px 8px;border-color:#78959d88;border-radius:5px 11px 5px 5px;background:linear-gradient(115deg,#263f49,#16232e);color:#f2d8af}
+.rx-app .rx-panel-trigger strong{font-size:12px;white-space:nowrap;margin-right:auto}
+.rx-app .rx-build-mini{display:flex;align-items:center;gap:3px;min-width:0}
+.rx-app .rx-build-mini>span{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:1px solid #6d8b8e77;border-radius:4px;background:#14252f}
+.rx-app .rx-build-mini>span[data-triggered=true]{border-color:#c3e9bd;background:#315444;box-shadow:0 0 7px #9ee8bf55}
+.rx-app .rx-build-mini img,.rx-app .rx-build-mini svg{width:26px;height:26px;object-fit:contain}
+.rx-app .rx-info-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px max(16px,env(safe-area-inset-bottom))}
+.rx-app .rx-info-dialog .rx-loadout{padding:0;border:0}
+.rx-app .rx-info-dialog .rx-loadout>div:not(.rx-relic-ledger){display:grid;gap:7px}
+.rx-app .rx-info-dialog .rx-loadout [data-rx-owned-relic]{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:8px;align-items:center;border-color:#76959b77;border-left:3px solid #ccac83;background:linear-gradient(110deg,#223846,#15222c)}
+.rx-app .rx-info-dialog .rx-loadout .rx-owned-art{width:46px;height:46px}
+.rx-app .rx-info-dialog .rx-relic-copy{display:grid;gap:4px;padding:0;border:none;background:none;min-width:0}
+.rx-app .rx-info-dialog .rx-relic-copy strong{font-size:14px;color:#f3deba}
+.rx-app .rx-info-dialog .rx-relic-copy small{font-size:12px;line-height:1.35;color:#c2d5df}
+.rx-app .rx-info-dialog .rx-presentation-settings{display:grid;gap:9px;margin:0 0 9px}
+.rx-app .rx-info-dialog .rx-presentation-settings button{min-height:48px;font-size:14px}
+@media (max-width:600px) and (orientation:portrait){
+    /* Allocate the remaining viewport to the board, rather than assuming
+       that every phase, language and gadget combination has equal height.
+       Minimum usable board is protected; tiny/zoomed screens may scroll. */
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell{height:100%;gap:5px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell>*:not(.rx-arena){flex-shrink:0}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena{flex:1 0 0;min-height:0;gap:5px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena>*:not(.rx-board-slot){flex-shrink:0}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-board-slot{display:grid;place-items:center;container-type:size;flex:1 0 0;min-height:222px;min-width:0;width:100%}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-board-slot .rx-board-wrap.qdrop-board{width:min(100cqw,440px,max(185px,calc(100cqh - var(--launch-key-height) - 4px)));align-self:center;gap:3px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena{flex-basis:auto;min-height:min-content}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena-tools{margin:0}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-action-readout{min-height:20px;padding:2px 3px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-dock-group{gap:4px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-dock.qdrop-dock .qdrop-button{min-height:44px;padding:4px 7px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-dock.qdrop-dock .qdrop-gadget-art{width:26px;height:26px}
+}
