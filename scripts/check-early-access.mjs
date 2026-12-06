@@ -20,6 +20,11 @@ try{
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
 
+    async function chooseExpedition(p){
+        await p.locator('[data-rx-home-primary]').click();
+        if(await p.locator('[data-rx-onboarding-skip]').count())await p.locator('[data-rx-onboarding-skip]').click();
+        await p.locator('[data-rx-research-start]').waitFor();
+    }
     // Public selectors and the primary action must work independently of SW.
     for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await page.setViewportSize(viewport);
@@ -72,7 +77,7 @@ try{
             await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
             assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
-            await page.locator('[data-rx-home-primary]').click();
+            await chooseExpedition(page);
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'preparation CTA outside viewport '+viewport.width+' '+lang);
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
@@ -91,6 +96,24 @@ try{
             await page.locator('[data-rx-station-back]').click();
         }
     }
+    // Guided onboarding uses a separate fresh context, no real draft.
+    const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    const guided=await guidedContext.newPage();await guided.goto(url);
+    const cursorKey='qdrop_genesis_training_v1';
+    const actual=()=>guided.evaluate(k=>JSON.parse(localStorage.getItem(k)),cursorKey);
+    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-training=launch]').waitFor();
+    assert.equal((await actual()).status,'active');
+    await guided.locator('[data-rx-lane="1"]').click();await guided.locator('[data-rx-training-next]').click();
+    await guided.locator('[data-rx-training=merge]').waitFor();assert.equal((await actual()).index,1);
+    await guided.reload();await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-training=merge]').waitFor();
+    await guided.locator('[data-rx-training-skip]').click();await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-skip]').click();
+    await guided.locator('[data-rx-research-start]').waitFor();assert.equal((await actual()).status,'skipped');
+    assert.equal(await guided.evaluate(k=>localStorage.getItem(k),key),null);
+    await guided.locator('[data-rx-station-back]').click();await guided.locator('[data-rx-panel-open=station-settings]').click();await guided.locator('[data-rx-training-replay]').click();
+    await guided.locator('[data-rx-training=launch]').waitFor();assert.equal((await actual()).status,'skipped');
+    await guidedContext.close();
     // Optional real-engine training: complete every lesson through actual
     // controls in both languages and verify exact player-storage isolation.
     for(const viewport of [{width:320,height:640},{width:390,height:844}]){
@@ -153,7 +176,7 @@ try{
     await otherStation.evaluate(k=>localStorage.removeItem(k),key);
     await page.locator('[data-rx-station-action=first]').waitFor();
     await otherStation.close();
-    await page.locator('[data-rx-home-primary]').click();
+    await chooseExpedition(page);
     await page.locator('[data-rx-research-start]').click();
     await page.locator('[data-rx-board]').waitFor();
     const first=await page.evaluate(k=>localStorage.getItem(k),key);
@@ -215,7 +238,7 @@ try{
     // Exercise the real committed rotation with motion enabled.
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
     const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
-    await animated.goto(url);await animated.locator('[data-rx-home-primary]').click();await animated.locator('[data-rx-research-start]').click();
+    await animated.goto(url);await chooseExpedition(animated);await animated.locator('[data-rx-research-start]').click();
     await animated.locator('[data-rx-board]').waitFor();
     await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
@@ -259,7 +282,7 @@ try{
     // pre-action fixtures; all terminal changes go through the runtime.
     const outcomeContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const outcomePage=await outcomeContext.newPage();outcomePage.on('pageerror',e=>errors.push(e.message));
-    await outcomePage.goto(url);await outcomePage.locator('[data-rx-home-primary]').click();await outcomePage.locator('[data-rx-research-start]').click();
+    await outcomePage.goto(url);await chooseExpedition(outcomePage);await outcomePage.locator('[data-rx-research-start]').click();
     await outcomePage.locator('[data-rx-board]').waitFor();
     const baseOutcome=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     for(const clear of [false,true]){
@@ -311,7 +334,7 @@ try{
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     if(marketVariant==='fixed')await marketContext.addInitScript(()=>{let state=0x9e3779b9;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
-    await market.goto(url);await market.locator('[data-rx-home-primary]').click();await market.locator('[data-rx-research-start]').click();
+    await market.goto(url);await chooseExpedition(market);await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
     await market.evaluate(k=>{
         const s=JSON.parse(localStorage.getItem(k));

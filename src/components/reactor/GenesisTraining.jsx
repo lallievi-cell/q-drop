@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {useReducedMotion} from 'framer-motion';
 import {Check,ChevronRight,RotateCw} from 'lucide-react';
 import {createTrainingSession,LESSON_IDS} from '../../engine/reactor/trainingRuntime.js';
+import {commitTrainingCursor} from '../../engine/reactor/trainingCursor.js';
 import {motionPlan} from '../../engine/reactor/motion.js';
 import {launchPreview} from '../../engine/reactor/specialLaunch.js';
 import BlockVisual from '../game/BlockVisual';
@@ -20,7 +21,7 @@ const lessonNumber=[1,2,3,4,5,5,6];
 
 // Shared Board is supplied by ReactorPreview. No second renderer or copy
 // of collision, gravity, fusion, score or charge rules lives here.
-function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last}){
+function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last,advancing}){
     const Board=boardComponent;
     const it=lang==='it',L=(a,b)=>it?a:b,k=it?0:1,copy=lessons[id];
     const [session]=useState(()=>createTrainingSession(id));
@@ -80,15 +81,29 @@ function Exercise({id,Board:boardComponent,t,lang,motionMode,onNext,onExit,last}
             {view.complete&&!busy?<><Check size={18}/><span>{last?L('Allenamento completato!','Training complete!'):L('Esercizio riuscito!','Exercise complete!')}{last&&' · '+t.carry+': '+e.reward.breakdown.carry}</span></>:notice==='retry'?L('Riprova l’esercizio.','Retry the exercise.'):notice==='hint'?L('Segui il suggerimento in alto.','Follow the hint above.'):busy?L('Attendi la fine del movimento…','Resolving movement…'):L('Allenamento: nessun premio permanente.','Practice: no permanent rewards.')}
         </div>
         <div className="genesis-training-actions">
-            <button type="button" data-rx-training-retry disabled={busy} onClick={retry}>{L('Riprova','Retry')}</button>
-            {view.complete&&!busy?<button type="button" className="rx-primary" data-rx-training-next onClick={onNext}>{last?L('Concludi','Finish'):L('Continua','Continue')} <ChevronRight size={16}/></button>:<button type="button" data-rx-training-skip onClick={onExit}>{L('Esci dall’allenamento','Leave training')}</button>}
+            <button type="button" data-rx-training-retry disabled={busy||advancing} onClick={retry}>{L('Riprova','Retry')}</button>
+            {view.complete&&!busy?<button type="button" className="rx-primary" data-rx-training-next disabled={advancing} onClick={onNext}>{last?L('Concludi','Finish'):L('Continua','Continue')} <ChevronRight size={16}/></button>:<button type="button" data-rx-training-skip onClick={onExit}>{L('Esci dall’allenamento','Leave training')}</button>}
         </div>
     </>;
 }
-export default function GenesisTraining({Board,t,lang,motionMode,onExit}){
-    const [index,setIndex]=useState(0),id=LESSON_IDS[index],last=index===LESSON_IDS.length-1;
+export default function GenesisTraining({Board,t,lang,motionMode,onExit,onFinish=onExit,initialCursor=null}){
+    const [index,setIndex]=useState(()=>initialCursor?.ok?initialCursor.state.index:0),id=LESSON_IDS[index],last=index===LESSON_IDS.length-1;
+    const [cursor,setCursor]=useState(initialCursor),[advancing,setAdvancing]=useState(false);
+    const transition=useRef(false);
+    async function advance(){
+        if(transition.current)return;
+        transition.current=true;setAdvancing(true);
+        try{
+            if(cursor?.ok){
+                const result=await commitTrainingCursor(window.localStorage,navigator.locks,cursor.raw,{kind:'advance',index,lesson:id});
+                setCursor(result);
+            }
+            if(last)onFinish();else setIndex(i=>i+1);
+        }finally{transition.current=false;setAdvancing(false);}
+    }
     return <section className="genesis-training" data-rx-training={id}>
         <div className="genesis-training-progress"><small>{lang==='it'?'ALLENAMENTO':'TRAINING'} · {lessonNumber[index]}/6</small><div aria-hidden="true">{LESSON_IDS.map((x,i)=><i key={x} data-done={i<index||undefined} data-current={i===index||undefined}/>)}</div></div>
-        <Exercise key={id} id={id} Board={Board} t={t} lang={lang} motionMode={motionMode} last={last} onExit={onExit} onNext={()=>last?onExit():setIndex(i=>i+1)}/>
+        {cursor&&!cursor.ok&&<p role="status" className="genesis-training-notice">{lang==='it'?'Non possiamo salvare l’allenamento su questo dispositivo. Puoi comunque continuare.':'Training progress cannot be saved on this device. You can still continue.'}</p>}
+        <Exercise key={id} id={id} Board={Board} t={t} lang={lang} motionMode={motionMode} last={last} advancing={advancing} onExit={onExit} onNext={advance}/>
     </section>;
 }
