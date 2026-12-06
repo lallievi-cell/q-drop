@@ -239,6 +239,10 @@ try{
         localStorage.setItem(k,JSON.stringify(s));
     },key);
     await market.reload();await market.locator('[data-rx-resume]').click();await market.locator('[data-rx-lane="2"]').click();
+    const points=market.locator('[data-rx-action-points]');await points.waitFor();
+    const scored=await market.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.equal(Number(await points.getAttribute('data-rx-action-points')),scored.encounter.score-scored.encounter.contract.target+1);
+    assert.equal(await market.locator('[data-rx-action-merge]').getAttribute('data-rx-action-merge'),'3');
     await market.locator('[data-rx-extract]').click();
     await market.locator('[data-rx-open-atlas]').waitFor();
     const marketApp=market.locator('.rx-app');
@@ -344,7 +348,10 @@ try{
             await obs.locator('[data-rx-observatory-tab=research]').click();
             const groups=obs.locator('[data-rx-research-group]');
             assert.equal(await groups.count(),5);
-            for(const group of await groups.all())assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'constellation label overflow');
+            for(const group of await groups.all()){
+                const geometry=await group.evaluate(el=>({id:el.dataset.rxResearchGroup,text:el.innerText,width:el.clientWidth,scrollWidth:el.scrollWidth}));
+                assert.ok(geometry.scrollWidth<=geometry.width+1,'constellation label overflow '+viewport.width+' '+lang+' '+JSON.stringify(geometry));
+            }
             for(let i=0;i<5;i++){
                 await groups.nth(i).click();
                 const project=obs.locator('[data-rx-project]:visible').first(),id=await project.getAttribute('data-rx-project');
