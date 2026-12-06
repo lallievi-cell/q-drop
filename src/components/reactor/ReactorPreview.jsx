@@ -63,7 +63,7 @@ import overloadArt from '../../assets/art/expedition-rendered/route-overload-192
 import driftArt from '../../assets/art/atlas/drift.svg';
 import quarryArt from '../../assets/art/atlas/quarry.svg';
 import {isQuarryWall} from '../../engine/reactor/quarry.js';
-import fractureLandscape from '../../assets/art/expedition-rendered/fracture-landscape.webp';
+import fractureLandscape from '../../assets/art/genesis/fracture-cinematic.webp';
 import forgeLandscape from '../../assets/art/genesis/forge-cinematic.webp';
 import probabilityLandscape from '../../assets/art/genesis/probability-cinematic.webp';
 import entropyLandscape from '../../assets/art/genesis/entropy-cinematic.webp';

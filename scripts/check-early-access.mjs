@@ -182,7 +182,7 @@ try{
                 const picture=frame.locator(':scope > img');
                 const decoded=await picture.evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.currentSrc};});
                 assert.ok(decoded.width>0&&decoded.height>0,'unloaded story image '+id);
-                if(['forge','probability','entropy'].includes(artId)){
+                if(['fracture','forge','probability','entropy'].includes(artId)){
                     assert.ok(decoded.width>=1200&&decoded.height>=700,'sector panorama lost native resolution '+artId);
                     assert.ok(decoded.src.includes(artId+'-cinematic')&&decoded.src.endsWith('.webp'),'sector did not use dedicated raster '+artId);
                 }

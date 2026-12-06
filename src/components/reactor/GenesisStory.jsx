@@ -8,7 +8,7 @@ import ionePortrait from '../../assets/art/genesis/ione-portrait.webp';
 import velaPortrait from '../../assets/art/genesis/vela-portrait.webp';
 import nadirPortrait from '../../assets/art/genesis/nadir-portrait.webp';
 import seraPortrait from '../../assets/art/genesis/sera-portrait.webp';
-import fracture from '../../assets/art/expedition-rendered/fracture-landscape.webp';
+import fracture from '../../assets/art/genesis/fracture-cinematic.webp';
 import forge from '../../assets/art/genesis/forge-cinematic.webp';
 import workshop from '../../assets/art/workshop-machinery.webp';
 import signal from '../../assets/art/panels/console.webp';
