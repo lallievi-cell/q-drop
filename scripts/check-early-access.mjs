@@ -228,9 +228,19 @@ try{
             if(await marketApp.getAttribute('lang')!==lang)await market.getByRole('button',{name:'Language',exact:true}).click();
             await marketApp.evaluate(e=>{e.scrollTop=0;});
             await market.evaluate(()=>document.fonts.ready);
-            for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]']){
-                const box=await market.locator(selector).boundingBox();
-                assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+            const offers=market.locator('[data-rx-offer]');
+            for(let i=0;i<await offers.count();i++){
+                await offers.nth(i).click();
+                await marketApp.evaluate(e=>{e.scrollTop=0;});
+                for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]','[data-rx-panel-open=offer-effect]']){
+                    const box=await market.locator(selector).boundingBox();
+                    assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+                }
+                await market.locator('[data-rx-panel-open=offer-effect]').click();
+                const info=market.locator('dialog[open][data-rx-panel=offer-effect]');await info.waitFor();
+                assert.ok((await info.locator('.rx-offer-full-copy').innerText()).length>20);
+                assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
+                await market.keyboard.press('Escape');await info.waitFor({state:'hidden'});
             }
             await market.screenshot({path:'reactor-arena-qa/workshop-'+viewport.width+'-'+lang+'.png'});
             await market.locator('[data-rx-panel-open=workshop-build]').click();
