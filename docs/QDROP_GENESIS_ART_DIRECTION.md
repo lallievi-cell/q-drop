@@ -59,3 +59,7 @@ Dedicated generated standalone Probability Sea panorama, 1672×941 source, optim
 
 
 Ione portrait detail pass: replace 240×240 crop with visually inspected 384×384 close-up, no UI text in crop. 55710 bytes, SHA-256 beb0a769fcc9aec58f0d259eb3907ec7458fd95b2783fd62961547e24c20ab7b. Still a concept-derived candidate, not an approved multi-expression character model. No story or gameplay changes. Repeated Entropy generation returned a hub mockup; reject as a landscape.
+
+
+## Entropy environment — 0.7
+Dedicated standalone generated Quarantine citadel panorama, 1672×941 source, optimized 1279×720 WebP (239172 bytes, SHA-256 ad7379ce72f71d1cce5b797b924ccf9b104fe2498c2b42690cf5b556225788db). Three concentric architectural rings, monumental graphite infrastructure and warm-white fracture beyond. No baked UI or character. Replace Entropy narrative plate and shared route, transition, recap and ECHO environment landscape, remove the redundant floating entropic icon. Preserve SVGs used for board surfaces, rules and final-boss depiction. Actual browser screenshot review required. All four sectors now have raster landscape sources; launch and remaining character plates are separate outstanding assets.

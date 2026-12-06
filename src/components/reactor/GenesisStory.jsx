@@ -12,15 +12,13 @@ import fracture from '../../assets/art/expedition-rendered/fracture-landscape.we
 import forge from '../../assets/art/genesis/forge-cinematic.webp';
 import workshop from '../../assets/art/workshop-machinery.webp';
 import signal from '../../assets/art/panels/console.webp';
-import entropyArt from '../../assets/art/encounters/entropic.webp';
 import probability from '../../assets/art/genesis/probability-cinematic.webp';
-import entropy from '../../assets/art/sectors/entropy.svg';
+import entropy from '../../assets/art/genesis/entropy-cinematic.webp';
 import launch from '../../assets/art/genesis/lume-launch.svg';
 const portraits={ione:ionePortrait,vela:velaPortrait,nadir:nadirPortrait,sera:seraPortrait};
 // Keep original raster artwork where available. Abstract sector composites
 // are explicitly provisional until dedicated environmental paintings exist.
 const art={lume:station,signal,reactor:launch,workshop,fracture,forge,probability,entropy};
-const accents={entropy:entropyArt};
 export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,intro=false,sound=false,onSoundChange}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const steps=scenes.flatMap((scene,i)=>scene.lines.map((line,j)=>({scene,line,frame:i,sub:j})));
@@ -35,7 +33,6 @@ export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,
         <div className="genesis-story-top"><span><Radio size={15}/>{L('STAZIONE LUME','LUME STATION')}</span><small>{index+1}/{steps.length}</small><button type="button" className="genesis-story-sound" data-rx-story-sound aria-label={L('Audio dei dialoghi','Dialogue audio')} aria-pressed={sound} onClick={toggleSound}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}</button></div>
         <div className="genesis-story-frame" data-story-art={step.scene.art}>
             <img src={art[step.scene.art]} alt="" width="760" height="480"/>
-            {accents[step.scene.art]&&<div className="genesis-story-accent" aria-hidden="true"><img src={accents[step.scene.art]} alt=""/></div>}
             {portraits[step.line.speaker]&&<div className="genesis-story-portrait-frame"><img className="genesis-speaker-portrait" data-rx-story-portrait={step.line.speaker} src={portraits[step.line.speaker]} width="112" height="112" alt=""/></div>}
             <span className="genesis-story-chapter">{intro?L('PROLOGO','PROLOGUE'):L('TRASMISSIONE','TRANSMISSION')} · {String(step.frame+1).padStart(2,'0')}</span>
         </div>
