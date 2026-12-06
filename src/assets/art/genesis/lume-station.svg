@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" width="760" height="480">
+<title>Stazione Lume — Observation aperture</title>
+<defs>
+ <linearGradient id="space" x2=".8" y2="1"><stop stop-color="#08111d"/><stop offset="1" stop-color="#253245"/></linearGradient>
+ <radialGradient id="planet" cx=".28" cy=".2" r=".83"><stop stop-color="#829398"/><stop offset=".48" stop-color="#3c5965"/><stop offset="1" stop-color="#111e2c"/></radialGradient>
+ <linearGradient id="steel" x2=".15" y2="1"><stop stop-color="#52616a"/><stop offset=".36" stop-color="#24333e"/><stop offset=".72" stop-color="#131e2a"/><stop offset="1" stop-color="#2c3b47"/></linearGradient>
+ <linearGradient id="rim" x2=".2" y2="1"><stop stop-color="#a69172"/><stop offset=".3" stop-color="#46545b"/><stop offset=".7" stop-color="#17222b"/><stop offset="1" stop-color="#84715b"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#253541"/><stop offset="1" stop-color="#09121c"/></linearGradient>
+ <linearGradient id="console" x2=".5" y2="1"><stop stop-color="#536067"/><stop offset=".35" stop-color="#293b45"/><stop offset="1" stop-color="#121d28"/></linearGradient>
+ <clipPath id="window"><circle cx="397" cy="197" r="173"/></clipPath>
+ <clipPath id="world"><circle cx="458" cy="133" r="116"/></clipPath>
+ <radialGradient id="light"><stop stop-color="#e8bb7e" stop-opacity=".33"/><stop offset="1" stop-color="#e8bb7e" stop-opacity="0"/></radialGradient>
+</defs>
+<!-- Quiet, readable architecture. -->
+<path fill="#101b26" d="M0 0h760v480H0z"/>
+<path fill="url(#steel)" stroke="#0a131b" stroke-width="3" d="M0 0h760v74l-156 39-66-62H250l-83 70L0 84z"/>
+<path fill="#2c3b46" stroke="#607078" stroke-width="1.5" d="M0 0h156l83 63-75 63L0 83zM760 0H624l-78 62 65 55 149-43z"/>
+<path d="M0 55l158 42 60-47M760 47l-139 43-58-47" fill="none" stroke="#b09a76" stroke-opacity=".48" stroke-width="3"/>
+<!-- Aperture rim and the fractured world. -->
+<circle cx="397" cy="197" r="195" fill="#0b151e" stroke="#64717a" stroke-width="2"/>
+<circle cx="397" cy="197" r="186" fill="url(#rim)" stroke="#111a24" stroke-width="4"/>
+<circle cx="397" cy="197" r="176" fill="url(#space)" stroke="#101822" stroke-width="3"/>
+<g clip-path="url(#window)">
+ <path d="M225 311Q385 91 580 107L617 149Q408 153 261 337z" fill="#a39ac6" opacity=".10"/>
+ <g fill="#dde2d8" opacity=".62"><circle cx="255" cy="64" r="1.2"/><circle cx="303" cy="91" r=".8"/><circle cx="278" cy="167" r="1"/><circle cx="324" cy="45" r="1"/><circle cx="522" cy="42" r="1.2"/><circle cx="554" cy="183" r="1"/><circle cx="314" cy="271" r="1.1"/><circle cx="565" cy="302" r="1"/><circle cx="359" cy="326" r=".7"/><circle cx="246" cy="241" r=".8"/></g>
+ <circle cx="458" cy="133" r="116" fill="url(#planet)" stroke="#96c4c6" stroke-width="1.5"/>
+ <g clip-path="url(#world)">
+  <path d="M340 79l42-40 70 3 35 33-38 15-32 40-57-12zM480 5l91 21 24 65-42 14-24-36z" fill="#769096" opacity=".42"/>
+  <path d="M342 171l48-33 42 22 17 58-43 24-53-27zM476 175l55-21 56 34-13 67-84 7z" fill="#263e4d"/>
+  <path d="M346 36l53 34-12 42 48 20-7 32 41 21 14 67" stroke="#102735" stroke-width="15" fill="none" stroke-linejoin="bevel"/>
+  <path d="M346 36l53 34-12 42 48 20-7 32 41 21 14 67" stroke="#a9e3df" stroke-width="3.3" fill="none" stroke-linejoin="bevel"/>
+  <path d="M395 72l41-14 39 15M433 134l43-16 32 18 31-10M469 184l39 10 16 32" stroke="#9edbd7" stroke-width="1.4" fill="none" opacity=".72"/>
+ </g>
+ <path d="M329 160l-13 8 4 14 17 5 9-12zM298 189l-9 5 5 9 10-4zM481 262l14 7-5 18-14-6zM506 276l9 8-5 9-9-5z" fill="#4a666f" stroke="#97c4c5" stroke-width=".8"/>
+ <path d="M239 244Q350 307 574 217" fill="none" stroke="#9edbd7" stroke-opacity=".35" stroke-width=".9"/>
+</g>
+<!-- Four thick structural struts leave the centre unobstructed. -->
+<g fill="url(#steel)" stroke="#0a151d" stroke-width="3">
+ <path d="M0 105l220 16 13 29L0 147z"/>
+ <path d="M760 92l-187 31-10 27 197-9z"/>
+ <path d="M0 324l230-42 19 24L0 386z"/>
+ <path d="M760 303l-184-30-20 26 204 62z"/>
+</g>
+<path d="M8 116l207 14M752 105l-176 27M8 337l218-44M752 316l-178-33" stroke="#87948e" stroke-opacity=".56" stroke-width="2" fill="none"/>
+<!-- Deep foreground. -->
+<path d="M0 376l246-39 177 2 337 37v104H0z" fill="url(#floor)" stroke="#101923" stroke-width="3"/>
+<path d="M0 405l255-51 176 1 329 49M148 480l175-121M642 480L459 360" fill="none" stroke="#42535e" stroke-width="2"/>
+<path d="M0 402l233-47M760 402l-249-47" stroke="#9b825d" stroke-width="2" opacity=".6"/>
+<!-- Operator console, asymmetrical silhouette and three amber signal lamps. -->
+<path d="M75 328l151-45 102 51-24 34-184 23z" fill="url(#console)" stroke="#0a131b" stroke-width="3"/>
+<path d="M120 391l13 89h133l38-112z" fill="#1b2b38" stroke="#0a131b" stroke-width="3"/>
+<path d="M97 331l128-36 75 37-27 21-134 18z" fill="#0e2029" stroke="#817762" stroke-width="2"/>
+<path d="M126 337l91-25 46 23-19 10-87 14z" fill="#21434a" stroke="#9edbd7" stroke-opacity=".55" stroke-width="1.2"/>
+<path d="M139 340l37 1 10-13 16 9 14-5 22 3" fill="none" stroke="#a6e2da" stroke-width="2"/>
+<ellipse cx="225" cy="301" rx="60" ry="37" fill="url(#light)"/>
+<g fill="#e8bb7e" stroke="#f4d6a5" stroke-width=".7"><rect x="200" y="300" width="10" height="5" rx="2" transform="rotate(-16 200 300)"/><rect x="213" y="296" width="10" height="5" rx="2" transform="rotate(-16 213 296)"/><rect x="226" y="292" width="10" height="5" rx="2" transform="rotate(-16 226 292)"/></g>
+<path d="M324 384l50-22 49 1 27 18-26 8z" fill="#283b46" stroke="#596b73" stroke-width="1.2"/>
+<path d="M337 380l28-12 40 1" stroke="#e8bb7e" stroke-width="2" opacity=".68" fill="none"/>
+<!-- Human-scale trim, not fake interface glyphs. -->
+<path d="M36 178v92M722 164v103" stroke="#121d29" stroke-width="18"/>
+<path d="M36 185v54M722 171v54" stroke="#e8bb7e" stroke-width="3" opacity=".8"/>
+<path d="M0 470h760v10H0z" fill="#09121b"/>
+</svg>
