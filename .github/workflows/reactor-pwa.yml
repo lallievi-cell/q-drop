@@ -45,6 +45,9 @@ jobs:
       - name: Validate contextual onboarding hint projection
         if: ${{ hashFiles('src/engine/reactor/__tests__/contextHints.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/contextHints.test.js
+      - name: Validate isolated hint preferences
+        if: ${{ hashFiles('src/engine/reactor/__tests__/hintPreferences.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/hintPreferences.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old

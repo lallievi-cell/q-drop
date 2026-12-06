@@ -103,3 +103,13 @@
 .rx-app .genesis-onboarding button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;text-align:center}
 .rx-app .genesis-onboarding [data-rx-onboarding-skip]{background:#1b2b38;border:1px solid #61747b;border-radius:5px;color:#f0e5d1}
 .rx-app .genesis-training-notice{font-size:12px;color:#e8bb7e;line-height:1.35}
+
+/* Context help is an optional header action, not an overlay on the arena.
+   The short first-launch cue reuses the already reserved readout row. */
+.rx-app .rx-header-actions>.rx-panel-entry:has([data-rx-panel-open=context-hint]){width:44px;min-width:44px;flex:none}
+.rx-app .rx-header-actions [data-rx-panel-open=context-hint]{width:44px;min-height:44px;display:grid;place-items:center;padding:0;border:1px solid #82755d;background:#243643;color:#e8bb7e;border-radius:6px}
+.rx-app .genesis-context-copy{display:grid;gap:14px;padding:4px 0;color:#e8e3d6}
+.rx-app .genesis-context-copy p{font-size:15px;line-height:1.55}
+.rx-app .genesis-context-copy button{min-height:44px}
+.rx-app [data-rx-hints-toggle]{min-height:44px}
+@media(max-width:350px){.rx-app .rx-header-actions:has([data-rx-panel-open=context-hint]){flex-direction:row;gap:3px}}
