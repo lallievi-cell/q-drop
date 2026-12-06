@@ -1634,3 +1634,15 @@
     .rx-app[data-rx-early-access=true] .rx-research-groups button small{grid-column:1;grid-row:3;text-align:center}
     .rx-app[data-rx-early-access=true] .rx-research-groups button .rx-research-group-meter{grid-column:1;grid-row:4;width:100%;min-width:0}
 }
+
+/* Read the reward at a glance. These are actual committed action deltas.
+   Keep the same board geometry, motion budget and input hitboxes. */
+.rx-app[data-rx-early-access=true] .rx-action-pulse{gap:3px 7px;line-height:1.2}
+.rx-app[data-rx-early-access=true] .rx-action-pulse .rx-action-points{color:#fff1cf;font-variant-numeric:tabular-nums;text-shadow:0 0 8px #f1c47b40}
+.rx-app[data-rx-early-access=true] .rx-action-merge{color:#c6e8e4;font-size:11px}
+.rx-app[data-rx-early-access=true] .rx-action-chain{color:#dec2ff;font-weight:700}
+.rx-app[data-rx-early-access=true] .rx-action-gold{color:#f3cd87;font-weight:750;font-variant-numeric:tabular-nums}
+.rx-app[data-rx-early-access=true] .rx-action-pulse .rx-refund{font-variant-numeric:tabular-nums}
+.rx-app[data-rx-early-access=true] .rx-motion-score{color:#fff5d8;text-shadow:0 1px 2px #03080e,0 0 8px #d6ab67a0,0 0 2px #03080e}
+.rx-app[data-rx-early-access=true][data-rx-motion=standard][data-vfx=on] .rx-fusion-accent:is([data-rx-fusion-accent="2"],[data-rx-fusion-accent="3"]) .rx-fusion-halo{border-width:2px;box-shadow:0 0 9px color-mix(in srgb,var(--fx-ink) 55%,transparent),inset 0 0 6px color-mix(in srgb,var(--fx-ink) 35%,transparent)}
+@media(max-width:350px){.rx-app[data-rx-early-access=true] .rx-action-pulse{gap:3px 5px}}
