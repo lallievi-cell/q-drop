@@ -25,10 +25,19 @@ try{
         await page.setViewportSize(viewport);
         for(const lang of ['it','en']){
             if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
-            const start=await page.locator('[data-rx-research-start]').boundingBox();
-            assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
+            await page.locator('[data-rx-station]').waitFor();
+            assert.equal(await page.locator('[data-rx-station]').getAttribute('data-rx-station-action'),'first');
+            await page.evaluate(()=>document.fonts.ready);
+            for(const selector of ['[data-rx-home-primary]','[data-rx-research-open]','[data-rx-panel-open=mastery-archive]','[data-rx-panel-open=help]','[data-rx-panel-open=station-settings]']){
+                const el=page.locator(selector),rect=await el.boundingBox();
+                assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1&&rect.height>=44,'station control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(rect));
+                assert.ok(await el.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'station control covered '+selector);
+            }
+            assert.ok(await app.evaluate(e=>e.scrollHeight<=e.clientHeight+3),'station scroll overflow');
+            assert.equal(await page.locator('[data-rx-choice=configuration]').count(),0);
+            assert.equal(await page.locator('[data-rx-research-start]').count(),0);
+            await page.screenshot({path:'reactor-arena-qa/station-'+viewport.width+'-'+lang+'.png'});
             assert.equal(await page.locator('select:visible').count(),0);
-            await page.screenshot({path:'reactor-arena-qa/preflight-'+viewport.width+'-'+lang+'.png'});
             await page.locator('[data-rx-panel-open=help]').click();
             const guide=page.locator('dialog[open][data-rx-panel=help]');
             await guide.waitFor();
@@ -56,6 +65,11 @@ try{
             await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
             assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+            await page.locator('[data-rx-home-primary]').click();
+            const start=await page.locator('[data-rx-research-start]').boundingBox();
+            assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'preparation CTA outside viewport '+viewport.width+' '+lang);
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+            await page.screenshot({path:'reactor-arena-qa/preflight-'+viewport.width+'-'+lang+'.png'});
             await page.locator('[data-rx-choice=configuration]').click();
             const sheet=page.locator('dialog[open]');
             await sheet.waitFor();
@@ -67,9 +81,11 @@ try{
             await page.locator('[data-rx-choice=preparation]').click();
             await sheet.waitFor();await sheet.locator('[data-rx-choice-option=none]').click();
             await sheet.waitFor({state:'hidden'});
+            await page.locator('[data-rx-station-back]').click();
         }
     }
     await page.setViewportSize({width:390,height:844});
+    await page.locator('[data-rx-home-primary]').click();
     await page.locator('[data-rx-research-start]').click();
     await page.locator('[data-rx-board]').waitFor();
     const first=await page.evaluate(k=>localStorage.getItem(k),key);
@@ -131,7 +147,7 @@ try{
     // Exercise the real committed rotation with motion enabled.
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
     const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
-    await animated.goto(url);await animated.locator('[data-rx-research-start]').click();
+    await animated.goto(url);await animated.locator('[data-rx-home-primary]').click();await animated.locator('[data-rx-research-start]').click();
     await animated.locator('[data-rx-board]').waitFor();
     await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
@@ -175,7 +191,7 @@ try{
     // pre-action fixtures; all terminal changes go through the runtime.
     const outcomeContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const outcomePage=await outcomeContext.newPage();outcomePage.on('pageerror',e=>errors.push(e.message));
-    await outcomePage.goto(url);await outcomePage.locator('[data-rx-research-start]').click();
+    await outcomePage.goto(url);await outcomePage.locator('[data-rx-home-primary]').click();await outcomePage.locator('[data-rx-research-start]').click();
     await outcomePage.locator('[data-rx-board]').waitFor();
     const baseOutcome=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     for(const clear of [false,true]){
@@ -227,7 +243,7 @@ try{
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     if(marketVariant==='fixed')await marketContext.addInitScript(()=>{let state=0x9e3779b9;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
-    await market.goto(url);await market.locator('[data-rx-research-start]').click();
+    await market.goto(url);await market.locator('[data-rx-home-primary]').click();await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
     await market.evaluate(k=>{
         const s=JSON.parse(localStorage.getItem(k));
@@ -372,7 +388,7 @@ try{
         }
     }
     await obs.locator('[data-rx-research-close]').click();
-    await obs.locator('[data-rx-research-start]').waitFor();
+    await obs.locator('[data-rx-station]').waitFor();
     assert.equal(await obs.evaluate(k=>localStorage.getItem(k),key),null);
     await obsContext.close();
     assert.deepEqual(errors,[]);
