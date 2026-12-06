@@ -1433,3 +1433,17 @@
     .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-actions button{min-height:44px}
     .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-claim{position:sticky;bottom:0;z-index:3;min-height:48px}
 }
+
+/* Full effect copy lives in an explicit inspection sheet; the market's
+   purchase and departure controls do not move with description length. */
+.rx-app .rx-offer-full-copy{display:grid;gap:12px}
+.rx-app .rx-offer-full-copy p{font-size:14px;line-height:1.55;color:#e3e9ee}
+.rx-app .rx-offer-full-copy p b{display:block;color:#e8c99e;font-size:12px;margin-bottom:5px}
+.rx-app .rx-info-dialog .rx-offer-reason{font-size:13px;margin-top:12px}
+.rx-app .rx-showcase .rx-panel-trigger{min-height:44px;text-align:left;background:#253846}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-offer-partners-inline{display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-exhibit-panel{gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger{padding:4px;gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger strong{white-space:normal;line-height:1.2}
+}
