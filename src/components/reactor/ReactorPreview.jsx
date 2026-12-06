@@ -346,6 +346,18 @@ export default function ReactorPreview({earlyAccess=false}={}){
         const focus=()=>{refreshArchive();refreshEchoArchive();};window.addEventListener('focus',focus);
         return ()=>{window.removeEventListener('storage',refreshEchoArchive);window.removeEventListener('storage',refreshArchive);window.removeEventListener('focus',focus);};
     },[]);
+    // Only the station's read-only summary follows other tabs. An active
+    // runtime still uses its own exact revision/CAS checks.
+    useEffect(()=>{
+        if(!earlyAccess||snapshot)return;
+        const refreshStation=ev=>{
+            if(!ev||ev.type==='focus'||ev.key===null||ev.key===DRAFT_KEY)setSaved(readDraft(window.localStorage));
+            if(!ev||ev.type==='focus'||ev.key===null||ev.key===ECHO_RUN_KEY)setEchoState(readEchoRun(window.localStorage));
+        };
+        window.addEventListener('storage',refreshStation);
+        window.addEventListener('focus',refreshStation);
+        return ()=>{window.removeEventListener('storage',refreshStation);window.removeEventListener('focus',refreshStation);};
+    },[earlyAccess,snapshot]);
     const navigationOnly=Boolean(project?.routeOffers.length&&!project.shop&&e?.status==='shop');
     const shop=project?.shop??(navigationOnly?{wallet:project.wallet,offers:[],saleOffers:[],rerollPrice:null}:null);
     const sector=campaignPhase(project?.phase??1,e?.contract.campaignId).sector;
