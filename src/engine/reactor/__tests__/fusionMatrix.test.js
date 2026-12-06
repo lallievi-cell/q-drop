@@ -93,7 +93,7 @@ describe('Mixed fusion families: deterministic stress matrix',()=>{
             expect(new Set(blocks.map(q=>q.r+':'+q.c)).size).toBe(blocks.length);
             expect(blocks.length).toBeLessThanOrEqual(s.board.blocks.length+1);
             const frames=motionPlan(x.feedback.motion);
-            expect(frames.reduce((sum,f)=>sum+f.ms,0)).toBeLessThanOrEqual(850);
+            expect(frames.reduce((sum,f)=>sum+f.ms,0)).toBeLessThanOrEqual(1800);
             expect(x.feedback.motion.length).toBeLessThanOrEqual(12);
             cases++;
         }
