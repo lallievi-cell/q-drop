@@ -1469,3 +1469,11 @@
     .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name{grid-column:1/-1}
     .rx-app[data-rx-early-access=true] .rx-stock .rx-stock-lock{grid-column:1/-1}
 }
+
+/* Illustrated glossary: actual game tile artwork, not separate icons. */
+.rx-app .rx-field-guide{display:grid;gap:8px}
+.rx-app .rx-field-guide article{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:10px;padding:8px;border:1px solid #607c8977;background:#152733;border-radius:6px}
+.rx-app .rx-field-guide-art{position:relative;width:52px;height:52px;border:1px solid #66818d;border-radius:5px;background:#0d1b25;overflow:hidden}
+.rx-app .rx-field-guide article strong{font-size:14px;color:#e4d7b8}
+.rx-app .rx-field-guide article p{margin:4px 0 0;font-size:13px;line-height:1.45}
+.rx-app .rx-choice-list .rx-choice-card .rx-choice-text small:last-child{white-space:normal;line-height:1.4;overflow-wrap:anywhere}
