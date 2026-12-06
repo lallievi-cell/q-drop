@@ -31,6 +31,7 @@ try{
             const guide=page.locator('dialog[open][data-rx-panel=help]');
             await guide.waitFor();
             assert.ok(await guide.locator('.rx-quick-guide p').count()>=7);
+            assert.equal(await guide.locator('[data-rx-field-help]').count(),10);
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
             await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
@@ -38,6 +39,7 @@ try{
             const sheet=page.locator('dialog[open]');
             await sheet.waitFor();
             assert.equal(await sheet.locator('[data-rx-choice-option]').count(),18);
+            for(const card of await sheet.locator('[data-rx-choice-option]').all())assert.ok((await card.locator('.rx-choice-text small').last().innerText()).length>25);
             assert.ok(await sheet.locator('[data-locked=true]:disabled').count()>0);
             await page.keyboard.press('Escape');
             await sheet.waitFor({state:'hidden'});
