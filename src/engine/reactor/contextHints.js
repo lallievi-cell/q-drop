@@ -42,7 +42,7 @@ export function projectContextHint({snapshot,project,progress,screen,training,se
     if(screen==='atlas'&&e.status==='shop'&&project.routeOffers?.length&&phase===1&&highest<1)return pick('atlas');
     if(screen==='workshop'&&e.status==='shop'&&project.shop&&phase===1&&highest<1)return pick('workshop');
     if(screen!=='arena'||!['playing','portal'].includes(e.status))return null;
-    if(e.status==='portal'&&e.portal&&phase===1&&highest<1)return pick('portal');
+    if(e.status==='portal')return e.portal&&phase===1&&highest<1?pick('portal'):null;
     if(e.status==='playing'&&e.contract.anomalyId&&project.bossPhases?.[0]===phase&&highest<phase)return pick('boss');
     if(phase===1&&previous.length===0&&training?.state?.status!=='completed'&&b.launchCount===0)return pick('launch');
     // Do not assume the standard threshold for other specializations.
