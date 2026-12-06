@@ -54,6 +54,9 @@ jobs:
       - name: Validate isolated narrative journal
         if: ${{ hashFiles('src/engine/reactor/__tests__/storyProgress.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/storyProgress.test.js
+      - name: Validate optional Genesis relic and anomaly lore
+        if: ${{ hashFiles('src/engine/reactor/__tests__/genesisLore.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/genesisLore.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old

@@ -187,3 +187,9 @@
  .rx-app .genesis-story-speaker{gap:9px}
  .rx-app .genesis-speaker-portrait{width:44px;height:44px;flex-basis:44px}
 }
+
+/* Optional fiction stays visibly separate from effect and price copy. */
+.rx-app .genesis-lore{padding:10px 11px;margin:8px 0;border-left:2px solid #82755d;background:#142431;color:#c6d6dc;text-align:left}
+.rx-app .genesis-lore small{display:block;color:#e8bb7e;font-size:10px;letter-spacing:.08em;margin-bottom:5px}
+.rx-app .genesis-lore p{font-size:13px;font-style:italic;line-height:1.45;margin:0}
+.rx-app .genesis-anomaly-lore summary{color:#c6d6dc;min-height:44px;display:flex;align-items:center;font-size:12px;cursor:pointer}
