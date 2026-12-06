@@ -14,7 +14,7 @@ const copy={
     recover:['Recupera salvataggio','Recover save','Il salvataggio richiede attenzione.','Your save needs attention.'],
     echo:['Continua ECHO','Continue ECHO','Oltre il varco, la spedizione continua.','Beyond the breach, the expedition continues.']
 };
-export default function StationHome({lang,state,length,onPrimary,onResearch,onEcho,hasEcho,canResearch,mastery,guide,settings}){
+export default function StationHome({lang,state,length,onPrimary,onResearch,onEcho,onPrepare,hasEcho,canResearch,balance,mastery,guide,settings}){
     const it=lang==='it',L=(a,b)=>it?a:b,c=copy[state.kind];
     return <section className="genesis-home" data-rx-station data-rx-station-action={state.kind}>
         <div className="genesis-station-art">
@@ -31,11 +31,12 @@ export default function StationHome({lang,state,length,onPrimary,onResearch,onEc
             <img src={transitArt} alt=""/><span><strong>{c[it?0:1]}</strong>{state.phase&&<small>{L('Fase','Encounter')} {state.phase}/{length}</small>}</span><ArrowUpRight size={23}/>
         </button>
         <div className="genesis-destinations">
-            <button type="button" data-rx-research-open disabled={!canResearch} onClick={onResearch}><img src={researchEmblem} alt=""/><span><strong>{L('Osservatorio','Observatory')}</strong><small>{L('Ricerca','Research')}</small></span><ChevronRight size={17}/></button>
+            <button type="button" data-rx-research-open disabled={!canResearch} onClick={onResearch}><img src={researchEmblem} alt=""/><span><strong>{L('Osservatorio','Observatory')}</strong><small>{Number.isSafeInteger(balance)?balance+' ◇':L('Ricerca','Research')}</small></span><ChevronRight size={17}/></button>
             {mastery}
             <ReactorPanel lang={lang} testId="help" title={L('Come si gioca','How to play')} trigger={<><BookOpen size={23}/><span><strong>{L('Come si gioca','How to play')}</strong><small>{L('Guida','Guide')}</small></span><ChevronRight size={17}/></>}>{guide}</ReactorPanel>
             <ReactorPanel lang={lang} testId="station-settings" title={L('Impostazioni','Settings')} trigger={<><Settings2 size={23}/><span><strong>{L('Impostazioni','Settings')}</strong><small>{L('Audio e gioco','Audio and game')}</small></span><ChevronRight size={17}/></>}>{settings}</ReactorPanel>
         </div>
+        {state.kind==='echo'&&<button type="button" className="genesis-echo" data-rx-station-new onClick={onPrepare}>{L('Nuova spedizione','New expedition')} <ChevronRight size={16}/></button>}
         {hasEcho&&<button type="button" className="genesis-echo" data-rx-station-echo onClick={onEcho}>ECHO · {L('Spedizioni e archivio','Expeditions and archive')} <ChevronRight size={16}/></button>}
     </section>;
 }
