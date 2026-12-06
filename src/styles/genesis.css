@@ -129,5 +129,15 @@
     .rx-app .genesis-training-board .rx-board-wrap.qdrop-board{width:min(100%,max(185px,calc(100dvh - 445px)))}
 }
 
+/* Context help is an optional header action, not an overlay on the arena.
+   The short first-launch cue reuses the already reserved readout row. */
+.rx-app .rx-header-actions>.rx-panel-entry:has([data-rx-panel-open=context-hint]){width:44px;min-width:44px;flex:none}
+.rx-app .rx-header-actions [data-rx-panel-open=context-hint]{width:44px;min-height:44px;display:grid;place-items:center;padding:0;border:1px solid #82755d;background:#243643;color:#e8bb7e;border-radius:6px}
+.rx-app .genesis-context-copy{display:grid;gap:14px;padding:4px 0;color:#e8e3d6}
+.rx-app .genesis-context-copy p{font-size:15px;line-height:1.55}
+.rx-app .genesis-context-copy button{min-height:44px}
+.rx-app [data-rx-hints-toggle]{min-height:44px}
+@media(max-width:350px){.rx-app .rx-header-actions:has([data-rx-panel-open=context-hint]){flex-direction:row;gap:3px}}
+
 /* Override the compact arena dock rules only inside flight school. */
 .rx-app[data-rx-screen=training] .genesis-training .rx-dock.qdrop-dock .qdrop-button{min-height:44px;height:auto;padding:4px 7px}

@@ -201,6 +201,14 @@ try{
     assert.equal(JSON.parse(first).progressionMode,'random');
     assert.equal(JSON.parse(first).encounter.contract.campaignId,'reactor-p14-ascent-e-v1');
 
+    await page.locator('[data-rx-context-hint=launch]').waitFor();
+    const hintBefore=await page.evaluate(()=>localStorage.getItem('qdrop_genesis_hints_v1'));
+    await page.locator('[data-rx-panel-open=context-hint]').click();
+    const hintDialog=page.locator('dialog[open][data-rx-panel=context-hint]');await hintDialog.waitFor();
+    await page.keyboard.press('2');await page.keyboard.press('r');
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('qdrop_genesis_hints_v1')),hintBefore,'opening tip persisted state');
+    await page.keyboard.press('Escape');await hintDialog.waitFor({state:'hidden'});
     // Public arena: no scrolling to reach the board, reserve or basic gadgets;
     // modal tools do not issue commands, including keyboard shortcuts.
     await mkdir('reactor-arena-qa',{recursive:true});
@@ -210,7 +218,7 @@ try{
             if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
             await app.evaluate(e=>{e.scrollTop=0;});
             await page.evaluate(()=>document.fonts.ready);
-            const controls=['[data-rx-board]','[data-rx-reserve]','[data-rx-laser]','[data-rx-joker]','[data-rx-panel-open=build]','[data-rx-panel-open=settings]'];
+            const controls=['[data-rx-panel-open=context-hint]','[data-rx-board]','[data-rx-reserve]','[data-rx-laser]','[data-rx-joker]','[data-rx-panel-open=build]','[data-rx-panel-open=settings]'];
             const bounds={};
             for(const selector of controls){
                 const box=await page.locator(selector).boundingBox();bounds[selector]=box;
@@ -238,7 +246,18 @@ try{
         }
     }
     await page.setViewportSize({width:390,height:844});
-    console.log('Arena: mobile portrait controls, no scroll in initial phase and modal save isolation verified');
+    await page.locator('[data-rx-panel-open=settings]').click();
+    let hintsSetting=page.locator('dialog[open][data-rx-panel=settings] [data-rx-hints-toggle]');
+    await hintsSetting.click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.enabled===false);
+    await page.keyboard.press('Escape');assert.equal(await page.locator('[data-rx-panel-open=context-hint]').count(),0);
+    await page.locator('[data-rx-panel-open=settings]').click();await hintsSetting.click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.enabled===true);
+    await page.keyboard.press('Escape');await page.locator('[data-rx-panel-open=context-hint]').click();
+    await page.locator('[data-rx-hint-ack]').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qdrop_genesis_hints_v1')||'null')?.seen?.includes('launch'));
+    assert.equal(await page.locator('[data-rx-panel-open=context-hint]').count(),0);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first);
+    console.log('Arena: mobile portrait controls, contextual tip opt-out and acknowledgement, no scroll and modal save isolation verified');
     await page.locator('[data-rx-lane]:not(:disabled)').first().click();
     await page.waitForFunction(({key,revision})=>JSON.parse(localStorage.getItem(key)).revision>revision&&JSON.parse(localStorage.getItem(key)).pending===null,{key,revision:JSON.parse(first).revision});
     const saved=await page.evaluate(k=>localStorage.getItem(k),key);
