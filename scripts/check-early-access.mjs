@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const trimmed=(process.env.VITE_BASE_PATH||'/q-drop/').split('/').filter(Boolean).join('/');
 const base=trimmed?'/'+trimmed+'/':'/';
@@ -278,6 +278,84 @@ try{
     assert.deepEqual(errors,[]);
     await marketContext.close();
     console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter');
+
+    // Public observatory uses one catalog tab and a native details sheet.
+    const obsContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});
+    const obs=await obsContext.newPage();obs.on('pageerror',e=>errors.push(e.message));
+    await obs.goto(url);await obs.locator('[data-rx-research-open]').click();
+    const obsApp=obs.locator('.rx-app');
+    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+        await obs.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await obsApp.getAttribute('lang')!==lang)await obs.getByRole('button',{name:'Language',exact:true}).click();
+            await obsApp.evaluate(e=>{e.scrollTop=0;});
+            await obs.locator('[data-rx-observatory-tab=research]').click();
+            const groups=obs.locator('[data-rx-research-group]');
+            assert.equal(await groups.count(),5);
+            for(let i=0;i<5;i++){
+                await groups.nth(i).click();
+                const project=obs.locator('[data-rx-project]:visible').first(),id=await project.getAttribute('data-rx-project');
+                await project.click();
+                const sheet=obs.locator('dialog[open].rx-research-modal');await sheet.waitFor();
+                assert.equal(await sheet.locator('[data-rx-research-detail]').getAttribute('data-rx-research-detail'),id);
+                assert.ok(await sheet.locator('[data-rx-research-buy]').isDisabled(),'fresh profile should not afford research');
+                await obs.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+                assert.equal(await project.evaluate(e=>document.activeElement===e),true);
+            }
+            await obs.screenshot({path:'reactor-arena-qa/observatory-'+viewport.width+'-'+lang+'.png'});
+            await obs.locator('[data-rx-observatory-tab=protocols]').click();
+            assert.equal(await obs.locator('[data-rx-project]:visible').count(),0);
+            assert.ok(await obs.locator('[data-rx-protocol-buy]:visible').count()>0);
+            await obs.locator('[data-rx-observatory-tab=research]').click();
+            assert.equal(await obs.locator('[data-rx-protocol-buy]:visible').count(),0);
+            assert.ok(await obsApp.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'observatory horizontal overflow');
+        }
+    }
+    await obs.locator('[data-rx-research-close]').click();
+    await obs.locator('[data-rx-research-start]').waitFor();
+    assert.equal(await obs.evaluate(k=>localStorage.getItem(k),key),null);
+    await obsContext.close();
+    assert.deepEqual(errors,[]);
+    console.log('Observatory: five constellations, modal focus return, two tabs, six phone/language variants, no accidental purchase or run');
+
+    // The full engine fixture is produced by the existing journal traversal.
+    // Resume it through the public route, clear the last barrier and test the
+    // real seal draft. This is a prepared fixture, not a natural playthrough.
+    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){
+        const fixtures=JSON.parse(await readFile('reactor-finale-fixtures.json','utf8'));
+        const fixture=fixtures.at(-1),ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'}),boss=await ctx.newPage();
+        boss.on('pageerror',e=>errors.push(e.message));
+        await boss.goto(url);
+        await boss.evaluate(({key,snapshot})=>localStorage.setItem(key,JSON.stringify(snapshot)),{key,snapshot:fixture.snapshot});
+        await boss.reload();await boss.locator('[data-rx-resume]').click();
+        await boss.locator('[data-rx-lane="'+fixture.lane+'"]').click();
+        await boss.locator('[data-rx-extract]').click();
+        const ceremony=boss.locator('[data-rx-seal-ceremony]');await ceremony.waitFor();
+        const before=await boss.evaluate(k=>localStorage.getItem(k),key);
+        const choices=ceremony.locator('[data-rx-seal-choice]');assert.ok(await choices.count()>1);
+        for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+            await boss.setViewportSize(viewport);
+            for(const lang of ['it','en']){
+                if(await boss.locator('.rx-app').getAttribute('lang')!==lang)await boss.getByRole('button',{name:'Language',exact:true}).click();
+                await boss.locator('.rx-app').evaluate(e=>{e.scrollTop=0;});
+                for(let i=0;i<await choices.count();i++){
+                    await choices.nth(i).click();const id=await choices.nth(i).getAttribute('data-rx-seal-choice');
+                    assert.equal(await ceremony.locator('[data-rx-rare]').getAttribute('data-rx-rare'),id);
+                    assert.equal(await boss.evaluate(k=>localStorage.getItem(k),key),before);
+                    const rect=await ceremony.locator('[data-rx-rare]').boundingBox();
+                    assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1,'seal confirmation outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(rect));
+                }
+                await boss.screenshot({path:'reactor-arena-qa/seal-'+viewport.width+'-'+lang+'.png'});
+            }
+        }
+        const id=await ceremony.locator('[data-rx-rare]').getAttribute('data-rx-rare');
+        await ceremony.locator('[data-rx-rare]').click();
+        await boss.locator('[data-rx-victory=true]').waitFor();
+        const after=await boss.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+        assert.equal(after.market.filter(a=>a.kind==='claim-rare'&&a.phase===14&&a.id===id).length,1);
+        await ctx.close();assert.deepEqual(errors,[]);
+        console.log('Seal ceremony: actual final boss reward, reversible selection, six mobile layouts and single committed claim');
+    }
     // Internal comparison route remains available to automated development.
     await page.goto(url+'?reactor=preview');
     await page.locator('.rx-app').waitFor();
