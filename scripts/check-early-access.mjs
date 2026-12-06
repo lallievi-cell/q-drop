@@ -20,6 +20,11 @@ try{
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
 
+    async function chooseExpedition(p){
+        await p.locator('[data-rx-home-primary]').click();
+        if(await p.locator('[data-rx-onboarding-skip]').count())await p.locator('[data-rx-onboarding-skip]').click();
+        await p.locator('[data-rx-research-start]').waitFor();
+    }
     // Public selectors and the primary action must work independently of SW.
     for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await page.setViewportSize(viewport);
@@ -72,7 +77,7 @@ try{
             await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
             assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
-            await page.locator('[data-rx-home-primary]').click();
+            await chooseExpedition(page);
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'preparation CTA outside viewport '+viewport.width+' '+lang);
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
@@ -91,6 +96,93 @@ try{
             await page.locator('[data-rx-station-back]').click();
         }
     }
+    // Guided onboarding uses a separate fresh context, no real draft.
+    const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    const guided=await guidedContext.newPage();await guided.goto(url);
+    const cursorKey='qdrop_genesis_training_v1';
+    const actual=()=>guided.evaluate(k=>JSON.parse(localStorage.getItem(k)),cursorKey);
+    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-training=launch]').waitFor();
+    assert.equal((await actual()).status,'active');
+    await guided.locator('[data-rx-lane="1"]').click();await guided.locator('[data-rx-training-next]').click();
+    await guided.locator('[data-rx-training=merge]').waitFor();assert.equal((await actual()).index,1);
+    await guided.reload();await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-training=merge]').waitFor();
+    await guided.locator('[data-rx-training-skip]').click();await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-skip]').click();
+    await guided.locator('[data-rx-research-start]').waitFor();assert.equal((await actual()).status,'skipped');
+    assert.equal(await guided.evaluate(k=>localStorage.getItem(k),key),null);
+    await guided.locator('[data-rx-station-back]').click();await guided.locator('[data-rx-panel-open=station-settings]').click();await guided.locator('[data-rx-training-replay]').click();
+    await guided.locator('[data-rx-training=launch]').waitFor();assert.equal((await actual()).status,'skipped');
+    await guidedContext.close();
+    // Optional real-engine training: complete every lesson through actual
+    // controls in both languages and verify exact player-storage isolation.
+    for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+        await page.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+            const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+            await page.locator('[data-rx-panel-open=help]').click();
+            await page.locator('[data-rx-training-open]').click();
+            const training=page.locator('[data-rx-training]');
+            await training.waitFor();
+            const action=async(selector)=>{const el=training.locator(selector);await el.click();};
+            const next=async()=>{await action('[data-rx-training-next]');};
+            assert.equal(await training.getAttribute('data-rx-training'),'launch');
+            assert.equal(await page.locator('dialog[open]').count(),0);
+            assert.equal(await training.locator('[data-rx-board] button[data-rx-cell]').count(),25);
+            // The app is a fixed scroll container; checking documentElement
+            // scrollWidth alone misses negative/overflowing implicit grid tracks.
+            const assertTrainingGeometry=async()=>{
+                await app.evaluate(el=>{el.scrollTop=0;});
+                const result=await training.evaluate(el=>{
+                    const visible=[...el.querySelectorAll(':scope > *, .genesis-training-board .rx-board-wrap, .genesis-training-pieces .qdrop-piece-slot, .genesis-training-actions button, .genesis-training-tools button')].filter(n=>n.getClientRects().length);
+                    const bounds=visible.map(n=>{const r=n.getBoundingClientRect();return {selector:n.className||n.tagName,x:r.x,right:r.right,width:r.width};});
+                    const sections=[...el.children].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom};});
+                    const controls=[...el.querySelectorAll('.genesis-training-actions button, .genesis-training-exit, [data-rx-board], .genesis-training-tools button')].map(n=>{const r=n.getBoundingClientRect();return {selector:n.className||n.tagName,top:r.top,bottom:r.bottom,height:r.height};});
+                    return {width:innerWidth,height:innerHeight,scroll:el.scrollWidth,client:el.clientWidth,bounds,sections,controls};
+                });
+                assert.ok(result.scroll<=result.client+1,'training internal horizontal overflow '+JSON.stringify(result));
+                for(const b of result.bounds)assert.ok(b.x>=-1&&b.right<=result.width+1&&b.width>0,'training element clipped '+viewport.width+' '+lang+' '+JSON.stringify(b));
+                for(const c of result.controls)assert.ok(c.top>=-1&&c.bottom<=result.height+1&&c.height>=44,'training primary control outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(c));
+                for(let i=1;i<result.sections.length;i++)assert.ok(result.sections[i].top>=result.sections[i-1].bottom-1,'training not a single ordered column '+JSON.stringify(result.sections));
+            };
+            await assertTrainingGeometry();
+            await page.screenshot({path:'reactor-arena-qa/training-'+viewport.width+'-'+lang+'.png',fullPage:true});
+            const startEnergy=await training.locator('[data-rx-training-energy]').innerText();
+            await action('[data-rx-lane="1"]');
+            assert.equal(Number(await training.locator('[data-rx-training-energy]').innerText()),Number(startEnergy)-1);
+            await action('[data-rx-training-retry]');
+            assert.equal(await training.locator('[data-rx-training-energy]').innerText(),startEnergy);
+            await action('[data-rx-lane="1"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'merge');
+            assert.equal(await training.locator('[data-rx-lane="0"]').isDisabled(),true);
+            await action('[data-rx-lane="2"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'reserve');
+            await action('[data-rx-reserve]');await action('[data-rx-reserve]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'rotation');
+            const angle=await training.locator('[data-rx-board]').getAttribute('data-angle');
+            await action('[data-rx-lane="3"]');
+            assert.notEqual(await training.locator('[data-rx-board]').getAttribute('data-angle'),angle);
+            await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'laser');
+            await action('[data-rx-training-laser]');await action('[data-rx-cell="22"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'joker');
+            await action('[data-rx-training-joker]');await action('[data-rx-lane="2"]');await next();
+            assert.equal(await training.getAttribute('data-rx-training'),'portal');
+            await action('[data-rx-lane="2"]');await assertTrainingGeometry();await action('[data-rx-training-extract]');
+            await assertTrainingGeometry();
+            await page.screenshot({path:'reactor-arena-qa/training-complete-'+viewport.width+'-'+lang+'.png',fullPage:true});
+            await next();await page.locator('[data-rx-station]').waitFor();
+            assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before,'training modified player storage');
+            await page.locator('[data-rx-panel-open=help]').click();
+            await page.locator('[data-rx-training-open]').click();
+            await training.waitFor();
+            await action('[data-rx-training-skip]');
+            await page.locator('[data-rx-station]').waitFor();
+            assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),before,'leaving training modified player storage');
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        }
+    }
     await page.setViewportSize({width:390,height:844});
     const otherStation=await context.newPage();await otherStation.goto(url);
     await otherStation.evaluate(k=>localStorage.setItem(k,'{corrupt'),key);
@@ -102,7 +194,7 @@ try{
     await otherStation.evaluate(k=>localStorage.removeItem(k),key);
     await page.locator('[data-rx-station-action=first]').waitFor();
     await otherStation.close();
-    await page.locator('[data-rx-home-primary]').click();
+    await chooseExpedition(page);
     await page.locator('[data-rx-research-start]').click();
     await page.locator('[data-rx-board]').waitFor();
     const first=await page.evaluate(k=>localStorage.getItem(k),key);
@@ -164,7 +256,7 @@ try{
     // Exercise the real committed rotation with motion enabled.
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
     const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
-    await animated.goto(url);await animated.locator('[data-rx-home-primary]').click();await animated.locator('[data-rx-research-start]').click();
+    await animated.goto(url);await chooseExpedition(animated);await animated.locator('[data-rx-research-start]').click();
     await animated.locator('[data-rx-board]').waitFor();
     await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
@@ -208,7 +300,7 @@ try{
     // pre-action fixtures; all terminal changes go through the runtime.
     const outcomeContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const outcomePage=await outcomeContext.newPage();outcomePage.on('pageerror',e=>errors.push(e.message));
-    await outcomePage.goto(url);await outcomePage.locator('[data-rx-home-primary]').click();await outcomePage.locator('[data-rx-research-start]').click();
+    await outcomePage.goto(url);await chooseExpedition(outcomePage);await outcomePage.locator('[data-rx-research-start]').click();
     await outcomePage.locator('[data-rx-board]').waitFor();
     const baseOutcome=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     for(const clear of [false,true]){
@@ -260,7 +352,7 @@ try{
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     if(marketVariant==='fixed')await marketContext.addInitScript(()=>{let state=0x9e3779b9;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
-    await market.goto(url);await market.locator('[data-rx-home-primary]').click();await market.locator('[data-rx-research-start]').click();
+    await market.goto(url);await chooseExpedition(market);await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
     await market.evaluate(k=>{
         const s=JSON.parse(localStorage.getItem(k));

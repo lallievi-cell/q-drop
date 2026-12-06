@@ -60,3 +60,74 @@
     .rx-app .genesis-destinations button>svg:last-child{display:none}
     .rx-app .genesis-destinations strong{font-size:12px;hyphens:auto}
 }
+
+/* Training shares the original physical board and its motion layer. Keep the
+   lesson prompt and real controls in a single readable column, with scroll
+   fallback on short screens instead of hiding the board or actions. */
+.rx-app[data-rx-screen=training] .rx-shell{gap:7px;overflow-y:auto}
+.rx-app .genesis-training{width:min(100%,480px);margin:0 auto;padding:7px 12px 14px;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0}
+.rx-app .genesis-training-entry{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-bottom:12px}
+.rx-app .genesis-training-progress{display:grid;gap:5px;color:#e8bb7e;letter-spacing:.11em}
+.rx-app .genesis-training-progress>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.rx-app .genesis-training-progress i{height:4px;border-radius:2px;background:#41515a}
+.rx-app .genesis-training-progress i[data-done=true]{background:#9edbd7}
+.rx-app .genesis-training-progress i[data-current=true]{background:#e8bb7e}
+.rx-app .genesis-training-copy{display:grid;gap:5px}
+.rx-app .genesis-training-copy h2{color:#f0e5d1;font-size:clamp(20px,5vw,26px);line-height:1.15}
+.rx-app .genesis-training-copy p{color:#c6d6dc;font-size:14px;line-height:1.4;min-height:2.8em}
+.rx-app .genesis-training-metrics{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:5px;padding:7px 5px;background:#142431;border:1px solid #61747b;border-radius:5px}
+.rx-app .genesis-training-metrics span{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;font-size:11px;color:#c6d6dc}
+.rx-app .genesis-training-metrics b{font-size:13px;font-variant-numeric:tabular-nums;color:#f0e5d1}
+.rx-app .genesis-training-pieces{display:flex;align-items:stretch;justify-content:center;gap:12px;min-width:0}
+.rx-app .genesis-training-pieces .qdrop-piece-slot{min-width:70px;min-height:44px}
+.rx-app .genesis-training-board{display:flex;flex-direction:column;align-items:center;min-width:0}
+.rx-app .genesis-training-board .rx-board-wrap.qdrop-board{grid-area:auto;align-self:center;flex:none;width:min(100%,350px,max(210px,calc(100dvh - 435px)));margin:0}
+.rx-app .genesis-training .genesis-training-tools.qdrop-dock{grid-area:auto;align-self:stretch;width:100%;margin:0;display:flex;min-width:0}
+.rx-app .genesis-training-tools .qdrop-button{flex:1;min-width:0;min-height:44px}
+.rx-app .genesis-training [data-training-highlight=true]{outline:2px solid #e8bb7e;outline-offset:-2px;box-shadow:inset 0 0 12px #e8bb7e40}
+.rx-app .genesis-training-feedback{display:flex;align-items:center;gap:7px;min-height:30px;font-size:13px;color:#d4e4dd}
+.rx-app .genesis-training-feedback svg{color:#9edbd7;flex:none}
+.rx-app .genesis-training-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px}
+.rx-app .genesis-training-actions button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:5px 8px;line-height:1.2}
+.rx-app .genesis-training-actions button:not(.rx-primary){background:#1b2b38;border:1px solid #61747b;color:#f0e5d1;border-radius:5px}
+.rx-app .genesis-training [data-rx-training-extract]{min-height:44px}
+.rx-app .genesis-training button:focus-visible{outline:2px solid #fff1d2;outline-offset:2px}
+@media(max-height:700px) and (orientation:portrait){
+    .rx-app .genesis-training{gap:5px;padding:4px 8px 12px}
+    .rx-app .genesis-training-copy p{font-size:13px}
+}
+
+/* First-time choice is optional, separate from the real expedition. */
+.rx-app .genesis-onboarding{width:min(100%,480px);margin:0 auto;padding:18px 14px;display:grid;gap:14px;color:#f0e5d1}
+.rx-app .genesis-onboarding>small{color:#e8bb7e;letter-spacing:.13em;font-weight:650}
+.rx-app .genesis-onboarding h2{font-size:clamp(24px,6vw,32px);line-height:1.12}
+.rx-app .genesis-onboarding p{font-size:15px;line-height:1.45;color:#c6d6dc}
+.rx-app .genesis-onboarding button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;text-align:center}
+.rx-app .genesis-onboarding [data-rx-onboarding-skip]{background:#1b2b38;border:1px solid #61747b;border-radius:5px;color:#f0e5d1}
+.rx-app .genesis-training-notice{font-size:12px;color:#e8bb7e;line-height:1.35}
+
+/* Compact flight-school cockpit: retain all controls at normal phone sizes,
+   keep scroll fallback for very short / zoomed / landscape viewports. */
+.rx-app[data-rx-screen=training] .rx-shell{gap:4px;overflow:visible}
+.rx-app .genesis-training{gap:6px;padding:4px 8px 8px}
+.rx-app .genesis-training-top{display:flex;align-items:center;gap:12px}
+.rx-app .genesis-training-top .genesis-training-progress{flex:1;min-width:0}
+.rx-app .genesis-training-exit{min-height:44px;min-width:60px;padding:5px 10px;font-size:12px;background:#1b2b38;border-color:#61747b;color:#f0e5d1}
+.rx-app .genesis-training-copy{gap:3px}
+.rx-app .genesis-training-copy p{min-height:0;font-size:13px;line-height:1.35}
+.rx-app .genesis-training-metrics{padding:4px 5px;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rx-app .genesis-training-metrics>span{display:grid;justify-items:center;align-content:center;gap:2px;white-space:nowrap;font-size:10px;line-height:1.15}
+.rx-app .genesis-training-metrics .genesis-training-turn{display:flex;flex-wrap:nowrap;gap:3px;font-size:10px}
+.rx-app .genesis-training-metrics b{font-size:13px;line-height:1.15}
+.rx-app .genesis-training-pieces .qdrop-piece-slot{min-width:65px;padding:2px 4px;gap:2px}
+.rx-app .genesis-training-board .rx-board-wrap.qdrop-board{width:min(100%,310px,max(185px,calc(100dvh - 425px)))}
+.rx-app .genesis-training-feedback{min-height:23px;font-size:12px;line-height:1.2}
+.rx-app .genesis-training-actions button{font-size:13px}
+@media(max-height:700px) and (orientation:portrait){
+    .rx-app .genesis-training{gap:4px;padding:2px 6px 6px}
+    .rx-app .genesis-training-copy h2{font-size:20px}
+    .rx-app .genesis-training-board .rx-board-wrap.qdrop-board{width:min(100%,max(185px,calc(100dvh - 445px)))}
+}
+
+/* Override the compact arena dock rules only inside flight school. */
+.rx-app[data-rx-screen=training] .genesis-training .rx-dock.qdrop-dock .qdrop-button{min-height:44px;height:auto;padding:4px 7px}
