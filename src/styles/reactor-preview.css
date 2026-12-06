@@ -1410,3 +1410,26 @@
 .rx-app .rx-seal-reward>span{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px;border:1px solid #8e7ba866;background:#161c30;border-radius:4px;color:#cfc4df;font-size:11px}
 .rx-app .rx-seal-reward b{color:#f2d5a5;font-variant-numeric:tabular-nums}
 .rx-app .rx-seal-candidates{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+
+/* EA.5 — player-friendly copy. Do not truncate rule text or replace it
+   with title-only tooltips. Long descriptions may scroll inside sheets. */
+.rx-app .rx-preflight-heading .rx-panel-entry{margin-left:auto;flex-shrink:0}
+.rx-app .rx-preflight-heading .rx-panel-trigger{width:36px;min-height:36px;padding:4px}
+.rx-app .rx-quick-guide{display:grid;gap:12px;padding:7px 0}
+.rx-app .rx-quick-guide h3{color:#d9ebe7;font-size:17px}
+.rx-app .rx-quick-guide p{font-size:14px;line-height:1.55;color:#d4e0e6}
+.rx-app .rx-quick-guide p+p{border-top:1px solid #536e7c66;padding-top:10px}
+.rx-app .rx-recap-disclosure{border:1px solid #68818f80;border-radius:6px;background:#101e2b}
+.rx-app .rx-recap-disclosure summary{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:44px;padding:8px 10px;font-size:13px;font-weight:650;color:#dce7eb;cursor:pointer;list-style:none}
+.rx-app .rx-recap-disclosure summary::-webkit-details-marker{display:none}
+.rx-app .rx-recap-disclosure[open] summary svg{transform:rotate(180deg)}
+.rx-app .rx-recap-disclosure>div{padding:7px}
+.rx-app .rx-recap-disclosure>div>div{margin:0}
+.rx-app .rx-seal-caption p,.rx-app .rx-showcase .qdrop-exhibit-effects p,.rx-app .rx-info-dialog .rx-relic-copy small{overflow-wrap:anywhere;hyphens:auto}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-v2{gap:7px;padding:8px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-return-hero{min-height:110px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-return-hero>div{padding:10px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-actions button{min-height:44px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-claim{position:sticky;bottom:0;z-index:3;min-height:48px}
+}
