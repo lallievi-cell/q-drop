@@ -1485,3 +1485,19 @@
     .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock{grid-column:1/-1;grid-row:2}
     .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock-footer button{font-size:12px;width:100%;justify-content:center}
 }
+
+/* Long rule copy belongs in the seal inspector, not below the viewport. */
+.rx-app .rx-seal-caption .rx-panel-trigger{min-height:44px;padding:5px;gap:4px;text-align:left;background:#392f50;border-color:#a991cc}
+.rx-app .rx-seal-caption .rx-panel-trigger strong{white-space:normal;line-height:1.25;font-size:12px}
+.rx-app .rx-seal-full-copy{display:grid;justify-items:center;gap:14px;padding:6px}
+.rx-app .rx-seal-full-copy .qdrop-relic-image{width:112px;height:112px}
+.rx-app .rx-seal-full-copy p{font-size:15px;line-height:1.55}
+@media(max-width:600px) and (max-height:700px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-rare-draft{gap:6px;padding:7px}
+    .rx-app[data-rx-early-access=true] .rx-seal-ceremony{gap:5px}
+    .rx-app[data-rx-early-access=true] .rx-seal-stage{padding:7px;gap:7px}
+    .rx-app[data-rx-early-access=true] .rx-seal-portrait .qdrop-relic-image{max-height:85px}
+    .rx-app[data-rx-early-access=true] .rx-seal-candidate{min-height:68px;padding:5px;gap:3px}
+    .rx-app[data-rx-early-access=true] .rx-seal-candidate .qdrop-relic-image{width:36px;height:36px}
+    .rx-app[data-rx-early-access=true] .rx-seal-confirm{min-height:48px}
+}
