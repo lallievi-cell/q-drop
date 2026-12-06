@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest';
+import {STORY_SCENES,eligibleStoryScenes} from '../storyRegistry.js';
 import {STORY_KEY,readStoryProgress,nextStoryProgress,saveStoryProgress,projectStoryJournal,shouldOfferPrologue} from '../storyProgress.js';
 const db=()=>{const map=new Map([['qdrop_meta_save','original'],['qdrop_reactor_v5_draft_m1','draft']]);return {map,get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};};
 const locks={request:async(key,options,fn)=>{expect(key).toBe(STORY_KEY);expect(options.mode).toBe('exclusive');return fn();}};
@@ -29,6 +30,16 @@ describe('Genesis isolated story journal',()=>{
         expect(nextStoryProgress(seen,{kind:'scene-dismiss',id:'fracture-memory'},evidence(3))).toEqual(seen);
         expect(projectStoryJournal({progress:evidence(3),state:seen}).map(x=>x.scene.id)).toEqual(['fracture-memory']);
         expect(projectStoryJournal({progress:evidence(0),state:seen})).toEqual([]);
+    });
+    it('fits a complete campaign archive inside the bounded existing journal and replays in narrative order',()=>{
+        const s=db();
+        const progress={ok:true,receipts:[...Array.from({length:5},()=>evidence(0).receipts[0]),evidence(14,'victory').receipts[0]]};
+        let state=readStoryProgress(s).state;
+        for(const scene of STORY_SCENES)state=nextStoryProgress(state,{kind:'scene-seen',id:scene.id},progress);
+        expect(state.seen).toHaveLength(40);
+        const raw=JSON.stringify(state);expect(raw.length).toBeLessThan(2048);
+        s.setItem(STORY_KEY,raw);expect(readStoryProgress(s).ok).toBe(true);
+        expect(projectStoryJournal({progress,state}).map(x=>x.scene.id)).toEqual(eligibleStoryScenes({progress,stationKind:'new'}).map(s=>s.id));
     });
     it('verifies real durable receipts again before accepting a persisted scene acknowledgement',async()=>{
         const s=db();

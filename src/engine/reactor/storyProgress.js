@@ -60,7 +60,7 @@ export function projectStoryJournal({progress,state,includeIntro=true}={}){
     if(!valid(state)||!progress?.ok)return [];
     const intro=includeIntro&&state.intro!=='unseen'?PROLOGUE.map(scene=>({scene,status:state.intro})):[];
     const actual=eligibleStoryScenes({progress,stationKind:'new'});
-    const archived=STORY_SCENES.filter(s=>actual.some(a=>a.id===s.id)&&[...state.seen,...state.dismissed].includes(s.id))
+    const archived=actual.filter(s=>state.seen.includes(s.id)||state.dismissed.includes(s.id))
         .map(scene=>({scene,status:state.seen.includes(scene.id)?'seen':'dismissed'}));
     return [...intro,...archived];
 }

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ChevronRight,Radio,BookOpen} from 'lucide-react';
-import {PROLOGUE,SPEAKERS} from '../../engine/reactor/storyRegistry.js';
+import {PROLOGUE,SPEAKERS,storyTitle as title} from '../../engine/reactor/storyRegistry.js';
 import station from '../../assets/art/genesis/lume-cinematic.webp';
 import ionePortrait from '../../assets/art/genesis/ione-portrait.webp';
 import velaPortrait from '../../assets/art/genesis/vela-portrait.webp';
@@ -14,13 +14,6 @@ import signal from '../../assets/art/genesis/lume-signal.svg';
 import launch from '../../assets/art/genesis/lume-launch.svg';
 const portraits={ione:ionePortrait,vela:velaPortrait,nadir:nadirPortrait,sera:seraPortrait};
 const art={lume:station,signal,reactor:launch,workshop:forge,fracture,forge,probability,entropy};
-const titles={
-    'intro-lume':['La stazione','The station'],'intro-signal':['Il segnale','The signal'],'intro-choice':['Il Custode','The Keeper'],
-    'return-first':['Ritorno a Lume','Return to Lume'],'return-vela':['Un nuovo tentativo','Another attempt'],'return-third':['Una lampada accesa','A lamp left on'],
-    'fracture-contact':['Primo contatto','First contact'],'fracture-trace':['La seconda traccia','The second trace'],'fracture-seal':['Una traccia nel sigillo','A trace in the seal'],
-    'fracture-memory':['Una strada','A road'],'forge-origin':['Il circuito','The circuit'],'probability-memory':['Due ricordi','Two memories'],'entropy-answer':['Una risposta','An answer']
-};
-const title=(scene,lang)=>titles[scene.id][lang==='it'?0:1];
 export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,intro=false}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const steps=scenes.flatMap((scene,i)=>scene.lines.map((line,j)=>({scene,line,frame:i,sub:j})));
