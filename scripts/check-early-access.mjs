@@ -27,11 +27,36 @@ try{
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await page.locator('select:visible').count(),0);
+            await page.locator('[data-rx-panel-open=help]').click();
+            const guide=page.locator('dialog[open][data-rx-panel=help]');
+            await guide.waitFor();
+            assert.ok(await guide.locator('.rx-quick-guide p').count()>=7);
+            assert.equal(await guide.locator('[data-rx-field-help]').count(),10);
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+            await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
+            const beforeMastery=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort()));
+            await page.locator('[data-rx-panel-open=mastery-archive]').click();
+            const journal=page.locator('dialog[open][data-rx-panel=mastery-archive]');await journal.waitFor();
+            await journal.locator('[data-rx-mastery-tab=mastery]').click();
+            const cores=journal.locator('[data-rx-mastery-core]');assert.equal(await cores.count(),6);
+            for(let i=0;i<6;i++){
+                const core=cores.nth(i),id=await core.getAttribute('data-rx-mastery-core');
+                await core.click();
+                assert.equal(await journal.locator('[data-rx-mastery-inspected]').getAttribute('data-rx-mastery-inspected'),id);
+                assert.equal(await journal.locator('.rx-mastery-milestones article').count(),3);
+                assert.equal(await journal.locator('.rx-mastery-configuration-list article').count(),3);
+            }
+            await journal.locator('[data-rx-mastery-tab=archive]').click();
+            assert.equal(await journal.locator('[data-rx-archive-config]').count(),3);
+            assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort())),beforeMastery,'mastery inspection mutated saves');
+            await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
+            assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
             await page.locator('[data-rx-choice=configuration]').click();
             const sheet=page.locator('dialog[open]');
             await sheet.waitFor();
             assert.equal(await sheet.locator('[data-rx-choice-option]').count(),18);
+            for(const card of await sheet.locator('[data-rx-choice-option]').all())assert.ok((await card.locator('.rx-choice-text small').last().innerText()).length>25);
             assert.ok(await sheet.locator('[data-locked=true]:disabled').count()>0);
             await page.keyboard.press('Escape');
             await sheet.waitFor({state:'hidden'});
@@ -174,6 +199,13 @@ try{
             await outcomePage.locator('[data-rx-open-atlas]').waitFor();
         }else{
             await outcomePage.locator('[data-rx-outcome=lost]').waitFor();
+            const lossDetails=outcomePage.locator('.rx-recap-disclosure').first();
+            assert.equal(await lossDetails.getAttribute('open'),null);
+            const beforeInspect=await outcomePage.evaluate(k=>localStorage.getItem(k),key);
+            await lossDetails.locator('summary').click();
+            assert.equal(await lossDetails.getAttribute('open'),'');
+            assert.equal(await outcomePage.evaluate(k=>localStorage.getItem(k),key),beforeInspect);
+            await lossDetails.locator('summary').click();
             const actual=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
             assert.equal(actual.encounter.energy.current,0);
             assert.ok(actual.encounter.score<actual.encounter.contract.target);
@@ -215,9 +247,19 @@ try{
             if(await marketApp.getAttribute('lang')!==lang)await market.getByRole('button',{name:'Language',exact:true}).click();
             await marketApp.evaluate(e=>{e.scrollTop=0;});
             await market.evaluate(()=>document.fonts.ready);
-            for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]']){
-                const box=await market.locator(selector).boundingBox();
-                assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+            const offers=market.locator('[data-rx-offer]');
+            for(let i=0;i<await offers.count();i++){
+                await offers.nth(i).click();
+                await marketApp.evaluate(e=>{e.scrollTop=0;});
+                for(const selector of ['[data-rx-buy]','[data-rx-open-atlas]','[data-rx-panel-open=workshop-build]','[data-rx-panel-open=offer-effect]']){
+                    const box=await market.locator(selector).boundingBox();
+                    assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
+                }
+                await market.locator('[data-rx-panel-open=offer-effect]').click();
+                const info=market.locator('dialog[open][data-rx-panel=offer-effect]');await info.waitFor();
+                assert.ok((await info.locator('.rx-offer-full-copy').innerText()).length>20);
+                assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
+                await market.keyboard.press('Escape');await info.waitFor({state:'hidden'});
             }
             await market.screenshot({path:'reactor-arena-qa/workshop-'+viewport.width+'-'+lang+'.png'});
             await market.locator('[data-rx-panel-open=workshop-build]').click();
@@ -341,6 +383,11 @@ try{
                 for(let i=0;i<await choices.count();i++){
                     await choices.nth(i).click();const id=await choices.nth(i).getAttribute('data-rx-seal-choice');
                     assert.equal(await ceremony.locator('[data-rx-rare]').getAttribute('data-rx-rare'),id);
+                    await ceremony.locator('[data-rx-panel-open=seal-effect]').click();
+                    const sealInfo=boss.locator('dialog[open][data-rx-panel=seal-effect]');await sealInfo.waitFor();
+                    assert.ok((await sealInfo.locator('.rx-seal-full-copy p').innerText()).length>20);
+                    assert.equal(await boss.evaluate(k=>localStorage.getItem(k),key),before);
+                    await boss.keyboard.press('Escape');await sealInfo.waitFor({state:'hidden'});
                     assert.equal(await boss.evaluate(k=>localStorage.getItem(k),key),before);
                     const rect=await ceremony.locator('[data-rx-rare]').boundingBox();
                     assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1,'seal confirmation outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(rect));

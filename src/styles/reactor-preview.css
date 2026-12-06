@@ -1410,3 +1410,132 @@
 .rx-app .rx-seal-reward>span{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px;border:1px solid #8e7ba866;background:#161c30;border-radius:4px;color:#cfc4df;font-size:11px}
 .rx-app .rx-seal-reward b{color:#f2d5a5;font-variant-numeric:tabular-nums}
 .rx-app .rx-seal-candidates{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+
+/* EA.5 — player-friendly copy. Do not truncate rule text or replace it
+   with title-only tooltips. Long descriptions may scroll inside sheets. */
+.rx-app .rx-preflight-heading .rx-panel-entry{margin-left:auto;flex-shrink:0}
+.rx-app .rx-preflight-heading .rx-panel-trigger{width:36px;min-height:36px;padding:4px}
+.rx-app .rx-quick-guide{display:grid;gap:12px;padding:7px 0}
+.rx-app .rx-quick-guide h3{color:#d9ebe7;font-size:17px}
+.rx-app .rx-quick-guide p{font-size:14px;line-height:1.55;color:#d4e0e6}
+.rx-app .rx-quick-guide p+p{border-top:1px solid #536e7c66;padding-top:10px}
+.rx-app .rx-recap-disclosure{border:1px solid #68818f80;border-radius:6px;background:#101e2b}
+.rx-app .rx-recap-disclosure summary{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:44px;padding:8px 10px;font-size:13px;font-weight:650;color:#dce7eb;cursor:pointer;list-style:none}
+.rx-app .rx-recap-disclosure summary::-webkit-details-marker{display:none}
+.rx-app .rx-recap-disclosure[open] summary svg{transform:rotate(180deg)}
+.rx-app .rx-recap-disclosure>div{padding:7px}
+.rx-app .rx-recap-disclosure>div>div{margin:0}
+.rx-app .rx-seal-caption p,.rx-app .rx-showcase .qdrop-exhibit-effects p,.rx-app .rx-info-dialog .rx-relic-copy small{overflow-wrap:anywhere;hyphens:auto}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-v2{gap:7px;padding:8px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-return-hero{min-height:110px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-return-hero>div{padding:10px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-actions button{min-height:44px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=recap] .rx-recap-claim{position:sticky;bottom:0;z-index:3;min-height:48px}
+}
+
+/* Full effect copy lives in an explicit inspection sheet; the market's
+   purchase and departure controls do not move with description length. */
+.rx-app .rx-offer-full-copy{display:grid;gap:12px}
+.rx-app .rx-offer-full-copy p{font-size:14px;line-height:1.55;color:#e3e9ee}
+.rx-app .rx-offer-full-copy p b{display:block;color:#e8c99e;font-size:12px;margin-bottom:5px}
+.rx-app .rx-info-dialog .rx-offer-reason{font-size:13px;margin-top:12px}
+.rx-app .rx-showcase .rx-panel-trigger{min-height:44px;text-align:left;background:#253846}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-offer-partners-inline{display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .qdrop-exhibit-panel{gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger{padding:4px;gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger strong{white-space:normal;line-height:1.2}
+}
+
+/* Inventory in the public header is reachable regardless of offer length.
+   Full capacity and sale details remain in its sheet. */
+.rx-app .rx-workshop-header-inventory{grid-column:1/-1;width:100%;min-width:0}
+.rx-app .rx-workshop-header-inventory .rx-panel-trigger{min-height:44px}
+.rx-app .rx-workshop-header-inventory .rx-workshop-capacity-detail{font-size:13px;margin-bottom:9px}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-panel-trigger{justify-content:flex-start}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini>span:nth-child(n+4){display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory .rx-build-mini:empty{display:none}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-stock-footer{padding:0}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-stock-footer button{min-height:44px}
+}
+@media(max-width:600px) and (max-height:700px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-header-inventory{grid-column:1/-1}
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-workshop-kicker{display:none}
+    .rx-app[data-rx-early-access=true] .rx-stock-option.qdrop-offer{display:grid;grid-template-columns:1fr auto;justify-items:center;gap:2px;align-content:center;min-height:70px}
+    .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-art{grid-column:1/-1;height:30px}
+    .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name{grid-column:1/-1}
+    .rx-app[data-rx-early-access=true] .rx-stock .rx-stock-lock{grid-column:1/-1}
+}
+
+/* Illustrated glossary: actual game tile artwork, not separate icons. */
+.rx-app .rx-field-guide{display:grid;gap:8px}
+.rx-app .rx-field-guide article{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:10px;padding:8px;border:1px solid #607c8977;background:#152733;border-radius:6px}
+.rx-app .rx-field-guide-art{position:relative;width:52px;height:52px;border:1px solid #66818d;border-radius:5px;background:#0d1b25;overflow:hidden}
+.rx-app .rx-field-guide article strong{font-size:14px;color:#e4d7b8}
+.rx-app .rx-field-guide article p{margin:4px 0 0;font-size:13px;line-height:1.45}
+.rx-app .rx-choice-list .rx-choice-card .rx-choice-text small:last-child{white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-workshop-section-title{grid-column:1;grid-row:1;display:grid;gap:2px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock-footer{grid-column:2;grid-row:1;display:grid;justify-items:end;gap:1px}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock{grid-column:1/-1;grid-row:2}
+    .rx-app[data-rx-early-access=true] .rx-workshop-stock .rx-stock-footer button{font-size:12px;width:100%;justify-content:center}
+}
+
+/* Long rule copy belongs in the seal inspector, not below the viewport. */
+.rx-app .rx-seal-caption .rx-panel-trigger{min-height:44px;padding:5px;gap:4px;text-align:left;background:#392f50;border-color:#a991cc}
+.rx-app .rx-seal-caption .rx-panel-trigger strong{white-space:normal;line-height:1.25;font-size:12px}
+.rx-app .rx-seal-full-copy{display:grid;justify-items:center;gap:14px;padding:6px}
+.rx-app .rx-seal-full-copy .qdrop-relic-image{width:112px;height:112px}
+.rx-app .rx-seal-full-copy p{font-size:15px;line-height:1.55}
+@media(max-width:600px) and (max-height:700px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-rare-draft{gap:6px;padding:7px}
+    .rx-app[data-rx-early-access=true] .rx-seal-ceremony{gap:5px}
+    .rx-app[data-rx-early-access=true] .rx-seal-stage{padding:7px;gap:7px}
+    .rx-app[data-rx-early-access=true] .rx-seal-portrait .qdrop-relic-image{max-height:85px}
+    .rx-app[data-rx-early-access=true] .rx-seal-candidate{min-height:68px;padding:5px;gap:3px}
+    .rx-app[data-rx-early-access=true] .rx-seal-candidate .qdrop-relic-image{width:36px;height:36px}
+    .rx-app[data-rx-early-access=true] .rx-seal-confirm{min-height:48px}
+}
+
+/* EA.6: one coherent, illustrated progress journal. Scroll is reserved for
+   this optional reference panel rather than the expedition start screen. */
+.rx-app [data-rx-panel-open=mastery-archive]{min-height:44px;gap:8px;text-align:left}
+.rx-app [data-rx-panel-open=mastery-archive]>.qdrop-mastery-badge{width:26px;height:26px;object-fit:contain;flex-shrink:0}
+.rx-app [data-rx-panel-open=mastery-archive]>strong{flex:1}
+.rx-app [data-rx-panel-open=mastery-archive]>b{color:#e5c285;font-variant-numeric:tabular-nums}
+.rx-app .rx-mastery-public{display:grid;gap:10px;min-width:0}
+.rx-app .rx-mastery-public .rx-mastery-tabs{margin:0}
+.rx-app .rx-mastery-core-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.rx-app .rx-mastery-core-picker button{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;padding:7px 3px;min-height:86px;background:#172b38;border:1px solid #6b8190;border-radius:6px;color:#dce7ed;text-align:center;min-width:0}
+.rx-app .rx-mastery-core-picker button[aria-pressed=true]{border-color:#e3c18a;background:radial-gradient(ellipse at 50% 20%,#745c3940,transparent 70%),#22333e;box-shadow:inset 0 0 0 1px #e3c18a}
+.rx-app .rx-mastery-core-picker button>img,.rx-app .rx-mastery-core-picker button>svg:first-child{width:36px;height:36px;object-fit:contain}
+.rx-app .rx-mastery-core-picker button>svg:last-child:not(:first-child){position:absolute;top:4px;right:4px;color:#c3b9a2}
+.rx-app .rx-mastery-core-picker button strong{font-size:12px;line-height:1.15;overflow-wrap:anywhere}
+.rx-app .rx-mastery-core-picker button small{font-size:11px;color:#d5c19d}
+.rx-app .rx-mastery-public .rx-mastery-deck{padding:9px;gap:10px;min-width:0}
+.rx-app .rx-mastery-public .rx-mastery-deck p{font-size:13px;line-height:1.45;color:#d4dfe7}
+.rx-app .rx-mastery-lock{padding:8px;border:1px solid #b69a6470;background:#352d2477;border-radius:5px}
+.rx-app .rx-mastery-milestones{display:grid;gap:6px}
+.rx-app .rx-mastery-milestones article,.rx-app .rx-mastery-configuration-list article,.rx-app .rx-archive-config{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border:1px solid #53657680;border-radius:6px;background:#172b38}
+.rx-app .rx-mastery-milestones article[data-earned=true]{border-color:#a6c8a9}
+.rx-app .rx-mastery-milestones .qdrop-mastery-badge,.rx-app .rx-mastery-configuration-list img,.rx-app .rx-mastery-configuration-list svg:first-child,.rx-app .rx-archive-config img,.rx-app .rx-archive-config svg:first-child{width:36px;height:36px;object-fit:contain}
+.rx-app .rx-mastery-milestones article>div,.rx-app .rx-mastery-configuration-list article>span,.rx-app .rx-archive-config>div{display:grid;gap:3px;min-width:0}
+.rx-app .rx-mastery-milestones article strong,.rx-app .rx-mastery-configuration-list strong,.rx-app .rx-archive-config strong{color:#f3dec0;font-size:13px}
+.rx-app .rx-mastery-milestones article small,.rx-app .rx-mastery-configuration-list small,.rx-app .rx-archive-config small{color:#c6d6df;font-size:12px;line-height:1.35}
+.rx-app .rx-mastery-milestones article>b{color:#e5c285;font-size:12px;white-space:nowrap}
+.rx-app .rx-mastery-configuration-list{display:grid;gap:5px}
+.rx-app .rx-mastery-public .rx-mastery-track{font-size:13px}
+.rx-app .rx-mastery-public .rx-mastery-track i{height:8px}
+.rx-app .rx-mastery-public .rx-mastery-proof{align-items:flex-start}
+.rx-app .rx-mastery-public .rx-mastery-proof p{font-size:13px}
+.rx-app .rx-archive-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.rx-app .rx-archive-overview>div{display:grid;gap:3px;padding:7px 4px;border:1px solid #57798780;border-radius:5px;background:#112331;text-align:center;min-width:0}
+.rx-app .rx-archive-overview small{color:#bad0d8;font-size:11px}
+.rx-app .rx-archive-overview b{font-size:clamp(15px,4vw,20px);color:#e5c285;overflow-wrap:anywhere}
+.rx-app .rx-archive-config{grid-template-columns:36px minmax(0,1fr)}
+.rx-app .rx-mastery-public .rx-mastery-footnote{font-size:12px;color:#bfd0d9}
