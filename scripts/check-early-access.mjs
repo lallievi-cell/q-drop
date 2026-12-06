@@ -119,6 +119,14 @@ try{
                     assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1&&r.x>=0&&r.x+r.width<=viewport.width+1,'story control outside viewport '+selector+' '+frame+' '+viewport.width+' '+lang+' '+JSON.stringify(r));
                 }
                 assert.equal(await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+                const speaker=frame===1?'signal':'ione';
+                assert.equal(await storyPage.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker'),speaker);
+                if(speaker==='ione'){
+                    const portrait=storyPage.locator('[data-rx-story-portrait=ione]');
+                    await portrait.waitFor();
+                    await portrait.evaluate(img=>img.decode());
+                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=200&&img.getBoundingClientRect().width>=44));
+                }else assert.equal(await storyPage.locator('[data-rx-story-portrait]').count(),0);
                 await storyPage.screenshot({path:'reactor-arena-qa/prologue-'+frame+'-'+viewport.width+'-'+lang+'.png'});
             }
         }

@@ -1,13 +1,18 @@
 import {useEffect,useRef,useState} from 'react';
 import {ChevronRight,Radio,BookOpen} from 'lucide-react';
 import {PROLOGUE,SPEAKERS} from '../../engine/reactor/storyRegistry.js';
-import station from '../../assets/art/genesis/lume-station.svg';
+import station from '../../assets/art/genesis/lume-cinematic.webp';
+import ionePortrait from '../../assets/art/genesis/ione-portrait.webp';
+import velaPortrait from '../../assets/art/genesis/vela-portrait.webp';
+import nadirPortrait from '../../assets/art/genesis/nadir-portrait.webp';
+import seraPortrait from '../../assets/art/genesis/sera-portrait.webp';
 import fracture from '../../assets/art/expedition-rendered/fracture-landscape.webp';
 import forge from '../../assets/art/sectors/forge.svg';
 import probability from '../../assets/art/sectors/probability.svg';
 import entropy from '../../assets/art/sectors/entropy.svg';
 import signal from '../../assets/art/genesis/lume-signal.svg';
 import launch from '../../assets/art/genesis/lume-launch.svg';
+const portraits={ione:ionePortrait,vela:velaPortrait,nadir:nadirPortrait,sera:seraPortrait};
 const art={lume:station,signal,reactor:launch,workshop:forge,fracture,forge,probability,entropy};
 const titles={
     'intro-lume':['La stazione','The station'],'intro-signal':['Il segnale','The signal'],'intro-choice':['Il Custode','The Keeper'],
@@ -30,7 +35,7 @@ export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,
         </div>
         <div className="genesis-story-content">
             <h2 tabIndex={-1} ref={head}>{title(step.scene,lang)}</h2>
-            <div className="genesis-story-speaker"><strong>{typeof who.name==='string'?who.name:who.name[lang]}</strong><small>{who.role[lang]}</small></div>
+            <div className="genesis-story-speaker" data-rx-story-speaker={step.line.speaker}>{portraits[step.line.speaker]&&<img className="genesis-speaker-portrait" data-rx-story-portrait={step.line.speaker} src={portraits[step.line.speaker]} width="76" height="76" alt=""/>}<span><strong>{typeof who.name==='string'?who.name:who.name[lang]}</strong><small>{who.role[lang]}</small></span></div>
             <p aria-live="polite">{step.line[lang]}</p>
         </div>
         <div className="genesis-story-track" aria-hidden="true">{steps.map((x,i)=><i key={x.scene.id+':'+x.sub} data-current={i===index||undefined} data-done={i<index||undefined}/>)}</div>

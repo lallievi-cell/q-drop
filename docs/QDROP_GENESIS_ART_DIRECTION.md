@@ -30,3 +30,15 @@ All three authored SVGs are original and editable. No external image, generated 
 - Nadir: cartographer, long angular coat with graphite seams, cyan map lens, asymmetric collar, restrained violet accents; speaks in concrete spatial images, distrusts perfect maps.
 - Sera: memory fragment, ordinary research uniform, recognizable human face, fractured cyan reflection rather than translucent fantasy ghost. Preserve features in alternate expressions; reveal identity only after actual act-3 evidence.
 - Portraits share a 3:4 upper-body crop, eye line at 32% height, torso turned slightly toward dialogue, plain station backdrop, strong readable silhouette at 100–180 px, no text baked in. Make a reviewed expression/model sheet first, then export consistent portraits. Do not mix illustrative styles or treat these design notes as finished assets.
+
+
+## Raster character and station pass — 0.3 (candidate, not final portrait production)
+Generated original concept illustrations are now used as a source of five clean, UI-free raster crops. No text, menu buttons, generated currency, sector count or gameplay claims are taken from the mockups. Lume composition (730×417 WebP) is shared by the station home and narrative. Ione (240×240) and Vela/Nadir/Sera (116×116 each) are speaker portraits; the last three are thumbnail-grade candidates, not full character art. The unidentified signal and core intentionally do not show human portraits. These are generated raster crops, not authored SVGs and not a complete dedicated portrait set. Replace with higher-resolution individually authored/generated assets after model-sheet approval. Existing SVG station, launch and signal assets remain as editable art alternatives; no gameplay artwork or rules changed. Browser captures, offline load and smallest-phone layout are release gates.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| ione-portrait.webp | 14968 | 242d9b184a74df7a551c0285a1d27a1a166a62ae88fc783e85d3d5c644e4deb1 |
+| vela-portrait.webp | 4618 | fbaf7549164a1956ffdd8d53be4b25bef7b198d29e117585b93698a302d3bd86 |
+| nadir-portrait.webp | 4532 | 5b3a9262870ec77ab883d4a4c176a4bbd79bb314bb7be983e08a112c0fe9f14b |
+| sera-portrait.webp | 4362 | cfcf3eb00de3d734040cb521cd2dedf2b30d4c24d6fee029708e785444079d26 |
+| lume-cinematic.webp | 69928 | 210f9fc2ed716436140c4ad6beda2304e70d934b65b51b46a2f2761f58e7e924 |

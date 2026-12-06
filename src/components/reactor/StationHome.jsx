@@ -1,6 +1,6 @@
 import {ChevronRight,Settings2,BookOpen,Radio,ArrowUpRight} from 'lucide-react';
 import ReactorPanel from './ReactorPanel';
-import station from '../../assets/art/genesis/lume-station.svg';
+import station from '../../assets/art/genesis/lume-cinematic.webp';
 import researchEmblem from '../../assets/discoveries/research.webp';
 import transitArt from '../../assets/art/expedition-rendered/route-transit-192.webp';
 import '../../styles/genesis.css';

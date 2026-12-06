@@ -175,3 +175,15 @@
  .rx-app .genesis-story-frame{max-height:160px}
  .rx-app .genesis-story-content{min-height:128px;gap:5px}
 }
+
+/* Genesis raster art pass: original concept-derived WebP, live localized UI.
+   Portraits do not occupy additional vertical space in the dialogue. */
+.rx-app .genesis-story-speaker{display:flex;align-items:center;gap:12px;min-width:0}
+.rx-app .genesis-story-speaker>span{display:grid;gap:3px;min-width:0}
+.rx-app .genesis-speaker-portrait{display:block;width:60px;height:60px;flex:0 0 60px;object-fit:cover;border:1px solid #c1a477;border-radius:4px 11px 4px 4px;box-shadow:0 3px 14px #0007}
+.rx-app .genesis-story-speaker[data-rx-story-speaker=sera] .genesis-speaker-portrait{border-color:#a39ac6}
+.rx-app .genesis-story-frame[data-story-art=lume] img,.rx-app .genesis-station-art img{object-position:center 48%}
+@media(max-height:700px) and (orientation:portrait){
+ .rx-app .genesis-story-speaker{gap:9px}
+ .rx-app .genesis-speaker-portrait{width:44px;height:44px;flex-basis:44px}
+}
