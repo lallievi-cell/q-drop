@@ -34,6 +34,13 @@ try{
                 assert.ok(await el.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'station control covered '+selector);
             }
             assert.ok(await app.evaluate(e=>e.scrollHeight<=e.clientHeight+3),'station scroll overflow');
+            const tileLayout=await page.locator('.genesis-destinations button:visible').evaluateAll(nodes=>nodes.map(el=>{
+                const r=el.getBoundingClientRect(),labels=[...el.querySelectorAll('strong,small')].map(n=>({text:n.textContent,rect:n.getBoundingClientRect().toJSON(),scroll:n.scrollWidth,width:n.clientWidth}));
+                return {text:el.innerText,rect:r.toJSON(),labels};
+            }));
+            for(const tile of tileLayout)for(const label of tile.labels){
+                assert.ok(label.rect.left>=tile.rect.left-1&&label.rect.right<=tile.rect.right+1&&label.scroll<=label.width+1,'station label clipped '+viewport.width+' '+lang+' '+JSON.stringify(tile));
+            }
             assert.equal(await page.locator('[data-rx-choice=configuration]').count(),0);
             assert.equal(await page.locator('[data-rx-research-start]').count(),0);
             await page.screenshot({path:'reactor-arena-qa/station-'+viewport.width+'-'+lang+'.png'});
