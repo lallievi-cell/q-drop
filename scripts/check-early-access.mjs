@@ -16,6 +16,7 @@ try{
     await page.goto(url);
     const app=page.locator('[data-rx-early-access=true]');
     await app.waitFor();
+    await mkdir('reactor-arena-qa',{recursive:true});
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
 
@@ -27,6 +28,7 @@ try{
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await page.locator('select:visible').count(),0);
+            await page.screenshot({path:'reactor-arena-qa/preflight-'+viewport.width+'-'+lang+'.png'});
             await page.locator('[data-rx-panel-open=help]').click();
             const guide=page.locator('dialog[open][data-rx-panel=help]');
             await guide.waitFor();
@@ -46,8 +48,10 @@ try{
                 assert.equal(await journal.locator('.rx-mastery-milestones article').count(),3);
                 assert.equal(await journal.locator('.rx-mastery-configuration-list article').count(),3);
             }
+            await journal.screenshot({path:'reactor-arena-qa/mastery-'+viewport.width+'-'+lang+'.png'});
             await journal.locator('[data-rx-mastery-tab=archive]').click();
             assert.equal(await journal.locator('[data-rx-archive-config]').count(),3);
+            await journal.screenshot({path:'reactor-arena-qa/archive-'+viewport.width+'-'+lang+'.png'});
             assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort())),beforeMastery,'mastery inspection mutated saves');
             await page.keyboard.press('Escape');await journal.waitFor({state:'hidden'});
             assert.equal(await page.locator('[data-rx-panel-open=mastery-archive]').evaluate(e=>e===document.activeElement),true);
@@ -334,6 +338,7 @@ try{
             await obs.locator('[data-rx-observatory-tab=research]').click();
             const groups=obs.locator('[data-rx-research-group]');
             assert.equal(await groups.count(),5);
+            for(const group of await groups.all())assert.ok(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'constellation label overflow');
             for(let i=0;i<5;i++){
                 await groups.nth(i).click();
                 const project=obs.locator('[data-rx-project]:visible').first(),id=await project.getAttribute('data-rx-project');
