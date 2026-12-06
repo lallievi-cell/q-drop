@@ -83,6 +83,12 @@ try{
         await ea.setViewportSize(viewport);
         for(const lang of ['it','en']){
             if(await ea.locator('.rx-app').getAttribute('lang')!==lang)await ea.getByRole('button',{name:'Language',exact:true}).click();
+            const station=ea.locator('[data-rx-station]');await station.waitFor();
+            const primary=await ea.locator('[data-rx-home-primary]').boundingBox();
+            assert.ok(primary&&primary.y>=0&&primary.y+primary.height<=viewport.height,'station CTA outside viewport');
+            assert.equal(await raw(ea,reactorKey),null);
+            await ea.screenshot({path:'reactor-pwa-qa/station-'+viewport.width+'-'+lang+'.png'});
+            await ea.locator('[data-rx-home-primary]').click();
             const start=await ea.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await ea.locator('select:visible').count(),0);
@@ -100,13 +106,14 @@ try{
             await sheet.waitFor();
             await sheet.locator('[data-rx-choice-option=none]').click();
             await sheet.waitFor({state:'hidden'});
-            await ea.screenshot({path:'reactor-pwa-qa/home-'+viewport.width+'-'+lang+'.png'});
+            await ea.screenshot({path:'reactor-pwa-qa/preparation-'+viewport.width+'-'+lang+'.png'});
+            await ea.locator('[data-rx-station-back]').click();
         }
     }
     await ea.setViewportSize({width:390,height:844});
     await ea.getByRole('button',{name:'Language',exact:true}).click();
     results.push({case:'public preflight CTA in viewport at three phone sizes in IT/EN; illustrated dialogs, locked choices and Escape',ok:true});
-    await ea.locator('[data-rx-research-start]').click();await ea.locator('[data-rx-board]').waitFor();
+    await ea.locator('[data-rx-home-primary]').click();await ea.locator('[data-rx-research-start]').click();await ea.locator('[data-rx-board]').waitFor();
     await launch(ea);
     const saved=await raw(ea,reactorKey);
     assert.equal(JSON.parse(saved).encounter.contract.campaignId,'reactor-p14-ascent-e-v1');
