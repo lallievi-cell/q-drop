@@ -42,6 +42,9 @@ jobs:
       - name: Validate isolated training cursor
         if: ${{ hashFiles('src/engine/reactor/__tests__/trainingCursor.test.js') != '' }}
         run: npx vitest run src/engine/reactor/__tests__/trainingCursor.test.js
+      - name: Validate contextual onboarding hint projection
+        if: ${{ hashFiles('src/engine/reactor/__tests__/contextHints.test.js') != '' }}
+        run: npx vitest run src/engine/reactor/__tests__/contextHints.test.js
       - name: Build Classic-default compatibility baseline
         env:
           VITE_BUILD_ID: pwa-old
