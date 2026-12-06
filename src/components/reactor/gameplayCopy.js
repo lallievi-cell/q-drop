@@ -4,15 +4,15 @@ import {reactorCoreRules,reactorEconomy} from '../../engine/reactor/coreLoadout.
 const specs={
     'core_standard:equilibrium':['Nessun bonus o penalità speciale. Ideale per imparare le regole.','No special bonus or penalty. Ideal for learning the rules.'],
     'core_standard:synthesis':['Premia grandi gruppi di cubi uguali: 4 cubi +20% punti, 5 +30%, 6 o più +40%. I gruppi ordinari da 3 valgono il 5% in meno.','Rewards large matching groups: 4 cubes +20% points, 5 +30%, 6 or more +40%. Ordinary groups of 3 earn 5% less.'],
-    'core_standard:resonance':['Premia le cascate: prima fusione a catena −5% punti, seconda ondata +30%, dalla terza +50%.','Rewards chain merges: first wave −5% points, second +30%, third onward +50%.'],
+    'core_standard:resonance':['Premia le cascate: prima ondata di fusioni −5% punti, seconda ondata +30%, dalla terza +50%.','Rewards chain merges: first wave −5% points, second +30%, third onward +50%.'],
     'core_caliber:mandrel':['Parti con un cubo 2 in riserva, senza Laser. Il cubo richiamato può fondersi in coppia fino al valore 3, una volta ogni 3 lanci.','Start with a value 2 in reserve and no Laser. A recalled cube can merge in a pair up to value 3, once every 3 launches.'],
     'core_caliber:frequency':['Parti con un cubo 2 in riserva, senza Laser. Fondi in coppia dalla riserva fino al valore 2, ogni 2 lanci.','Start with a value 2 in reserve and no Laser. Merge recalled pairs up to value 2, every 2 launches.'],
     'core_caliber:compression':['Parti con un cubo 2 in riserva, senza Laser. Fondi in coppia dalla riserva fino al valore 4, ogni 4 lanci.','Start with a value 2 in reserve and no Laser. Merge recalled pairs up to value 4, every 4 launches.'],
     'core_cartographer:tracker':['Il Faro indica una corsia da centrare. Ogni 2 centri puoi ricaricare un Laser esaurito, massimo 2 volte per fase. Parti senza Joker.','The Beacon marks a lane to hit. Every 2 hits can refill an empty Laser, up to twice per encounter. Start without a Joker.'],
     'core_cartographer:geometer':['Ogni 3 centri del Faro recuperi 1 energia, massimo una volta per fase. Parti senza Joker.','Every 3 Beacon hits restore 1 energy, once per encounter. Start without a Joker.'],
-    'core_cartographer:explorer':['Centrando il Faro al momento giusto puoi aumentare di 1 il valore di un cubo 1 o 2, se non è già stato potenziato dal Faro. Parti senza Joker.','Hit the Beacon at the right moment to raise a 1 or 2 by one if the Beacon has not already boosted it. Start without a Joker.'],
-    'core_heavy:demolisher':['Inizi con Schiacciasassi. I muri possono comparire già dalla fase 2.','Start with Wall Crusher. Walls can appear as early as encounter 2.'],
-    'core_heavy:recycler':['Inizi con un muro. Distruggi muri per ottenere 12 oro ciascuno, fino a 36 per fase. Niente Schiacciasassi iniziale.','Start with one wall. Destroy walls for 12 gold each, up to 36 per encounter. No starting Wall Crusher.'],
+    'core_cartographer:explorer':['Centrando il Faro al primo lancio di ogni ciclo di tre puoi aumentare di 1 il valore di un cubo 1 o 2, se non è già stato potenziato dal Faro. Parti senza Joker.','Hit the Beacon on the first launch of each three-launch cycle to raise a 1 or 2 by one if the Beacon has not already boosted it. Start without a Joker.'],
+    'core_heavy:demolisher':['Inizi con Schiacciasassi. I muri possono comparire già dalla fase 2.','Start with Bulldozer. Walls can appear as early as encounter 2.'],
+    'core_heavy:recycler':['Inizi con un muro. Distruggi muri per ottenere 12 oro ciascuno, fino a 36 per fase. Niente Schiacciasassi iniziale.','Start with one wall. Destroy walls for 12 gold each, up to 36 per encounter. No starting Bulldozer.'],
     'core_heavy:titan':['Inizi con due muri. Una volta ogni tre lanci, un cubo che atterra contro un muro gli toglie uno strato. Niente Schiacciasassi iniziale.','Start with two walls. Once every three launches, a cube landing against a wall removes one layer. No starting Wall Crusher.'],
     'core_chaotic:vortex':['La plancia ruota ogni 3 lanci. La combo parte da ×2 anziché ×1.','The board turns every 3 launches. Combos start at ×2 rather than ×1.'],
     'core_chaotic:inversion':['La plancia ruota di 180° ogni 3 lanci. Le fusioni fuori rotazione valgono il 5% in meno. La combo parte da ×2.','The board turns 180° every 3 launches. Merges outside rotation earn 5% less. Combos start at ×2.'],
@@ -34,3 +34,22 @@ export const fieldCopy={
     ice:['Ghiaccio','I cubi congelati restano fermi e normalmente non possono fondersi.','Ice','Frozen cubes stay still and normally cannot merge.'],
     portal:['Scambio dimensionale','Scambia di posto due cubi numerati durante la rotazione.','Dimensional swap','Swaps two numbered cubes during rotation.'],
 };
+
+const missions={
+    parallax:['Centra il Faro 3 volte.','Hit the Beacon 3 times.'],
+    gatekeeper:['Lancia in 4 corsie diverse.','Launch in 4 different lanes.'],
+    kinetic:['Fai fusioni durante 2 rotazioni.','Merge during 2 board turns.'],
+    entropic:['Completa 2 fusioni senza poter usare la riserva.','Complete 2 merges while reserve is locked.'],
+    petrifying:['Distruggi 2 muri diversi.','Destroy 2 distinct walls.'],
+    photonic:['Concludi la fase con almeno 2 energie rimaste.','Finish the encounter with at least 2 energy left.'],
+    event_horizon:['Fai 2 fusioni che coinvolgano un cubo al centro o a contatto con un lato della casella centrale.','Make 2 merges involving a cube in the center or touching one side of the center tile.'],
+    seismic:['Fai 2 lanci che producano almeno 2 ondate di fusioni ciascuno.','Make 2 launches that each produce at least 2 merge waves.'],
+    mutant:['Crea un cubo di valore 4 o superiore con una fusione.','Create a cube of value 4 or higher through a merge.'],
+    'forge-anneal':['Fai 2 lanci con una fusione in una zona calda.','Make 2 launches with a hot-zone merge.'],
+    'probability-interference':['Fai 2 lanci con uno scambio di cubi o una scissione nel Prisma.','Make 2 launches with a cube swap or Prism split.'],
+    'entropy-distortion':['Fai 2 lanci con assorbimento, deviazione o emissione di un cubo.','Make 2 launches with a cube absorption, deflection or emission.'],
+};
+export function missionCopy(mission,lang){
+    if(!mission)return '';
+    return missions[mission.id]?.[lang==='it'?0:1]??mission[lang]??'';
+}
