@@ -1196,3 +1196,39 @@
 .rx-app .rx-echo-record-stage>span{text-align:right}.rx-app .rx-echo-record-stage>small{grid-column:1/-1}
 
 .rx-app .rx-early-access-note{display:grid;gap:4px;padding:8px 10px;border:1px solid #7d95ae66;border-radius:8px;background:#172a38;color:#c8d6e5;font-size:11px;line-height:1.4}.rx-app .rx-early-access-note strong{color:#a7d6e3;font-size:10px;letter-spacing:.08em}.rx-app [hidden]{display:none!important}
+
+/* EA mobile command deck: decisions first, details on demand. */
+.rx-app[data-rx-early-access=true] .rx-preflight{margin-top:0}
+.rx-app[data-rx-early-access=true] .rx-preflight-hero{min-height:110px;padding:12px;grid-template-columns:minmax(0,1fr) 64px}
+.rx-app[data-rx-early-access=true] .rx-preflight-emblem{width:64px;height:64px}
+.rx-app[data-rx-early-access=true] .rx-early-access-note{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:3px 8px;padding:6px 10px;border:0;border-bottom:1px solid #53697966;border-radius:0;font-size:10px}
+.rx-app[data-rx-early-access=true] .rx-preflight>.rx-profile-preparation{padding:9px;gap:7px}
+.rx-app .rx-mobile-loadout{padding:0;gap:6px;border:0;background:none}
+.rx-app .rx-choice{min-width:0}
+.rx-app .rx-choice-trigger,.rx-app .rx-choice-card{display:grid;grid-template-columns:48px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:64px;text-align:left;padding:7px 10px;background:linear-gradient(110deg,#243d4a,#14222d 75%);border:1px solid #6b8c9699;border-left:3px solid #d6ad76;border-radius:5px 13px 5px 5px;color:#e8e4d7}
+.rx-app .rx-choice-trigger:active,.rx-app .rx-choice-card:active{transform:translateY(1px)}
+.rx-app .rx-choice-art{display:grid;place-items:center;width:48px;height:48px;border:1px solid #94b5bd55;border-radius:7px;background:radial-gradient(ellipse,#476c7880,#12212d 75%);color:#e5c28e;font-size:28px;overflow:hidden}
+.rx-app .rx-choice-art>svg,.rx-app .rx-choice-art>img,.rx-app .rx-choice-art>.qdrop-entity-art,.rx-app .rx-choice-art>.qdrop-relic-icon{width:100%;height:100%;object-fit:contain}
+.rx-app .rx-choice-text{display:grid;gap:2px;min-width:0}
+.rx-app .rx-choice-text strong{font-size:14px;line-height:1.2;color:#fff0d6;overflow-wrap:anywhere}
+.rx-app .rx-choice-text small{font-size:11px;line-height:1.25;color:#b9d1db}
+.rx-app .rx-choice-trigger>svg,.rx-app .rx-choice-card>svg{color:#e1c096}
+.rx-app .rx-choice-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-width:100%;max-height:min(86dvh,760px);padding:0;background:#101d29;color:#e6edf2;border:1px solid #8da7ae;border-radius:17px 17px 0 0;box-shadow:0 -16px 70px #000b;overflow:hidden}
+.rx-app .rx-choice-dialog::backdrop{background:#020811bf;backdrop-filter:blur(4px)}
+.rx-app .rx-choice-sheet{display:flex;flex-direction:column;max-height:min(86dvh,760px)}
+.rx-app .rx-choice-sheet>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;background:linear-gradient(110deg,#274452,#17232e);border-bottom:1px solid #ba956e}
+.rx-app .rx-choice-sheet>header small{font-size:10px;letter-spacing:.13em;color:#e6bd8d}
+.rx-app .rx-choice-sheet>header h2{font-size:21px;color:#fff0d6}
+.rx-app .rx-choice-sheet>header button{width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.rx-app .rx-choice-list{display:grid;gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:11px 12px max(14px,env(safe-area-inset-bottom))}
+.rx-app .rx-choice-card[aria-pressed=true]{border-color:#e8c48e;box-shadow:inset 0 0 0 1px #e8c48e77;background:linear-gradient(110deg,#454636,#213743)}
+.rx-app .rx-choice-card[data-locked=true]{opacity:.64;cursor:default;border-left-color:#667b87}
+.rx-app[data-rx-early-access=true] .rx-preflight-progression{padding:5px 7px;gap:3px}
+.rx-app[data-rx-early-access=true] .rx-preflight-disclosure>summary{min-height:42px}
+@media(max-height:700px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-preflight-hero{min-height:85px;padding:8px 10px}
+    .rx-app[data-rx-early-access=true] .rx-preflight-hero h2{font-size:23px}
+    .rx-app[data-rx-early-access=true] .rx-preflight-emblem{width:52px;height:52px}
+    .rx-app .rx-choice-trigger{min-height:55px;grid-template-columns:40px minmax(0,1fr) 20px;padding:5px 8px}
+    .rx-app .rx-choice-trigger .rx-choice-art{width:40px;height:40px}
+}
