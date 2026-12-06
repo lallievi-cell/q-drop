@@ -27,6 +27,12 @@ try{
             const start=await page.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await page.locator('select:visible').count(),0);
+            await page.locator('[data-rx-panel-open=help]').click();
+            const guide=page.locator('dialog[open][data-rx-panel=help]');
+            await guide.waitFor();
+            assert.ok(await guide.locator('.rx-quick-guide p').count()>=7);
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+            await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
             await page.locator('[data-rx-choice=configuration]').click();
             const sheet=page.locator('dialog[open]');
@@ -174,6 +180,13 @@ try{
             await outcomePage.locator('[data-rx-open-atlas]').waitFor();
         }else{
             await outcomePage.locator('[data-rx-outcome=lost]').waitFor();
+            const lossDetails=outcomePage.locator('.rx-recap-disclosure').first();
+            assert.equal(await lossDetails.getAttribute('open'),null);
+            const beforeInspect=await outcomePage.evaluate(k=>localStorage.getItem(k),key);
+            await lossDetails.locator('summary').click();
+            assert.equal(await lossDetails.getAttribute('open'),'');
+            assert.equal(await outcomePage.evaluate(k=>localStorage.getItem(k),key),beforeInspect);
+            await lossDetails.locator('summary').click();
             const actual=await outcomePage.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
             assert.equal(actual.encounter.energy.current,0);
             assert.ok(actual.encounter.score<actual.encounter.contract.target);
