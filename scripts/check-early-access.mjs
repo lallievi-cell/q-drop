@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const trimmed=(process.env.VITE_BASE_PATH||'/q-drop/').split('/').filter(Boolean).join('/');
 const base=trimmed?'/'+trimmed+'/':'/';
@@ -45,6 +46,45 @@ try{
     const first=await page.evaluate(k=>localStorage.getItem(k),key);
     assert.equal(JSON.parse(first).progressionMode,'random');
     assert.equal(JSON.parse(first).encounter.contract.campaignId,'reactor-p14-ascent-e-v1');
+
+    // Public arena: no scrolling to reach the board, reserve or basic gadgets;
+    // modal tools do not issue commands, including keyboard shortcuts.
+    await mkdir('reactor-arena-qa',{recursive:true});
+    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+        await page.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+            await app.evaluate(e=>{e.scrollTop=0;});
+            await page.evaluate(()=>document.fonts.ready);
+            const controls=['[data-rx-board]','[data-rx-reserve]','[data-rx-laser]','[data-rx-joker]','[data-rx-panel-open=build]','[data-rx-panel-open=settings]'];
+            const bounds={};
+            for(const selector of controls){
+                const box=await page.locator(selector).boundingBox();bounds[selector]=box;
+                assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1&&box.x>=0&&box.x+box.width<=viewport.width+1,'arena control outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(bounds));
+            }
+            assert.ok(bounds['[data-rx-board]'].width>=165,'board too small');
+            assert.ok(await app.evaluate(e=>e.scrollHeight<=e.clientHeight+3),'arena scroll overflow '+viewport.width+' '+lang);
+            await page.screenshot({path:'reactor-arena-qa/arena-'+viewport.width+'-'+lang+'.png'});
+            await page.locator('[data-rx-panel-open=build]').click();
+            const sheet=page.locator('dialog[open][data-rx-panel=build]');
+            await sheet.waitFor();
+            await page.keyboard.press('2');await page.keyboard.press('r');
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first,'modal shortcut changed run');
+            await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+            await page.locator('[data-rx-panel-open=settings]').click();
+            const settings=page.locator('dialog[open][data-rx-panel=settings]');
+            await settings.waitFor();
+            await settings.locator('[data-rx-motion-mode]').click();
+            assert.equal(await app.getAttribute('data-rx-motion'),'turbo');
+            await settings.locator('[data-rx-motion-mode]').click();
+            await settings.locator('[data-rx-motion-mode]').click();
+            assert.equal(await app.getAttribute('data-rx-motion'),'standard');
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first);
+            await page.keyboard.press('Escape');await settings.waitFor({state:'hidden'});
+        }
+    }
+    await page.setViewportSize({width:390,height:844});
+    console.log('Arena: mobile portrait controls, no scroll in initial phase and modal save isolation verified');
     await page.locator('[data-rx-lane]:not(:disabled)').first().click();
     await page.waitForFunction(({key,revision})=>JSON.parse(localStorage.getItem(key)).revision>revision&&JSON.parse(localStorage.getItem(key)).pending===null,{key,revision:JSON.parse(first).revision});
     const saved=await page.evaluate(k=>localStorage.getItem(k),key);
