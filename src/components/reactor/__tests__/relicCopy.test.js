@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {RELICS_DB,RARE_RELICS_DB} from '../../../utils/constants';
-import {effect,names,relicNames} from '../relicCopy.js';
+import {effect,names,relicNames,relicBenefit} from '../relicCopy.js';
 
 describe('Public V2 relic copy',()=>{
     it('covers the entire original catalog, with full descriptions at every purchasable level in both languages',()=>{
@@ -10,6 +10,8 @@ describe('Public V2 relic copy',()=>{
         for(const relic of all)for(const lang of ['it','en'])for(const level of RARE_RELICS_DB.some(r=>r.id===relic.id)?[1]:[1,2,3]){
             const description=effect(relic.id,level,lang);
             expect(names(relic.id,lang)).not.toBe(relic.id);
+            expect(relicBenefit(relic.id,lang).length).toBeGreaterThan(10);
+            expect(relicBenefit(relic.id,lang).length).toBeLessThanOrEqual(40);
             expect(description.length,relic.id+' '+lang+' '+level).toBeGreaterThan(20);
             expect(description).not.toMatch(/undefined|NaN|\bnull\b|\[object Object\]/);
             expect(description).not.toMatch(/\bcap\b|\bpreportale\b|\bcooldown\b/i);
