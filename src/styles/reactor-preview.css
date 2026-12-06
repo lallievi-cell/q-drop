@@ -1624,3 +1624,13 @@
 .rx-app[data-rx-early-access=true][data-rx-motion=standard] .rx-choice-dialog[open]{animation:rx-dialog-arrival 140ms ease-out both}
 .rx-app[data-rx-early-access=true] :is(.rx-primary,.rx-panel-trigger,.rx-choice-trigger,.rx-stock-option,.rx-seal-candidate,.rx-research-node):not(:disabled){transition:background-color 120ms,border-color 120ms,filter 100ms}
 .rx-app[data-rx-early-access=true] :is(.rx-primary,.rx-panel-trigger,.rx-choice-trigger,.rx-stock-option,.rx-seal-candidate,.rx-research-node):not(:disabled):active{filter:brightness(.88)}
+
+/* Research categories: stack icon and caption so the longest localized
+   word has the full card width, not the remainder of an icon/text row. */
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true] .rx-observatory[data-rx-public=true] .rx-research-groups button{grid-template-columns:minmax(0,1fr);grid-template-rows:23px auto auto 3px;justify-items:center;align-content:center;min-height:76px;padding:5px 3px;gap:3px}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button>svg,.rx-app[data-rx-early-access=true] .rx-research-groups button>img{grid-column:1;grid-row:1;align-self:center}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button strong{grid-column:1;grid-row:2;max-width:100%;min-width:0;font-size:12px;line-height:1.15;text-align:center;overflow-wrap:break-word;hyphens:auto}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button small{grid-column:1;grid-row:3;text-align:center}
+    .rx-app[data-rx-early-access=true] .rx-research-groups button .rx-research-group-meter{grid-column:1;grid-row:4;width:100%;min-width:0}
+}
