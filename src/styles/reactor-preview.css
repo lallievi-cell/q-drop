@@ -1349,3 +1349,59 @@
     .rx-app[data-rx-early-access=true] .rx-workshop-departure{gap:3px;padding:4px}
     .rx-app[data-rx-early-access=true] .rx-workshop-departure p{font-size:10px;line-height:1.2}
 }
+
+/* EA.4b — a meaningful seal selection, and a focused research console. */
+.rx-app .rx-seal-ceremony{display:grid;gap:10px}
+.rx-app .rx-seal-stage{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(85px,.65fr) minmax(0,1.35fr);align-items:center;gap:12px;padding:12px;border:1px solid #aa91d7;border-radius:8px 18px 8px 8px;background:radial-gradient(ellipse at 18% 50%,#7562a84d,transparent 58%),linear-gradient(125deg,#2b2640,#101a2a);overflow:hidden}
+.rx-app .rx-seal-halo{position:absolute;z-index:-1;left:8px;top:50%;width:45%;aspect-ratio:1;transform:translateY(-50%);border:1px solid #b69be446;border-radius:50%;box-shadow:0 0 0 10px #b69be411,0 0 0 20px #b69be40b;pointer-events:none}
+.rx-app .rx-seal-portrait{display:grid;place-items:center;aspect-ratio:1;min-width:0;filter:drop-shadow(0 0 12px #bc9af46b)}
+.rx-app .rx-seal-portrait .qdrop-relic-image{width:100%;height:100%;max-width:145px;max-height:145px}
+.rx-app .rx-seal-caption{display:grid;gap:6px;min-width:0}
+.rx-app .rx-seal-caption small{font-size:10px;font-weight:700;letter-spacing:.1em;color:#d9bdf5}
+.rx-app .rx-seal-caption h3{font-size:clamp(20px,5.6vw,29px);line-height:1.04;color:#f5eaff;overflow-wrap:anywhere}
+.rx-app .rx-seal-caption p{font-size:13px;line-height:1.4;color:#d9d4e4}
+.rx-app .rx-seal-candidates{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:7px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.rx-app .rx-seal-candidate{position:relative;display:grid;justify-items:center;gap:4px;padding:7px;min-height:78px;border:1px solid #8e7ba8;background:linear-gradient(135deg,#3b3151,#14202c);color:#e4d7f0}
+.rx-app .rx-seal-candidate .qdrop-relic-image{width:45px;height:45px}
+.rx-app .rx-seal-candidate strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.rx-app .rx-seal-candidate[aria-pressed=true]{border-color:#e3c9ff;box-shadow:inset 0 0 0 1px #e3c9ff;background:linear-gradient(135deg,#675181,#243244)}
+.rx-app .rx-seal-candidate>svg{position:absolute;right:5px;top:5px;color:#e5ccff}
+.rx-app .rx-seal-confirm{min-height:48px;color:#221832;background:linear-gradient(125deg,#f3d9ff,#b49ada);border-color:#f8e9ff;font-weight:800}
+.rx-app .rx-observatory[data-rx-public=true] .rx-observatory-research{display:grid;gap:10px}
+.rx-app .rx-observatory[data-rx-public=true] [hidden]{display:none}
+.rx-app .rx-observatory-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 10px;padding:4px;border:1px solid #698895;border-radius:7px;background:#0d1924}
+.rx-app .rx-observatory-tabs button{min-height:44px;background:transparent;border-color:transparent;font-size:13px}
+.rx-app .rx-observatory-tabs button[aria-pressed=true]{background:linear-gradient(125deg,#35555e,#203543);border-color:#9dd8da;box-shadow:inset 0 -2px #9dd8da}
+.rx-app .rx-observatory-ledger{margin:0 10px;border:1px solid #647c8977;border-radius:5px;background:#10202c}
+.rx-app .rx-observatory-ledger summary{cursor:pointer;padding:9px;font-size:12px;color:#c5dee4}
+.rx-app .rx-observatory-ledger[open]{padding-bottom:8px}
+.rx-app .rx-observatory-ledger .rx-research-completion,.rx-app .rx-observatory-ledger .rx-research-overview{margin:6px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-observatory-content{grid-template-columns:minmax(0,1fr)}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-path{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-path:before{display:none}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-node{min-height:70px;padding:5px;gap:5px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-orbit{width:33px;height:33px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-orbit .qdrop-relic-image{width:29px;height:29px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-node-cost{font-size:10px}
+.rx-app .rx-observatory[data-rx-public=true] .rx-research-node-label strong{font-size:12px}
+.rx-app .rx-research-modal .rx-research-detail{border:0;padding:0;background:transparent;box-shadow:none}
+.rx-app .rx-research-modal .rx-research-display{height:115px}
+.rx-app .rx-research-modal .rx-research-display .qdrop-relic-image{width:100px;height:100px}
+.rx-app .rx-research-modal .rx-research-buy{min-height:48px}
+@media(max-width:600px) and (orientation:portrait){
+    .rx-app[data-rx-early-access=true][data-rx-screen=draft] .rx-shell{gap:5px}
+    .rx-app[data-rx-early-access=true] .rx-rare-draft{padding:9px;gap:8px}
+    .rx-app[data-rx-early-access=true] .rx-draft-heading{gap:3px}
+    .rx-app[data-rx-early-access=true] .rx-draft-heading h2{font-size:25px}
+    .rx-app[data-rx-early-access=true] .rx-draft-heading p{font-size:12px}
+    .rx-app[data-rx-early-access=true] .rx-seal-ceremony{gap:7px}
+    .rx-app[data-rx-early-access=true] .rx-seal-stage{padding:9px;gap:8px}
+    .rx-app[data-rx-early-access=true] .rx-finale-seal-art{max-height:70px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-observatory-hero{gap:7px;padding:9px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-observatory-title img{width:43px;height:43px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-observatory-title h2{font-size:22px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-observatory-wallet{padding:6px 9px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-research-groups button{min-height:62px}
+    .rx-app .rx-observatory[data-rx-public=true] .rx-constellation header p{font-size:12px}
+}
+@media(max-width:350px){.rx-app .rx-observatory[data-rx-public=true] .rx-research-node{display:grid;grid-template-columns:30px minmax(0,1fr)}.rx-app .rx-observatory[data-rx-public=true] .rx-research-node-cost{grid-column:2;justify-self:start}}
