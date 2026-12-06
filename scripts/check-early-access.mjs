@@ -5,7 +5,7 @@ const trimmed=(process.env.VITE_BASE_PATH||'/q-drop/').split('/').filter(Boolean
 const base=trimmed?'/'+trimmed+'/':'/';
 const url='http://127.0.0.1:4197'+base;
 const key='qdrop_reactor_v5_draft_m1';
-const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4197'],{stdio:'inherit'});
+const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4197',...(process.env.QDROP_PREVIEW_DIST?['--outDir',process.env.QDROP_PREVIEW_DIST]:[])],{stdio:'inherit'});
 let browser;
 try{
     for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{/* startup */}await new Promise(r=>setTimeout(r,250));}
@@ -17,6 +17,29 @@ try{
     await app.waitFor();
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
+
+    // Public selectors and the primary action must work independently of SW.
+    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+        await page.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+            const start=await page.locator('[data-rx-research-start]').boundingBox();
+            assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
+            assert.equal(await page.locator('select:visible').count(),0);
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+            await page.locator('[data-rx-choice=configuration]').click();
+            const sheet=page.locator('dialog[open]');
+            await sheet.waitFor();
+            assert.equal(await sheet.locator('[data-rx-choice-option]').count(),18);
+            assert.ok(await sheet.locator('[data-locked=true]:disabled').count()>0);
+            await page.keyboard.press('Escape');
+            await sheet.waitFor({state:'hidden'});
+            await page.locator('[data-rx-choice=preparation]').click();
+            await sheet.waitFor();await sheet.locator('[data-rx-choice-option=none]').click();
+            await sheet.waitFor({state:'hidden'});
+        }
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.locator('[data-rx-research-start]').click();
     await page.locator('[data-rx-board]').waitFor();
     const first=await page.evaluate(k=>localStorage.getItem(k),key);
@@ -35,6 +58,49 @@ try{
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),saved);
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
     assert.deepEqual(errors,[]);
+
+    // Exercise the real committed rotation with motion enabled.
+    const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
+    const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
+    await animated.goto(url);await animated.locator('[data-rx-research-start]').click();
+    await animated.locator('[data-rx-board]').waitFor();
+    await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
+    await animated.reload();await animated.locator('[data-rx-resume]').click();
+    await animated.evaluate(()=>{
+        window.qaTurn=[];
+        let seen=false;
+        const sample=()=>{
+            const tray=document.querySelector('.rx-motion-tray[data-turn=true]');
+            if(tray){
+                seen=true;
+                const sprite=tray.querySelector('[data-rx-motion-id=turn-frozen]');
+                const wells=tray.querySelectorAll('[data-rx-turn-well]');
+                if(sprite&&wells.length===25){
+                    const index=Math.round(parseFloat(sprite.style.top)/20)*5+Math.round(parseFloat(sprite.style.left)/20);
+                    const a=sprite.getBoundingClientRect(),b=wells[index].getBoundingClientRect();
+                    const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2);
+                    const fixed=document.querySelector('[data-rx-board]>.rx-cell');
+                    const matrix=new DOMMatrix(getComputedStyle(tray).transform);
+                    window.qaTurn.push({distance:d,fixedHidden:getComputedStyle(fixed).visibility==='hidden',angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,sockets:wells.length});
+                }
+            }
+            if(!seen||tray)requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+    });
+    const beforeTurn=await animated.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    await animated.locator('[data-rx-lane="2"]').click();
+    await animated.waitForFunction(()=>window.qaTurn.some(s=>s.angle>15&&s.angle<75));
+    await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
+    const samples=await animated.evaluate(()=>window.qaTurn);
+    assert.ok(samples.length>=2&&samples.every(s=>s.distance<1.5&&s.fixedHidden&&s.sockets===25),'rotation socket alignment '+JSON.stringify(samples));
+    const turned=await animated.evaluate(k=>localStorage.getItem(k),key);
+    assert.equal(JSON.parse(turned).board.angle,beforeTurn.board.angle+90);
+    await animated.reload();await animated.locator('[data-rx-resume]').click();
+    assert.equal(await animated.evaluate(k=>localStorage.getItem(k),key),turned);
+    assert.deepEqual(errors,[]);
+    await motionContext.close();
+    console.log('Rigid rotation: '+samples.length+' browser frame samples, socket centres aligned, exact restore');
     // Internal comparison route remains available to automated development.
     await page.goto(url+'?reactor=preview');
     await page.locator('.rx-app').waitFor();

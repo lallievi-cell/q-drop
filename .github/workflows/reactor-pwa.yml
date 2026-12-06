@@ -1,0 +1,62 @@
+name: Reactor PWA upgrade regression
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/check-reactor-pwa-upgrade.mjs'
+      - 'scripts/check-early-access.mjs'
+      - 'vite.config.js'
+      - 'package*.json'
+      - '.github/workflows/reactor-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reactor-pwa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_BASE_PATH: /q-drop/
+      VITE_QDROP_EXPEDITION_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build Classic-default compatibility baseline
+        env:
+          VITE_BUILD_ID: pwa-old
+          VITE_QDROP_REACTOR_EARLY_ACCESS: '0'
+        run: npm run build -- --outDir dist-pwa-classic
+      - name: Build Early Access release
+        env:
+          VITE_BUILD_ID: pwa-new
+          VITE_QDROP_REACTOR_EARLY_ACCESS: '1'
+        run: npm run build -- --outDir dist-pwa-reactor
+      - name: Build subsequent Early Access release
+        env:
+          VITE_BUILD_ID: pwa-end
+          VITE_QDROP_REACTOR_EARLY_ACCESS: '1'
+        run: npm run build -- --outDir dist-pwa-reactor-next
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Verify public mobile layout and rigid physical rotation
+        env:
+          QDROP_PREVIEW_DIST: dist-pwa-reactor-next
+        run: node scripts/check-early-access.mjs
+      - run: node scripts/check-reactor-pwa-upgrade.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-pwa-results
+          path: reactor-pwa-qa
+          retention-days: 7
