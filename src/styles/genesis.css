@@ -43,6 +43,24 @@
 .rx-app[data-rx-screen=station] .rx-shell{gap:5px}
 .rx-app[data-rx-early-access=true] .rx-preflight[data-rx-preflight] .rx-profile-preparation{gap:12px}
 
+/* Screenshot review: all four home tiles share a fixed icon / text / arrow
+   grid. No flex shrink on a long label and no floating mastery counter. */
+.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{
+    display:grid;grid-template-columns:26px minmax(0,1fr) 12px;gap:4px;align-items:center;justify-items:start;
+}
+.rx-app .genesis-destinations>button>span,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger>span.genesis-mastery-label{
+    display:grid;grid-column:2;min-width:0;width:100%;gap:3px;
+}
+.rx-app .genesis-destinations strong{white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.15}
+.rx-app .genesis-destinations button>svg:last-child{width:12px;justify-self:end}
+.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]{flex-wrap:initial;gap:4px}
+.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]>strong{min-width:0}
+@media(max-width:350px){
+    .rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{grid-template-columns:24px minmax(0,1fr);gap:4px;padding:5px 6px}
+    .rx-app .genesis-destinations button>svg:last-child{display:none}
+    .rx-app .genesis-destinations strong{font-size:12px;hyphens:auto}
+}
+
 /* Training shares the original physical board and its motion layer. Keep the
    lesson prompt and real controls in a single readable column, with scroll
    fallback on short screens instead of hiding the board or actions. */
