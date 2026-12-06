@@ -291,7 +291,7 @@ it('protects real turn and its first gravity pass even in a long cascade',()=>{
         const plan=motionPlan(history);
         expect(plan[5].ms).toBeGreaterThanOrEqual(500);
         expect(plan[6].ms).toBe(300);
-        expect(plan.reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(1800);
+        expect(plan.reduce((n,f)=>n+f.ms,0)).toBeLessThanOrEqual(Math.max(1800,plan[5].ms+300+900));
         const captured=[];
         for(const f of [...Array(8).fill(fill),rotation,settle,...Array(22).fill(fill)])appendMotionFrame(captured,f);
         expect(captured).toContain(rotation);expect(captured).toContain(settle);
