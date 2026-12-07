@@ -67,3 +67,23 @@ export function projectStoryJournal({progress,state,includeIntro=true}={}){
 export function shouldOfferPrologue({state,stationKind,legacy=false,returning=false,validProgress=false}={}){
     return valid(state)&&state.intro==='unseen'&&stationKind==='first'&&!legacy&&!returning&&validProgress;
 }
+
+// Journal organization is presentation-only. Never create a chapter from
+// unacknowledged or unavailable scenes: callers pass the verified projection.
+export const STORY_CHAPTERS=Object.freeze(['returns','fracture','forge','probability','entropy']);
+export function storyChapter(scene){
+    const gate=scene?.gate;
+    if(typeof gate!=='string')return null;
+    if(gate.endsWith('-loss'))return 'returns';
+    if(gate==='victory')return 'entropy';
+    const phase=gate==='act-1'?3:gate==='act-2'?6:gate==='act-3'?10:/^clear-(?:[1-9]|1[0-3])$/.test(gate)?Number(gate.slice(6)):0;
+    return phase===0?null:phase<=3?'fracture':phase<=6?'forge':phase<=10?'probability':'entropy';
+}
+export function groupStoryJournal(entries){
+    const groups=new Map(STORY_CHAPTERS.map(id=>[id,[]]));
+    for(const entry of entries){
+        const id=storyChapter(entry.scene);
+        if(id&&['seen','dismissed'].includes(entry.status))groups.get(id).push(entry);
+    }
+    return [...groups].filter(([,items])=>items.length>0).map(([id,items])=>({id,items}));
+}

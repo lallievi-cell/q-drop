@@ -221,3 +221,24 @@
  .rx-app[data-rx-motion=standard] .genesis-story-frame>img{animation:genesis-frame-reveal .25s ease-out both}
  @keyframes genesis-frame-reveal{from{opacity:.55}to{opacity:1}}
 }
+
+/* Taller phones give the narrative environment room to breathe.
+   Leave the verified compact 320x640 composition unchanged. */
+@media(min-height:780px) and (max-width:600px) and (orientation:portrait){
+ .rx-app .genesis-story-frame{aspect-ratio:auto;height:clamp(230px,calc(100dvh - 535px),380px);flex:none}
+ .rx-app .genesis-story-portrait-frame .genesis-speaker-portrait{width:120px;height:120px}
+ .rx-app .genesis-story-content{min-height:145px}
+ .rx-app .genesis-story{gap:12px}
+}
+.rx-app .genesis-journal-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.rx-app .genesis-journal-heading h3{margin:0;color:#e8bb7e;font-size:14px}
+.rx-app .genesis-journal-heading>span{font-size:12px;color:#c6d6dc}
+.rx-app .genesis-journal-chapter{min-width:0;border:1px solid #61747b;border-radius:4px 11px 4px 4px;background:#101b28;overflow:hidden}
+.rx-app .genesis-journal .genesis-journal-chapter-toggle{width:100%;display:grid;grid-template-columns:72px minmax(0,1fr) 18px;gap:9px;min-height:64px;border:0;border-radius:0;text-align:left;background:linear-gradient(120deg,#293b46,#142431);padding:6px;color:#f0e5d1}
+.rx-app .genesis-journal-chapter-toggle img{display:block;width:72px;height:48px;object-fit:cover;border-radius:3px}
+.rx-app .genesis-journal-chapter-toggle[aria-expanded=true]{color:#e8bb7e;border-bottom:1px solid #82755d}
+.rx-app .genesis-journal-chapter-toggle[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
+.rx-app .genesis-journal-chapter-list{padding:5px;display:grid;gap:5px}
+.rx-app .genesis-journal-chapter-list[hidden]{display:none}
+.rx-app .genesis-journal-chapter-list button{width:100%;min-height:52px;background:#192c39;border:1px solid #41515a}
+.rx-app .genesis-journal button:focus-visible{outline:2px solid #e8bb7e;outline-offset:-3px}

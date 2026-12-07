@@ -211,7 +211,18 @@ try{
         assert.equal(readIds[0],'fracture-contact');assert.equal(readIds.at(-1),'entropy-echo');
         assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
         assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        assert.deepEqual(await plot.locator('[data-rx-story-chapter]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-rx-story-chapter'))),['fracture','forge','probability','entropy']);
+        assert.equal(await plot.locator('[data-rx-story-archive-count]').getAttribute('data-rx-story-archive-count'),'35');
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=entropy]').getAttribute('aria-expanded'),'true');
+        await plot.locator('[data-rx-story-chapter-toggle=fracture]').click();
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=fracture]').getAttribute('aria-expanded'),'true');
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=entropy]').getAttribute('aria-expanded'),'false');
+        assert.equal(await plot.locator('[data-rx-story-archive=fracture-contact]').isVisible(),true);
+        assert.equal(await plot.locator('[data-rx-story-archive=entropy-answer]').isVisible(),false);
         await plot.screenshot({path:'reactor-arena-qa/story-journal-complete.png'});
+        await plot.locator('[data-rx-story-chapter-toggle=fracture]').click();
+        assert.equal(await plot.locator('[data-rx-story-archive=fracture-contact]').isVisible(),false);
+        assert.equal(await protectedBytes(),baseline);
         assert.deepEqual([...speakerIds].sort(),['core','ione','nadir','sera','signal','vela']);
         assert.deepEqual([...artIds].sort(),['entropy','forge','fracture','lume','probability','signal','workshop']);
         assert.equal(await protectedBytes(),baseline,'story dialogue changed non-story storage');

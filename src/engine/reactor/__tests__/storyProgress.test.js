@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {STORY_SCENES,eligibleStoryScenes} from '../storyRegistry.js';
-import {STORY_KEY,readStoryProgress,nextStoryProgress,saveStoryProgress,projectStoryJournal,shouldOfferPrologue} from '../storyProgress.js';
+import {STORY_KEY,readStoryProgress,nextStoryProgress,saveStoryProgress,projectStoryJournal,shouldOfferPrologue,groupStoryJournal,storyChapter} from '../storyProgress.js';
 const db=()=>{const map=new Map([['qdrop_meta_save','original'],['qdrop_reactor_v5_draft_m1','draft']]);return {map,get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};};
 const locks={request:async(key,options,fn)=>{expect(key).toBe(STORY_KEY);expect(options.mode).toBe('exclusive');return fn();}};
 const evidence=(cleared,outcome='lost')=>({ok:true,receipts:[{campaignId:'reactor-p14-ascent-e-v1',version:2,cleared,outcome}]});
@@ -40,6 +40,21 @@ describe('Genesis isolated story journal',()=>{
         const raw=JSON.stringify(state);expect(raw.length).toBeLessThan(2048);
         s.setItem(STORY_KEY,raw);expect(readStoryProgress(s).ok).toBe(true);
         expect(projectStoryJournal({progress,state}).map(x=>x.scene.id)).toEqual(eligibleStoryScenes({progress,stationKind:'new'}).map(s=>s.id));
+    });
+    it('groups only verified archived scenes by act without adding locked chapters',()=>{
+        const initial=readStoryProgress(db()).state;
+        expect(groupStoryJournal(projectStoryJournal({progress:evidence(0),state:initial}))).toEqual([]);
+        let state=nextStoryProgress(initial,{kind:'scene-seen',id:'fracture-contact'},evidence(1));
+        state=nextStoryProgress(state,{kind:'scene-dismiss',id:'return-first'},evidence(1));
+        const projection=projectStoryJournal({progress:evidence(1),state});
+        const grouped=groupStoryJournal(projection);
+        expect(grouped.map(g=>g.id)).toEqual(['returns','fracture']);
+        expect(grouped.flatMap(g=>g.items).map(x=>x.scene.id)).toEqual(['return-first','fracture-contact']);
+        expect(grouped[0].items[0].status).toBe('dismissed');
+        expect(STORY_SCENES.every(s=>storyChapter(s))).toBe(true);
+        expect(storyChapter({gate:'intro'})).toBeNull();
+        expect(storyChapter({gate:'clear-99'})).toBeNull();
+        expect(groupStoryJournal(projectStoryJournal({progress:evidence(0,'victory'),state}))).toEqual([]);
     });
     it('verifies real durable receipts again before accepting a persisted scene acknowledgement',async()=>{
         const s=db();
