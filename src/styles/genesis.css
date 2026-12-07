@@ -144,9 +144,6 @@
 
 /* G4c illustrated transmission: original station / sector art, no provisional
    generated portraits; readable, static frames, manual pacing and skip. */
-.rx-app .genesis-journal-entry{position:relative;min-width:44px;min-height:44px;padding:4px;color:#e8bb7e;background:#243643;border-color:#82755d}
-.rx-app .genesis-journal-entry span{font-size:23px}
-.rx-app .genesis-journal-entry i{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#e8bb7e}
 .rx-app .genesis-story,.rx-app .genesis-journal{width:min(100%,520px);margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:8px 10px 12px;color:#f0e5d1;min-width:0}
 .rx-app .genesis-story-top{display:flex;align-items:center;justify-content:space-between;color:#e8bb7e;letter-spacing:.1em;font-size:11px}
 .rx-app .genesis-story-top span{display:flex;gap:6px;align-items:center}
@@ -242,3 +239,7 @@
 .rx-app .genesis-journal-chapter-list[hidden]{display:none}
 .rx-app .genesis-journal-chapter-list button{width:100%;min-height:52px;background:#192c39;border:1px solid #41515a}
 .rx-app .genesis-journal button:focus-visible{outline:2px solid #e8bb7e;outline-offset:-3px}
+
+/* Explicit story/training destinations, same visual grammar as home tiles. */
+.rx-app .genesis-destinations .genesis-station-journal[data-story-new=true]{border-color:#e8bb7e;background:linear-gradient(140deg,#3b352c,#1c2b36)}
+.rx-app .genesis-destinations .genesis-station-journal[data-story-new=true] small{color:#e8bb7e;font-weight:650}

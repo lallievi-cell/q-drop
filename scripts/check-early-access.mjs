@@ -35,7 +35,7 @@ try{
             await page.locator('[data-rx-station]').waitFor();
             assert.equal(await page.locator('[data-rx-station]').getAttribute('data-rx-station-action'),'first');
             await page.evaluate(()=>document.fonts.ready);
-            for(const selector of ['[data-rx-home-primary]','[data-rx-story-open]','[data-rx-research-open]','[data-rx-panel-open=mastery-archive]','[data-rx-panel-open=help]','[data-rx-panel-open=station-settings]']){
+            for(const selector of ['[data-rx-home-primary]','[data-rx-story-open]','[data-rx-station-training]','[data-rx-research-open]','[data-rx-panel-open=mastery-archive]','[data-rx-panel-open=help]','[data-rx-panel-open=station-settings]']){
                 const el=page.locator(selector),rect=await el.boundingBox();
                 assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1&&rect.height>=44,'station control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(rect));
                 assert.ok(await el.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'station control covered '+selector);
@@ -142,7 +142,12 @@ try{
     assert.equal(await storyPage.evaluate(k=>localStorage.getItem(k),key),null);
     // Language changes are intentional settings writes; all other profile/run keys remain untouched.
     assert.equal(JSON.stringify(JSON.parse(await storyBytes()).filter(([k])=>k!=='qdrop_settings_save')),JSON.stringify(JSON.parse(beforeStory).filter(([k])=>k!=='qdrop_settings_save')));
-    await storyPage.locator('[data-rx-station-back]').click();await storyPage.locator('[data-rx-story-open]').click();
+    await storyPage.locator('[data-rx-station-back]').click();
+    const beforeDirectPractice=await storyBytes();
+    await storyPage.locator('[data-rx-station-training]').click();await storyPage.locator('[data-rx-training=launch]').waitFor();
+    await storyPage.locator('[data-rx-training-skip]').click();await storyPage.locator('[data-rx-station]').waitFor();
+    assert.equal(await storyBytes(),beforeDirectPractice);
+    await storyPage.locator('[data-rx-story-open]').click();
     await storyPage.locator('[data-rx-story-journal]').waitFor();
     assert.equal(await storyPage.locator('[data-rx-story-new]').count(),0);
     assert.equal(await storyPage.locator('[data-rx-story-archive]').count(),0);
@@ -167,6 +172,7 @@ try{
         await plot.locator('[data-rx-claim-progress]').click();await plot.locator('[data-rx-receipt=claimed]').waitFor();
         assert.deepEqual(JSON.parse(await plot.evaluate(k=>localStorage.getItem(k),receiptKey)),earned);
         await plot.locator('[data-rx-return-station]').click();await plot.locator('[data-rx-station-action=result]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-open]').getAttribute('data-story-new'),'true');
         await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-new=fracture-contact]').waitFor();
         const protectedBytes=()=>plot.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
         const baseline=await protectedBytes(),readIds=[],speakerIds=new Set(),artIds=new Set();
