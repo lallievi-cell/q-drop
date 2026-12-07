@@ -564,3 +564,18 @@ describe('Echo B immutable balance contracts',()=>{
         }
     });
 });
+
+describe('Visual-only terrain reference fixture',()=>{
+    it('validates a non-production board containing all eight persistent fields and a covered stasis tile',()=>{
+        const seed='visual-terrain-reference',research=buildResearchSnapshot({seed,configurationId});
+        const s=createInitialReactorDraft({runId:'qa-terrain-reference',seed,configurationId,research,atlasMode:P14_ASCENT_ATLAS,progressionMode:'practice'});
+        s.board.fields=['hotzone','stasis','nebula','corrosive','blackhole','prism','repulsor','whitehole'].map((type,i)=>({type,r:1+Math.floor(i/5),c:i%5}));
+        s.board.fields.push({type:'stasis',r:4,c:0});
+        s.board.blocks=[cube('qa-covered',4,0,2)];
+        s.board.maxBlock=2;
+        expect(validDraft(s)).toBe(true);
+        const db=storage(),result=initializeDraft(db,s);
+        expect(result.ok,result.error).toBe(true);
+        if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1')writeFileSync('reactor-terrain-visual.json',db.getItem(DRAFT_KEY));
+    });
+});

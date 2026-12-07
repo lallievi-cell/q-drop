@@ -114,7 +114,7 @@ function QuickGuide({lang}){
         <p>{L('Le reliquie che recuperano energia condividono un limite: fino al 35% dell’energia iniziale della fase (arrotondato per difetto), al massimo 2 energie per lancio.','Energy-restoring relics share a limit: up to 35% of the starting energy (rounded down), at most 2 energy per launch.')}</p>
         <p>{L('Le reliquie ottenute durante una spedizione valgono per quella partita. Usa i frammenti nell’Osservatorio per sbloccare nuove possibilità nelle prossime spedizioni.','Relics collected during an expedition last for that run. Spend fragments in the Observatory to unlock new possibilities in future expeditions.')}</p>
         <h3>{L('Caselle speciali','Special tiles')}</h3>
-        <div className="rx-field-guide">{Object.entries(fieldCopy).map(([id,copy])=><article key={id} data-rx-field-help={id}><div className="rx-field-guide-art"><HazardVisual type={id}/></div><div><strong>{copy[it?0:2]}</strong><p>{copy[it?1:3]}</p></div></article>)}</div>
+        <div className="rx-field-guide">{Object.entries(fieldCopy).map(([id,copy])=><article key={id} data-rx-field-help={id}><div className="rx-field-guide-art"><HazardVisual type={id} staticPreview/></div><div><strong>{copy[it?0:2]}</strong><p>{copy[it?1:3]}</p></div></article>)}</div>
     </div>;
 }
 function Piece({value,frozen=false,field}){

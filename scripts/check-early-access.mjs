@@ -57,6 +57,23 @@ try{
             await guide.waitFor();
             assert.ok(await guide.locator('.rx-quick-guide p').count()>=7);
             assert.equal(await guide.locator('[data-rx-field-help]').count(),10);
+            // The station dialog is nested in a home tile. Navigation image
+            // sizing must not leak into its field specimens (owner screenshot).
+            for(const article of await guide.locator('[data-rx-field-help]').all()){
+                const field=await article.getAttribute('data-rx-field-help');
+                assert.equal(await article.locator('.qdrop-field-current,.qdrop-stasis-brake').count(),0,'guide must be static '+field);
+                const image=article.locator('.qdrop-floor-inlay>img');
+                if(field!=='ice'){
+                    assert.equal(await image.count(),1);
+                    const geometry=await image.evaluate(async img=>{await img.decode();const a=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {w:a.width,h:a.height,pw:p.width,ph:p.height,dx:a.x-p.x,dy:a.y-p.y,natural:img.naturalWidth};});
+                    assert.ok(geometry.natural>0&&geometry.w>=35&&Math.abs(geometry.w-geometry.pw)<1&&Math.abs(geometry.h-geometry.ph)<1&&Math.abs(geometry.dx)<1&&Math.abs(geometry.dy)<1,'field image clipped or off-center '+field+' '+JSON.stringify(geometry));
+                }
+                const mark=article.locator('.qdrop-field-mark');
+                assert.ok(await mark.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>4&&r.height>4&&getComputedStyle(e).display!=='none';}),'missing field identification '+field);
+                if(viewport.width===390&&lang==='it')await article.screenshot({path:'reactor-arena-qa/field-guide-'+field+'.png'});
+            }
+            const closeIcon=guide.locator('header button svg');
+            assert.ok(await closeIcon.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=18&&getComputedStyle(e).display!=='none';}),'guide close icon leaked home arrow rules');
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
             await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
             const beforeMastery=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort()));
@@ -97,6 +114,36 @@ try{
             await sheet.waitFor({state:'hidden'});
             await page.locator('[data-rx-station-back]').click();
         }
+    }
+    // Prepared valid visual-only fixture: not evidence of natural field spawn.
+    // Test the production Board with VFX on, both empty and covered terrain.
+    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){
+        const terrainRaw=await readFile('reactor-terrain-visual.json','utf8');
+        const terrainContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
+        const terrainPage=await terrainContext.newPage();terrainPage.on('pageerror',e=>errors.push(e.message));await terrainPage.goto(url);
+        await terrainPage.evaluate(({key,terrainRaw})=>localStorage.setItem(key,terrainRaw),{key,terrainRaw});
+        await terrainPage.reload();await terrainPage.locator('[data-rx-station-action=resume]').waitFor();
+        await terrainPage.locator('[data-rx-home-primary]').click();await terrainPage.locator('[data-rx-board]').waitFor();
+        assert.equal(await terrainPage.locator('.rx-app').getAttribute('data-vfx'),'on');
+        for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+            await terrainPage.setViewportSize(viewport);
+            const fields=terrainPage.locator('[data-rx-board] .qdrop-field');
+            assert.equal(await fields.count(),9);
+            for(const field of await fields.all()){
+                const type=await field.getAttribute('data-field');
+                const image=field.locator('.qdrop-floor-inlay>img');
+                const geometry=await image.evaluate(async img=>{await img.decode();const a=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {w:a.width,h:a.height,pw:p.width,ph:p.height,dx:a.x-p.x,dy:a.y-p.y,natural:img.naturalWidth};});
+                assert.ok(geometry.natural>0&&Math.abs(geometry.w-geometry.pw)<1&&Math.abs(geometry.h-geometry.ph)<1&&Math.abs(geometry.dx)<1&&Math.abs(geometry.dy)<1,'board image misaligned '+type+' '+JSON.stringify(geometry));
+                const rim=field.locator('.qdrop-floor-rim');
+                assert.ok(await rim.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>5&&r.height>5;}),'missing rim '+type);
+                if(['stasis','repulsor'].includes(type))assert.equal(await field.locator('.qdrop-field-current').evaluate(e=>getComputedStyle(e).backgroundImage.startsWith('radial-gradient')),true);
+            }
+            assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true]').count(),1);
+            assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true] .qdrop-field-current').evaluate(e=>getComputedStyle(e).display),'none');
+            await terrainPage.screenshot({path:'reactor-arena-qa/terrain-board-'+viewport.width+'.png'});
+        }
+        assert.equal(await terrainPage.evaluate(k=>localStorage.getItem(k),key),terrainRaw,'rendering changed prepared board');
+        await terrainContext.close();
     }
     // Real first-time prologue and read-only journal across languages.
     const storyContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});

@@ -1646,3 +1646,17 @@
 .rx-app[data-rx-early-access=true] .rx-motion-score{color:#fff5d8;text-shadow:0 1px 2px #03080e,0 0 8px #d6ab67a0,0 0 2px #03080e}
 .rx-app[data-rx-early-access=true][data-rx-motion=standard][data-vfx=on] .rx-fusion-accent:is([data-rx-fusion-accent="2"],[data-rx-fusion-accent="3"]) .rx-fusion-halo{border-width:2px;box-shadow:0 0 9px color-mix(in srgb,var(--fx-ink) 55%,transparent),inset 0 0 6px color-mix(in srgb,var(--fx-ink) 35%,transparent)}
 @media(max-width:350px){.rx-app[data-rx-early-access=true] .rx-action-pulse{gap:3px 5px}}
+
+/* EA.9 field legibility: full, square original inlay centered inside its
+   dedicated area. The separate bottom rim remains visible under occupied cubes.
+   A guide tile is a static specimen, not an idle-animation target. */
+.rx-app .qdrop-floor-inlay{inset:3% 11% 19%;display:block}
+.rx-app .qdrop-floor-inlay>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:contain;object-position:center}
+.rx-app .rx-field-guide-art .qdrop-floor-inlay>img{width:100%;height:100%}
+.rx-app .qdrop-field[data-field="stasis"] .qdrop-field-current,
+.rx-app .qdrop-field[data-field="repulsor"] .qdrop-field-current{
+    inset:0;width:auto;height:auto;clip-path:none;rotate:none;scale:none;border:0;border-radius:inherit;box-shadow:none;
+    background:radial-gradient(ellipse at center,var(--field-light),transparent 68%);
+    --motion:rx-field-idle-glow 3.4s ease-in-out infinite;
+}
+@keyframes rx-field-idle-glow{0%,100%{opacity:0}50%{opacity:.18}}
