@@ -22,6 +22,8 @@ try{
 
     async function chooseExpedition(p){
         await p.locator('[data-rx-home-primary]').click();
+        if(await p.locator('[data-rx-story-skip]').count())await p.locator('[data-rx-story-skip]').click();
+        await p.locator('[data-rx-onboarding-skip], [data-rx-research-start]').first().waitFor();
         if(await p.locator('[data-rx-onboarding-skip]').count())await p.locator('[data-rx-onboarding-skip]').click();
         await p.locator('[data-rx-research-start]').waitFor();
     }
@@ -33,7 +35,7 @@ try{
             await page.locator('[data-rx-station]').waitFor();
             assert.equal(await page.locator('[data-rx-station]').getAttribute('data-rx-station-action'),'first');
             await page.evaluate(()=>document.fonts.ready);
-            for(const selector of ['[data-rx-home-primary]','[data-rx-research-open]','[data-rx-panel-open=mastery-archive]','[data-rx-panel-open=help]','[data-rx-panel-open=station-settings]']){
+            for(const selector of ['[data-rx-home-primary]','[data-rx-story-open]','[data-rx-station-training]','[data-rx-research-open]','[data-rx-panel-open=mastery-archive]','[data-rx-panel-open=help]','[data-rx-panel-open=station-settings]']){
                 const el=page.locator(selector),rect=await el.boundingBox();
                 assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1&&rect.height>=44,'station control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(rect));
                 assert.ok(await el.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'station control covered '+selector);
@@ -96,12 +98,176 @@ try{
             await page.locator('[data-rx-station-back]').click();
         }
     }
+    // Real first-time prologue and read-only journal across languages.
+    const storyContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});
+    const storyPage=await storyContext.newPage();await storyPage.goto(url);
+    const storyKey='qdrop_genesis_story_v1';
+    const storyBytes=()=>storyPage.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
+    await storyPage.locator('[data-rx-home-primary]').click();
+    await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
+    const beforeStory=await storyBytes();
+    const audioToggle=storyPage.locator('[data-rx-story-sound]');
+    assert.equal(await audioToggle.getAttribute('aria-pressed'),'false');
+    await audioToggle.click();assert.equal(await audioToggle.getAttribute('aria-pressed'),'true');
+    await audioToggle.click();assert.equal(await audioToggle.getAttribute('aria-pressed'),'false');
+    for(let frame=0;frame<4;frame++){
+        const expected=['intro-lume','intro-signal','intro-signal','intro-choice'][frame];
+        await storyPage.locator('[data-rx-story='+expected+']').waitFor();
+        for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+            await storyPage.setViewportSize(viewport);
+            for(const lang of ['it','en']){
+                if(await storyPage.locator('.rx-app').getAttribute('lang')!==lang)await storyPage.getByRole('button',{name:'Language',exact:true}).click();
+                await storyPage.locator('.rx-app').evaluate(e=>{e.scrollTop=0;});
+                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]','[data-rx-story-sound]']){
+                    const r=await storyPage.locator(selector).boundingBox();
+                    assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1&&r.x>=0&&r.x+r.width<=viewport.width+1,'story control outside viewport '+selector+' '+frame+' '+viewport.width+' '+lang+' '+JSON.stringify(r));
+                }
+                await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.decode());
+                assert.equal(await storyPage.locator('.genesis-story-frame>img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+                const speaker=frame===1?'signal':'ione';
+                assert.equal(await storyPage.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker'),speaker);
+                if(speaker==='ione'){
+                    const portrait=storyPage.locator('[data-rx-story-portrait=ione]');
+                    await portrait.waitFor();
+                    await portrait.evaluate(img=>img.decode());
+                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=200&&img.getBoundingClientRect().width>=44));
+                }else assert.equal(await storyPage.locator('[data-rx-story-portrait]').count(),0);
+                await storyPage.screenshot({path:'reactor-arena-qa/prologue-'+frame+'-'+viewport.width+'-'+lang+'.png'});
+            }
+        }
+        await storyPage.locator('[data-rx-story-next]').click();
+    }
+    await storyPage.locator('[data-rx-onboarding]').waitFor();
+    assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
+    assert.equal(await storyPage.evaluate(k=>localStorage.getItem(k),key),null);
+    // Language changes are intentional settings writes; all other profile/run keys remain untouched.
+    assert.equal(JSON.stringify(JSON.parse(await storyBytes()).filter(([k])=>k!=='qdrop_settings_save')),JSON.stringify(JSON.parse(beforeStory).filter(([k])=>k!=='qdrop_settings_save')));
+    await storyPage.locator('[data-rx-station-back]').click();
+    const beforeDirectPractice=await storyBytes();
+    await storyPage.locator('[data-rx-station-training]').click();await storyPage.locator('[data-rx-training=launch]').waitFor();
+    await storyPage.locator('[data-rx-training-skip]').click();await storyPage.locator('[data-rx-station]').waitFor();
+    assert.equal(await storyBytes(),beforeDirectPractice);
+    await storyPage.locator('[data-rx-story-open]').click();
+    await storyPage.locator('[data-rx-story-journal]').waitFor();
+    assert.equal(await storyPage.locator('[data-rx-story-new]').count(),0);
+    assert.equal(await storyPage.locator('[data-rx-story-archive]').count(),0);
+    await storyPage.locator('[data-rx-story-replay]').click();await storyPage.locator('[data-rx-story=intro-lume]').waitFor();
+    await storyPage.locator('[data-rx-story-skip]').click();await storyPage.locator('[data-rx-story-journal]').waitFor();
+    assert.equal(await storyPage.evaluate(k=>JSON.parse(localStorage.getItem(k)).intro,storyKey),'seen');
+    await storyContext.close();
+    // Real earned Ascent E terminal fixture: new plot stays unavailable
+    // until the actual canonical receipt is claimed. Then read every beat
+    // through the production dialogue UI without changing the saved run.
+    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){
+        const earned=JSON.parse(await readFile('reactor-ascent-earned.json','utf8'));
+        const terminal=await readFile('reactor-ascent-terminal.json','utf8');
+        const plotContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+        const plot=await plotContext.newPage();plot.on('pageerror',e=>errors.push(e.message));await plot.goto(url);
+        const receiptKey='qdrop_reactor_receipt_v1:'+earned.runId;
+        await plot.evaluate(({key,terminal})=>localStorage.setItem(key,terminal),{key,terminal});
+        await plot.reload();await plot.locator('[data-rx-station-action=claim]').waitFor();
+        await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-journal]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
+        await plot.locator('[data-rx-station-back]').click();await plot.locator('[data-rx-home-primary]').click();
+        await plot.locator('[data-rx-claim-progress]').click();await plot.locator('[data-rx-receipt=claimed]').waitFor();
+        assert.deepEqual(JSON.parse(await plot.evaluate(k=>localStorage.getItem(k),receiptKey)),earned);
+        await plot.locator('[data-rx-return-station]').click();await plot.locator('[data-rx-station-action=result]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-open]').getAttribute('data-story-new'),'true');
+        await plot.locator('[data-rx-story-open]').click();await plot.locator('[data-rx-story-new=fracture-contact]').waitFor();
+        const protectedBytes=()=>plot.evaluate(k=>JSON.stringify(Object.entries(localStorage).filter(([id])=>id!==k).sort()),storyKey);
+        const baseline=await protectedBytes(),readIds=[],speakerIds=new Set(),artIds=new Set();
+        for(let i=0;i<35;i++){
+            const item=plot.locator('[data-rx-story-new]');await item.waitFor();
+            const id=await item.getAttribute('data-rx-story-new');assert.ok(!readIds.includes(id));readIds.push(id);
+            await item.click();await plot.locator('[data-rx-story='+id+']').waitFor();
+            for(let j=0;j<3;j++){
+                const speaker=await plot.locator('[data-rx-story-speaker]').getAttribute('data-rx-story-speaker');
+                speakerIds.add(speaker);
+                const frame=plot.locator('.genesis-story-frame');
+                const artId=await frame.getAttribute('data-story-art');
+                const picture=frame.locator(':scope > img');
+                const decoded=await picture.evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.currentSrc};});
+                assert.ok(decoded.width>0&&decoded.height>0,'unloaded story image '+id);
+                if(['fracture','forge','probability','entropy'].includes(artId)){
+                    assert.ok(decoded.width>=1200&&decoded.height>=700,'sector panorama lost native resolution '+artId);
+                    assert.ok(decoded.src.includes(artId+'-cinematic')&&decoded.src.endsWith('.webp'),'sector did not use dedicated raster '+artId);
+                }
+                for(const selector of ['[data-rx-story-next]','[data-rx-story-skip]','[data-rx-story-leave]','[data-rx-story-sound]']){
+                    const r=await plot.locator(selector).boundingBox();
+                    assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=845&&r.x>=0&&r.x+r.width<=391,'story control outside 390px viewport '+id+' '+selector);
+                }
+                if(!artIds.has(artId)){
+                    artIds.add(artId);
+                    await plot.screenshot({path:'reactor-arena-qa/story-environment-'+artId+'.png'});
+                }
+                if(['ione','vela','nadir','sera'].includes(speaker)){
+                    const portrait=plot.locator('[data-rx-story-portrait='+speaker+']');
+                    await portrait.evaluate(img=>img.decode());
+                    assert.ok(await portrait.evaluate(img=>img.naturalWidth>=240&&img.naturalHeight>=240));
+                }else assert.equal(await plot.locator('[data-rx-story-portrait]').count(),0);
+                if(['fracture-contact','forge-origin','sea-name','entropy-answer'].includes(id)&&j===0)
+                    await plot.screenshot({path:'reactor-arena-qa/story-earned-'+id+'.png'});
+                const next=plot.locator('[data-rx-story-next]');
+                const finishing=await next.innerText().then(s=>/Concludi|Finish/.test(s));
+                await next.click();
+                if(finishing){await plot.locator('[data-rx-story-journal]').waitFor();break;}
+            }
+            await plot.locator('[data-rx-story-journal]').waitFor();
+        }
+        assert.equal(readIds[0],'fracture-contact');assert.equal(readIds.at(-1),'entropy-echo');
+        assert.equal(await plot.locator('[data-rx-story-new]').count(),0);
+        assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        assert.deepEqual(await plot.locator('[data-rx-story-chapter]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-rx-story-chapter'))),['fracture','forge','probability','entropy']);
+        assert.equal(await plot.locator('[data-rx-story-archive-count]').getAttribute('data-rx-story-archive-count'),'35');
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=entropy]').getAttribute('aria-expanded'),'true');
+        await plot.locator('[data-rx-story-chapter-toggle=fracture]').click();
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=fracture]').getAttribute('aria-expanded'),'true');
+        assert.equal(await plot.locator('[data-rx-story-chapter-toggle=entropy]').getAttribute('aria-expanded'),'false');
+        assert.equal(await plot.locator('[data-rx-story-archive=fracture-contact]').isVisible(),true);
+        assert.equal(await plot.locator('[data-rx-story-archive=entropy-answer]').isVisible(),false);
+        await plot.screenshot({path:'reactor-arena-qa/story-journal-complete.png'});
+        await plot.locator('[data-rx-story-chapter-toggle=fracture]').click();
+        assert.equal(await plot.locator('[data-rx-story-archive=fracture-contact]').isVisible(),false);
+        assert.equal(await protectedBytes(),baseline);
+        assert.deepEqual([...speakerIds].sort(),['core','ione','nadir','sera','signal','vela']);
+        assert.deepEqual([...artIds].sort(),['entropy','forge','fracture','lume','probability','signal','workshop']);
+        assert.equal(await protectedBytes(),baseline,'story dialogue changed non-story storage');
+        assert.equal(await plot.evaluate(k=>localStorage.getItem(k),key),terminal);
+        await plot.reload();await plot.locator('[data-rx-story-open]').click();
+        await plot.locator('[data-rx-story-archive=entropy-answer]').click();await plot.locator('[data-rx-story=entropy-answer]').waitFor();
+        await plot.locator('[data-rx-story-skip]').click();await plot.locator('[data-rx-story-journal]').waitFor();
+        assert.equal(await plot.locator('[data-rx-story-archive]').count(),35);
+        assert.equal(await protectedBytes(),baseline);
+        await plotContext.close();
+    }
+    // Real Web Audio transport: no autoplay and no gameplay storage writes.
+    const musicContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+    await musicContext.addInitScript(()=>{
+        window.qdropMusicQA={starts:0,stops:0};
+        const p=AudioBufferSourceNode.prototype,start=p.start,stop=p.stop;
+        p.start=function(...args){window.qdropMusicQA.starts++;return start.apply(this,args);};
+        p.stop=function(...args){window.qdropMusicQA.stops++;return stop.apply(this,args);};
+    });
+    const musicPage=await musicContext.newPage();await musicPage.goto(url);
+    const audioCounts=()=>musicPage.evaluate(()=>({...window.qdropMusicQA}));
+    assert.deepEqual(await audioCounts(),{starts:0,stops:0});
+    const beforeMusic=await musicPage.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await musicPage.locator('[data-rx-panel-open=station-settings]').click();
+    const musicControl=musicPage.locator('[data-rx-music]');
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'false');
+    await musicControl.click();await musicPage.waitForFunction(()=>window.qdropMusicQA.starts===1);
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'true');
+    assert.equal(await musicPage.locator('.rx-app').getAttribute('data-rx-music-theme'),'station');
+    await musicControl.click();await musicPage.waitForFunction(()=>window.qdropMusicQA.stops>=1);
+    assert.equal(await musicControl.getAttribute('aria-pressed'),'false');
+    assert.equal(await musicPage.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeMusic);
+    await musicContext.close();
     // Guided onboarding uses a separate fresh context, no real draft.
     const guidedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
     const guided=await guidedContext.newPage();await guided.goto(url);
     const cursorKey='qdrop_genesis_training_v1';
     const actual=()=>guided.evaluate(k=>JSON.parse(localStorage.getItem(k)),cursorKey);
-    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-onboarding-start]').click();
+    await guided.locator('[data-rx-home-primary]').click();await guided.locator('[data-rx-story-skip]').click();await guided.locator('[data-rx-onboarding-start]').click();
     await guided.locator('[data-rx-training=launch]').waitFor();
     assert.equal((await actual()).status,'active');
     await guided.locator('[data-rx-lane="1"]').click();await guided.locator('[data-rx-training-next]').click();

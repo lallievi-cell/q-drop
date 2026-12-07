@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="480" viewBox="0 0 760 480">
+<title>Lume — the listening instrument</title>
+<defs>
+ <linearGradient id="room" x2="0" y2="1"><stop stop-color="#08111c"/><stop offset="1" stop-color="#22313b"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2=".28" y2="1"><stop stop-color="#647075"/><stop offset=".28" stop-color="#35464e"/><stop offset=".76" stop-color="#182731"/><stop offset="1" stop-color="#34444d"/></linearGradient>
+ <linearGradient id="glass" x2=".5" y2="1"><stop stop-color="#0e2b33"/><stop offset="1" stop-color="#06121c"/></linearGradient>
+ <radialGradient id="lamp"><stop stop-color="#ffe2aa" stop-opacity=".85"/><stop offset=".4" stop-color="#e8bb7e" stop-opacity=".22"/><stop offset="1" stop-color="#e8bb7e" stop-opacity="0"/></radialGradient>
+ <radialGradient id="scan"><stop stop-color="#9edbd7" stop-opacity=".16"/><stop offset="1" stop-color="#9edbd7" stop-opacity="0"/></radialGradient>
+ <clipPath id="scope"><path d="M170 100H601L623 125V301L595 328H170L144 302V125Z"/></clipPath>
+</defs>
+<path fill="url(#room)" d="M0 0h760v480H0z"/>
+<!-- Listening room, cropped close to physical equipment. -->
+<path d="M0 0h760v50L651 88H109L0 55z" fill="#192832" stroke="#45545a" stroke-width="2"/>
+<path d="M0 65l90 51v240L0 425zM760 58l-90 59v239l90 70z" fill="url(#metal)" stroke="#0a131c" stroke-width="3"/>
+<path d="M22 124l40 23v182l-40 29M738 124l-40 23v182l40 29" fill="none" stroke="#82908e" stroke-opacity=".5" stroke-width="2"/>
+<path d="M102 80l37-29h482l40 30v267l-39 33H139l-37-35z" fill="url(#metal)" stroke="#0b151e" stroke-width="5"/>
+<path d="M118 91l34-29h456l37 28v246l-34 31H152l-34-31z" fill="#182831" stroke="#8c7c65" stroke-width="2"/>
+<path d="M170 100H601L623 125V301L595 328H170L144 302V125Z" fill="url(#glass)" stroke="#647779" stroke-width="2"/>
+<g clip-path="url(#scope)">
+ <ellipse cx="386" cy="214" rx="222" ry="126" fill="url(#scan)"/>
+ <g stroke="#70a9aa" stroke-opacity=".13" stroke-width="1">
+ <path d="M145 145H624M145 180H624M145 215H624M145 250H624M145 285H624M185 100V328M235 100V328M285 100V328M335 100V328M385 100V328M435 100V328M485 100V328M535 100V328M585 100V328"/>
+ </g>
+ <path d="M145 215h82l14-4 9 8 12-4h39l9-10 13 20 9-30 14 42 13-21h20l12-38 12 88 15-111 11 124 12-77 12 36 11-27h23l11-12 11 22 13-10h102" stroke="#5aa9a8" stroke-opacity=".28" stroke-width="11" fill="none" stroke-linejoin="round"/>
+ <path d="M145 215h82l14-4 9 8 12-4h39l9-10 13 20 9-30 14 42 13-21h20l12-38 12 88 15-111 11 124 12-77 12 36 11-27h23l11-12 11 22 13-10h102" stroke="#bcebe0" stroke-width="2.7" fill="none" stroke-linejoin="round"/>
+ <path d="M144 123l480 175v-43L144 100z" fill="#d0e6df" opacity=".025"/>
+ <path d="M145 302H624" stroke="#9edbd7" opacity=".35"/>
+</g>
+<path d="M168 342h423" stroke="#62716e" stroke-width="1"/>
+<!-- Three lamps, same rescue motif as the observation aperture. -->
+<g><circle cx="185" cy="350" r="29" fill="url(#lamp)"/><circle cx="213" cy="350" r="29" fill="url(#lamp)"/><circle cx="241" cy="350" r="29" fill="url(#lamp)"/><g fill="#e8bb7e" stroke="#f4d6a5"><rect x="177" y="346" width="16" height="8" rx="2"/><rect x="205" y="346" width="16" height="8" rx="2"/><rect x="233" y="346" width="16" height="8" rx="2"/></g></g>
+<g fill="#10212a" stroke="#66777a" stroke-width="1.5"><circle cx="568" cy="350" r="11"/><circle cx="596" cy="350" r="11"/></g>
+<path d="M568 341v8M596 341l-5 7" stroke="#d4c2a1" stroke-width="2.5"/>
+<path d="M0 430l108-42h544l108 42v50H0z" fill="#101c27" stroke="#59676a" stroke-width="2"/>
+<path d="M66 438h628l-24 19H90z" fill="#2c3c45" stroke="#0b151e" stroke-width="2"/>
+<path d="M285 455h190" stroke="#e8bb7e" stroke-opacity=".48" stroke-width="2"/>
+<path d="M0 471h760v9H0z" fill="#080f19"/>
+</svg>

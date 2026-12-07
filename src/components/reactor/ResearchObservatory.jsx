@@ -7,6 +7,7 @@ import {protocolDetail} from '../../engine/reactor/preparationPresentation.js';
 import {RECEIPT_PREFIX} from '../../engine/reactor/progressionReceipts.js';
 import {discoveryArt} from '../ui/discoveryArtwork';
 import RelicIcon from '../ui/RelicIcon';
+import GenesisLore from './GenesisLore';
 import {EntityVisual} from '../ui/EntitySvgArtwork';
 import archiveArt from '../../assets/art/panels/archive.webp';
 import it from '../../i18n/it.json';
@@ -70,7 +71,7 @@ export default function ResearchObservatory({lang,close,names,effect,campaignId,
             {earlyAccess?<dialog ref={modal} className="rx-choice-dialog rx-info-dialog rx-research-modal" aria-label={L("Dettagli progetto","Project details")} onCancel={ev=>{if(busy)ev.preventDefault();}} onClose={()=>lastNode.current?.focus()} onClick={ev=>{if(!busy&&ev.target===modal.current)modal.current.close();}}><div className="rx-choice-sheet"><header><h2>{L("Analisi progetto","Project analysis")}</h2><button type="button" disabled={busy} onClick={()=>modal.current?.close()} aria-label={L("Chiudi","Close")}><X size={22}/></button></header><div className="rx-info-scroll"><article ref={detail} className="rx-research-detail" data-rx-research-detail={selected} data-state={status} data-unlock-pulse={completed===selected||undefined}>
                 <div className="rx-research-detail-top"><span className="rx-research-kicker">{L('PROGETTO','PROJECT')} · TIER {['','I','II','III'][p.tier]}</span><span className="rx-research-status" data-rx-research-status={status}>{labels[status]}</span></div>
                 <div className="rx-research-display"><RelicIcon id={selected} unframed/></div><h3>{names(selected,lang)}</h3>
-                <p className="rx-research-effect"><b>L1</b> {effect(selected,1,lang)}</p>
+                <p className="rx-research-effect"><b>L1</b> {effect(selected,1,lang)}</p>{earlyAccess&&<GenesisLore id={selected} lang={lang}/>}
                 <div className="rx-research-spec"><span>{L('Puoi trovarla dalla fase','Can appear from encounter')}</span><strong>{p.phase}</strong></div>
                 {p.requires&&<div className="rx-research-spec"><span>{L('Prima sblocca','Unlock first')}</span><strong>{names(p.requires,lang)} {state.ok&&state.owned.includes(p.requires)?'✓':' · '+L('mancante','missing')}</strong></div>}
                 {p.phase>layout.length&&<p className="rx-research-note">{L('Oltre la durata dell’itinerario selezionato.','Beyond the selected itinerary length.')}</p>}
@@ -83,7 +84,7 @@ export default function ResearchObservatory({lang,close,names,effect,campaignId,
             </article></div></div></dialog>:<article ref={detail} className="rx-research-detail" data-rx-research-detail={selected} data-state={status} data-unlock-pulse={completed===selected||undefined}>
                 <div className="rx-research-detail-top"><span className="rx-research-kicker">{L('PROGETTO','PROJECT')} · TIER {['','I','II','III'][p.tier]}</span><span className="rx-research-status" data-rx-research-status={status}>{labels[status]}</span></div>
                 <div className="rx-research-display"><RelicIcon id={selected} unframed/></div><h3>{names(selected,lang)}</h3>
-                <p className="rx-research-effect"><b>L1</b> {effect(selected,1,lang)}</p>
+                <p className="rx-research-effect"><b>L1</b> {effect(selected,1,lang)}</p>{earlyAccess&&<GenesisLore id={selected} lang={lang}/>}
                 <div className="rx-research-spec"><span>{L('Puoi trovarla dalla fase','Can appear from encounter')}</span><strong>{p.phase}</strong></div>
                 {p.requires&&<div className="rx-research-spec"><span>{L('Prima sblocca','Unlock first')}</span><strong>{names(p.requires,lang)} {state.ok&&state.owned.includes(p.requires)?'✓':' · '+L('mancante','missing')}</strong></div>}
                 {p.phase>layout.length&&<p className="rx-research-note">{L('Oltre la durata dell’itinerario selezionato.','Beyond the selected itinerary length.')}</p>}
