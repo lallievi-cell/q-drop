@@ -68,11 +68,22 @@ jobs:
           VITE_BUILD_ID: pwa-old
           VITE_QDROP_REACTOR_EARLY_ACCESS: '0'
         run: npm run build -- --outDir dist-pwa-classic
-      - name: Build Early Access release
+      # Pinned previous production source, not a second build of the candidate.
+      # Update this SHA deliberately when promoting the next release baseline.
+      - name: Checkout actual published EA.8 baseline
+        uses: actions/checkout@v4
+        with:
+          ref: d731c3ea2fcf2924648dd20ffbd3207beaf89355
+          path: .qa-ea8
+          persist-credentials: false
+      - name: Build published EA.8 source for upgrade regression
+        working-directory: .qa-ea8
         env:
           VITE_BUILD_ID: pwa-new
           VITE_QDROP_REACTOR_EARLY_ACCESS: '1'
-        run: npm run build -- --outDir dist-pwa-reactor
+        run: |
+          npm ci
+          npm run build -- --outDir "$GITHUB_WORKSPACE/dist-pwa-reactor"
       - name: Build subsequent Early Access release
         env:
           VITE_BUILD_ID: pwa-end
