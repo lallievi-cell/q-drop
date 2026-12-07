@@ -51,7 +51,7 @@ export default function ResearchObservatory({lang,close,names,effect,campaignId,
     }
     return <section className="rx-panel rx-observatory" data-rx-observatory data-rx-public={earlyAccess||undefined} style={{'--research-accent':hues[groupId]}}>
         <div className="rx-observatory-hero" style={{backgroundImage:'linear-gradient(90deg, #08131de8, #08131d44), url('+archiveArt+')'}}>
-            <button type="button" ref={back} disabled={busy} onClick={close} className="rx-observatory-back" data-rx-research-close><ArrowLeft size={17}/>{L('Preparazione','Preparation')}</button>
+            <button type="button" ref={back} disabled={busy} onClick={close} className="rx-observatory-back" data-rx-research-close><ArrowLeft size={17}/>{earlyAccess?L('Stazione Lume','Lume Station'):L('Preparazione','Preparation')}</button>
             <div className="rx-observatory-title"><img src={discoveryArt('research')} alt=""/><div><small>{L('ARCHIVIO ORBITALE / 01','ORBITAL ARCHIVE / 01')}</small><h2>{L('Osservatorio quantico','Quantum observatory')}</h2><p>{L('La conoscenza sopravvive alla spedizione.','Knowledge outlasts the expedition.')}</p></div></div>
             <div className="rx-observatory-wallet"><Gem size={20}/><div><small>{L('FRAMMENTI V2 DISPONIBILI','AVAILABLE V2 FRAGMENTS')}</small><strong data-rx-research-balance>{state.ok?state.balance:'—'}</strong></div><span>{state.ok?researchOwned:'—'}/{researchTotal} {L('ricerche','research')}</span></div>
         </div>
