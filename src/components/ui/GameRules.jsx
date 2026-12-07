@@ -231,7 +231,9 @@ const GameRules = ({ onBack, onStart, isPlaying }) => {
 
                             <section className="qdrop-navigation-rules">
                                 <h3>{t('nav.rules_title')}</h3>
+                                <p className="qdrop-rule-copy">{t('nav.rules_reserve_swap')}</p>
                                 <p className="qdrop-rule-copy">{t('nav.rules_precision')}</p>
+                                <p className="qdrop-rule-copy">{t('nav.rules_precision_charge')}</p>
                                 <p className="qdrop-rule-copy">{t('nav.rules_beacon')}</p>
                             </section>
 
