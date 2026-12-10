@@ -2,7 +2,6 @@ import {ChevronRight,Settings2,BookOpen,Radio,ArrowUpRight,Crosshair,HelpCircle}
 import ReactorPanel from './ReactorPanel';
 import station from '../../assets/art/genesis/lume-cinematic.webp';
 import researchEmblem from '../../assets/discoveries/research.webp';
-import transitArt from '../../assets/art/expedition-rendered/route-transit-192.webp';
 import '../../styles/genesis.css';
 
 const copy={
@@ -17,28 +16,44 @@ const copy={
 export default function StationHome({lang,state,length,onPrimary,onResearch,onEcho,onPrepare,onPractice,onJournal,storyNew,hasEcho,canResearch,balance,mastery,guide,settings}){
     const it=lang==='it',L=(a,b)=>it?a:b,c=copy[state.kind];
     return <section className="genesis-home" data-rx-station data-rx-station-action={state.kind}>
-        <div className="genesis-station-art">
+        <header className="genesis-station-art">
             <img src={station} width="760" height="480" alt="" fetchPriority="high"/>
-            <span className="genesis-station-tag"><Radio size={14}/>{L('STAZIONE LUME','LUME STATION')}</span>
-            <div className="genesis-signal" aria-hidden="true"><i/><i/><i/></div>
+            <span className="genesis-station-tag"><Radio size={15}/>{L('Stazione Lume','Lume Station')}</span>
+            <div className="genesis-mission">
+                <h2>{L('L’ultimo segnale','The Last Signal')}</h2>
+                <p>{c[it?2:3]}</p>
+            </div>
+        </header>
+        <div className="genesis-station-actions">
+            <button type="button" className="genesis-primary" data-rx-home-primary
+                data-rx-resume={['resume','claim','result'].includes(state.kind)?true:undefined}
+                data-rx-echo-resume={state.kind==='echo'?true:undefined} onClick={onPrimary}>
+                <span><strong>{c[it?0:1]}</strong>{state.phase&&<small>{L('Fase','Encounter')} {state.phase}/{length}</small>}</span>
+                <ArrowUpRight size={24}/>
+            </button>
+            <nav className="genesis-destinations" aria-label={L('Destinazioni della stazione','Station destinations')}>
+                <button type="button" data-rx-research-open disabled={!canResearch} onClick={onResearch}>
+                    <img src={researchEmblem} alt=""/><span><strong>{L('Osservatorio','Observatory')}</strong>
+                    <small>{Number.isSafeInteger(balance)?balance+' ◇':L('Ricerca','Research')}</small></span><ChevronRight size={16}/>
+                </button>
+                {mastery}
+                <button type="button" data-rx-station-training onClick={onPractice}>
+                    <Crosshair/><span><strong>{L('Allenamento','Training')}</strong><small>{L('Prova le mosse','Practice moves')}</small></span><ChevronRight size={16}/>
+                </button>
+                <button type="button" data-rx-story-open data-story-new={storyNew||undefined} onClick={onJournal}>
+                    <BookOpen/><span><strong>{L('Diario dei segnali','Signal journal')}</strong><small>{storyNew?L('Nuovo segnale','New signal'):L('Trasmissioni','Transmissions')}</small></span><ChevronRight size={16}/>
+                </button>
+                <ReactorPanel lang={lang} testId="help" title={L('Come si gioca','How to play')}
+                    trigger={<><HelpCircle/><span><strong>{L('Come si gioca','How to play')}</strong><small>{L('Manuale di volo','Flight manual')}</small></span><ChevronRight size={16}/></>}>
+                    {guide}
+                </ReactorPanel>
+                <ReactorPanel lang={lang} testId="station-settings" title={L('Impostazioni','Settings')}
+                    trigger={<><Settings2/><span><strong>{L('Impostazioni','Settings')}</strong><small>{L('Audio e gioco','Audio and game')}</small></span><ChevronRight size={16}/></>}>
+                    {settings}
+                </ReactorPanel>
+            </nav>
+            {state.kind==='echo'&&<button type="button" className="genesis-echo" data-rx-station-new onClick={onPrepare}>{L('Nuova spedizione','New expedition')} <ChevronRight size={16}/></button>}
+            {hasEcho&&<button type="button" className="genesis-echo" data-rx-station-echo onClick={onEcho}>ECHO · {L('Spedizioni e archivio','Expeditions and archive')} <ChevronRight size={16}/></button>}
         </div>
-        <div className="genesis-mission">
-            <small>REACTOR EXPEDITION</small>
-            <h2>{L('L’ultimo segnale','The Last Signal')}</h2>
-            <p>{c[it?2:3]}</p>
-        </div>
-        <button type="button" className="genesis-primary" data-rx-home-primary data-rx-resume={['resume','claim','result'].includes(state.kind)?true:undefined} data-rx-echo-resume={state.kind==='echo'?true:undefined} onClick={onPrimary}>
-            <img src={transitArt} alt=""/><span><strong>{c[it?0:1]}</strong>{state.phase&&<small>{L('Fase','Encounter')} {state.phase}/{length}</small>}</span><ArrowUpRight size={23}/>
-        </button>
-        <div className="genesis-destinations">
-            <button type="button" data-rx-research-open disabled={!canResearch} onClick={onResearch}><img src={researchEmblem} alt=""/><span><strong>{L('Osservatorio','Observatory')}</strong><small>{Number.isSafeInteger(balance)?balance+' ◇':L('Ricerca','Research')}</small></span><ChevronRight size={17}/></button>
-            {mastery}
-            <button type="button" data-rx-station-training onClick={onPractice}><Crosshair size={23}/><span><strong>{L('Allenamento','Training')}</strong><small>{L('Prova le mosse','Practice moves')}</small></span><ChevronRight size={17}/></button>
-            <button type="button" className="genesis-station-journal" data-rx-story-open data-story-new={storyNew||undefined} onClick={onJournal}><BookOpen size={23}/><span><strong>{L('Diario dei segnali','Signal journal')}</strong><small>{storyNew?L('Nuovo segnale','New signal'):L('Storia','Story')}</small></span><ChevronRight size={17}/></button>
-            <ReactorPanel lang={lang} testId="help" title={L('Come si gioca','How to play')} trigger={<><HelpCircle size={23}/><span><strong>{L('Come si gioca','How to play')}</strong><small>{L('Guida','Guide')}</small></span><ChevronRight size={17}/></>}>{guide}</ReactorPanel>
-            <ReactorPanel lang={lang} testId="station-settings" title={L('Impostazioni','Settings')} trigger={<><Settings2 size={23}/><span><strong>{L('Impostazioni','Settings')}</strong><small>{L('Audio e gioco','Audio and game')}</small></span><ChevronRight size={17}/></>}>{settings}</ReactorPanel>
-        </div>
-        {state.kind==='echo'&&<button type="button" className="genesis-echo" data-rx-station-new onClick={onPrepare}>{L('Nuova spedizione','New expedition')} <ChevronRight size={16}/></button>}
-        {hasEcho&&<button type="button" className="genesis-echo" data-rx-station-echo onClick={onEcho}>ECHO · {L('Spedizioni e archivio','Expeditions and archive')} <ChevronRight size={16}/></button>}
     </section>;
 }

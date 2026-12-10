@@ -59,10 +59,10 @@ export function StoryJournal({lang,entries,next,onRead,onPrologue,unavailable=fa
     const open=expanded??groups.at(-1)?.id??null;
     const groupArt={returns:station,fracture,forge,probability,entropy};
     return <section className="genesis-journal" data-rx-story-journal>
-        <header><BookOpen size={24}/><div><small>{L('ARCHIVIO DI LUME','LUME ARCHIVE')}</small><h2>{L('Diario dei segnali','Signal journal')}</h2></div></header>
+        <header className="genesis-journal-cover"><img src={signal} alt=""/><div><small><BookOpen size={15}/>{L('ARCHIVIO DI LUME','LUME ARCHIVE')}</small><h2>{L('Diario dei segnali','Signal journal')}</h2></div></header>
         {unavailable&&<p role="status">{L('Diario non leggibile: i tuoi salvataggi non verranno modificati.','Journal unavailable: your saves will not be changed.')}</p>}
         {next&&<button className="genesis-journal-new" data-rx-story-new={next.id} onClick={()=>onRead(next)}><span><small>{L('NUOVA TRASMISSIONE','NEW TRANSMISSION')}</small><strong>{title(next,lang)}</strong></span><ChevronRight size={18}/></button>}
-        <button data-rx-story-replay onClick={onPrologue}><span><strong>{L('L’ultimo segnale · Prologo','The Last Signal · Prologue')}</strong><small>{L('Rileggi dall’inizio','Read from the beginning')}</small></span><ChevronRight size={18}/></button>
+        <button data-rx-story-replay className="genesis-journal-replay" onClick={onPrologue}><img src={station} width="76" height="54" alt=""/><span><strong>{L('L’ultimo segnale · Prologo','The Last Signal · Prologue')}</strong><small>{L('Rileggi dall’inizio','Read from the beginning')}</small></span><ChevronRight size={18}/></button>
         {archive.length>0&&<div className="genesis-journal-heading"><h3>{L('Trasmissioni archiviate','Archived transmissions')}</h3><span data-rx-story-archive-count={archive.length}>{archive.length}</span></div>}
         {groups.map(({id,items})=><section key={id} className="genesis-journal-chapter" data-rx-story-chapter={id}>
             <button type="button" className="genesis-journal-chapter-toggle" data-rx-story-chapter-toggle={id} aria-expanded={open===id} aria-controls={'genesis-chapter-'+id} onClick={()=>setExpanded(open===id?'':id)}>

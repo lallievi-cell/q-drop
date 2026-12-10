@@ -13,7 +13,7 @@ function FieldMark({ type }) {
     </span>;
 }
 
-export function HazardVisual({ type, fields, covered = false, contactId, animateContact = false }) {
+export function HazardVisual({ type, fields, covered = false, contactId, animateContact = false, staticPreview = false }) {
     const readings = fields || [fieldType(type)];
     const primary = readings[0];
     const source = models['../../assets/art/fields/' + primary + '.webp'];
@@ -39,9 +39,9 @@ export function HazardVisual({ type, fields, covered = false, contactId, animate
     return <span className="qdrop-field" data-field={primary} data-covered={covered} aria-hidden="true">
         <span className="qdrop-floor-inlay">
             {source ? <img src={source} alt="" draggable={false} /> : <i className="qdrop-piece-ice" />}
-            <i className="qdrop-field-current" />
+            {!staticPreview && <i className="qdrop-field-current" />}
         </span>
-        {readings.includes('stasis') && <i ref={clamp} className="qdrop-stasis-brake" />}
+        {!staticPreview && readings.includes('stasis') && <i ref={clamp} className="qdrop-stasis-brake" />}
         <span className="qdrop-floor-rim" ref={rim}>{readings.map(kind => <FieldMark key={kind} type={kind} />)}</span>
     </span>;
 }

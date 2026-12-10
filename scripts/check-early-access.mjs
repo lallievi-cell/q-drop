@@ -27,6 +27,19 @@ try{
         if(await p.locator('[data-rx-onboarding-skip]').count())await p.locator('[data-rx-onboarding-skip]').click();
         await p.locator('[data-rx-research-start]').waitFor();
     }
+    // Short portrait, landscape and desktop must all expose every station action.
+    for(const viewport of [{width:320,height:568},{width:740,height:360},{width:1366,height:768}]){
+        await page.setViewportSize(viewport);
+        for(const lang of ['it','en']){
+            if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
+            await page.evaluate(()=>document.fonts.ready);
+            assert.ok(await app.evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1),'station overflow '+JSON.stringify(viewport)+' '+lang);
+            for(const control of await page.locator('.rx-header-actions :is(a,button):visible,[data-rx-station] button:visible').all()){
+                const r=await control.boundingBox();
+                assert.ok(r&&r.height>=44&&r.y>=0&&r.y+r.height<=viewport.height+1,'unreachable station control '+await control.innerText());
+            }
+        }
+    }
     // Public selectors and the primary action must work independently of SW.
     for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await page.setViewportSize(viewport);
@@ -52,11 +65,39 @@ try{
             assert.equal(await page.locator('[data-rx-research-start]').count(),0);
             await page.screenshot({path:'reactor-arena-qa/station-'+viewport.width+'-'+lang+'.png'});
             assert.equal(await page.locator('select:visible').count(),0);
+            await page.locator('[data-rx-panel-open=station-settings]').click();
+            const preferences=page.locator('dialog[open][data-rx-panel=station-settings]');
+            assert.equal(await preferences.locator('.rx-setting-row:visible').count(),4);
+            const classic=preferences.locator('.rx-classic-setting a'), note=preferences.locator('.rx-classic-setting p');
+            const classicBox=await classic.boundingBox(), noteBox=await note.boundingBox();
+            assert.ok(classicBox&&noteBox&&classicBox.y+classicBox.height<=noteBox.y,'Classic link covers its save note');
+            await page.keyboard.press('Escape');
+            assert.ok(await page.locator('[data-rx-panel-open=station-settings]').evaluate(e=>e===document.activeElement));
             await page.locator('[data-rx-panel-open=help]').click();
             const guide=page.locator('dialog[open][data-rx-panel=help]');
             await guide.waitFor();
             assert.ok(await guide.locator('.rx-quick-guide p').count()>=7);
-            assert.equal(await guide.locator('[data-rx-field-help]').count(),10);
+            await guide.locator('[data-rx-guide-page=rules]').click();
+            assert.ok(await guide.locator('.rx-guide-rules').isVisible());
+            await guide.locator('[data-rx-guide-page=tiles]').click();
+            assert.equal(await guide.locator('[data-rx-field-help]:visible').count(),10);
+            // The station dialog is nested in a home tile. Navigation image
+            // sizing must not leak into its field specimens (owner screenshot).
+            for(const article of await guide.locator('[data-rx-field-help]').all()){
+                const field=await article.getAttribute('data-rx-field-help');
+                assert.equal(await article.locator('.qdrop-field-current,.qdrop-stasis-brake').count(),0,'guide must be static '+field);
+                const image=article.locator('.qdrop-floor-inlay>img');
+                if(field!=='ice'){
+                    assert.equal(await image.count(),1);
+                    const geometry=await image.evaluate(async img=>{await img.decode();const a=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {w:a.width,h:a.height,pw:p.width,ph:p.height,dx:a.x-p.x,dy:a.y-p.y,natural:img.naturalWidth};});
+                    assert.ok(geometry.natural>0&&geometry.w>=35&&Math.abs(geometry.w-geometry.pw)<1&&Math.abs(geometry.h-geometry.ph)<1&&Math.abs(geometry.dx)<1&&Math.abs(geometry.dy)<1,'field image clipped or off-center '+field+' '+JSON.stringify(geometry));
+                }
+                const mark=article.locator('.qdrop-field-mark');
+                assert.ok(await mark.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>4&&r.height>4&&getComputedStyle(e).display!=='none';}),'missing field identification '+field);
+                if(viewport.width===390&&lang==='it')await article.screenshot({path:'reactor-arena-qa/field-guide-'+field+'.png'});
+            }
+            const closeIcon=guide.locator('header button svg');
+            assert.ok(await closeIcon.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=18&&getComputedStyle(e).display!=='none';}),'guide close icon leaked home arrow rules');
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
             await page.keyboard.press('Escape');await guide.waitFor({state:'hidden'});
             const beforeMastery=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('qdrop')).sort()));
@@ -89,6 +130,18 @@ try{
             await sheet.waitFor();
             assert.equal(await sheet.locator('[data-rx-choice-option]').count(),18);
             for(const card of await sheet.locator('[data-rx-choice-option]').all())assert.ok((await card.locator('.rx-choice-text small').last().innerText()).length>25);
+            const contained=await sheet.locator('[data-rx-choice-option]').evaluateAll(cards=>cards.every(card=>{
+                const rect=card.getBoundingClientRect();
+                return [...card.querySelectorAll('.rx-choice-art,.rx-choice-text')].every(el=>{
+                    const r=el.getBoundingClientRect();
+                    return r.top>=rect.top&&r.bottom<=rect.bottom+1&&r.left>=rect.left&&r.right<=rect.right+1;
+                });
+            }));
+            assert.ok(contained,'a specialization spills into another card at '+viewport.width+' '+lang);
+            assert.equal(await sheet.locator('.rx-option-group').first().locator(':disabled').count(),0);
+            await sheet.locator('[data-rx-choice-option]').last().scrollIntoViewIfNeeded();
+            const close=sheet.locator('.rx-choice-sheet > header button');
+            assert.ok(await close.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'close hidden below choice list');
             assert.ok(await sheet.locator('[data-locked=true]:disabled').count()>0);
             await page.keyboard.press('Escape');
             await sheet.waitFor({state:'hidden'});
@@ -97,6 +150,36 @@ try{
             await sheet.waitFor({state:'hidden'});
             await page.locator('[data-rx-station-back]').click();
         }
+    }
+    // Prepared valid visual-only fixture: not evidence of natural field spawn.
+    // Test the production Board with VFX on, both empty and covered terrain.
+    if(process.env.QDROP_REACTOR_FINALE_FIXTURE==='1'){
+        const terrainRaw=await readFile('reactor-terrain-visual.json','utf8');
+        const terrainContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
+        const terrainPage=await terrainContext.newPage();terrainPage.on('pageerror',e=>errors.push(e.message));await terrainPage.goto(url);
+        await terrainPage.evaluate(({key,terrainRaw})=>localStorage.setItem(key,terrainRaw),{key,terrainRaw});
+        await terrainPage.reload();await terrainPage.locator('[data-rx-station-action=resume]').waitFor();
+        await terrainPage.locator('[data-rx-home-primary]').click();await terrainPage.locator('[data-rx-board]').waitFor();
+        assert.equal(await terrainPage.locator('.rx-app').getAttribute('data-vfx'),'on');
+        for(const viewport of [{width:320,height:640},{width:390,height:844}]){
+            await terrainPage.setViewportSize(viewport);
+            const fields=terrainPage.locator('[data-rx-board] .qdrop-field');
+            assert.equal(await fields.count(),9);
+            for(const field of await fields.all()){
+                const type=await field.getAttribute('data-field');
+                const image=field.locator('.qdrop-floor-inlay>img');
+                const geometry=await image.evaluate(async img=>{await img.decode();const a=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return {w:a.width,h:a.height,pw:p.width,ph:p.height,dx:a.x-p.x,dy:a.y-p.y,natural:img.naturalWidth};});
+                assert.ok(geometry.natural>0&&Math.abs(geometry.w-geometry.pw)<1&&Math.abs(geometry.h-geometry.ph)<1&&Math.abs(geometry.dx)<1&&Math.abs(geometry.dy)<1,'board image misaligned '+type+' '+JSON.stringify(geometry));
+                const rim=field.locator('.qdrop-floor-rim');
+                assert.ok(await rim.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>5&&r.height>5;}),'missing rim '+type);
+                if(['stasis','repulsor'].includes(type))assert.equal(await field.locator('.qdrop-field-current').evaluate(e=>getComputedStyle(e).backgroundImage.startsWith('radial-gradient')),true);
+            }
+            assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true]').count(),1);
+            assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true] .qdrop-field-current').evaluate(e=>getComputedStyle(e).display),'none');
+            await terrainPage.screenshot({path:'reactor-arena-qa/terrain-board-'+viewport.width+'.png'});
+        }
+        assert.equal(await terrainPage.evaluate(k=>localStorage.getItem(k),key),terrainRaw,'rendering changed prepared board');
+        await terrainContext.close();
     }
     // Real first-time prologue and read-only journal across languages.
     const storyContext=await browser.newContext({viewport:{width:320,height:640},reducedMotion:'reduce',serviceWorkers:'block'});
@@ -410,6 +493,11 @@ try{
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),first);
             await page.keyboard.press('Escape');await settings.waitFor({state:'hidden'});
         }
+    }
+    await page.setViewportSize({width:740,height:360});
+    for(const sel of ['[data-rx-board]','[data-rx-panel-open=build]','[data-rx-panel-open=settings]']){
+        const r=await page.locator(sel).boundingBox();
+        assert.ok(r&&r.y>=0&&r.y+r.height<=360,'landscape arena action below viewport '+sel);
     }
     await page.setViewportSize({width:390,height:844});
     await page.locator('[data-rx-panel-open=settings]').click();

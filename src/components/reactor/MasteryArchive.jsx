@@ -11,7 +11,7 @@ import ReactorPanel from './ReactorPanel';
 const rankText=['—','I','II','III'];
 const metrics={
     fusions:['Fusioni','Merges'],
-    precisionFusions:['Fusioni in coppia dalla riserva','Recalled pair merges'],
+    precisionFusions:['Fusioni tra il cubo della riserva e uno in plancia','Merges of a reserve cube with one on the board'],
     beaconCaptures:['Centri del Faro','Beacon hits'],
     wallsDestroyed:['Muri distrutti','Walls destroyed'],
     productiveRotations:['Rotazioni con fusioni','Turns with merges'],

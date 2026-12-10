@@ -1,40 +1,122 @@
-/* Genesis G1: Lume visual contract. Local scope, no changes to arena. */
-.rx-app .genesis-home{--lume-amber:#e8bb7e;--lume-ivory:#f0e5d1;--lume-steel:#1b2b38;display:grid;gap:12px;width:min(100%,560px);margin:0 auto;padding:10px 12px 14px;min-width:0}
-.rx-app .genesis-station-art{position:relative;overflow:hidden;border:1px solid #82755d;border-radius:4px 18px 4px 4px;box-shadow:0 12px 32px #0006;isolation:isolate}
-.rx-app .genesis-station-art img{display:block;width:100%;height:auto;aspect-ratio:760/480;object-fit:cover}
-.rx-app .genesis-station-tag{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:6px;padding:5px 8px;background:#0b1524e8;border:1px solid #9c8a6c88;border-radius:3px;color:#edcfaa;font-size:10px;letter-spacing:.11em;font-weight:650}
-.rx-app .genesis-signal{position:absolute;bottom:10px;right:11px;display:flex;gap:5px}
-.rx-app .genesis-signal i{width:12px;height:4px;background:#e8bb7e;border-radius:1px}
-.rx-app .genesis-mission{display:grid;gap:5px;text-align:center;padding:0 4px}
-.rx-app .genesis-mission small{font-size:10px;font-weight:650;letter-spacing:.16em;color:#e8bb7e}
-.rx-app .genesis-mission h2{color:#f0e5d1;font:750 clamp(25px,7vw,39px)/1.07 var(--qdrop-display,system-ui);letter-spacing:-.025em}
-.rx-app .genesis-mission p{color:#c6d6dc;font-size:14px;line-height:1.35}
-.rx-app .genesis-primary{display:grid;grid-template-columns:42px minmax(0,1fr) 24px;align-items:center;gap:9px;min-height:60px;padding:8px 11px;text-align:left;background:linear-gradient(112deg,#f3d9ae,#d8b27f);color:#18242d;border:1px solid #f7ddb7;border-radius:4px 13px 4px 4px;box-shadow:0 5px 17px #e8bb7e20,inset 0 1px #fff5}
-.rx-app .genesis-primary img{width:42px;height:42px;object-fit:contain}
-.rx-app .genesis-primary span{display:grid;gap:3px}
-.rx-app .genesis-primary strong{font-size:clamp(16px,4.4vw,20px);line-height:1.12}
-.rx-app .genesis-primary small{font-size:12px;font-weight:600}
-.rx-app .genesis-destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.rx-app .genesis-destinations>.rx-panel-entry{min-width:0;width:100%}
-.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:7px;min-height:60px;padding:7px 8px;background:linear-gradient(140deg,#2c3e48,#142431);border:1px solid #61747b;border-radius:4px 9px 4px 4px;text-align:left;color:#e8e3d6}
-.rx-app .genesis-destinations img{width:28px;height:28px;object-fit:contain;flex:none}
-.rx-app .genesis-destinations svg{flex:none;color:#d9bd95}
-.rx-app .genesis-destinations>button>span,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger>span:not(.qdrop-mastery-badge){display:grid;gap:2px;min-width:0;flex:1}
-.rx-app .genesis-destinations strong{font-size:12px;line-height:1.2;overflow-wrap:break-word}
-.rx-app .genesis-destinations small{font-size:11px;line-height:1.15;color:#bbcad1}
-.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]{flex-wrap:wrap;gap:5px}
-.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]>b{font-size:10px}
-.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]>strong{min-width:55px}
+/* Lume uses the original station painting as its mission cover. Navigation
+   selectors end at the trigger; native dialogs are descendants of the nav. */
+.rx-app[data-rx-screen=station] .qdrop-room,
+.rx-app[data-rx-screen=journal] .qdrop-room {
+    background: linear-gradient(155deg,#122633ed,#0b1522ed 65%), var(--sector-art) center/cover;
+}
+.rx-app[data-rx-screen=station] .rx-header .rx-brand {display:grid}
+.rx-app[data-rx-screen=station] .rx-header-actions {flex-direction:row}
+.rx-app[data-rx-screen=station] .rx-header-actions :is(a,button) {
+    display:grid;place-items:center;min-width:44px;min-height:44px;padding:4px 8px;font-size:12px;
+}
+.rx-app .genesis-home {
+    width:min(100%,560px);margin:0 auto;padding:10px 6px;
+    display:grid;gap:12px;min-width:0;
+}
+.rx-app .genesis-station-art {
+    position:relative;isolation:isolate;display:grid;align-content:end;overflow:hidden;
+    min-height:clamp(142px,34svh,352px);border:1px solid #94827099;border-radius:4px 18px 4px 4px;
+    background:#182331;box-shadow:0 12px 28px #02091155;
+}
+.rx-app .genesis-station-art > img, .rx-app .genesis-station-art::after {
+    position:absolute;inset:0;width:100%;height:100%;z-index:-1;
+}
+.rx-app .genesis-station-art > img {display:block;object-fit:cover;object-position:58% 40%}
+.rx-app .genesis-station-art::after {
+    content:"";background:linear-gradient(0deg,#08151bf7,#0b1821cb 18%,#10192415 59%),linear-gradient(125deg,#0d182c55,transparent 55%);
+}
+.rx-app .genesis-station-tag {
+    position:absolute;inset:12px auto auto 12px;display:inline-flex;align-items:center;gap:7px;
+    color:#f3d9ac;background:#0b1829df;border:1px solid #d6bd8b75;border-radius:3px;
+    padding:4px 8px;font-size:10px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+}
+.rx-app .genesis-mission {padding:40px 16px 15px;text-align:left}
+.rx-app .genesis-mission h2 {
+    margin:0;color:#fff4df;font:750 clamp(32px,8vw,48px)/1.03 var(--qdrop-display,system-ui);
+    letter-spacing:-.02em;text-wrap:balance;
+}
+.rx-app .genesis-mission p {margin:5px 0 0;color:#e3e5dc;font-size:14px;line-height:1.35}
+.rx-app .genesis-station-actions {min-width:0;display:grid;align-content:center;gap:10px}
+.rx-app .genesis-primary {
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:9px 14px;min-height:58px;text-align:left;color:#241e19;
+    border:1px solid #efcd98;border-radius:4px 12px 4px 4px;
+    background:linear-gradient(110deg,#f3d9ab,#deb57f);box-shadow:inset 0 1px #fff5,0 3px 0 #71543b;
+}
+.rx-app .genesis-primary span {display:grid;gap:2px}
+.rx-app .genesis-primary strong {font:750 clamp(20px,5vw,26px)/1.1 var(--qdrop-display,system-ui)}
+.rx-app .genesis-primary small {color:#423423;font-size:12px}
+.rx-app .genesis-primary > svg {flex:none;box-sizing:content-box;padding:4px;border:1px solid #604b3660;border-radius:50%}
+.rx-app .genesis-destinations {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) {
+    display:grid;grid-template-columns:26px minmax(0,1fr) 10px;align-items:center;
+    width:100%;height:100%;min-height:62px;padding:7px;gap:6px;text-align:left;
+    border:1px solid #516570;border-radius:4px 10px 4px 4px;
+    background:linear-gradient(123deg,#243945,#142430 75%);color:#f3eadb;
+    box-shadow:inset 0 1px #d5ebf009;
+}
+.rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) > :first-child {
+    width:26px;height:26px;object-fit:contain;justify-self:center;color:#ddc39a;
+}
+.rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) > span:nth-child(2) {
+    display:grid;gap:3px;min-width:0;
+}
+.rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) > span:nth-child(2) > strong {
+    margin:0;font-size:14px;line-height:1.12;white-space:normal;
+}
+.rx-app .genesis-destinations > button > span > small,
+.rx-app .genesis-destinations > .rx-panel-entry > .rx-panel-trigger > span > small {color:#b5c8cb;font-size:11px;line-height:1.2}
+.rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) > svg:last-child {
+    justify-self:end;width:12px;color:#c4aa85;
+}
+.rx-app .genesis-destinations > [data-rx-station-training] > svg:first-child {color:#9edbd7}
+.rx-app .genesis-destinations > [data-rx-story-open] > svg:first-child {color:#bdafd9}
+.rx-app .genesis-destinations > [data-story-new=true] {border-color:#e8bb7e}
+@media (hover:hover) {
+    .rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger):enabled:hover {
+        background:#263c49;border-color:#a1bbbf;
+    }
+    .rx-app .genesis-primary:hover {filter:brightness(1.05)}
+}
+@media (max-width:374px) {
+    .rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) {
+        grid-template-columns:24px minmax(0,1fr);gap:5px;padding:6px;min-height:52px;
+    }
+    .rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) > svg:last-child {display:none}
+    .rx-app .genesis-home {padding:5px 2px;gap:8px}
+    .rx-app .genesis-station-actions {gap:8px}
+    .rx-app .genesis-station-art {min-height:clamp(130px,32svh,224px)}
+}
+@media (min-width:800px), (min-width:560px) and (orientation:landscape) {
+    .rx-app .genesis-home {
+        width:min(100%,1040px);grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch;
+        gap:clamp(14px,2.4vw,36px);padding:clamp(14px,8svh,78px) 8px 14px;
+    }
+    .rx-app .genesis-station-art {min-height:clamp(260px,48svh,480px)}
+    .rx-app .genesis-mission {padding:44px clamp(16px,2.4vw,36px) 24px}
+    .rx-app .genesis-mission h2 {font-size:clamp(32px,4.7vw,62px)}
+    .rx-app .genesis-station-actions {gap:14px}
+    .rx-app .genesis-destinations {gap:10px}
+    .rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) {min-height:68px}
+}
+@media (min-width:560px) and (orientation:landscape) and (max-height:520px) {
+    .rx-app .genesis-home {grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:12px;padding:4px 2px}
+    .rx-app .genesis-station-art {min-height:0}
+    .rx-app .genesis-station-actions,.rx-app .genesis-destinations {gap:6px}
+    .rx-app .genesis-primary {min-height:46px;padding:5px 10px}
+    .rx-app :is(.genesis-destinations > button,.genesis-destinations > .rx-panel-entry > .rx-panel-trigger) {min-height:48px}
+}
+
 .rx-app .genesis-echo,.rx-app .genesis-back{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:44px;padding:6px 12px;border:1px solid #8e80ab;background:#29283e;color:#e5d8f8;border-radius:5px}
 .rx-app .genesis-back{width:min(100%,560px);margin:0 auto;justify-content:flex-start;background:#1a2934;color:#e8e0d1;border-color:#61747b}
-.rx-app .genesis-primary:focus-visible,.rx-app .genesis-destinations button:focus-visible,.rx-app .genesis-echo:focus-visible,.rx-app .genesis-back:focus-visible{outline:2px solid #fff1d2;outline-offset:2px}
-.rx-app .genesis-primary:active,.rx-app .genesis-destinations button:active{filter:brightness(.91)}
+.rx-app .genesis-primary:focus-visible,:is(.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger):focus-visible,.rx-app .genesis-echo:focus-visible,.rx-app .genesis-back:focus-visible{outline:2px solid #fff1d2;outline-offset:2px}
+.rx-app .genesis-primary:active,:is(.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger):active{filter:brightness(.91)}
 @media(max-height:700px) and (orientation:portrait){
  .rx-app .genesis-home{gap:8px;padding:4px 8px 8px}
  .rx-app .genesis-station-art img{max-height:184px;object-fit:cover}
  .rx-app .genesis-mission{gap:3px}
  .rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{min-height:52px;padding:5px 6px;gap:4px}
- .rx-app .genesis-destinations svg:last-child{width:14px}
+ :is(.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger)>svg:last-child{width:14px}
 }
 @media(min-width:700px){.rx-app .genesis-home{gap:14px}.rx-app .genesis-station-art img{max-height:290px}}
 
@@ -42,24 +124,6 @@
 .rx-app .genesis-save-management button{min-height:44px;background:transparent;border:1px solid #61747b;border-radius:4px;padding:6px 12px;color:#cbd7dc;font-size:12px}
 .rx-app[data-rx-screen=station] .rx-shell{gap:5px}
 .rx-app[data-rx-early-access=true] .rx-preflight[data-rx-preflight] .rx-profile-preparation{gap:12px}
-
-/* Screenshot review: all four home tiles share a fixed icon / text / arrow
-   grid. No flex shrink on a long label and no floating mastery counter. */
-.rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{
-    display:grid;grid-template-columns:26px minmax(0,1fr) 12px;gap:4px;align-items:center;justify-items:start;
-}
-.rx-app .genesis-destinations>button>span,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger>span.genesis-mastery-label{
-    display:grid;grid-column:2;min-width:0;width:100%;gap:3px;
-}
-.rx-app .genesis-destinations strong{white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.15}
-.rx-app .genesis-destinations button>svg:last-child{width:12px;justify-self:end}
-.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]{flex-wrap:initial;gap:4px}
-.rx-app .genesis-destinations [data-rx-panel-open=mastery-archive]>strong{min-width:0}
-@media(max-width:350px){
-    .rx-app .genesis-destinations>button,.rx-app .genesis-destinations>.rx-panel-entry>.rx-panel-trigger{grid-template-columns:24px minmax(0,1fr);gap:4px;padding:5px 6px}
-    .rx-app .genesis-destinations button>svg:last-child{display:none}
-    .rx-app .genesis-destinations strong{font-size:12px;hyphens:auto}
-}
 
 /* Training shares the original physical board and its motion layer. Keep the
    lesson prompt and real controls in a single readable column, with scroll
@@ -240,6 +304,19 @@
 .rx-app .genesis-journal-chapter-list button{width:100%;min-height:52px;background:#192c39;border:1px solid #41515a}
 .rx-app .genesis-journal button:focus-visible{outline:2px solid #e8bb7e;outline-offset:-3px}
 
-/* Explicit story/training destinations, same visual grammar as home tiles. */
-.rx-app .genesis-destinations .genesis-station-journal[data-story-new=true]{border-color:#e8bb7e;background:linear-gradient(140deg,#3b352c,#1c2b36)}
-.rx-app .genesis-destinations .genesis-station-journal[data-story-new=true] small{color:#e8bb7e;font-weight:650}
+.rx-app .genesis-journal .genesis-journal-cover {
+    position:relative;isolation:isolate;overflow:hidden;align-items:end;min-height:clamp(112px,22svh,192px);
+    padding:16px;border:1px solid #92816799;border-radius:4px 14px 4px 4px;background:#152733;
+}
+.rx-app .genesis-journal-cover img,.rx-app .genesis-journal-cover::before {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.rx-app .genesis-journal-cover img {object-fit:cover;object-position:72% 45%}
+.rx-app .genesis-journal-cover::before {content:"";z-index:0;background:linear-gradient(0deg,#0b171ff5,#0b172770 64%,#0b172730)}
+.rx-app .genesis-journal-cover > div {position:relative}
+.rx-app .genesis-journal-cover small {display:flex;align-items:center;gap:6px;color:#edcc99;font-size:10px;letter-spacing:.12em}
+.rx-app .genesis-journal-cover h2 {margin-top:5px;color:#fbefda;font-size:clamp(28px,6.6vw,42px)}
+.rx-app .genesis-journal .genesis-journal-replay {
+    display:grid;grid-template-columns:68px minmax(0,1fr) 18px;gap:12px;
+    padding:6px 10px 6px 6px;border-color:#5b7079;background:#1a2d37;
+}
+.rx-app .genesis-journal-replay img {width:68px;height:50px;object-fit:cover;border-radius:3px}
+.rx-app .genesis-journal > p {font-size:14px}
