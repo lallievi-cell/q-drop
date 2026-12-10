@@ -5,6 +5,8 @@ Last updated: 2026-12-05 (Europe/Rome). Owner: Luca. This is the living entry po
 
 This pass starts from the public EA.9 build `cff0857` and includes the field-art correction in PR #40. At 740×360 the first-visit station used 759px of vertical space. The station, preflight and opening arena now fit at 320×568, 390×844, 740×360 and 1366×768 in Chromium. The specialization and protocol sheets size each option to its text and group available choices first. Station and arena use the same settings, the guide has a dedicated terrain view, and the Caliber descriptions identify which cube comes from reserve. Browser regression checks cover choice bounds, the settings footer, compact navigation and guide artwork. The production version can be identified by `data-rx-build`.
 
+The menu review reached production via PR #41. The workshop follow-up exposes the catalog tier, offered level or actual upgrade, and gold cost on every offer. At 320×568 and in short landscape, the market uses a compact toolbar and the Atlas keeps its navigation controls outside its scrolling detail pane.
+
 ## Current release
 - Main gameplay milestone: Core Specializations V1, playable solo-player **beta**, merged via [PR #22](https://github.com/lallievi-cell/q-drop/pull/22) at `137167a5c16a41b9056337bc8640eab9a37ea4e2`. Validated candidate `7af1fc5865cb279e69876d77bc2ab3965a4b192b`.
 - [Production](https://lallievi-cell.github.io/q-drop/) — deployment [47447901958](https://github.com/lallievi-cell/q-drop/actions/runs/47447901958) succeeded; documentation commit deployment [47448061193](https://github.com/lallievi-cell/q-drop/actions/runs/47448061193) also succeeded. Actual device build SHA is not independently verified.
