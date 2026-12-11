@@ -50,6 +50,19 @@ export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,
         <button type="button" className="genesis-story-leave" disabled={busy} data-rx-story-leave onClick={()=>leave(onLeave)}>{L('Torna senza registrare','Return without saving')}</button>
     </section>;
 }
+export function FlightStoryDialogue(props){
+    const dialog=useRef(null);
+    useEffect(()=>{
+        const trigger=document.activeElement,el=dialog.current;
+        el.showModal();
+        el.querySelector('h2')?.focus({preventScroll:true});
+        return ()=>{el.close();if(trigger?.isConnected)trigger.focus({preventScroll:true});};
+    },[]);
+    return <dialog ref={dialog} className="rx-flight-story-dialog" aria-label={title(props.scenes[0],props.lang)}
+        onCancel={event=>{event.preventDefault();props.onLeave();}}>
+        <StoryDialogue {...props}/>
+    </dialog>;
+}
 export function StoryJournal({lang,entries,next,onRead,onPrologue,unavailable=false}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const groups=groupStoryJournal(entries);

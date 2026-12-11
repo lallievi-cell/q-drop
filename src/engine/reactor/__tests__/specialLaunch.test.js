@@ -10,6 +10,43 @@ const stage=(db,r,command)=>stageDraft(db,{expectedRaw:r.raw,expectedRevision:r.
 const commit=(db,p)=>commitDraft(db,{expectedRaw:p.raw,resolve:resolveReactorBoard,resolveReserve});
 const launch=(db,r,lane,joker=false)=>{const p=stage(db,r,{kind:'launch',lane,rotation:null,...(joker?{joker:true}:{})});expect(p.ok).toBe(true);const done=commit(db,p);expect(done.ok).toBe(true);return done;};
 describe('Canonical Twin Drop and precision fixture relics',()=>{
+    it('keeps the twin out of the landing cell occupied by the deflected primary',()=>{
+        const original=storage();
+        let state=initializeDraft(original,fresh('twin_drop',2));
+        state=launch(original,state,0);state=launch(original,state,4);
+        const s=structuredClone(state.snapshot);
+        s.board.blocks=[{...block('stop-left',2,1,7),isFrozen:true}];
+        s.board.fields=[{type:'repulsor',r:2,c:2}];
+        const plan=planSpecialLaunch(s,2);
+        expect(plan.shots.map(q=>[q.path.r,q.path.c])).toEqual([[4,3],[3,3]]);
+        const db=storage(),p=stage(db,initializeDraft(db,s),{kind:'launch',lane:2,rotation:null});
+        const resolution=resolveReactorBoard(p.snapshot,p.snapshot.pending.command);
+        expect(resolution.events.filter(e=>e.type==='launch').map(e=>[e.r,e.c])).toEqual([[4,3],[3,3]]);
+        const primary=motionPlan(resolution.motion)[0].sprites.find(piece=>piece.added&&piece.from.c===2);
+        expect(primary.path).toContainEqual({r:2,c:2});expect(primary.path).toContainEqual({r:2,c:3});
+        expect(commit(db,p).snapshot.encounter.energy.spent).toBe(s.encounter.energy.spent+1);
+    });
+    it('stops in front of a blocked repulsor, including an already staged entry-edge drop',()=>{
+        for(const row of [0,2]){
+            const s=fresh('twin_drop',1);
+            s.board.blocks=[1,3].map(c=>({...block('side-'+c,row,c,7),isFrozen:true}));
+            s.board.fields=[{type:'repulsor',r:row,c:2}];
+            expect(planSpecialLaunch(s,2).shots[0].path).toMatchObject({r:Math.max(0,row-1),c:2});
+            const db=storage(),done=launch(db,initializeDraft(db,s),2);
+            expect(done.snapshot.board.blocks.find(x=>x.val===1)).toMatchObject({r:Math.max(0,row-1),c:2});
+        }
+    });
+    it.each([0,90,180,270])('matches the landing preview and absorption after a turn of %i',angle=>{
+        const s=fresh('twin_drop',1);
+        s.board.angle=angle;
+        const hole={r:angle%180?1:2,c:angle%180?2:1};
+        s.board.fields=[{type:'repulsor',r:2,c:2},{type:'blackhole',...hole}];
+        const plan=planSpecialLaunch(s,2);
+        expect(plan.shots[0].path).toMatchObject({...hole,absorbed:true});
+        const db=storage(),done=launch(db,initializeDraft(db,s),2);
+        expect(done.snapshot.board.blocks).toHaveLength(0);
+        expect(done.snapshot.encounter.energy.spent).toBe(1);
+    });
     it('uses the original 5/3/3 threshold and level three promotion, including Joker',()=>{
         for(const level of [1,2,3]){
             const s=fresh('twin_drop',level);s.board.nextPiece=4;

@@ -526,6 +526,49 @@ try{
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
     assert.deepEqual(errors,[]);
 
+    // Measure the fixed outer grid on every frame, including hints, the landing and portal opening.
+    const flightContext=await browser.newContext({reducedMotion:'no-preference',serviceWorkers:'block'});
+    const flight=await flightContext.newPage();flight.on('pageerror',e=>errors.push(e.message));
+    await flight.goto(url);
+    for(const viewport of [{width:320,height:568},{width:390,height:844},{width:740,height:360}]){
+        await flight.setViewportSize(viewport);
+        await flight.evaluate(({key,first})=>{
+            const s=JSON.parse(first);
+            s.board.blocks=[{id:'left',r:4,c:1,val:2,isFrozen:false},{id:'right',r:4,c:3,val:2,isFrozen:false}];
+            s.board.nextPiece=2;s.board.maxBlock=2;s.board.rotationRemaining=4;
+            s.encounter.score=s.encounter.contract.target-1;
+            localStorage.setItem(key,JSON.stringify(s));
+        },{key,first});
+        await flight.reload();await flight.locator('[data-rx-resume]').click();
+        const grid=flight.locator('[data-rx-board]');await grid.waitFor();await flight.evaluate(()=>document.fonts.ready);
+        await grid.evaluate(board=>{
+            const read=()=>{const {x,y,width,height}=board.getBoundingClientRect();return [x,y,width,height];};
+            window.qaFlightFrames=[read()];
+            const tick=()=>{window.qaFlightFrames.push(read());window.qaFlightFrame=requestAnimationFrame(tick);};
+            tick();
+        });
+        await flight.locator('[data-rx-lane="2"]').click();
+        await flight.locator('[data-rx-extract]:enabled').waitFor();
+        await flight.waitForFunction(()=>document.querySelector('.rx-app').dataset.rxMotionActive==='false');
+        const frames=await flight.evaluate(()=>{cancelAnimationFrame(window.qaFlightFrame);return window.qaFlightFrames;});
+        assert.ok(frames.length>4&&frames.every(r=>r.every((v,i)=>Math.abs(v-frames[0][i])<0.6)),
+            'outer board moved during launch or target reached '+JSON.stringify([viewport,frames[0],frames.at(-1)]));
+        const raw=await flight.evaluate(k=>localStorage.getItem(k),key);
+        assert.equal(await flight.locator('[data-rx-fusion-factor]').getAttribute('data-rx-fusion-factor'),'1.25');
+        assert.ok(await flight.locator('.rx-live-factors').isVisible());
+        await flight.locator('[data-rx-panel-open=flight-stats]').click();
+        const stats=flight.locator('dialog[open][data-rx-panel=flight-stats]');await stats.waitFor();
+        assert.match(await stats.innerText(),/Fusioni totali|Total fusions/);
+        await flight.keyboard.press('2');await flight.keyboard.press('Escape');
+        await flight.locator('[data-rx-panel-open=portal-details]').click();
+        assert.ok(await flight.locator('dialog[open] [data-rx-portal-gap]').isVisible());
+        await flight.keyboard.press('Escape');
+        assert.equal(await flight.evaluate(k=>localStorage.getItem(k),key),raw);
+        assert.ok(await flight.locator('.rx-app').evaluate(e=>e.scrollHeight<=e.clientHeight+2));
+    }
+    await flightContext.close();
+    console.log('Flight HUD: stable grid on every frame through extraction eligibility; live factors and read-only statistics verified');
+
     // Exercise the real committed rotation with motion enabled.
     const motionContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
     const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
@@ -712,6 +755,18 @@ try{
             await market.locator('[data-rx-open-atlas]').click();
             await market.locator('[data-rx-enter]').waitFor();
             await marketApp.evaluate(e=>{e.scrollTop=0;});
+            if(marketVariant==='fixed'&&viewport.width===320&&viewport.height===568&&lang==='it'){
+                const signal=market.locator('[data-rx-flight-story=fracture-contact]');
+                await signal.click();const transmission=market.locator('dialog[open] [data-rx-story=fracture-contact]');
+                await transmission.waitFor();
+                await market.keyboard.press('Escape');await signal.click();
+                const advance=transmission.locator('[data-rx-story-next]');
+                while((await advance.innerText()).includes('Continua'))await advance.click();
+                assert.match(await advance.innerText(),/Concludi/);
+                await advance.click();await transmission.waitFor({state:'hidden'});
+                assert.ok(await market.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_genesis_story_v1')).seen.includes('fracture-contact')));
+                assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
+            }
             const routeButtons=market.locator('[data-rx-route]');
             const count=await routeButtons.count();assert.ok(count>0);
             for(let i=0;i<count;i++){

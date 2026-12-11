@@ -53,25 +53,42 @@ export function absorbingHoles(hazards, relics, value) {
     return hazards.filter(hazard => hazard.type === 'blackhole');
 }
 
-/** Trace the initial launch, before fusions and the next gravity change. */
-export function traceDrop(grid, { startR, startC, dr, dc }, holes = []) {
-    let r = startR;
-    let c = startC;
-    let cellsTraveled = 0;
-    while (grid[r + dr]?.[c + dc] === null) {
-        r += dr;
-        c += dc;
-        cellsTraveled++;
-        if (holes.some(hole => hole.r === r && hole.c === c)) {
-            return { r, c, cellsTraveled, absorbed: true };
-        }
+// Repulsors prefer the same lateral exit during launches and gravity settling.
+export function repulsorExit(grid, r, c, dr) {
+    for (const sign of [-1, 1]) {
+        const row = r + (dr ? 0 : sign), col = c + (dr ? sign : 0);
+        if (grid[row]?.[col] === null) return {r:row, c:col};
     }
-    return cellsTraveled ? { r, c, cellsTraveled } : null;
+    return null;
 }
 
-export function predictLandingCell(blocks, angle, visualCol, holes = []) {
+/** Trace the initial launch, before fusions and the next gravity change. */
+export function traceDrop(grid, { startR, startC, dr, dc }, holes = [], repulsors = []) {
+    let r = startR, c = startC, cellsTraveled = 0, absorbed = false;
+    const deflections = [];
+    while (grid[r + dr]?.[c + dc] === null) {
+        const row = r + dr, col = c + dc;
+        if (repulsors.some(pad => pad.r === row && pad.c === col)) {
+            const exit = repulsorExit(grid, row, col, dr);
+            if (!exit) {
+                // A free entrance still accepts a cube, including a staged launch
+                // from an older save. With both exits blocked it rests on the entry pad.
+                if (!cellsTraveled) { r = row; c = col; cellsTraveled = 1; }
+                break;
+            }
+            deflections.push({r:row, c:col, to:exit});
+            r = exit.r; c = exit.c;
+        } else { r = row; c = col; }
+        cellsTraveled++;
+        if (holes.some(hole => hole.r === r && hole.c === c)) { absorbed = true; break; }
+    }
+    return cellsTraveled ? {r, c, cellsTraveled, ...(absorbed && {absorbed:true}),
+        ...(deflections.length && {deflections})} : null;
+}
+
+export function predictLandingCell(blocks, angle, visualCol, holes = [], repulsors = []) {
     if (!Number.isInteger(visualCol) || visualCol < 0 || visualCol >= GRID_SIZE) return null;
-    return traceDrop(buildGrid(blocks), getDropVector(angle, visualCol), holes);
+    return traceDrop(buildGrid(blocks), getDropVector(angle, visualCol), holes, repulsors);
 }
 
 /**

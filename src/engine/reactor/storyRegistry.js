@@ -623,10 +623,15 @@ export const isStorySceneId=id=>ids.has(id);
 // Earlier receipts lacking detailed boss IDs get generic milestones, never
 // invented anomaly identities. The finale is exact-campaign evidence only.
 const ASCENT_IDS=new Set(['reactor-p14-ascent-e-v1']);
-export function eligibleStoryScenes({progress,stationKind,seen=[],dismissed=[],busy=false,error=false,echo=false}={}){
+export function eligibleStoryScenes({progress,stationKind,flight=null,seen=[],dismissed=[],busy=false,error=false,echo=false}={}){
     if(!progress?.ok||busy||error||echo||!['new','first','result'].includes(stationKind))return [];
     const receipts=progress.receipts.filter(r=>ASCENT_IDS.has(r.campaignId)&&r.version===2);
-    const highest=receipts.reduce((n,r)=>Math.max(n,r.cleared),0);
+    // The runtime and storage adapter supply a validated expedition. A paid extraction
+    // unlocks that phase's transmissions immediately; reaching the target alone does not.
+    const live=flight?.progressionMode==='random'&&ASCENT_IDS.has(flight.encounter.contract.campaignId)&&
+        ['playing','portal','shop'].includes(flight.encounter.status)
+        ? [...flight.history,flight.encounter].filter(e=>e.reward&&['shop','victory'].includes(e.status)).length : 0;
+    const highest=receipts.reduce((n,r)=>Math.max(n,r.cleared),live);
     const losses=receipts.filter(r=>r.outcome==='lost').length;
     const victory=receipts.some(r=>r.outcome==='victory'&&r.cleared===14);
     const gates={'first-loss':losses>=1,'second-loss':losses>=2,'third-loss':losses>=3,'fourth-loss':losses>=4,'fifth-loss':losses>=5,'act-1':highest>=3,'act-2':highest>=6,'act-3':highest>=10,victory};

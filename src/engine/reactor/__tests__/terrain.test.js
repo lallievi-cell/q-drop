@@ -18,6 +18,21 @@ const command={kind:'launch',lane:2,rotation:null};
 function pending(s,storage){const r=initializeDraft(storage,s);expect(r.ok).toBe(true);const p=stageDraft(storage,{expectedRaw:r.raw,expectedRevision:r.snapshot.revision,command});expect(p.ok).toBe(true);return p;}
 const commit=(d,p)=>commitDraft(d,{expectedRaw:p.raw,resolve:resolveReactorBoard});
 describe('Restricted original board terrain',()=>{
+    it.each([[4,false,true],[-2,false,true],[4,true,false],[-2,true,true]])(
+        'resolves a repulsor sending value %i into a black hole with paradox %s', (value,paradox,absorbed)=>{
+            const s=createInitialReactorDraft({runId:'side-contact',seed:'side-contact',
+                relics:paradox?[{id:'controlled_paradox',level:1}]:[]});
+            s.board.blocks=[block('drifting',1,1,value)];
+            s.board.fields=[{type:'repulsor',r:2,c:1},{type:'blackhole',r:2,c:0}];
+            const storage=db(),p=pending(s,storage);
+            const outcome=resolveReactorBoard(p.snapshot,p.snapshot.pending.command);
+            expect(outcome.events.some(e=>e.type==='repulse'&&e.r===2&&e.c===1)).toBe(true);
+            expect(outcome.board.blocks.some(x=>x.id==='drifting')).toBe(!absorbed);
+            expect(outcome.events.filter(e=>e.type==='absorb'&&e.r===2&&e.c===0)).toHaveLength(Number(absorbed));
+            expect(outcome.events.filter(e=>e.type==='wall-destroyed'&&e.id==='drifting')).toHaveLength(Number(value<0));
+            const committed=commit(storage,p);
+            expect(committed.ok).toBe(true);expect(readDraft(storage).snapshot.board).toEqual(outcome.board);
+        });
     it('validates exact board-space fields, rejects duplicates, unsupported types and coordinates',()=>{
         expect(validTerrain([{type:'hotzone',r:4,c:0},{type:'stasis',r:4,c:1}])).toBe(true);
         for(const fields of [[{type:'hotzone',r:5,c:0}],[{type:'portal_a',r:0,c:0}],[{type:'hotzone',r:0,c:0,permanent:true}],[{type:'hotzone',r:0,c:0},{type:'stasis',r:0,c:0}]]){

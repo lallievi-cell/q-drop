@@ -10,14 +10,15 @@ import {rotationInterval,rotationDescriptor,advancesPendulum,manualRotationDelta
 import {mirrorCount,spawnMirrors,attractBlocks,inheritMirrorLineage,sniperCells,sealSniperField,quakeTargets} from './physicalRelics.js';
 import {planSpecialLaunch,precisionCandidate} from './specialLaunch.js';
 import {reactorLanePlan,primarySignal} from './navigation.js';
+import {fusionMultipliers} from './fusionMultipliers.js';
 import {reactorFusions,scoreFusion,fusionWalls,singularityArea,diagonalBonus,assimilationPrey} from './fusionRules.js';
 import {resolveStreak,drawWallValue} from '../turnRules';
 import {reserveAvailable,petrifyingCells,seismicShift,mutantDecay} from './anomalyLoadout.js';
 import {reactorNextPiece} from './utilityRelics.js';
 import {calculateStreakMultiplier} from '../../utils/constants';
 import {createSeededRng} from '../prng';
-import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,wallBonus,overdriveDuration,overdriveFactor,superconductorCharge} from './cascadeRelics.js';
-import {scavengerRoll,bulldozerReward,pressureBonus,capitalistBonus,lastBreathFactor,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
+import {condensatoreRoll,comboIncrement,metronomeEnd,cascadeEmission,freeSpawnCell,overdriveDuration,superconductorCharge} from './cascadeRelics.js';
+import {scavengerRoll,bulldozerReward,resonanceReward,wallDestructionPolicy} from './economyRelics.js';
 import {REACTOR_RULES,add,requireThat} from './rules.js';
 import {campaignPhase,campaignDifficultyPhase,echoCampaign} from './campaignLayout.js';
 import {atlasCampaignId} from './atlas.js';
@@ -42,7 +43,7 @@ const physicalSettle=(blocks,dir,rng,fields,events,onPass,activeRelics=[])=>{
         const key=signature(blocks);
         requireThat(!seen.has(key),'Repeated gravity state');seen.add(key);
         const before=clean(blocks),start=events.length,routes=[];
-        const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route),inheritPrismGuard:true});
+        const step=applyGravityStep(blocks,dir,{activeRelics,gridHazards:fields,rng,recordMotion:route=>routes.push(route),inheritPrismGuard:true,repelEntryPads:true});
         const wallLosses=[];
         for(const e of step.events){
             events.push({type:e.key,r:e.r,c:e.c,values:e.values??{}});
@@ -130,12 +131,9 @@ function resolveBoard(s,command,actionId){
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     let trackerTriggered=false,precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;
-    const capital=capitalistBonus(level(s,'capitalist'),s.encounter.wallet);
-    const breath=lastBreathFactor(level(s,'last_breath'),s.encounter.energy.current,{launching,overrun:Boolean(s.encounter.portal)});
     const condenser=level(s,'condensatore'),metronome=level(s,'metronomo'),amplifier=level(s,'cascade_amp');
     const superconductor=level(s,'superconduttore'),crusher=level(s,'sbriciolatore'),overdrive=level(s,'overdrive');
     const activeStreak=s.relics.filter(r=>['metronomo','superconduttore'].includes(r.id));
-    const driveFactor=overdriveFactor(overdrive,b.overdriveTurns,launching);
     let rotated=false,crusherAwards=0,mirrorTriggered=false,mirrorIndex=0;
     const cloneIds=new Set(),magnet=level(s,'magnet'),mirror=level(s,'mirror'),sniper=level(s,'sniper');
     let sniperQualified=false,sniperUsed=false;
@@ -201,8 +199,8 @@ function resolveBoard(s,command,actionId){
         for(;;){
             const key=signature(b.blocks);
             requireThat(!seen.has(key),'Repeated cascade state');seen.add(key);
-            const occupied=b.blocks.filter(x=>!x.isDestroyed).length,pressure=level(s,'extreme_pressure'),pressureExtra=pressureBonus(pressure,occupied);
-            const multiplier=calculateStreakMultiplier(b.streak,activeStreak)*b.runMultiplier*(1+.5*level(s,'multiplier')+pressureExtra+capital+wallBonus(crusher,b.crusherWalls))*breath*driveFactor*(s.encounter.contract.anomalyId==='photonic'?campaignPhase(s.encounter.contract.phase,s.encounter.contract.campaignId).photonicMultiplier:1);
+            const pressure=level(s,'extreme_pressure');
+            const {occupied,pressure:pressureExtra,capital,breath,drive:driveFactor,total:multiplier}=fusionMultipliers(s,b,launching);
             const slingshot=rotation?level(s,'slingshot'):0;
             const scoring={combo:combo+comboIncrement(amplifier),multiplier,rotationFactor:slingshot>=2?5:slingshot?3:1,entangledPairs,configurationId:s.configurationId,wave:waves+1,rotation};
             const {fusions,targetedBlockIds}=reactorFusions(b.blocks,dir,s.relics,b.fields,!rotation&&launching&&waves===0?precision:null,scoring);
@@ -430,17 +428,25 @@ function resolveBoard(s,command,actionId){
         b.nextPiece=reactorNextPiece(currentMax,s.relics,rng);
         const id='reactor-'+actionId.replaceAll(':','-')+'-launch';launchId=id;
         requireThat(!b.blocks.some(x=>x.id===id),'Duplicate launch ID');
-        const beforeLaunch=capture(),launchStart=events.length,launchLanes=[];
+        const beforeLaunch=capture(),launchStart=events.length,launchLanes=[],launchRoutes=[];
         for(const [index,shot] of launch.shots.entries()){
             const shotId=index?id+'-twin':id;
             requireThat(!b.blocks.some(x=>x.id===shotId),'Duplicate shot ID');
             b.blocks.push({id:shotId,r:shot.path.r,c:shot.path.c,val:value,isFrozen:false});
             originalIds.add(shotId);
             launchLanes.push({id:shotId,lane:shot.lane});
+            if(shot.path.deflections){
+                const points=[];
+                for(const {r,c,to} of shot.path.deflections){
+                    points.push({r,c},to);
+                    emit('repulse',{id:shotId,r,c,values:{dx:to.c-c,dy:to.r-r}});
+                }
+                launchRoutes.push({id:shotId,points});
+            }
             emit('launch',{id:shotId,lane:shot.lane,value,r:shot.path.r,c:shot.path.c});
         }
         if(launch.shots.length===2)emit('twin',{r:path.r,c:path.c,values:{lanes:launch.shots.map(q=>({from:q.from,to:{r:q.path.r,c:q.path.c}}))}});
-        frame('launch',beforeLaunch,{id,lane:command.lane,launchLanes,effects:events.slice(launchStart)});
+        frame('launch',beforeLaunch,{id,lane:command.lane,launchLanes,...(launchRoutes.length&&{routes:launchRoutes}),effects:events.slice(launchStart)});
         b.maxBlock=Math.max(b.maxBlock,value);
         const beforeContacts=capture(),contactStart=events.length;
         for(const [index,shot] of launch.shots.entries()){
