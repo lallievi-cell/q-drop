@@ -760,7 +760,10 @@ try{
                 await signal.click();const transmission=market.locator('dialog[open] [data-rx-story=fracture-contact]');
                 await transmission.waitFor();
                 await market.keyboard.press('Escape');await signal.click();
-                while(await transmission.count())await transmission.locator('[data-rx-story-next]').click();
+                const advance=transmission.locator('[data-rx-story-next]');
+                while((await advance.innerText()).includes('Continua'))await advance.click();
+                assert.match(await advance.innerText(),/Concludi/);
+                await advance.click();await transmission.waitFor({state:'hidden'});
                 assert.ok(await market.evaluate(()=>JSON.parse(localStorage.getItem('qdrop_genesis_story_v1')).seen.includes('fracture-contact')));
                 assert.equal(await market.evaluate(k=>localStorage.getItem(k),key),marketRaw);
             }
