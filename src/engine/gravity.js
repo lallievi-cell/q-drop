@@ -1,5 +1,5 @@
 import { GRID_SIZE } from '../utils/constants';
-import { buildGrid } from './grid';
+import { buildGrid, repulsorExit } from './grid';
 
 function getIterationOrder(dir) {
     const cells = [];
@@ -30,13 +30,15 @@ export function mutateInNebula(block, protectedByParadox, rng) {
 /**
  * Applies one gravity settling pass on currentBlocks in place and returns { moved, events }.
  */
-export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null, inheritPrismGuard = false } = {}) {
+export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeRelics = [], rng = Math.random, recordMotion = null, inheritPrismGuard = false, repelEntryPads = false } = {}) {
     const grid = buildGrid(currentBlocks);
     let moved = false;
     const newFragments = [];
     const events = [];
 
     const hasParadox = activeRelics.some((r) => r.id === 'controlled_paradox');
+    const holes = gridHazards.filter(h => h.type === 'blackhole');
+    const absorbs = (block, r, c) => (!hasParadox || block.val < 0) && holes.some(h => h.r === r && h.c === c);
     const ballastRelic = activeRelics.find((rel) => rel.id === 'ballast');
     const bLvl = ballastRelic ? (ballastRelic.level || 1) : 0;
     const bThreshold = bLvl >= 2 ? 5 : 6;
@@ -52,7 +54,19 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
         let fellIntoBlackhole = false;
         const route = recordMotion ? [{r,c}] : null;
 
-        while (true) {
+        // A repulsor on the launch edge can hold a cube there until one exit opens.
+        const entry = r - dr < 0 || r - dr >= GRID_SIZE || c - dc < 0 || c - dc >= GRID_SIZE;
+        if (repelEntryPads && entry && gridHazards.some(h => h.type === 'repulsor' && h.r === r && h.c === c)) {
+            const exit = repulsorExit(grid, r, c, dr);
+            if (!exit) return;
+            currR = exit.r; currC = exit.c;
+            if (route) route.push(exit);
+            events.push({r,c,key:'repulse',values:{dx:exit.c-c,dy:exit.r-r}});
+            moved = true;
+            fellIntoBlackhole = absorbs(movingBlock, currR, currC);
+        }
+
+        while (!fellIntoBlackhole) {
             const nextR = currR + dr;
             const nextC = currC + dc;
             if (nextR < 0 || nextR >= GRID_SIZE || nextC < 0 || nextC >= GRID_SIZE) break;
@@ -84,8 +98,7 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                 break;
             }
 
-            const isBlackhole = gridHazards.some((h) => h.type === 'blackhole' && h.r === nextR && h.c === nextC);
-            if (isBlackhole && (!hasParadox || movingBlock.val < 0)) {
+            if (absorbs(movingBlock, nextR, nextC)) {
                 fellIntoBlackhole = true;
                 currR = nextR;
                 currC = nextC;
@@ -94,22 +107,17 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
 
             const isRepulsor = gridHazards.some((h) => h.type === 'repulsor' && h.r === nextR && h.c === nextC);
             if (isRepulsor) {
-                const lateralDirs = dr !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]];
-                let deflected = false;
-                for (const [ldr, ldc] of lateralDirs) {
-                    const lr = nextR + ldr;
-                    const lc = nextC + ldc;
-                    if (lr >= 0 && lr < GRID_SIZE && lc >= 0 && lc < GRID_SIZE && !grid[lr][lc]) {
-                        if(route)route.push({r:nextR,c:nextC},{r:lr,c:lc});
-                        currR = lr;
-                        currC = lc;
-                        events.push({ c: nextC, r: nextR, key: 'repulse', values: { dx: ldc, dy: ldr } });
-                        deflected = true;
+                const exit = repulsorExit(grid, nextR, nextC, dr);
+                if (exit) {
+                    if (route) route.push({r:nextR, c:nextC}, exit);
+                    currR = exit.r;
+                    currC = exit.c;
+                    events.push({c:nextC, r:nextR, key:'repulse', values:{dx:exit.c-nextC, dy:exit.r-nextR}});
+                    moved = true;
+                    if (absorbs(movingBlock, currR, currC)) {
+                        fellIntoBlackhole = true;
                         break;
                     }
-                }
-                if (deflected) {
-                    moved = true;
                     continue;
                 }
                 break;

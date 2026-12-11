@@ -13,7 +13,7 @@ const copy={
     recover:['Recupera salvataggio','Recover save','Il salvataggio richiede attenzione.','Your save needs attention.'],
     echo:['Continua ECHO','Continue ECHO','Oltre il varco, la spedizione continua.','Beyond the breach, the expedition continues.']
 };
-export default function StationHome({lang,state,length,onPrimary,onResearch,onEcho,onPrepare,onPractice,onJournal,storyNew,hasEcho,canResearch,balance,mastery,guide,settings}){
+export default function StationHome({lang,state,length,onPrimary,onResearch,onEcho,onPrepare,onPractice,onJournal,storyNew,introUnread,hasEcho,canResearch,balance,mastery,guide,settings}){
     const it=lang==='it',L=(a,b)=>it?a:b,c=copy[state.kind];
     return <section className="genesis-home" data-rx-station data-rx-station-action={state.kind}>
         <header className="genesis-station-art">
@@ -41,7 +41,7 @@ export default function StationHome({lang,state,length,onPrimary,onResearch,onEc
                     <Crosshair/><span><strong>{L('Allenamento','Training')}</strong><small>{L('Prova le mosse','Practice moves')}</small></span><ChevronRight size={16}/>
                 </button>
                 <button type="button" data-rx-story-open data-story-new={storyNew||undefined} onClick={onJournal}>
-                    <BookOpen/><span><strong>{L('Diario dei segnali','Signal journal')}</strong><small>{storyNew?L('Nuovo segnale','New signal'):L('Trasmissioni','Transmissions')}</small></span><ChevronRight size={16}/>
+                    <BookOpen/><span><strong>{L('Storia','Story')}</strong><small>{storyNew?L('Nuovo segnale','New signal'):introUnread?L('Prologo','Prologue'):L('Diario dei segnali','Signal journal')}</small></span><ChevronRight size={16}/>
                 </button>
                 <ReactorPanel lang={lang} testId="help" title={L('Come si gioca','How to play')}
                     trigger={<><HelpCircle/><span><strong>{L('Come si gioca','How to play')}</strong><small>{L('Manuale di volo','Flight manual')}</small></span><ChevronRight size={16}/></>}>

@@ -5,10 +5,11 @@ const db=()=>{const map=new Map([['qdrop_meta_save','original'],['qdrop_reactor_
 const locks={request:async(key,options,fn)=>{expect(key).toBe(STORY_KEY);expect(options.mode).toBe('exclusive');return fn();}};
 const evidence=(cleared,outcome='lost')=>({ok:true,receipts:[{campaignId:'reactor-p14-ascent-e-v1',version:2,cleared,outcome}]});
 describe('Genesis isolated story journal',()=>{
-    it('does not force prologue for returning or legacy players, and never regresses a read intro',async()=>{
+    it('offers an unseen prologue on a new expedition, and preserves a read intro',async()=>{
         const s=db(),fresh=readStoryProgress(s);
         expect(shouldOfferPrologue({state:fresh.state,stationKind:'first',validProgress:true})).toBe(true);
-        for(const extra of [{legacy:true},{returning:true},{validProgress:false},{stationKind:'resume'},{stationKind:'claim'},{stationKind:'recover'},{stationKind:'echo'}])
+        expect(shouldOfferPrologue({state:fresh.state,stationKind:'new',validProgress:true})).toBe(true);
+        for(const extra of [{validProgress:false},{stationKind:'resume'},{stationKind:'claim'},{stationKind:'recover'},{stationKind:'echo'}])
             expect(shouldOfferPrologue({state:fresh.state,stationKind:'first',validProgress:true,...extra})).toBe(false);
         let r=await saveStoryProgress(s,locks,{kind:'intro-skip'});
         expect(r.state.intro).toBe('skipped');
@@ -17,6 +18,16 @@ describe('Genesis isolated story journal',()=>{
         expect(r.state.intro).toBe('seen');
         expect((await saveStoryProgress(s,locks,{kind:'intro-skip'})).state.intro).toBe('seen');
         expect([...s.map].filter(([k])=>k!==STORY_KEY)).toEqual([...db().map]);
+    });
+    it('unlocks a live transmission at extraction and can archive it before a terminal receipt',()=>{
+        const progress={ok:true,receipts:[]},state=readStoryProgress(db()).state;
+        const flight={progressionMode:'random',history:[],encounter:{status:'shop',reward:{},contract:{campaignId:'reactor-p14-ascent-e-v1'}}};
+        const cmd={kind:'scene-seen',id:'fracture-contact'};
+        expect(nextStoryProgress(state,cmd,progress,{...flight,progressionMode:'practice'})).toBeNull();
+        expect(nextStoryProgress(state,cmd,progress,{...flight,encounter:{...flight.encounter,status:'portal',reward:null}})).toBeNull();
+        const seen=nextStoryProgress(state,cmd,progress,flight);
+        expect(projectStoryJournal({progress,state:seen,flight}).map(e=>e.scene.id)).toEqual([cmd.id]);
+        expect(nextStoryProgress(state,{...cmd,id:'entropy-answer'},progress,flight)).toBeNull();
     });
     it('only acknowledges actual eligible story beats and supports idempotent replay',()=>{
         const state=readStoryProgress(db()).state;

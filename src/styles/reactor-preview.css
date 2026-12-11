@@ -1999,3 +1999,52 @@
     .rx-app[data-rx-early-access=true] .rx-showcase .rx-buy-status {grid-area:status}
     .rx-app[data-rx-early-access=true] .rx-showcase .rx-offer-partners-inline {grid-area:partners}
 }
+
+/* Flight controls keep their places while the simulation and its feedback update. */
+.rx-hint-slot:empty {display:none}
+.rx-app .rx-hint-slot .rx-panel-trigger {display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 7px}
+.rx-app .rx-hint-slot[data-flight] .rx-panel-trigger {width:64px;min-height:44px}
+.rx-app .rx-arena-tools {grid-template-columns:minmax(0,1fr) minmax(75px,.6fr) 44px}
+.rx-app .rx-arena-tools [data-rx-panel-open=flight-stats] {height:44px;justify-content:center;gap:6px;color:#c3efea}
+.rx-app [data-rx-panel-open=flight-stats] > span {display:grid;line-height:1.04;justify-items:start}
+.rx-app [data-rx-panel-open=flight-stats] small {font-size:10px;color:#a8c1c8}
+.rx-app [data-rx-panel-open=flight-stats] strong {font-variant-numeric:tabular-nums}
+.rx-app .rx-flight-stats {display:grid;gap:9px}
+.rx-app .rx-flight-stats h3 {display:flex;justify-content:space-between;font-size:17px}
+.rx-app .rx-flight-stats h3 b,.rx-app .rx-flight-stats dd {color:#b4eddf;font-variant-numeric:tabular-nums}
+.rx-app .rx-flight-stats dl {margin:0;padding:4px 10px;background:#10232d;border:1px solid #45626c;border-radius:4px}
+.rx-app .rx-flight-stats dl > div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0}
+.rx-app .rx-flight-stats dl > div + div {border-top:1px solid #34515b}
+.rx-app .rx-flight-stats dt small {display:block;color:#a9bec5}
+.rx-app .rx-flight-stats dd {margin:0;font-weight:700}
+.rx-app .rx-action-readout[data-flight] {display:flex;align-items:center;justify-content:center;gap:5px;height:44px;min-height:44px;box-sizing:border-box;padding:0 2px}
+.rx-app .rx-action-readout[data-flight] .rx-feedback-content {min-width:0;max-height:100%;overflow:auto;scrollbar-width:thin}
+.rx-app .rx-portal-commands {display:flex;align-items:stretch;gap:4px;margin-left:auto;flex:none}
+.rx-app .rx-portal-commands button {min-height:42px;padding:4px 7px;line-height:1.1}
+.rx-app .rx-portal-light {width:7px;height:7px;flex:none;border-radius:50%;background:#a7f4df;box-shadow:0 0 6px #74c9b9}
+.rx-app .rx-portal-commands .rx-panel-trigger {display:flex;gap:4px;color:#baefe0}
+.rx-app .rx-portal-commands .rx-primary {background:#ace7cd;color:#10271e}
+.rx-app .rx-info-dialog .rx-portal-info {min-width:0}
+@media (orientation:portrait) {
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-board-slot {
+        flex:none;display:grid;place-items:start center;min-height:0;container-type:normal;
+    }
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-board-slot .rx-board-wrap.qdrop-board {
+        width:min(100%,440px,max(185px,calc(100svh - 365px)));align-self:start;gap:3px;
+    }
+}
+@media (max-height:760px) and (orientation:portrait) {
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-progress {display:none}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell,
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena {gap:3px}
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-metric {padding-block:3px}
+}
+.rx-app .rx-atlas-signal {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;margin-inline-start:auto;padding:4px 8px;border-color:#76b9b1;background:#18373f;color:#c2f3df;line-height:1.1}
+.rx-app .rx-flight-story-dialog {width:min(94vw,560px);max-width:100%;max-height:94svh;margin:auto;padding:8px;overflow:auto;background:#10202c;color:#e9f4f4;border:1px solid #61888b;border-radius:8px}
+.rx-app .rx-flight-story-dialog::backdrop {background:#061018de}
+@media (max-width:360px) {
+    .rx-app .rx-atlas-signal {padding:4px;max-width:72px}
+}
+.rx-app .rx-live-factors {display:flex;gap:4px;align-items:center;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.rx-app .rx-live-factors > span {flex:none;white-space:nowrap;padding:1px 5px;color:#c8e3df;background:#173334;border:1px solid #45696b;border-radius:3px;font-size:10px;line-height:1.15}
+.rx-app .rx-live-factors b {color:#b0f2d7;font-variant-numeric:tabular-nums}

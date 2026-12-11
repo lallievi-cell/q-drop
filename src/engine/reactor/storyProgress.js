@@ -2,6 +2,7 @@
 // Stable IDs only; localized text and unlocked milestones are never persisted.
 // Archived scenes are derived again from verified receipts every time.
 import {PROLOGUE,STORY_SCENES,eligibleStoryScenes} from './storyRegistry.js';
+import {readDraft} from './saveDraft.js';
 import {readReactorProgress} from './progressionReceipts.js';
 export const STORY_KEY='qdrop_genesis_story_v1';
 const known=new Set(STORY_SCENES.map(s=>s.id));
@@ -26,12 +27,12 @@ export function readStoryProgress(storage){
 // Explicit acknowledgements only. Rendering or opening a scene is not completion.
 // Replaying a previously dismissed scene can mark it read; replay never
 // downgrades a completed intro or a read scene to skipped.
-export function nextStoryProgress(state,command,progress){
+export function nextStoryProgress(state,command,progress,flight=null){
     if(!valid(state)||!command)return null;
     if(command.kind==='intro-seen')return {...state,intro:'seen'};
     if(command.kind==='intro-skip')return {...state,intro:state.intro==='seen'?'seen':'skipped'};
     if(!['scene-seen','scene-dismiss'].includes(command.kind)||!known.has(command.id))return null;
-    const eligible=eligibleStoryScenes({progress,stationKind:'new'});
+    const eligible=eligibleStoryScenes({progress,flight,stationKind:'new'});
     if(!eligible.some(s=>s.id===command.id))return null;
     if(command.kind==='scene-seen')return {...state,seen:[...new Set([...state.seen,command.id])].sort(),dismissed:state.dismissed.filter(id=>id!==command.id)};
     if(state.seen.includes(command.id))return state;
@@ -47,7 +48,8 @@ export async function saveStoryProgress(storage,locks,command){
             const read=readStoryProgress(storage);
             if(!read.ok)return {ok:false,error:read.error};
             const progress=['scene-seen','scene-dismiss'].includes(command?.kind)?readReactorProgress(storage):null;
-            const state=nextStoryProgress(read.state,command,progress);
+            const flight=progress?readDraft(storage).snapshot:null;
+            const state=nextStoryProgress(read.state,command,progress,flight);
             if(!state)return {ok:false,error:'invalid-transition'};
             try{storage.setItem(STORY_KEY,JSON.stringify(state));}catch{return {ok:false,error:'write-failed'};}
             return {ok:true,state};
@@ -56,16 +58,16 @@ export async function saveStoryProgress(storage,locks,command){
 }
 // Replays do not reveal a future act even if someone manually edits the
 // presentation journal, removes a receipt, or downgrades to a legacy profile.
-export function projectStoryJournal({progress,state,includeIntro=true}={}){
+export function projectStoryJournal({progress,state,flight=null,includeIntro=true}={}){
     if(!valid(state)||!progress?.ok)return [];
     const intro=includeIntro&&state.intro!=='unseen'?PROLOGUE.map(scene=>({scene,status:state.intro})):[];
-    const actual=eligibleStoryScenes({progress,stationKind:'new'});
+    const actual=eligibleStoryScenes({progress,flight,stationKind:'new'});
     const archived=actual.filter(s=>state.seen.includes(s.id)||state.dismissed.includes(s.id))
         .map(scene=>({scene,status:state.seen.includes(scene.id)?'seen':'dismissed'}));
     return [...intro,...archived];
 }
-export function shouldOfferPrologue({state,stationKind,legacy=false,returning=false,validProgress=false}={}){
-    return valid(state)&&state.intro==='unseen'&&stationKind==='first'&&!legacy&&!returning&&validProgress;
+export function shouldOfferPrologue({state,stationKind,validProgress=false}={}){
+    return valid(state)&&state.intro==='unseen'&&['first','new'].includes(stationKind)&&validProgress;
 }
 
 // Journal organization is presentation-only. Never create a chapter from

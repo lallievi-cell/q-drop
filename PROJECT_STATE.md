@@ -1,5 +1,9 @@
 # Q-DROP — Project state and handover
-Last updated: 2026-12-05 (Europe/Rome). Owner: Luca. This is the living entry point for development continuity across conversations. Update it after every milestone and before switching chats. The code at the referenced commit, approved contracts and actual CI evidence take precedence over summaries. Do not treat proposals as shipped features.
+Last updated: 2026-12-11 (Europe/Rome). Owner: Luca. This is the living entry point for development continuity across conversations. Update it after every milestone and before switching chats. The code at the referenced commit, approved contracts and actual CI evidence take precedence over summaries. Do not treat proposals as shipped features.
+
+## Reactor flight HUD and transmissions (2026-12-11)
+
+The Officina and Atlas revision shipped in PR #42 at `672d9eb`. The flight follow-up keeps the outer board fixed while a launch resolves or the portal opens. The score instrument reads the same multipliers used by the resolver. Extracted campaign phases unlock their authored signals in the Atlas and station journal. Repulsor landings, twin trajectories and lateral black-hole contacts have dedicated regression fixtures.
 
 ## Genesis V2 menu review (2026-12-07)
 

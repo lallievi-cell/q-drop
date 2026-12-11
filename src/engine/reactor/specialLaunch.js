@@ -12,13 +12,26 @@ export function planSpecialLaunch(s,lane,joker=false){
     const b=s.board,phase=s.encounter.contract.phase,launch=launchPreview(s,joker);
     const legal=l=>legalReactorLane(b,s.seed,phase,l,s.relics);
     if(!legal(lane))return null;
-    const adjacent=launch.ready?[lane+1,lane-1].find(legal):undefined;
     const grid=buildGrid(b.blocks),holes=absorbingHoles(b.fields,s.relics,launch.value);
-    const shots=[lane,...(adjacent===undefined?[]:[adjacent])].map(l=>{
-        const vector=getDropVector(b.angle,l),path=traceDrop(grid,vector,holes);
-        const stop=path&&!path.absorbed?grid[path.r+vector.dr]?.[path.c+vector.dc]:null;
+    const repulsors=b.fields.filter(field=>field.type==='repulsor');
+    const trace=l=>{
+        const vector=getDropVector(b.angle,l),path=traceDrop(grid,vector,holes,repulsors);
+        if(!path)return null;
+        const stop=!path.absorbed&&grid[path.r+vector.dr]?.[path.c+vector.dc];
         return {lane:l,path,stopId:stop?.val<0?stop.id:null,from:{r:vector.startR+vector.dr,c:vector.startC+vector.dc}};
-    });
+    };
+    const primary=trace(lane);
+    if(!primary)return null;
+    const shots=[primary];
+    if(launch.ready){
+        // A deflection can carry the first cube into the twin's lane.
+        if(!primary.path.absorbed)grid[primary.path.r][primary.path.c]={val:launch.value};
+        for(const candidate of [lane+1,lane-1]){
+            if(!legal(candidate))continue;
+            const twin=trace(candidate);
+            if(twin){shots.push(twin);break;}
+        }
+    }
     return {...launch,shots};
 }
 export function reactorPrecisionRules(s){
