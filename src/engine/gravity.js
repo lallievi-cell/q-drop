@@ -195,12 +195,17 @@ export function applyGravityStep(currentBlocks, dir, { gridHazards = [], activeR
                     // The Classic caller retains its original default behavior.
                     ...(inheritPrismGuard ? { isPrismed: true } : {}),
                 };
-                grid[fragmentCell.r][fragmentCell.c] = fragment;
-                newFragments.push(fragment);
                 if(recordMotion)recordMotion({id:fragment.id,points:[{r:currR,c:currC},{...fragmentCell}]});
                 events.push({ c: currC, r: currR, key: 'refract', values: {
                     to: fragmentCell, before: splitVal + 1, after: splitVal, fragment: fragment.val,
                 } });
+                // Resolve the birth contact before a later cell in this pass can move the fragment.
+                if (absorbs(fragment, fragment.r, fragment.c)) {
+                    events.push({ r: fragment.r, c: fragment.c, key: 'absorb', values: { value: splitVal } });
+                } else {
+                    grid[fragment.r][fragment.c] = fragment;
+                    newFragments.push(fragment);
+                }
                 landed.isPrismed = true;
                 moved = true;
             }

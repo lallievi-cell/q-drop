@@ -1,3 +1,5 @@
+import {mapVisualToBoardCoords} from '../../grid';
+import {motionPlan} from '../motion.js';
 import {describe,it,expect} from 'vitest';
 import {createReactorRuntime} from '../runtime.js';
 import {DRAFT_KEY,DRAFT_SCHEMA,EXPANDED_DRAFT_SCHEMA,validDraft} from '../saveDraft.js';
@@ -41,6 +43,56 @@ describe('Restricted Reactor runtime command authority',()=>{
         expect(a.dispatch(launch(1),a.read().revision).ok).toBe(true);
         expect(b.dispatch(launch(2),b.read().revision).error).toBe('stale-draft');
         expect(b.restore().snapshot).toEqual(a.read());
+    });
+});
+
+describe('Laser gravity through the saved expedition',()=>{
+    const cube=(id,r,c,val,isFrozen=false)=>({id,r,c,val,isFrozen});
+    function fire(blocks,{angle=0,fields=[],maxBlock=4,seed=options.seed}={}){
+        const db=storage(),rt=createReactorRuntime(db);
+        const initial=rt.initialize({...options,seed}).snapshot;
+        Object.assign(initial.board,{blocks,fields,angle,maxBlock});
+        db.setItem(DRAFT_KEY,JSON.stringify(initial));
+        expect(rt.restore().ok).toBe(true);
+        const support=blocks.find(b=>b.id==='support');
+        const result=rt.dispatch({kind:'gadget',id:'disruptor',r:support.r,c:support.c},initial.revision);
+        expect(result.ok).toBe(true);
+        const feedback=rt.readFeedback();
+        expect(result.snapshot.gadgets.charges.disruptor).toBe(initial.gadgets.charges.disruptor-1);
+        expect(result.snapshot.encounter.energy.spent).toBe(initial.encounter.energy.spent);
+        expect(createReactorRuntime(db).restore().snapshot).toEqual(result.snapshot);
+        return {board:result.snapshot.board,feedback};
+    }
+    it.each([0,90,180,270])('drops the stack toward visual bottom at %i degrees',angle=>{
+        const at=(r)=>mapVisualToBoardCoords(2,r,angle);
+        const blocks=[['support',4,4],['middle',3,2],['top',2,3]].map(([id,row,val])=>({id,...at(row),val,isFrozen:false}));
+        const {board,feedback}=fire(blocks,{angle});
+        expect(board.blocks.map(b=>[b.id,b.r,b.c])).toEqual([['middle',at(4).r,at(4).c],['top',at(3).r,at(3).c]]);
+        const steps=motionPlan(feedback.motion);
+        expect(steps.map(f=>f.kind)).toEqual(['laser','settle']);
+        expect(steps[1].sprites.find(s=>s.id==='middle')).toMatchObject({from:{r:3,c:2},to:{r:4,c:2},moves:true});
+    });
+    it('keeps ice anchored but settles loose cubes and scores the fusion they form',()=>{
+        const {board,feedback}=fire([cube('support',4,2,-1),cube('middle',3,2,2),cube('ice',2,2,4,true),
+            cube('left',4,1,2),cube('right',4,3,2)]);
+        expect(feedback.fusionCount).toBe(1);
+        expect(feedback.scoreDelta).toBeGreaterThan(0);
+        expect(board.blocks).toContainEqual(cube('ice',2,2,4,true));
+        expect(board.blocks.some(b=>b.val===3&&b.r===4)).toBe(true);
+    });
+    it('absorbs a prism fragment born in a black hole before it can fall into the next cell',()=>{
+        const {board,feedback}=fire([cube('support',3,3,1),cube('falling',2,2,3),
+            cube('stop',2,3,4,true),cube('occupied',1,2,4,true)],{angle:90,
+            fields:[{type:'prism',r:2,c:2},{type:'blackhole',r:3,c:2}]});
+        expect(board.blocks.map(b=>b.id).sort()).toEqual(['falling','occupied','stop']);
+        const effects=feedback.motion.flatMap(f=>f.effects??[]);
+        expect(effects.filter(e=>e.type==='absorb')).toMatchObject([{r:3,c:2}]);
+    });
+    it('records the new highest cube when a free fall into a nebula promotes it',()=>{
+        const blocks=[cube('support',4,2,1),cube('falling',3,2,1)];
+        const {board}=fire(blocks,{fields:[{type:'nebula',r:4,c:2}],maxBlock:1,seed:'laser-nebula'});
+        expect(board.blocks[0]).toMatchObject({id:'falling',r:4,c:2,val:2});
+        expect(board.maxBlock).toBe(2);
     });
 });
 

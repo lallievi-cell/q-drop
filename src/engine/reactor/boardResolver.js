@@ -124,10 +124,10 @@ function resolveBoard(s,command,actionId){
     const settlePhysical=dir=>{
         b.blocks=physicalSettle(b.blocks,dir,rng,b.fields,events,pass=>{
             const start=events.length;
+            b.maxBlock=Math.max(b.maxBlock,...pass.after.map(x=>x.val));
             for(const loss of pass.wallLosses)accountWall(loss.wall,loss.source);
             frame('settle',{angle:b.angle,blocks:pass.before,fields:b.fields},{effects:[...pass.effects,...events.slice(start)],routes:pass.routes});
         },s.relics.filter(r=>['ballast','controlled_paradox'].includes(r.id)));
-        if(level(s,'ballast')||level(s,'controlled_paradox'))b.maxBlock=Math.max(b.maxBlock,...b.blocks.map(x=>x.val));
     };
     let score=s.encounter.score,eventGold=0,eventFragments=0,waves=0,combo=0,fused=false,combustionHit=false,launchId=null;
     let trackerTriggered=false,precision=null,refreezeUsed=false,pressureProposed=false,jokerTriggered=false,resonancePaid=false,resonanceFragment=false;

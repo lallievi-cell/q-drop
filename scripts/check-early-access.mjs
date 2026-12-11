@@ -414,7 +414,13 @@ try{
             assert.notEqual(await training.locator('[data-rx-board]').getAttribute('data-angle'),angle);
             await next();
             assert.equal(await training.getAttribute('data-rx-training'),'laser');
-            await action('[data-rx-training-laser]');await action('[data-rx-cell="22"]');await next();
+            const above=training.locator('[data-rx-cell="17"]'),support=training.locator('[data-rx-cell="22"]');
+            assert.equal(await above.getAttribute('data-value'),'1');
+            assert.equal(await support.getAttribute('data-value'),'-1');
+            await action('[data-rx-training-laser]');await action('[data-rx-cell="22"]');
+            assert.equal(await above.getAttribute('data-value'),'');
+            assert.equal(await support.getAttribute('data-value'),'1');
+            await next();
             assert.equal(await training.getAttribute('data-rx-training'),'joker');
             await action('[data-rx-training-joker]');await action('[data-rx-lane="2"]');await next();
             assert.equal(await training.getAttribute('data-rx-training'),'portal');

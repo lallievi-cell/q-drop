@@ -13,7 +13,7 @@ const lessons={
     merge:{title:['Unisci i cubi','Merge cubes'],hint:['Lancia il 2 tra gli altri due: tre cubi uguali, un nuovo cubo di valore 3.','Drop the 2 between the other two: three matching cubes become one 3.']},
     reserve:{title:['Usa la riserva','Use the reserve'],hint:['Tocca la riserva per conservare il prossimo cubo.','Tap reserve to store your next cube.'],second:['Tocca ancora per riprendere il cubo conservato. Non consumi energia.','Tap again to retrieve your stored cube. No energy is spent.']},
     rotation:{title:['La gravità cambia','Gravity shifts'],hint:['Lancia un cubo: al termine del conto alla rovescia la plancia ruota e i cubi cadono.','Drop a cube: when the countdown ends, the board rotates and the cubes fall.']},
-    laser:{title:['Strumenti · Laser','Tools · Laser'],hint:['Attiva il Laser, poi tocca il muro per distruggerlo.','Activate the Laser, then tap the wall to destroy it.']},
+    laser:{title:['Strumenti · Laser','Tools · Laser'],hint:['Attiva il Laser e tocca il muro. Il cubo sopra cadrà al suo posto.','Activate the Laser and tap the wall. The cube above will fall into its place.']},
     joker:{title:['Strumenti · Joker','Tools · Joker'],hint:['Attiva il Joker e lancialo tra i due cubi 4 per unirli.','Activate the Joker and drop it between the two 4s to merge them.']},
     portal:{title:['Attraversa il portale','Cross the portal'],hint:['Unisci i tre cubi 2 per raggiungere l’obiettivo e aprire il portale.','Merge the three 2s to reach the target and open the portal.'],second:['Ora concludi la fase. Una parte dell’energia residua passa alla prossima.','Now finish the encounter. Some remaining energy carries into the next one.']},
 };
