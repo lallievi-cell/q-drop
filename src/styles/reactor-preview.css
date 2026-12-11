@@ -1842,7 +1842,8 @@
     grid-area:art;justify-self:center;width:100%;height:clamp(28px,5svh,48px);
 }
 .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name {
-    grid-area:name;justify-self:center;align-self:center;text-align:center;min-height:2.2em;align-content:center;
+    grid-area:name;justify-self:center;align-self:center;text-align:center;max-width:100%;
+    min-height:2.2em;align-content:center;overflow-wrap:anywhere;
 }
 .rx-app[data-rx-early-access=true] .rx-stock .qdrop-level-mark {
     grid-area:level;justify-self:start;align-self:end;color:#dce7e9;
@@ -1906,6 +1907,7 @@
     .rx-app[data-rx-early-access=true] .rx-workshop-header .rx-workshop-next {grid-area:1/4}
     .rx-app[data-rx-early-access=true] .rx-workshop-header .rx-build-mini {display:none}
     .rx-app[data-rx-early-access=true] .rx-workshop-stock {grid-area:stock}
+    .rx-app[data-rx-early-access=true] .rx-stock .qdrop-stock-name {font-size:clamp(12px,1.9vw,14px);line-height:1.15}
     .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-showcase {
         grid-area:showcase;display:grid;grid-template-columns:minmax(48px,.26fr) minmax(0,1fr);
         grid-template-rows:auto;min-width:0;
@@ -1924,7 +1926,7 @@
     .rx-app[data-rx-early-access=true][data-rx-screen=atlas] .rx-header {flex:none}
     .rx-app[data-rx-early-access=true][data-rx-screen=atlas] .rx-progress {display:none}
     .rx-app[data-rx-early-access=true][data-rx-screen=atlas] .rx-shop {
-        flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);
+        flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);
     }
     .rx-app[data-rx-early-access=true] .rx-atlas-cockpit:not([hidden]) {
         display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:5px;padding:5px;
@@ -1937,12 +1939,63 @@
     }
 }
 @media (min-width:560px) and (max-height:480px) and (orientation:landscape) {
-    .rx-app[data-rx-early-access=true] .rx-atlas-body {
-        grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;
+    .rx-app[data-rx-early-access=true] .rx-atlas-top > div {
+        display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;
     }
+    .rx-app[data-rx-early-access=true] .rx-atlas-top h2 {font-size:clamp(18px,3.5vw,25px)}
+    .rx-app[data-rx-early-access=true] .rx-atlas-body {
+        grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:start;
+    }
+    .rx-app[data-rx-early-access=true] .rx-chart:has(.rx-atlas-history:not([open])) {
+        grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .rx-map {grid-column:1/-1}
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .atlas-chart-heading p {
+        white-space:nowrap;font-size:10px;letter-spacing:.04em;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .atlas-chart-heading h2 {
+        font-size:clamp(17px,2.4vw,20px);line-height:1.04;margin:2px 0 0;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .atlas-sector-index {font-size:23px}
+    .rx-app[data-rx-early-access=true] .rx-atlas-history:not([open]) summary {
+        height:100%;min-height:44px;padding:4px;gap:3px;border-inline-start:1px solid #53657680;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .rx-map .atlas-node[data-status=available] {
+        min-height:70px;gap:2px;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .rx-map .atlas-node-frame {
+        width:32px;height:32px;
+    }
+    .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .rx-map .atlas-node-name {padding-inline:1px}
 }
 
 .rx-app[data-rx-early-access=true] .rx-showcase .rx-buy-status {min-height:1.42em}
 @media (max-width:374px), (min-width:560px) and (max-height:480px) and (orientation:landscape) {
     .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-exhibit-panel > h2 {min-block-size:2lh}
+}
+
+@media (min-width:560px) and (max-height:350px) and (orientation:landscape) {
+    .rx-app[data-rx-early-access=true] .rx-workshop-v2 .rx-showcase {
+        grid-template-columns:44px minmax(0,1.1fr) minmax(82px,.9fr);
+        grid-template-areas:"art caption caption" "art name name" "preview preview preview"
+                            "effect effect buy" "status status status" "partners partners partners";
+        gap:3px 5px;padding:5px;
+    }
+    .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-exhibit-panel {display:contents}
+    .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-showcase-stage {grid-area:art}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-exhibit-index {display:none}
+    .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-exhibit-caption {grid-area:caption}
+    .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-exhibit-panel > h2 {grid-area:name}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-purchase-preview {grid-area:preview}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-entry {grid-area:effect;align-self:stretch}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-panel-trigger {height:100%;padding:4px;gap:4px}
+    .rx-app[data-rx-early-access=true] .rx-showcase .qdrop-buy-button {
+        grid-area:buy;flex-direction:column;justify-content:center;margin:0;padding:4px;gap:2px;
+        font-size:14px;line-height:1.1;
+    }
+    .rx-app[data-rx-early-access=true] .qdrop-buy-button .qdrop-price {
+        border:0;padding:0;gap:3px;font-size:12px;line-height:1;
+    }
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-buy-status {grid-area:status}
+    .rx-app[data-rx-early-access=true] .rx-showcase .rx-offer-partners-inline {grid-area:partners}
 }
