@@ -79,6 +79,7 @@ try{
     const ea=await newPage();await ea.goto(url);await checkEA(ea,'pwa-new');
     assert.equal(await raw(ea,legacyKey),oldRun);assert.equal(await raw(ea,profileKey),oldProfile);
     await mkdir('reactor-pwa-qa',{recursive:true});
+    let firstDeparture=true;
     for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await ea.setViewportSize(viewport);
         for(const lang of ['it','en']){
@@ -89,6 +90,16 @@ try{
             assert.equal(await raw(ea,reactorKey),null);
             await ea.screenshot({path:'reactor-pwa-qa/station-'+viewport.width+'-'+lang+'.png'});
             await ea.locator('[data-rx-home-primary]').click();
+            if(firstDeparture){
+                await ea.locator('[data-rx-story=intro-lume]').waitFor();
+                await ea.locator('[data-rx-story-skip]').click();
+                await ea.locator('[data-rx-research-start]').waitFor();
+                assert.equal(JSON.parse(await raw(ea,'qdrop_genesis_story_v1')).intro,'skipped');
+                assert.equal(await raw(ea,legacyKey),oldRun);
+                assert.equal(await raw(ea,profileKey),oldProfile);
+                assert.equal(await raw(ea,reactorKey),null);
+                firstDeparture=false;
+            }
             const start=await ea.locator('[data-rx-research-start]').boundingBox();
             assert.ok(start&&start.y>=0&&start.y+start.height<=viewport.height,'primary action outside viewport: '+viewport.width+' '+lang);
             assert.equal(await ea.locator('select:visible').count(),0);
