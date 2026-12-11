@@ -2053,3 +2053,13 @@
     .rx-app[data-rx-early-access=true] .rx-atlas-cockpit .rx-map {padding-block:3px}
     .rx-app[data-rx-early-access=true] .rx-atlas-cockpit:not([hidden]) {row-gap:3px}
 }
+@media (max-width:600px) and (orientation:portrait) {
+    .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena .rx-instruments {
+        display:grid;grid-template-columns:auto minmax(0,.9fr) minmax(0,1.1fr);
+        align-items:center;justify-content:stretch;gap:3px 6px;padding:3px 5px;
+    }
+    .rx-app[data-rx-early-access=true] .rx-instruments .rx-turn-instrument + div {
+        display:grid;align-content:center;justify-content:start;gap:2px;line-height:1.1;
+    }
+    .rx-app[data-rx-early-access=true] .rx-instruments .rx-anomaly {grid-column:1/-1}
+}
