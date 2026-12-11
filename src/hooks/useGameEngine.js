@@ -2844,7 +2844,9 @@ export const useGameEngine = () => {
 
     const triggerDisruptorOnTarget = useCallback(async (r, c) => {
         if (activeGadget !== 'disruptor' || processingRef.current) return;
-        if(reactorActionPilot&&(!gadgets.includes('disruptor')||!blocks.some(b=>!b.isDestroyed&&b.r===r&&b.c===c)||!beginPilotAction('gadget','disruptor')))return;
+        const target = blocks.find(b => !b.isDestroyed && b.r === r && b.c === c);
+        if (!target || !gadgets.includes('disruptor')) return;
+        if (reactorActionPilot && !beginPilotAction('gadget','disruptor')) return;
         emitBoardEvent(c, r, 'laser');
         processingRef.current = true;
         setIsAnimating(true);
@@ -2852,14 +2854,9 @@ export const useGameEngine = () => {
         sfx.playCrash();
         vibrate(50);
         triggerShake();
-        const wall=blocks.find(b=>b.r===r&&b.c===c&&!b.isDestroyed&&b.val<0);
-        if(wall){recordMastery({type:'wall',count:1});rewardConfigurationWall(wall);}
-        setBlocks(prev => {
-            const nb = [...prev];
-            const target = nb.find(b => b.r === r && b.c === c && !b.isDestroyed);
-            if (target) target.isDestroyed = true;
-            return nb;
-        });
+        if(target.val<0){recordMastery({type:'wall',count:1});rewardConfigurationWall(target);}
+        const hit = blocks.map(b => b.id === target.id ? { ...b, isDestroyed: true } : { ...b });
+        setBlocks(hit);
         setGadgets(g => {
             const idx = g.indexOf('disruptor');
             const ng = [...g];
@@ -2868,13 +2865,8 @@ export const useGameEngine = () => {
         });
         setActiveGadget(null);
         await paceDelay(200);
-        let currentBlocks = blocks.filter(b => !b.isDestroyed);
+        const currentBlocks = hit.filter(b => !b.isDestroyed);
         const currentGrav = getGravityDir(boardAngle);
-        const moved = applyGravity(currentBlocks, currentGrav);
-        if (moved) {
-            setBlocks([...currentBlocks]);
-            await paceDelay(350);
-        }
         const res = await processFusionsAndGravity(currentBlocks, 0, currentGrav);
         const movesGained = res.movesGained || 0;
         await checkGameState(res.blocks, movesLeft + movesGained, boardAngle, targetScore);
@@ -2885,7 +2877,7 @@ export const useGameEngine = () => {
             processingRef.current = false;
             setIsAnimating(false);
         }
-    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, applyGravity, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery,rewardConfigurationWall,reactorActionPilot,gadgets,beginPilotAction]);
+    }, [emitBoardEvent, activeGadget, sfx, triggerShake, blocks, setBlocks, setGadgets, setActiveGadget, paceDelay, getGravityDir, boardAngle, processFusionsAndGravity, movesLeft, targetScore, checkGameState, setIsAnimating, recordMastery,rewardConfigurationWall,reactorActionPilot,gadgets,beginPilotAction]);
 
     const triggerUnstableCoreOnTarget = useCallback(async (r, c) => {
         if(reactorActionPilot)return;

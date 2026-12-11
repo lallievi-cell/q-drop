@@ -23,7 +23,7 @@ function lessonDraft(id){
             break;
         case 'reserve':s.board.nextPiece=2;s.board.maxBlock=2;break;
         case 'rotation':s.board.blocks=[block('training-anchor',4,0,2)];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;break;
-        case 'laser':s.board.blocks=[block('training-wall',4,2,-1)];break;
+        case 'laser':s.board.blocks=[block('training-wall',4,2,-1),block('training-cube',3,2,1)];break;
         case 'joker':s.board.blocks=[block('training-left',4,1,4),block('training-right',4,3,4)];s.board.nextPiece=1;s.board.maxBlock=4;break;
     }
     if(!validDraft(s)||s.progressionMode!=='practice')throw Error('Invalid canonical lesson '+id);
@@ -56,7 +56,7 @@ function proven(id,step,before,after,feedback){
         case 'merge':return a.blocks.some(x=>x.val===3)&&feedback?.fusionCount===1&&e.score>old.score;
         case 'reserve':return a.reservedPiece===b.nextPiece&&(step===0||a.nextPiece===b.reservedPiece)&&e.energy.spent===old.energy.spent;
         case 'rotation':return a.angle!==b.angle&&feedback?.motion?.some(f=>f.kind==='rotation');
-        case 'laser':return !a.blocks.some(x=>x.id==='training-wall')&&after.gadgets.charges.disruptor===0&&e.energy.spent===old.energy.spent;
+        case 'laser':return a.blocks.some(x=>x.id==='training-cube'&&x.r===4&&x.c===2)&&!a.blocks.some(x=>x.id==='training-wall')&&after.gadgets.charges.disruptor===0&&e.energy.spent===old.energy.spent;
         case 'joker':return a.blocks.some(x=>x.val===5)&&after.gadgets.charges.dark_matter===0&&e.score>old.score;
         case 'portal':return step===0?e.status==='portal'&&e.score>=e.contract.target:e.status==='shop'&&Number.isInteger(e.reward?.breakdown.carry)&&!terminalReceipt(after);
         default:return false;

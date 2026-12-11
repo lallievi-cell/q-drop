@@ -477,6 +477,25 @@ it.skipIf(!reactorLegacy)('exports frozen legacy semantic traces for Reactor reg
     console.info('Reactor frozen legacy trace exports',JSON.stringify({core,rows:rows.length}));
 },900000);
 
+it('keeps the Classic laser armed on empty cells and settles the stack on a hit',async()=>{
+    vi.useFakeTimers();vi.stubGlobal('localStorage',{getItem:()=>null});vi.stubGlobal('navigator',{});
+    const session=createSession('core_standard','laser-stack');
+    const {state,render,settle}=session;
+    try{
+        render().startRun({seed:'laser-stack'});
+        Object.assign(state,{boardAngle:0,gadgets:['disruptor'],blocks:[
+            {id:'base',r:4,c:2,val:4},{id:'top',r:3,c:2,val:2}
+        ]});
+        render().activateDisruptor();
+        await settle(render().triggerDisruptorOnTarget(2,2));
+        expect(state.gadgets).toEqual(['disruptor']);
+        expect(state.activeGadget).toBe('disruptor');
+        await settle(render().triggerDisruptorOnTarget(4,2));
+        expect(state.gadgets).toEqual([]);
+        expect(state.blocks.filter(b=>!b.isDestroyed)).toMatchObject([{id:'top',r:4,c:2}]);
+    }finally{session.dispose();}
+});
+
 it('feeds real fusion and launch events to the isolated Reactor energy ledger without changing legacy state',async()=>{
     const {shadowEnergy}=await import('../reactor/shadowEnergy.js');
     const {createEnergy,settleEnergy}=await import('../reactor/energyLedger.js');
