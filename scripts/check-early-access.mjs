@@ -623,9 +623,21 @@ try{
     // Actual target-reaching fusion with 12 energy left creates a genuine market.
     for(const marketVariant of ["fixed","random"]){
     const marketContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
-    if(marketVariant==='fixed')await marketContext.addInitScript(()=>{let state=0x9e3779b9;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};});
     const market=await marketContext.newPage();market.on('pageerror',e=>errors.push(e.message));
-    await market.goto(url);await chooseExpedition(market);await market.locator('[data-rx-research-start]').click();
+    await market.goto(url);await chooseExpedition(market);
+    // Replay the real expedition that clipped its three routes in short landscape.
+    const regressionSeed='QD-LMSN5S';
+    if(marketVariant==='fixed')await market.evaluate(seed=>{
+        const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const draws=Array.from(seed.slice(3),letter=>(alphabet.indexOf(letter)+0.5)/alphabet.length);
+        const original=Math.random;
+        Math.random=()=>{
+            const value=draws.shift();
+            if(!draws.length)Math.random=original;
+            return value;
+        };
+    },regressionSeed);
+    await market.locator('[data-rx-research-start]').click();
     await market.locator('[data-rx-board]').waitFor();
     await market.evaluate(k=>{
         const s=JSON.parse(localStorage.getItem(k));
@@ -645,18 +657,34 @@ try{
     await market.locator('[data-rx-open-atlas]').waitFor();
     const marketApp=market.locator('.rx-app');
     const marketRaw=await market.evaluate(k=>localStorage.getItem(k),key);
-    const cleared=JSON.parse(marketRaw).encounter;
+    const marketSave=JSON.parse(marketRaw),cleared=marketSave.encounter;
+    if(marketVariant==='fixed')assert.equal(marketSave.seed,regressionSeed);
     console.log('Market layout fixture',marketVariant,JSON.parse(marketRaw).seed,await market.locator('[data-rx-offer]').evaluateAll(els=>els.map(el=>el.getAttribute('data-rx-offer'))));
     assert.equal(cleared.energy.current,12);
     assert.equal(cleared.reward.breakdown.carry,6);
     assert.ok(cleared.score>=cleared.contract.target);
-    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+    for(const viewport of [{width:320,height:568},{width:320,height:640},{width:360,height:740},{width:390,height:844},{width:568,height:320},{width:740,height:360}]){
         await market.setViewportSize(viewport);
         for(const lang of ['it','en']){
             if(await marketApp.getAttribute('lang')!==lang)await market.getByRole('button',{name:'Language',exact:true}).click();
             await marketApp.evaluate(e=>{e.scrollTop=0;});
             await market.evaluate(()=>document.fonts.ready);
             const offers=market.locator('[data-rx-offer]');
+            const lines=await offers.evaluateAll(cards=>cards.map(card=>{
+                const grade=card.querySelector('[data-rx-offer-tier]'),level=card.querySelector('.qdrop-level-mark');
+                const bounds=card.getBoundingClientRect();
+                const visible=[grade,level,card.querySelector('.qdrop-price'),card.querySelector('.qdrop-stock-name')].every(el=>{
+                    const r=el.getBoundingClientRect(), at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                    return r.width>0&&r.height>0&&r.left>=bounds.left&&r.right<=bounds.right+1&&el.contains(at);
+                });
+                return {id:card.dataset.rxOffer,tier:card.dataset.tier,offered:Number(card.dataset.rxOfferLevel),grade:grade.textContent,level:level.textContent,visible};
+            }));
+            for(const line of lines){
+                const previous=marketSave.relics.find(relic=>relic.id===line.id)?.level??0;
+                assert.equal(line.grade,'Tier '+['','I','II','III'][line.tier]);
+                assert.equal(line.level,previous&&previous<line.offered?'L'+previous+' → L'+line.offered:'Lv. '+line.offered);
+                assert.ok(line.visible,'offer grade or price clipped before inspection '+line.id+' '+viewport.width+' '+lang);
+            }
             for(let i=0;i<await offers.count();i++){
                 await offers.nth(i).click();
                 await marketApp.evaluate(e=>{e.scrollTop=0;});
@@ -665,6 +693,10 @@ try{
                     assert.ok(box&&box.y>=0&&box.y+box.height<=viewport.height+1,'workshop control outside viewport '+viewport.width+' '+lang+' '+selector+' '+JSON.stringify(box));
                     assert.ok(await market.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return [0.25,0.5,0.75].every(f=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*f)));}),'workshop control visually covered '+viewport.width+' '+lang+' '+selector);
                 }
+                assert.ok(await market.locator('[data-rx-buy] .qdrop-price').evaluate(price=>{
+                    const r=price.getBoundingClientRect(),button=price.closest('button').getBoundingClientRect();
+                    return r.left>=button.left&&r.right<=button.right+1&&r.top>=button.top&&r.bottom<=button.bottom+1;
+                }),'price outside purchase button '+viewport.width+' '+lang);
                 await market.locator('[data-rx-panel-open=offer-effect]').click();
                 const info=market.locator('dialog[open][data-rx-panel=offer-effect]');await info.waitFor();
                 assert.ok((await info.locator('.rx-offer-full-copy').innerText()).length>20);
@@ -683,10 +715,15 @@ try{
             const routeButtons=market.locator('[data-rx-route]');
             const count=await routeButtons.count();assert.ok(count>0);
             for(let i=0;i<count;i++){
-                const bounds=await routeButtons.nth(i).boundingBox();
-                assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=viewport.height+1,'route card outside viewport');
-                await routeButtons.nth(i).click();
-                assert.equal(await routeButtons.nth(i).getAttribute('aria-pressed'),'true');
+                const route=routeButtons.nth(i);
+                const visible=await route.evaluate(el=>{
+                    const r=el.getBoundingClientRect();
+                    return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth+1&&
+                        [r.top+2,r.top+r.height/2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+                });
+                assert.ok(visible,'route clipped or covered '+marketSave.seed+' '+viewport.width+'×'+viewport.height+' '+lang+' '+await route.getAttribute('data-rx-route')+' '+JSON.stringify(await route.boundingBox()));
+                await route.click();
+                assert.equal(await route.getAttribute('aria-pressed'),'true');
                 const go=await market.locator('[data-rx-enter]').boundingBox();
                 assert.ok(go&&go.y>=0&&go.y+go.height<=viewport.height+1,'atlas enter outside viewport '+viewport.width+' '+lang+' '+JSON.stringify(go));
                 assert.ok(await market.locator('[data-rx-enter]').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'atlas enter covered');
@@ -730,7 +767,7 @@ try{
     console.log('P1 to P2: 12 remaining → 6 carry → 26 actual starting energy, previous score preserved in history, exact restore');
     assert.deepEqual(errors,[]);
     await marketContext.close();
-    console.log('Workshop and Atlas: six mobile layouts, real offers, inventory, route selection and actual next encounter',marketVariant);
+    console.log('Workshop and Atlas: twelve phone/language variants, offer grades, inventory, route selection and actual next encounter',marketVariant);
     }
 
     // Public observatory uses one catalog tab and a native details sheet.
