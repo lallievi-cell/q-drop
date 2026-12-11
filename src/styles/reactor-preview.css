@@ -2125,11 +2125,14 @@
 }
 @media (max-height:680px) and (orientation:portrait), (max-height:550px) and (orientation:landscape) {
     .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric {
-        display:flex;flex-flow:row wrap;align-items:baseline;align-content:center;
-        justify-content:space-between;gap:1px 4px;padding:2px 5px;
+        display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:11px 20px 16px;
+        align-content:center;gap:0;padding:2px 5px;
     }
-    .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric strong {font-size:clamp(16px,4vw,20px)}
-    .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric-detail {width:100%;min-height:0}
+    .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric > span {line-height:11px}
+    .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric strong {
+        font-size:clamp(16px,4vw,20px);line-height:20px;
+    }
+    .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric-detail {min-height:0;line-height:10px}
     .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-header {gap:4px;min-height:44px;padding:0}
     .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-header h1 {font-size:13px}
     .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-header .rx-brand {width:35px;height:29px}
@@ -2138,7 +2141,7 @@
     .rx-app[data-rx-early-access=true] .rx-arena .rx-finale {min-height:0;padding:2px 4px;gap:5px}
     .rx-app[data-rx-early-access=true] .rx-arena .rx-board-wrap.qdrop-board {--board-frame:6px;--launch-key-height:32px}
 }
-@media (orientation:portrait) and (max-height:700px) {
+@media (orientation:portrait) and (max-height:600px) {
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell:has(.rx-board-slot) {
         position:relative;--flight-tools-width:154px;
     }
@@ -2151,20 +2154,14 @@
     }
     .rx-app .rx-shell:has(.rx-board-slot) .rx-arena-tools :is(.rx-build-mini,[data-rx-panel-open=build] svg,[data-rx-panel-open=flight-stats] svg) {display:none}
     .rx-app .rx-shell:has(.rx-board-slot) .rx-arena-tools .rx-panel-trigger strong {margin:0}
-    .rx-app[data-rx-early-access=true] .rx-arena > .rx-action-readout {
-        order:2;align-self:start;width:calc(100% - var(--flight-tools-width) - 4px);
-    }
-    .rx-app .rx-action-readout:has(.rx-portal-commands) .rx-feedback-content {display:none}
-    .rx-app .rx-action-readout .rx-portal-commands {width:100%;margin:0}
-    .rx-app .rx-action-readout .rx-portal-commands > .rx-primary {flex:1}
-    .rx-app .rx-action-readout .rx-portal-commands .rx-panel-trigger {min-width:40px}
+
 }
 /* On a short phone, the next piece and reserve fit beside the launch lanes. */
 @media (orientation:portrait) and (max-height:600px) {
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena:has(.rx-board-slot) {
         display:grid;grid-template-columns:minmax(0,1fr) 92px;
-        grid-template-areas:"mission mission" "board instruments" "dock dock" "readout readout";
-        grid-template-rows:auto minmax(0,1fr) auto 44px;
+        grid-template-areas:"mission mission" "board instruments" "board portal" "dock dock" "readout readout";
+        grid-template-rows:auto minmax(0,1fr) 44px auto 44px;
     }
     .rx-app[data-rx-early-access=true] .rx-arena .rx-board-slot {grid-area:board;align-self:stretch}
     .rx-app[data-rx-early-access=true] .rx-arena > :is(.rx-finale,.rx-route-objective) {grid-area:mission}
@@ -2178,7 +2175,18 @@
     .rx-app[data-rx-early-access=true] .rx-arena .rx-anomaly {display:block}
     .rx-app[data-rx-early-access=true] .rx-arena .rx-anomaly > :is(img,svg) {display:none}
     .rx-app[data-rx-early-access=true] .rx-arena .rx-dock-group {grid-area:dock}
-    .rx-app[data-rx-early-access=true] .rx-arena .rx-action-readout {grid-area:readout}
+    .rx-app[data-rx-early-access=true] .rx-arena .rx-action-readout[data-flight] {display:contents}
+    .rx-app[data-rx-early-access=true] .rx-action-readout .rx-feedback-content {
+        grid-area:readout;align-self:center;width:calc(100% - var(--flight-tools-width) - 4px);
+        font-size:11px;line-height:1.15;
+    }
+    .rx-app .rx-action-readout .rx-portal-commands {
+        grid-area:portal;width:100%;margin:0;align-items:stretch;gap:2px;
+    }
+    .rx-app .rx-action-readout .rx-portal-commands .rx-panel-trigger {min-width:34px;padding:2px}
+    .rx-app .rx-portal-commands .rx-panel-trigger > span:last-child {display:none}
+    .rx-app .rx-action-readout .rx-portal-commands .rx-primary {min-width:0;flex:1;padding:2px;font-size:12px}
+
 }
 @media (orientation:landscape) and (max-height:380px) {
     .rx-app[data-rx-early-access=true] .rx-shell:has(.rx-board-slot) .rx-metric {
