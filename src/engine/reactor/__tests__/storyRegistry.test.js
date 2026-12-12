@@ -5,7 +5,7 @@ const input=(receipts,extra={})=>({progress:{ok:true,receipts},stationKind:'new'
 describe('Genesis story registry',()=>{
     it('has unique stable IDs, valid speaker keys and short original bilingual lines',()=>{
         expect(PROLOGUE).toHaveLength(3);
-        expect(SCENES.length).toBe(45);
+        expect(SCENES.length).toBe(48);
         expect(Object.keys(STORY_TITLES).sort()).toEqual(SCENES.map(s=>s.id).sort());
         expect(new Set(SCENES.map(s=>s.id)).size).toBe(SCENES.length);
         for(const s of SCENES){
