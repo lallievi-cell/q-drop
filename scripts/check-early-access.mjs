@@ -912,6 +912,13 @@ try{
             await boss.locator('[data-rx-panel-open=barrier-details]').click();
             await boss.locator('dialog[open] [data-rx-finale-aspect]').waitFor();await boss.keyboard.press('Escape');
         }
+        // Browser chrome and display cutouts can leave a short usable playing
+        // area even when the portrait viewport is above the compact breakpoint.
+        await boss.setViewportSize({width:375,height:627});
+        const cutouts=await boss.addStyleTag({content:'.rx-app[data-rx-screen=playing] {padding-block:24px 28px !important}'});
+        await checkFlightControls(boss);
+        assert.ok((await boss.locator('[data-rx-board]').boundingBox()).width>=200,'cutouts squeezed the boss board');
+        await cutouts.evaluate(node=>node.remove());
         await boss.setViewportSize({width:390,height:844});
         await boss.locator('[data-rx-lane="'+fixture.lane+'"]').click();
         await boss.locator('[data-rx-extract]').click();
