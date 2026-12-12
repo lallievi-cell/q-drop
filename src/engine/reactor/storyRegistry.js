@@ -43,18 +43,23 @@ const CHAPTER_DIALOGUE=Object.freeze([
     "clear-2",
     93.8,
     "fracture",
-    "Un bordo mobile",
-    "A moving edge",
+    "Porta Bassa",
+    "Low Gate",
     [
       [
+        "ione",
+        "Su questa carta manca Porta Bassa. Mia zia ci portava il pane ogni mattina.",
+        "Low Gate is missing from this chart. My aunt used to deliver bread there every morning."
+      ],
+      [
         "nadir",
-        "Prima della Frattura, le coordinate erano promesse. Adesso sono domande.",
-        "Before the Fracture, coordinates were promises. Now they are questions."
+        "Il nome è sotto il nastro. Se lo sollevi piano si legge ancora.",
+        "The name is under the tape. Lift it slowly and you can still read it."
       ],
       [
         "ione",
-        "Segna ciò che hai visto, non quello che vorremmo trovare.",
-        "Mark what you saw, not what we wish to find."
+        "Fallo tu. A me è già rimasta una lettera sul dito.",
+        "You do it. I’ve already got a letter stuck to my finger."
       ]
     ]
   ],
@@ -258,8 +263,18 @@ const CHAPTER_DIALOGUE=Object.freeze([
     [
       [
         "nadir",
-        "Le tracce indicano tempi incompatibili. Il segnale non arriva necessariamente nello stesso ordine in cui è partito.",
-        "The traces show incompatible times. The signal doesn't necessarily arrive in the order it was sent."
+        "Ho due registrazioni. In una chiediamo «Ci senti?». Nell’altra ci rispondono sei minuti prima.",
+        "I have two recordings. On one we ask, ‘Can you hear us?’ On the other the answer comes six minutes earlier."
+      ],
+      [
+        "ione",
+        "Fammi sentire il fondo. Quando tengo premuto il tasto della radio mi sbatte l’anello sul banco.",
+        "Play me the quiet part. When I hold down the radio key, my ring taps the desk."
+      ],
+      [
+        "nadir",
+        "Eccolo. Anche nell’altra. Tengo tutti e due gli orari.",
+        "There. And on the other one too. I’m keeping both times."
       ]
     ]
   ],
@@ -591,6 +606,21 @@ const STATION_DIALOGUE=[
         line('nadir','Sulla mappa l’ho segnata come una biforcazione.','I marked it as a fork on the map.'),
         line('vela','Era il punzone di mia madre. Saltava sempre sul secondo colpo. La mappa me la presti, stasera?','That was my mother’s stamp. It always slipped on the second strike. Could I borrow your map tonight?'),
     ]],
+    ['return-nadir-tape','beacon-survey',19,'lume','Sotto il nastro','Under the tape',[
+        line('nadir','Il faro che hai centrato usa il vecchio codice di Porta Bassa. Tieni fermo il foglio mentre tolgo il nastro.','The beacon you hit answers to the old Low Gate code. Hold the chart still while I peel off the tape.'),
+        line('ione','«Nessun accesso». È la tua grafia. Ero di turno quando abbiamo smesso di mandare convogli.','“No access.” That’s your handwriting. I was on duty when we stopped sending convoys.'),
+        line('nadir','Mi mancava un rilevamento. Ho firmato lo stesso.','I was one reading short. I signed it anyway.'),
+    ]],
+    ['return-nadir-sign','repeat-survey',18,'lume','La seconda firma','The second signature',[
+        line('nadir','Due spedizioni, due risposte del faro. Ione, mi passi il registro dei convogli?','Two expeditions. The beacon answered on both. Ione, could you pass me the convoy register?'),
+        line('ione','La gomma è nel cassetto.','The eraser’s in the drawer.'),
+        line('nadir','Mi serve la penna. Chi legge deve vedere anche chi ha chiuso la strada. Firmo qui sotto.','I need the pen. Whoever reads this should see who closed the road, too. I’ll sign underneath.'),
+    ]],
+    ['return-nadir-bread','named-survey',17,'signal','Il giro del pane','The bread round',[
+        line('sera','Ho sentito voi due parlare di Porta Bassa. Sul retro della carta c’è ancora una macchia d’olio?','I heard you two talking about Low Gate. Is there still a grease stain on the back of the chart?'),
+        line('nadir','Sì. Copre quasi tutta la scala. Ho provato a pulirla per anni.','Yes. It covers most of the scale. I spent years trying to clean it off.'),
+        line('sera','La fornaia ci incartava le focacce con le copie venute male. Tienila, quella. Mi ricordo perfino il sale.','The baker used the misprints to wrap flatbread. Keep that one. I can even remember the salt.'),
+    ]],
     ['return-coffee','repeat-victory',21,'lume','Come lo prendi?','How do you take it?',[
         line('vela','Due viaggi fino in fondo e il caffè me lo devo ancora fare io. Ione, come lo prendi?','Two trips all the way through and I’m still making the coffee. Ione, how do you take yours?'),
         line('sera','Posso restare in linea mentre lo bevete? Qui non si sente mai nessuno fare colazione.','Could I stay on while you drink it? I never hear anyone having breakfast here.'),
@@ -627,8 +657,13 @@ export const isStorySceneId=id=>ids.has(id);
 // without deleting the terminal draft (including its earned ECHO handoff).
 // Earlier receipts lacking detailed boss IDs get generic milestones, never
 // invented anomaly identities. The finale is exact-campaign evidence only.
+const READ_BEFORE={
+    'return-nadir-sign':['return-nadir-tape'],
+    'return-nadir-bread':['return-nadir-sign','sea-name'],
+    'return-coffee':['entropy-home'],
+};
 const ASCENT_IDS=new Set(['reactor-p14-ascent-e-v1']);
-export function eligibleStoryScenes({progress,stationKind,flight=null,seen=[],dismissed=[],busy=false,error=false,echo=false}={}){
+export function eligibleStoryScenes({progress,stationKind,flight=null,seen=[],dismissed=[],readScenes=seen,busy=false,error=false,echo=false}={}){
     if(!progress?.ok||busy||error||echo||!['new','first','result'].includes(stationKind))return [];
     const receipts=progress.receipts.filter(r=>ASCENT_IDS.has(r.campaignId)&&r.version===2);
     // The runtime and storage adapter supply a validated expedition. A paid extraction
@@ -639,10 +674,12 @@ export function eligibleStoryScenes({progress,stationKind,flight=null,seen=[],di
     const highest=receipts.reduce((n,r)=>Math.max(n,r.cleared),live);
     const losses=receipts.filter(r=>r.outcome==='lost').length;
     const victories=receipts.filter(r=>r.outcome==='victory'&&r.cleared===14).length;
+    const surveys=receipts.filter(r=>r.mastery?.beaconCaptures>0).length;
     const gates={'first-loss':losses>=1,'second-loss':losses>=2,'third-loss':losses>=3,'fourth-loss':losses>=4,'fifth-loss':losses>=5,'act-1':highest>=3,'act-2':highest>=6,'act-3':highest>=10,victory:victories>0,
+        'beacon-survey':surveys>=1,'repeat-survey':surveys>=2,'named-survey':surveys>=2&&highest>=10,
         'forge-loss':receipts.some(r=>r.outcome==='lost'&&r.cleared>=6),'repeat-victory':victories>=2};
     for(let n=1;n<14;n++)gates['clear-'+n]=highest>=n;
-    return STORY_SCENES.filter(s=>gates[s.gate]&&!seen.includes(s.id)&&!dismissed.includes(s.id))
+    return STORY_SCENES.filter(s=>gates[s.gate]&&(READ_BEFORE[s.id]??[]).every(id=>readScenes.includes(id))&&!seen.includes(s.id)&&!dismissed.includes(s.id))
         .sort((a,b)=>b.priority-a.priority||SCENES.indexOf(a)-SCENES.indexOf(b));
 }
 export function nextStoryScene(input){return eligibleStoryScenes(input)[0]??null;}
@@ -651,6 +688,6 @@ export function storyOffers(input,atStation){
     const scenes=eligibleStoryScenes(input);
     return {
         transmission:scenes.find(s=>!isStationConversation(s)),
-        conversation:atStation?scenes.find(s=>isStationConversation(s)&&(s.id!=='return-coffee'||input.seen?.includes('entropy-home'))):undefined,
+        conversation:atStation?scenes.find(isStationConversation):undefined,
     };
 }

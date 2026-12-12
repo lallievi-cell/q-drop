@@ -44,13 +44,40 @@ describe('Genesis isolated story journal',()=>{
     });
     it('fits a complete campaign archive inside the bounded existing journal and replays in narrative order',()=>{
         const s=db();
-        const progress={ok:true,receipts:[...Array.from({length:5},()=>evidence(6).receipts[0]),...Array.from({length:2},()=>evidence(14,'victory').receipts[0])]};
+        const progress={ok:true,receipts:[...Array.from({length:5},()=>({...evidence(6).receipts[0],mastery:{beaconCaptures:1}})),...Array.from({length:2},()=>evidence(14,'victory').receipts[0])]};
         let state=readStoryProgress(s).state;
-        for(const scene of STORY_SCENES)state=nextStoryProgress(state,{kind:'scene-seen',id:scene.id},progress);
-        expect(state.seen).toHaveLength(42);
+        for(let i=0;i<STORY_SCENES.length;i++){
+            const [scene]=eligibleStoryScenes({progress,stationKind:'new',seen:state.seen});
+            expect(scene).toBeDefined();
+            state=nextStoryProgress(state,{kind:'scene-seen',id:scene.id},progress);
+        }
+        expect(state.seen).toHaveLength(45);
         const raw=JSON.stringify(state);expect(raw.length).toBeLessThan(2048);
         s.setItem(STORY_KEY,raw);expect(readStoryProgress(s).ok).toBe(true);
-        expect(projectStoryJournal({progress,state}).map(x=>x.scene.id)).toEqual(eligibleStoryScenes({progress,stationKind:'new'}).map(s=>s.id));
+        expect(projectStoryJournal({progress,state}).map(x=>x.scene.id)).toEqual(eligibleStoryScenes({progress,stationKind:'new',readScenes:state.seen}).map(s=>s.id));
+    });
+    it('remembers beacon surveys across expeditions and waits for the pilot to hear each witness',()=>{
+        const run=(runId,captures,cleared=3)=>({...evidence(cleared).receipts[0],runId,mastery:{beaconCaptures:captures}});
+        const progress={ok:true,receipts:[run('first',5)]};
+        let state=readStoryProgress(db()).state;
+        const read=id=>nextStoryProgress(state,{kind:'scene-seen',id},progress);
+        const first='return-nadir-tape',second='return-nadir-sign',last='return-nadir-bread';
+        state=nextStoryProgress(state,{kind:'scene-dismiss',id:first},progress);
+        expect(read(second)).toBeNull();
+        expect(nextStoryProgress(state,{kind:'scene-seen',id:second},
+            {ok:true,receipts:[run('first',5),run('second',1)]})).toBeNull();
+        state=read(first);
+        expect(read(second)).toBeNull();
+        progress.receipts.push(run('second',0,10),{...run('practice-campaign',2),campaignId:'reactor-p14-finale-v1'});
+        expect(read(second)).toBeNull();
+        progress.receipts.push(run('third',1));
+        state=read(second);
+        expect(read(last)).toBeNull();
+        state=read('sea-name');
+        state=read(last);
+        expect(projectStoryJournal({progress,state}).map(e=>e.scene.id)).toContain(last);
+        const noSurveys={ok:true,receipts:[run('no-surveys',0,10)]};
+        expect(projectStoryJournal({progress:noSurveys,state}).map(e=>e.scene.id)).toEqual(['sea-name']);
     });
     it('groups only verified archived scenes by act without adding locked chapters',()=>{
         const initial=readStoryProgress(db()).state;

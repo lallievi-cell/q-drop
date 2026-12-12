@@ -32,7 +32,7 @@ export function nextStoryProgress(state,command,progress,flight=null){
     if(command.kind==='intro-seen')return {...state,intro:'seen'};
     if(command.kind==='intro-skip')return {...state,intro:state.intro==='seen'?'seen':'skipped'};
     if(!['scene-seen','scene-dismiss'].includes(command.kind)||!known.has(command.id))return null;
-    const eligible=eligibleStoryScenes({progress,flight,stationKind:'new'});
+    const eligible=eligibleStoryScenes({progress,flight,stationKind:'new',readScenes:state.seen});
     if(!eligible.some(s=>s.id===command.id))return null;
     if(command.kind==='scene-seen')return {...state,seen:[...new Set([...state.seen,command.id])].sort(),dismissed:state.dismissed.filter(id=>id!==command.id)};
     if(state.seen.includes(command.id))return state;
@@ -61,7 +61,7 @@ export async function saveStoryProgress(storage,locks,command){
 export function projectStoryJournal({progress,state,flight=null,includeIntro=true}={}){
     if(!valid(state)||!progress?.ok)return [];
     const intro=includeIntro&&state.intro!=='unseen'?PROLOGUE.map(scene=>({scene,status:state.intro})):[];
-    const actual=eligibleStoryScenes({progress,flight,stationKind:'new'});
+    const actual=eligibleStoryScenes({progress,flight,stationKind:'new',readScenes:state.seen});
     const archived=actual.filter(s=>state.seen.includes(s.id)||state.dismissed.includes(s.id))
         .map(scene=>({scene,status:state.seen.includes(scene.id)?'seen':'dismissed'}));
     return [...intro,...archived];
