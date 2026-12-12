@@ -2060,7 +2060,7 @@
    status row for aim, score and extraction so a tap cannot resize the board. */
 @media (orientation:portrait), (orientation:landscape) and (max-height:550px) {
     .rx-app[data-rx-early-access=true][data-rx-screen=playing]:has(.rx-board-slot) {
-        height:100dvh;min-height:0;
+        height:100dvh;min-height:0;container:flight / size;
         padding-block:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom));
     }
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell:has(.rx-board-slot) {
@@ -2141,7 +2141,7 @@
     .rx-app[data-rx-early-access=true] .rx-arena .rx-finale {min-height:0;padding:2px 4px;gap:5px}
     .rx-app[data-rx-early-access=true] .rx-arena .rx-board-wrap.qdrop-board {--board-frame:6px;--launch-key-height:32px}
 }
-@media (orientation:portrait) and (max-height:600px) {
+@container flight (orientation:portrait) and (max-height:600px) {
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-shell:has(.rx-board-slot) {
         position:relative;--flight-tools-width:154px;
     }
@@ -2157,7 +2157,7 @@
 
 }
 /* On a short phone, the next piece and reserve fit beside the launch lanes. */
-@media (orientation:portrait) and (max-height:600px) {
+@container flight (orientation:portrait) and (max-height:600px) {
     .rx-app[data-rx-early-access=true][data-rx-screen=playing] .rx-arena:has(.rx-board-slot) {
         display:grid;grid-template-columns:minmax(0,1fr) 92px;
         grid-template-areas:"mission mission" "board instruments" "board portal" "dock dock" "readout readout";
