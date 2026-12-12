@@ -20,6 +20,24 @@ try{
     assert.equal(await app.getAttribute('data-rx-campaign-mode'),'seeded-p14-ascent-e-v1');
     assert.equal(await app.getAttribute('data-rx-campaign-length'),'14');
 
+    // Check the visible viewport and actual hit targets; a clipped button can
+    // have a valid rectangle even when a sibling covers it.
+    async function checkFlightControls(p){
+        const geometry=await p.evaluate(()=>{
+            const app=document.querySelector('.rx-app'),view=window.visualViewport;
+            const controls=[...app.querySelectorAll('.rx-arena button,.rx-arena-tools button')].filter(e=>e.getClientRects().length);
+            const obscured=controls.filter(e=>{
+                const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+                return r.left<-.5||r.top<-.5||r.right>view.width+.5||r.bottom>view.height+.5||
+                    !e.contains(document.elementFromPoint(x,y));
+            }).map(e=>e.outerHTML.slice(0,95));
+            return {overflow:app.scrollHeight-app.clientHeight,page:document.scrollingElement.scrollHeight-innerHeight,
+                width:document.querySelector('[data-rx-board]').getBoundingClientRect().width,obscured};
+        });
+        assert.ok(geometry.overflow<=1&&geometry.page<=1&&geometry.width>=140&&!geometry.obscured.length,
+            'flight controls inaccessible '+JSON.stringify([p.viewportSize(),geometry]));
+    }
+
     async function chooseExpedition(p){
         await p.locator('[data-rx-home-primary]').click();
         if(await p.locator('[data-rx-story-skip]').count())await p.locator('[data-rx-story-skip]').click();
@@ -467,7 +485,7 @@ try{
     // Public arena: no scrolling to reach the board, reserve or basic gadgets;
     // modal tools do not issue commands, including keyboard shortcuts.
     await mkdir('reactor-arena-qa',{recursive:true});
-    for(const viewport of [{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
+    for(const viewport of [{width:320,height:510},{width:375,height:627},{width:320,height:640},{width:360,height:740},{width:390,height:844}]){
         await page.setViewportSize(viewport);
         for(const lang of ['it','en']){
             if(await app.getAttribute('lang')!==lang)await page.getByRole('button',{name:'Language',exact:true}).click();
@@ -481,6 +499,10 @@ try{
             }
             assert.ok(bounds['[data-rx-board]'].width>=165,'board too small');
             assert.ok(await app.evaluate(e=>e.scrollHeight<=e.clientHeight+3),'arena scroll overflow '+viewport.width+' '+lang);
+            const boardBefore=await page.locator('[data-rx-board]').boundingBox();
+            await page.locator('[data-rx-laser]').click();await checkFlightControls(page);
+            assert.deepEqual(await page.locator('[data-rx-board]').boundingBox(),boardBefore);
+            await page.locator('[data-rx-laser]').click();
             await page.screenshot({path:'reactor-arena-qa/arena-'+viewport.width+'-'+lang+'.png'});
             await page.locator('[data-rx-panel-open=build]').click();
             const sheet=page.locator('dialog[open][data-rx-panel=build]');
@@ -556,6 +578,7 @@ try{
         await flight.locator('[data-rx-lane="2"]').click();
         await flight.locator('[data-rx-extract]:enabled').waitFor();
         await flight.waitForFunction(()=>document.querySelector('.rx-app').dataset.rxMotionActive==='false');
+        await checkFlightControls(flight);
         const frames=await flight.evaluate(()=>{cancelAnimationFrame(window.qaFlightFrame);return window.qaFlightFrames;});
         assert.ok(frames.length>4&&frames.every(r=>r.every((v,i)=>Math.abs(v-frames[0][i])<0.6)),
             'outer board moved during launch or target reached '+JSON.stringify([viewport,frames[0],frames.at(-1)]));
@@ -884,6 +907,12 @@ try{
         await boss.goto(url);
         await boss.evaluate(({key,snapshot})=>localStorage.setItem(key,JSON.stringify(snapshot)),{key,snapshot:fixture.snapshot});
         await boss.reload();await boss.locator('[data-rx-resume]').click();
+        for(const viewport of [{width:320,height:510},{width:390,height:742},{width:568,height:320},{width:740,height:360}]){
+            await boss.setViewportSize(viewport);await checkFlightControls(boss);
+            await boss.locator('[data-rx-panel-open=barrier-details]').click();
+            await boss.locator('dialog[open] [data-rx-finale-aspect]').waitFor();await boss.keyboard.press('Escape');
+        }
+        await boss.setViewportSize({width:390,height:844});
         await boss.locator('[data-rx-lane="'+fixture.lane+'"]').click();
         await boss.locator('[data-rx-extract]').click();
         const ceremony=boss.locator('[data-rx-seal-ceremony]');await ceremony.waitFor();
