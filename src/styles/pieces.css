@@ -89,9 +89,11 @@ button.qdrop-piece-slot:not(:disabled):hover { border-color: #a5d6df; }
 .qdrop-piece-unit > .qdrop-piece-ice { inset: 0; }
 .qdrop-block { display: grid; place-items: center; }
 .qdrop-piece-unit[data-seated="true"] {
-    width: 79%; height: 79%;
+    --seated-size: 75%;
+    --piece-pulse-peak: 1;
+    width: var(--seated-size); height: var(--seated-size);
     /* Keep the seating offset aligned with the rim throughout a board turn. */
-    transform: rotate(var(--counter-turn,0deg)) translateY(-13%) rotate(calc(0deg - var(--counter-turn,0deg)));
+    transform: rotate(var(--counter-turn,0deg)) translateY(-12%) rotate(calc(0deg - var(--counter-turn,0deg)));
 }
 /* Reflected light stays on the lower bevel, leaving the numeral and any frost visible. */
 .qdrop-piece-unit[data-seated="true"]::after {

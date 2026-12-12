@@ -7,7 +7,7 @@ import {HazardVisual} from '../game/HazardVisual';
 
 // Actual gravity paths are provided by the resolver, never reconstructed
 // from RNG or guessed from the final board. CSS fallback stays linear.
-function MotionCube({sprite:s,ms}){
+function MotionCube({sprite:s,ms,field}){
     const node=useRef(null);
     useEffect(()=>{
         if(s.path.length<3||s.teleport||!node.current?.animate)return;
@@ -23,9 +23,13 @@ function MotionCube({sprite:s,ms}){
         const animation=node.current.animate(keys,{duration:ms,easing:'linear',fill:'both'});
         return ()=>animation.cancel();
     },[s,ms]);
-    return <span ref={node} className="rx-motion-cube" data-rx-motion-id={s.id} data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value} data-turn-thawed={s.turnThawed||undefined} data-destruction={s.destruction} data-wall-result={s.wallResult?.value}
+    return <span ref={node} className="rx-motion-cube" data-field={field} data-rx-motion-id={s.id} data-removed={s.removed||undefined} data-merging={s.merging||undefined} data-teleport={s.teleport||undefined} data-upgraded={s.nextValue!==undefined||undefined} data-fusion-result={s.fusionResult?.value} data-turn-thawed={s.turnThawed||undefined} data-destruction={s.destruction} data-wall-result={s.wallResult?.value}
         style={{left:s.from.c*20+'%',top:s.from.r*20+'%','--rx-dx':(s.to.c-s.from.c)*100+'%','--rx-dy':(s.to.r-s.from.r)*100+'%'}}>
-        {s.fusionResult||s.wallResult?<><span className="rx-fusion-before"><BlockVisual value={s.value} frozen={s.frozen} merging={s.merging}/></span><span className="rx-fusion-after"><BlockVisual value={(s.fusionResult??s.wallResult).value} frozen={(s.fusionResult??s.wallResult).frozen}/></span></>:<BlockVisual value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>}
+        <span className="rx-motion-cube-body">
+            {s.fusionResult||s.wallResult?<><span className="rx-fusion-before"><BlockVisual field={field} value={s.value} frozen={s.frozen} merging={s.merging}/></span>
+                <span className="rx-fusion-after"><BlockVisual field={field} value={(s.fusionResult??s.wallResult).value} frozen={(s.fusionResult??s.wallResult).frozen}/></span></>
+                :<BlockVisual field={field} value={s.nextValue??s.value} frozen={s.frozen} merging={s.merging}/>}
+        </span>
     </span>;
 }
 
@@ -63,7 +67,11 @@ export default function ReactorMotionLayer({steps,onFinish}){
         <div key={index} ref={tray} className="rx-motion-tray" style={{'--rx-ms':step.ms+'ms','--rx-turn':step.delta+'deg','--rx-counter-turn':-step.delta+'deg'}} data-turn={step.delta!==0||undefined}>
             {step.delta!==0&&<div className="rx-rotation-wells qdrop-wells">{Array.from({length:25},(_,i)=><span key={i} className="rx-rotation-well qdrop-well" data-rx-turn-well={i}/>)}</div>}
             {fields.map(f=><span key={f.type+':'+f.r+':'+f.c} className="rx-motion-field" data-rx-field-lifecycle={f.lifecycle} data-rx-field-type={f.type} style={{left:f.c*20+'%',top:f.r*20+'%',position:'absolute',width:'20%',height:'20%'}}><HazardVisual type={f.type} covered={step.sprites.some(s=>!s.removed&&s.to.r===f.r&&s.to.c===f.c)}/></span>)}
-            {step.sprites.map(s=><MotionCube key={s.id} sprite={s} ms={step.ms}/>)}
+            {step.sprites.map(s=>{
+                const seat=s.removed?s.from:s.to;
+                const field=step.fields.find(f=>f.r===seat.r&&f.c===seat.c);
+                return <MotionCube key={s.id} sprite={s} ms={step.ms} field={field?.type}/>;
+            })}
             {(step.rareFx??[]).map((fx,i)=><div key={i} className="rx-rare-fx" data-rx-rare-fx={fx.type} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}
             <BoardImpacts bursts={[{id:'rx-frame-'+index,events:step.originalEvents}]} hazards={step.fields} relics={[]}/>
             {step.terrainAccents.map((fx,i)=><div key={'terrain-'+i} className="rx-terrain-accent" data-rx-terrain-accent={fx.type} data-rx-terrain-event={fx.event} data-full={fx.full} style={{'--fx-col':fx.c,'--fx-row':fx.r}}><i/><b/></div>)}

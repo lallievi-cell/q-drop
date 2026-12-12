@@ -138,6 +138,7 @@
 .rx-instruments span{font-size:11px}
 .rx-next .qdrop-piece-unit{inset:1px}
 .rx-next .qdrop-piece-face .qdrop-piece-inscription{font-size:15px;line-height:1}
+.rx-cell[data-field],.rx-motion-cube[data-field]{--piece-pulse-peak:1}
 .rx-piece-wrap{position:absolute;inset:0;pointer-events:none}
 .rx-bezel{border-color:var(--rx-ink);box-shadow:0 3px #050913,0 8px 26px #000b,0 0 18px color-mix(in srgb,var(--rx-ink) 13%,transparent),inset 0 0 0 4px #0e2531}
 .rx-action-readout{min-height:26px;display:grid;place-items:center;text-align:center;padding:3px 6px;border-block:1px solid #34525d70;color:var(--rx-muted);font-size:11px}
@@ -157,7 +158,7 @@
 .rx-app .rx-route strong{font-size:12px;overflow-wrap:anywhere}
 .rx-route-note{line-height:1.5}
 @keyframes rx-readout{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-@keyframes rx-fuse{0%{transform:scale(.82);filter:brightness(1.7)}45%{transform:scale(1.09);filter:brightness(1.3)}100%{transform:scale(1);filter:none}}
+@keyframes rx-fuse{0%{transform:scale(.82);filter:brightness(1.7)}45%{transform:scale(var(--piece-pulse-peak,1.09));filter:brightness(1.3)}100%{transform:scale(1);filter:none}}
 @keyframes rx-seat{from{transform:scale(.92);opacity:.5}to{transform:scale(1);opacity:1}}
 @keyframes rx-portal-ignite{0%{box-shadow:0 0 0 #3bcab400}45%{box-shadow:0 0 32px #70f1ce99,inset 0 0 25px #70f1ce30}100%{box-shadow:0 0 18px #3bcab42a}}
 @keyframes rx-orbit{to{transform:rotate(360deg)}}
@@ -426,7 +427,12 @@
 .rx-motion-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3;isolation:isolate}
 .rx-motion-tray{position:absolute;inset:0}
 .rx-motion-cube{position:absolute;width:20%;height:20%;animation:rx-real-travel var(--rx-ms) cubic-bezier(.22,.72,.3,1) both}
-.rx-motion-cube .qdrop-piece-unit{display:block;position:absolute;inset:calc(var(--cell-gap,3px) + 3px);width:auto;height:auto}
+.rx-motion-cube-body,.rx-motion-field>.qdrop-field{position:absolute;inset:var(--cell-gap,3px)}
+.rx-motion-cube .qdrop-piece-unit{display:block;position:absolute;inset:3px;width:auto;height:auto}
+/* Both renderers seat the cube inside the well, above the field's readout. */
+.rx-cell .qdrop-piece-unit[data-seated],.rx-motion-cube .qdrop-piece-unit[data-seated]{
+    inset:0;margin:auto;width:var(--seated-size);height:var(--seated-size)
+}
 .rx-motion-cube .qdrop-piece-face{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%}
 .rx-motion-cube[data-removed=true]{animation-name:rx-real-consume}
 
@@ -481,7 +487,7 @@
 .rx-motion-cube[data-upgraded=true] .qdrop-piece-face.glossy-block{animation:rx-rare-upgrade var(--rx-ms) ease-out both}
 @keyframes rx-rare-orbit{0%{opacity:0;transform:rotate(-30deg) scale(.5)}35%{opacity:1}100%{opacity:0;transform:rotate(100deg) scale(1.2)}}
 @keyframes rx-rare-frost{0%{opacity:.1}35%{opacity:1}100%{opacity:0}}
-@keyframes rx-rare-upgrade{0%{filter:brightness(.85);transform:scale(.88)}40%{filter:brightness(1.75);transform:scale(1.1)}100%{filter:none;transform:scale(1)}}
+@keyframes rx-rare-upgrade{0%{filter:brightness(.85);transform:scale(.88)}40%{filter:brightness(1.75);transform:scale(var(--piece-pulse-peak,1.1))}100%{filter:none;transform:scale(1)}}
 
 /* Internal expanded boss test atlas and opaque Entropic instruments. */
 .rx-app .rx-route-panel .rx-map[data-expanded=true]{min-height:360px}
@@ -985,7 +991,7 @@
 .rx-motion-cube .rx-fusion-before{animation:rx-fusion-before var(--rx-ms) linear both}
 .rx-motion-cube .rx-fusion-after{animation:rx-fusion-after var(--rx-ms) cubic-bezier(.2,.8,.2,1) both}
 @keyframes rx-fusion-before{0%,45%{opacity:1}59%,100%{opacity:0}}
-@keyframes rx-fusion-after{0%,45%{opacity:0;transform:scale(.88)}64%{opacity:1;transform:scale(1.10)}100%{opacity:1;transform:scale(1)}}
+@keyframes rx-fusion-after{0%,45%{opacity:0;transform:scale(.88)}64%{opacity:1;transform:scale(var(--piece-pulse-peak,1.10))}100%{opacity:1;transform:scale(1)}}
 .rx-motion-tray .rx-fusion-accent{--fx-ink:#aee8e3;--fx-radius:55%;position:absolute;left:calc((var(--fx-col) + .5)*20%);top:calc((var(--fx-row) + .5)*20%);width:20%;height:20%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
 .rx-motion-tray .rx-fusion-accent[data-rx-fusion-accent="2"]{--fx-ink:#f7d8a1;--fx-radius:78%}
 .rx-motion-tray .rx-fusion-accent[data-rx-fusion-accent="3"]{--fx-ink:#dec2ff;--fx-radius:105%}

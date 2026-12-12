@@ -549,7 +549,7 @@ button.qdrop-piece-slot:disabled { opacity: .6; }
 
 @keyframes qdrop-merge-impact {
     0% { transform: scale(.94); }
-    47% { transform: scale(1.08); filter: brightness(1.2); }
+    47% { transform: scale(var(--piece-pulse-peak,1.08)); filter: brightness(1.2); }
 }
 
 .qdrop-dock {
