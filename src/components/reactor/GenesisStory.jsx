@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ChevronRight,Radio,BookOpen,Volume2,VolumeX} from 'lucide-react';
 import {sfx} from '../../utils/soundEngine';
 import {storyCue} from '../../engine/reactor/storyAudio.js';
-import {PROLOGUE,SPEAKERS,storyTitle as title} from '../../engine/reactor/storyRegistry.js';
+import {PROLOGUE,SPEAKERS,isStationConversation,storyTitle as title} from '../../engine/reactor/storyRegistry.js';
 import {groupStoryJournal} from '../../engine/reactor/storyProgress.js';
 import station from '../../assets/art/genesis/lume-cinematic.webp';
 import ionePortrait from '../../assets/art/genesis/ione-portrait.webp';
@@ -35,7 +35,7 @@ export function StoryDialogue({scenes,lang,busy=false,onComplete,onSkip,onLeave,
         <div className="genesis-story-frame" data-story-art={step.scene.art}>
             <img src={art[step.scene.art]} alt="" width="760" height="480"/>
             {portraits[step.line.speaker]&&<div className="genesis-story-portrait-frame"><img className="genesis-speaker-portrait" data-rx-story-portrait={step.line.speaker} src={portraits[step.line.speaker]} width="112" height="112" alt=""/></div>}
-            <span className="genesis-story-chapter">{intro?L('PROLOGO','PROLOGUE'):L('TRASMISSIONE','TRANSMISSION')} · {String(step.frame+1).padStart(2,'0')}</span>
+            <span className="genesis-story-chapter">{intro?L('PROLOGO','PROLOGUE'):isStationConversation(step.scene)?L('A LUME','AT LUME'):L('TRASMISSIONE','TRANSMISSION')} · {String(step.frame+1).padStart(2,'0')}</span>
         </div>
         <div className="genesis-story-content">
             <h2 tabIndex={-1} ref={head}>{title(step.scene,lang)}</h2>
@@ -63,7 +63,7 @@ export function FlightStoryDialogue(props){
         <StoryDialogue {...props}/>
     </dialog>;
 }
-export function StoryJournal({lang,entries,next,onRead,onPrologue,unavailable=false}){
+export function StoryJournal({lang,entries,next,conversation,onRead,onPrologue,unavailable=false}){
     const it=lang==='it',L=(a,b)=>it?a:b;
     const groups=groupStoryJournal(entries);
     const archive=groups.flatMap(g=>g.items);
@@ -74,6 +74,10 @@ export function StoryJournal({lang,entries,next,onRead,onPrologue,unavailable=fa
     return <section className="genesis-journal" data-rx-story-journal>
         <header className="genesis-journal-cover"><img src={signal} alt=""/><div><small><BookOpen size={15}/>{L('ARCHIVIO DI LUME','LUME ARCHIVE')}</small><h2>{L('Diario dei segnali','Signal journal')}</h2></div></header>
         {unavailable&&<p role="status">{L('Diario non leggibile: i tuoi salvataggi non verranno modificati.','Journal unavailable: your saves will not be changed.')}</p>}
+        {conversation&&<button className="genesis-journal-replay" data-rx-conversation={conversation.id} onClick={()=>onRead(conversation)}>
+            <img src={portraits[conversation.lines[0].speaker]} width="76" height="54" alt=""/>
+            <span><small>{L('Parla con ','Talk to ')+SPEAKERS[conversation.lines[0].speaker].name}</small><strong>{title(conversation,lang)}</strong></span><ChevronRight size={18}/>
+        </button>}
         {next&&<button className="genesis-journal-new" data-rx-story-new={next.id} onClick={()=>onRead(next)}><span><small>{L('NUOVA TRASMISSIONE','NEW TRANSMISSION')}</small><strong>{title(next,lang)}</strong></span><ChevronRight size={18}/></button>}
         <button data-rx-story-replay className="genesis-journal-replay" onClick={onPrologue}><img src={station} width="76" height="54" alt=""/><span><strong>{L('L’ultimo segnale · Prologo','The Last Signal · Prologue')}</strong><small>{L('Rileggi dall’inizio','Read from the beginning')}</small></span><ChevronRight size={18}/></button>
         {archive.length>0&&<div className="genesis-journal-heading"><h3>{L('Trasmissioni archiviate','Archived transmissions')}</h3><span data-rx-story-archive-count={archive.length}>{archive.length}</span></div>}
@@ -83,7 +87,7 @@ export function StoryJournal({lang,entries,next,onRead,onPrologue,unavailable=fa
             </button>
             <div className="genesis-journal-chapter-list" id={'genesis-chapter-'+id} hidden={open!==id}>{items.map(({scene,status})=><button type="button" key={scene.id} data-rx-story-archive={scene.id} onClick={()=>onRead(scene)}><span><strong>{title(scene,lang)}</strong><small>{status==='seen'?L('Letta','Read'):L('Saltata','Skipped')}</small></span><ChevronRight size={18}/></button>)}</div>
         </section>)}
-        {!next&&!archive.length&&<p>{L('Le nuove trasmissioni arrivano con i progressi delle tue spedizioni.','New transmissions arrive as your expeditions progress.')}</p>}
+        {!next&&!conversation&&!archive.length&&<p>{L('Le nuove trasmissioni arrivano con i progressi delle tue spedizioni.','New transmissions arrive as your expeditions progress.')}</p>}
     </section>;
 }
 export {PROLOGUE};

@@ -1,11 +1,11 @@
 import {describe,it,expect} from 'vitest';
-import {PROLOGUE,SCENES,SPEAKERS,STORY_TITLES,storyTitle,eligibleStoryScenes,nextStoryScene,isStorySceneId} from '../storyRegistry.js';
+import {PROLOGUE,SCENES,SPEAKERS,STORY_TITLES,storyTitle,eligibleStoryScenes,nextStoryScene,storyOffers,isStorySceneId} from '../storyRegistry.js';
 const receipt=(cleared,outcome='lost',campaignId='reactor-p14-ascent-e-v1')=>({version:2,cleared,outcome,campaignId});
 const input=(receipts,extra={})=>({progress:{ok:true,receipts},stationKind:'new',...extra});
 describe('Genesis story registry',()=>{
     it('has unique stable IDs, valid speaker keys and short original bilingual lines',()=>{
         expect(PROLOGUE).toHaveLength(3);
-        expect(SCENES.length).toBe(43);
+        expect(SCENES.length).toBe(45);
         expect(Object.keys(STORY_TITLES).sort()).toEqual(SCENES.map(s=>s.id).sort());
         expect(new Set(SCENES.map(s=>s.id)).size).toBe(SCENES.length);
         for(const s of SCENES){
@@ -40,6 +40,20 @@ describe('Genesis story registry',()=>{
         for(const stationKind of ['resume','claim','recover','echo'])expect(nextStoryScene(input([receipt(3)],{stationKind}))).toBeNull();
         expect(nextStoryScene(input([receipt(3)],{stationKind:'result'}))?.id).toBe('fracture-contact');
         for(const extra of [{busy:true},{error:true},{echo:true},{progress:{ok:false}}])expect(nextStoryScene(input([receipt(3)],extra))).toBeNull();
+    });
+    it('separates crew conversations from transmissions and ties them to completed runs',()=>{
+        const atHome=(receipts,extra)=>storyOffers(input(receipts,extra),true);
+        expect(atHome([receipt(1)]).conversation.id).toBe('return-first');
+        const known={seen:['return-first','entropy-home']};
+        expect(atHome([receipt(5)],known).conversation).toBeUndefined();
+        expect(atHome([receipt(6)],known).conversation.id).toBe('return-forge');
+        expect(atHome([receipt(6)],{...known,dismissed:['return-forge']}).conversation).toBeUndefined();
+        expect(storyOffers(input([receipt(6)],known),false).conversation).toBeUndefined();
+        const win=receipt(14,'victory');
+        expect(atHome([win],known).conversation).toBeUndefined();
+        expect(atHome([win,win]).conversation).toBeUndefined();
+        expect(atHome([win,win],known).conversation.id).toBe('return-coffee');
+        expect(atHome([win,receipt(0)],known).conversation).toBeUndefined();
     });
     it('defers lower priorities and omits acknowledged/dismissed scenes without mutating input',()=>{
         const x=input([receipt(6),receipt(0)],{seen:['fracture-memory'],dismissed:['return-first']});
