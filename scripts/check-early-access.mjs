@@ -194,6 +194,13 @@ try{
             }
             assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true]').count(),1);
             assert.equal(await terrainPage.locator('[data-rx-board] .qdrop-field[data-covered=true] .qdrop-field-current').evaluate(e=>getComputedStyle(e).display),'none');
+            const seated=await terrainPage.locator('[data-rx-cell]:has(.qdrop-piece-unit[data-seated])').evaluate(cell=>{
+                const well=cell.getBoundingClientRect();
+                const face=cell.querySelector('.qdrop-piece-face').getBoundingClientRect();
+                const rim=cell.querySelector('.qdrop-floor-rim').getBoundingClientRect();
+                return face.top>=well.top+1&&face.bottom<=rim.top&&face.left>=well.left&&face.right<=well.right&&Math.abs(face.width-face.height)<1;
+            });
+            assert.ok(seated,'covered piece clipped or overlapping its field indicator at '+viewport.width);
             await terrainPage.screenshot({path:'reactor-arena-qa/terrain-board-'+viewport.width+'.png'});
         }
         assert.equal(await terrainPage.evaluate(k=>localStorage.getItem(k),key),terrainRaw,'rendering changed prepared board');
@@ -603,7 +610,7 @@ try{
     const animated=await motionContext.newPage();animated.on('pageerror',e=>errors.push(e.message));
     await animated.goto(url);await chooseExpedition(animated);await animated.locator('[data-rx-research-start]').click();
     await animated.locator('[data-rx-board]').waitFor();
-    await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
+    await animated.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.board.fields=[{r:4,c:0,type:'hotzone'}];s.board.blocks=[{id:'turn-frozen',r:4,c:0,val:2,isFrozen:true}];s.board.nextPiece=3;s.board.maxBlock=3;s.board.rotationRemaining=1;s.board.nextRotationDelta=90;localStorage.setItem(k,JSON.stringify(s));},key);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
     await animated.evaluate(()=>{
         window.qaTurn=[];
@@ -620,7 +627,7 @@ try{
                     const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2);
                     const fixed=document.querySelector('[data-rx-board]>.rx-cell');
                     const matrix=new DOMMatrix(getComputedStyle(tray).transform);
-                    window.qaTurn.push({duration:parseFloat(tray.style.getPropertyValue('--rx-ms')),distance:d,fixedHidden:getComputedStyle(fixed).visibility==='hidden',angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,sockets:wells.length});
+                    window.qaTurn.push({duration:parseFloat(tray.style.getPropertyValue('--rx-ms')),distance:d,fixedHidden:getComputedStyle(fixed).visibility==='hidden',angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,sockets:wells.length,seated:Boolean(sprite.querySelector('.qdrop-piece-unit[data-seated][data-field=hotzone]'))});
                 }
             }
             if(!seen||tray)requestAnimationFrame(sample);
@@ -632,7 +639,7 @@ try{
     await animated.waitForFunction(()=>window.qaTurn.some(s=>s.angle>15&&s.angle<75));
     await animated.locator('[data-rx-motion-stage]').waitFor({state:'detached'});
     const samples=await animated.evaluate(()=>window.qaTurn);
-    assert.ok(samples.length>=2&&samples.every(s=>s.duration>=500&&s.distance<1.5&&s.fixedHidden&&s.sockets===25),'rotation socket alignment '+JSON.stringify(samples));
+    assert.ok(samples.length>=2&&samples.every(s=>s.duration>=500&&s.distance<1.5&&s.fixedHidden&&s.seated&&s.sockets===25),'rotation socket alignment '+JSON.stringify(samples));
     const turned=await animated.evaluate(k=>localStorage.getItem(k),key);
     assert.equal(JSON.parse(turned).board.angle,beforeTurn.board.angle+90);
     await animated.reload();await animated.locator('[data-rx-resume]').click();
