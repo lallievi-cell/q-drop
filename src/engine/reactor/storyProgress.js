@@ -1,7 +1,7 @@
 // Genesis G4b — isolated story acknowledgement journal, not gameplay state.
 // Stable IDs only; localized text and unlocked milestones are never persisted.
 // Archived scenes are derived again from verified receipts every time.
-import {PROLOGUE,STORY_SCENES,eligibleStoryScenes} from './storyRegistry.js';
+import {PROLOGUE,STORY_SCENES,isStationConversation,eligibleStoryScenes} from './storyRegistry.js';
 import {readDraft} from './saveDraft.js';
 import {readReactorProgress} from './progressionReceipts.js';
 export const STORY_KEY='qdrop_genesis_story_v1';
@@ -76,7 +76,7 @@ export const STORY_CHAPTERS=Object.freeze(['returns','fracture','forge','probabi
 export function storyChapter(scene){
     const gate=scene?.gate;
     if(typeof gate!=='string')return null;
-    if(gate.endsWith('-loss'))return 'returns';
+    if(isStationConversation(scene))return 'returns';
     if(gate==='victory')return 'entropy';
     const phase=gate==='act-1'?3:gate==='act-2'?6:gate==='act-3'?10:/^clear-(?:[1-9]|1[0-3])$/.test(gate)?Number(gate.slice(6)):0;
     return phase===0?null:phase<=3?'fracture':phase<=6?'forge':phase<=10?'probability':'entropy';

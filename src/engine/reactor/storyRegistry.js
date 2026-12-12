@@ -558,42 +558,48 @@ const CHAPTER_DIALOGUE=Object.freeze([
       ]
     ]
   ],
-  [
-    "return-fourth",
-    "fourth-loss",
-    4,
-    "workshop",
-    "Un tavolo libero",
-    "A clear workbench",
-    [
-      [
-        "vela",
-        "Ho liberato un tavolo. Quando vuoi, possiamo rivedere il reattore senza fretta.",
-        "I cleared a workbench. Whenever you're ready, we can look over the reactor without rushing."
-      ]
-    ]
-  ],
-  [
-    "return-fifth",
-    "fifth-loss",
-    3,
-    "lume",
-    "Lume resta accesa",
-    "Lume stays lit",
-    [
-      [
-        "ione",
-        "Non c'è un numero giusto di tentativi. La stazione è qui per rendere possibile il prossimo.",
-        "There is no correct number of attempts. The station is here to make the next one possible."
-      ]
-    ]
-  ]
 ]);
 
+const STATION_DIALOGUE=[
+    ['return-first','first-loss',20,'lume','Il canale aperto','The open channel',[
+        line('ione','Quando ho perso il segnale ho continuato a chiamarti. Si sentiva anche in officina?','When I lost the signal I kept calling you. Could you hear me in the workshop?'),
+        line('vela','Parola per parola. Vuoi che stacchi l’altoparlante?','Every word. Want me to disconnect the speaker?'),
+        line('ione','Abbassalo un po’.','Just turn it down a little.'),
+    ]],
+    ['return-vela','second-loss',10,'workshop','Due colpi','Two taps',[
+        line('vela','Li hai sentiti, quei due colpi? Battevo sul microfono. Avevi smesso di rispondermi.','Did you hear those two taps? That was me tapping the mic. You’d stopped answering.'),
+        line('ione','Pensavo fosse il reattore. Ho passato dieci minuti a cercare quel rumore nella registrazione.','I thought it was the reactor. I spent ten minutes looking for that sound on the recording.'),
+        line('vela','La prossima volta dico il mio nome.','Next time I’ll say my name.'),
+    ]],
+    ['return-third','third-loss',5,'lume','Una sedia in più','A second chair',[
+        line('ione','Vela, hai lasciato qui lo sgabello.','Vela, you left your stool here.'),
+        line('vela','Lo so. Dall’officina ti sento, ma non vedo quando togli le cuffie.','I know. In the workshop I can hear you, but I can’t see when you take the headset off.'),
+        line('ione','Spostalo di qua, allora. Da lì mi copri la spia.','Pull it over here, then. You’re blocking the light.'),
+    ]],
+    ['return-fourth','fourth-loss',4,'workshop','La prolunga','The extension cord',[
+        line('vela','Nadir, mi misuri la distanza dal banco alla radio?','Nadir, how far is it from the bench to the radio?'),
+        line('nadir','Tre metri e un ginocchio. Chiunque passi di qui urterà il cavo.','Three metres and one knee. Anyone walking through here will catch the cable.'),
+        line('vela','Tre metri e mezzo, allora. Lo faccio passare sotto.','Three and a half, then. I’ll run it underneath.'),
+    ]],
+    ['return-fifth','fifth-loss',3,'lume','Il cambio','Change of watch',[
+        line('ione','Perché dalle cuffie si sente una lima?','Why can I hear a file through my headset?'),
+        line('vela','Perché sto lavorando. Se arriva una voce, la sento anch’io. Vai a mangiare.','Because I’m working. If a voice comes through, I’ll hear it too. Go eat.'),
+        line('ione','La zuppa è per due. Lascio aperto mentre scaldo la tua.','There’s soup for two. I’ll leave the channel open while I heat yours.'),
+    ]],
+    ['return-forge','forge-loss',15,'workshop','Scritto sul rame','Stamped in copper',[
+        line('vela','Rimetti il fermo immagine della Forgia. Sul rame, vicino al bordo. La vedi quella V storta?','Bring up that still from the Forge. On the copper, near the edge. See the crooked V?'),
+        line('nadir','Sulla mappa l’ho segnata come una biforcazione.','I marked it as a fork on the map.'),
+        line('vela','Era il punzone di mia madre. Saltava sempre sul secondo colpo. La mappa me la presti, stasera?','That was my mother’s stamp. It always slipped on the second strike. Could I borrow your map tonight?'),
+    ]],
+    ['return-coffee','repeat-victory',21,'lume','Come lo prendi?','How do you take it?',[
+        line('vela','Due viaggi fino in fondo e il caffè me lo devo ancora fare io. Ione, come lo prendi?','Two trips all the way through and I’m still making the coffee. Ione, how do you take yours?'),
+        line('sera','Posso restare in linea mentre lo bevete? Qui non si sente mai nessuno fare colazione.','Could I stay on while you drink it? I never hear anyone having breakfast here.'),
+        line('ione','Aspetta che avvicino il microfono. Vela gira il cucchiaino anche quando non mette lo zucchero.','Let me move the mic closer. Vela stirs hers even without sugar.'),
+    ]],
+];
+
 export const STORY_SCENES=Object.freeze([
-    scene('return-first','first-loss',20,'lume',[line('ione','Ti ho riportato alla stazione. Il segnale è ancora lì. Ripartiamo quando sei pronto.','I brought you back to the station. The signal is still there. We’ll leave when you’re ready.')]),
-    scene('return-vela','second-loss',10,'workshop',[line('vela','Abbiamo perso un reattore, non quello che hai imparato. Vediamo cosa possiamo fare meglio.','We lost a reactor, not what you learned. Let’s see what we can do better.')]),
-    scene('return-third','third-loss',5,'lume',[line('ione','Ho lasciato accesa la lampada. Non serve fare tutto in una volta.','I left the lamp on. You don’t have to do everything at once.'),line('vela','E la prossima volta, magari, riportami anche il reattore.','And next time, perhaps bring the reactor back too.')]),
+    ...STATION_DIALOGUE.map(([id,gate,priority,art,,,lines])=>scene(id,gate,priority,art,lines)),
     scene('fracture-contact','clear-1',95,'signal',[line('ione','Quando hai stabilizzato il primo varco, la voce si è fatta più chiara. Non era un riflesso.','When you stabilized the first passage, the voice became clearer. It wasn’t a reflection.'),line('signal','…Lume? Mi ricevete?','…Lume? Do you read me?')]),
     scene('fracture-trace','clear-2',94,'fracture',[line('nadir','La tua seconda traccia non si sovrappone alla prima. La Frattura cambia strada mentre la attraversi.','Your second trace doesn’t overlap the first. The Fracture changes its roads as you travel.'),line('ione','Allora non cerchiamo una mappa perfetta. Cerchiamo una via di ritorno.','Then we don’t need a perfect map. We need a way home.')]),
     scene('fracture-memory','act-1',93,'fracture',[line('nadir','Il varco non si è richiuso alle tue spalle. Per la prima volta, la mappa ha conservato una strada.','The passage didn’t close behind you. For the first time, the map has kept a road.')]),
@@ -606,12 +612,11 @@ export const STORY_SCENES=Object.freeze([
 export const SCENES=Object.freeze([...PROLOGUE,...STORY_SCENES]);
 const baseTitles={
     'intro-lume':['La stazione','The station'],'intro-signal':['Il segnale','The signal'],'intro-choice':['Il Custode','The Keeper'],
-    'return-first':['Ritorno a Lume','Return to Lume'],'return-vela':['Un nuovo tentativo','Another attempt'],'return-third':['Una lampada accesa','A lamp left on'],
     'fracture-contact':['Primo contatto','First contact'],'fracture-trace':['La seconda traccia','The second trace'],'fracture-seal':['Una traccia nel sigillo','A trace in the seal'],
     'fracture-memory':['Una strada','A road'],'forge-origin':['Il circuito','The circuit'],'probability-memory':['Due ricordi','Two memories'],'entropy-answer':['Una risposta','An answer']
 };
 
-export const STORY_TITLES=Object.freeze({...baseTitles,...Object.fromEntries(CHAPTER_DIALOGUE.map(([id,,,,it,en])=>[id,Object.freeze([it,en])]))});
+export const STORY_TITLES=Object.freeze({...baseTitles,...Object.fromEntries([...STATION_DIALOGUE,...CHAPTER_DIALOGUE].map(([id,,,,it,en])=>[id,Object.freeze([it,en])]))});
 export const storyTitle=(scene,lang)=>STORY_TITLES[scene.id][lang==='it'?0:1];
 const ids=new Set(SCENES.map(x=>x.id));
 export const isStorySceneId=id=>ids.has(id);
@@ -633,10 +638,19 @@ export function eligibleStoryScenes({progress,stationKind,flight=null,seen=[],di
         ? [...flight.history,flight.encounter].filter(e=>e.reward&&['shop','victory'].includes(e.status)).length : 0;
     const highest=receipts.reduce((n,r)=>Math.max(n,r.cleared),live);
     const losses=receipts.filter(r=>r.outcome==='lost').length;
-    const victory=receipts.some(r=>r.outcome==='victory'&&r.cleared===14);
-    const gates={'first-loss':losses>=1,'second-loss':losses>=2,'third-loss':losses>=3,'fourth-loss':losses>=4,'fifth-loss':losses>=5,'act-1':highest>=3,'act-2':highest>=6,'act-3':highest>=10,victory};
+    const victories=receipts.filter(r=>r.outcome==='victory'&&r.cleared===14).length;
+    const gates={'first-loss':losses>=1,'second-loss':losses>=2,'third-loss':losses>=3,'fourth-loss':losses>=4,'fifth-loss':losses>=5,'act-1':highest>=3,'act-2':highest>=6,'act-3':highest>=10,victory:victories>0,
+        'forge-loss':receipts.some(r=>r.outcome==='lost'&&r.cleared>=6),'repeat-victory':victories>=2};
     for(let n=1;n<14;n++)gates['clear-'+n]=highest>=n;
     return STORY_SCENES.filter(s=>gates[s.gate]&&!seen.includes(s.id)&&!dismissed.includes(s.id))
         .sort((a,b)=>b.priority-a.priority||SCENES.indexOf(a)-SCENES.indexOf(b));
 }
 export function nextStoryScene(input){return eligibleStoryScenes(input)[0]??null;}
+export const isStationConversation=scene=>Boolean(scene.id?.startsWith('return-'));
+export function storyOffers(input,atStation){
+    const scenes=eligibleStoryScenes(input);
+    return {
+        transmission:scenes.find(s=>!isStationConversation(s)),
+        conversation:atStation?scenes.find(s=>isStationConversation(s)&&(s.id!=='return-coffee'||input.seen?.includes('entropy-home'))):undefined,
+    };
+}
