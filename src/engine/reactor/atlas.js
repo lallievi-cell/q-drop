@@ -59,17 +59,34 @@ export function atlasDestinations(seed,phase,{mode=OPEN_ATLAS,research=null}={})
     const lanes=boss?[-1,1]:[-1,0,1];
     return ordered.map((r,i)=>({...r,lane:lanes[i],nodeId:graphVersion(mode)+':p'+phase+':'+(r.anomalyId??r.type)}));
 }
+// A completed Phase 2 Transit survey exchanges two boss identities across
+// the seeded graph. Keep both lanes distinct and preserve later boss variety.
+function expeditionDestinations(s,phase){
+    const options={mode:s.atlasMode,research:s.research};
+    const routes=atlasDestinations(s.seed,phase,options);
+    if(s.atlasMode!==P14_ASCENT_ATLAS||routes[0].type!=='boss')return routes;
+    const survey=s.history?.[1]??s.encounter;
+    if(survey?.contract.phase!==2||survey.contract.type!=='transit'||survey.status!=='shop'||!survey.mission)return routes;
+    const first=phase===3?routes:atlasDestinations(s.seed,3,options);
+    if(first.some(r=>r.anomalyId==='kinetic'))return routes;
+    const displaced=first[0].anomalyId;
+    return routes.map(route=>{
+        if(route.anomalyId!==displaced&&route.anomalyId!=='kinetic')return route;
+        const anomalyId=route.anomalyId===displaced?'kinetic':displaced;
+        return {...route,anomalyId,nodeId:graphVersion(s.atlasMode)+':p'+phase+':'+anomalyId};
+    });
+}
 export function routeAdmitted(s,phase,type,anomalyId=null){
     if(phase===1)return type==='transit'&&anomalyId===null;
     // Historical admission permits either original side route or feasible
     // Quarry replacement. Exact live admission is enforced at staging.
     if(phase===atlasQuarryPhase(s.atlasMode)&&phase<=atlasLimit(s.atlasMode)&&type==='quarry'&&anomalyId===null)return true;
-    return atlasDestinations(s.seed,phase,{mode:s.atlasMode,research:s.research}).some(r=>r.type===type&&r.anomalyId===anomalyId);
+    return expeditionDestinations(s,phase).some(r=>r.type===type&&r.anomalyId===anomalyId);
 }
 export function availableAtlasDestinations(s){
     const phase=s.encounter.contract.phase+1;
     if(s.encounter.status!=='shop'||phase>atlasLimit(s.atlasMode))return [];
-    const routes=atlasDestinations(s.seed,phase,{mode:s.atlasMode,research:s.research});
+    const routes=expeditionDestinations(s,phase);
     if(phase===atlasQuarryPhase(s.atlasMode)&&quarryFeasible(s))routes[0]={type:'quarry',anomalyId:null,lane:-1,nodeId:graphVersion(s.atlasMode)+':p'+phase+':quarry'};
     return routes;
 }

@@ -41,7 +41,7 @@ export function advanceBossProgress(e,command,events,actionId){
         case 'forge-anneal':case 'probability-interference':case 'entropy-distortion':if(launch&&sectorMissionAction(m,events))tokens=[actionId];break;
         case 'parallax':if(launch&&events.some(q=>q.type==='beacon'))tokens=[actionId];break;
         case 'gatekeeper':if(launch)tokens=[command.lane];break;
-        case 'kinetic':if(launch&&events.some(q=>q.type==='rotation'&&q.delta!==0)&&fusion.some(q=>q.rotation===true))tokens=[actionId];break;
+        case 'fracture-turn':case 'kinetic':if(launch&&events.some(q=>q.type==='rotation'&&Number.isFinite(q.delta)&&q.delta%360!==0)&&fusion.some(q=>q.rotation===true))tokens=[actionId];break;
         case 'entropic':tokens=fusion.map((q,i)=>actionId+':f'+i);break;
         case 'petrifying':tokens=events.filter(q=>q.type==='wall-destroyed'&&wallDestructionPolicy(q.source,{kind:command.kind}).crusher).map(q=>q.id);break;
         case 'event_horizon':tokens=fusion.flatMap((q,i)=>Array.isArray(q.cells)&&q.cells.some(c=>Math.abs(c.r-2)+Math.abs(c.c-2)<=1)?[actionId+':f'+i]:[]);break;

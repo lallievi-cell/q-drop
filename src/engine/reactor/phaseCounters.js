@@ -1,3 +1,4 @@
+import {isTurnTrial} from './sectorMissions.js';
 import {newNavigation} from './navigation.js';
 import {rotationInterval} from './temporalRelics.js';
 import {permanentFields} from './terrain.js';
@@ -13,16 +14,17 @@ export const PHASE_ZERO_COUNTERS=Object.freeze([
     'superconductorTurns','twinDropCounter','launchCount','bounceGoldEvents','combustionWalls',
     'productiveRotations','pocketGoldEvents','coreWallGold','intervalIndex'
 ]);
-export function phaseReset(relics,anomalyId,configurationId){
+export function phaseReset(relics,anomalyId,configurationId,contract){
+    const interval=rotationInterval(relics,anomalyId,configurationId,0);
     return {...Object.fromEntries(PHASE_ZERO_COUNTERS.map(k=>[k,0])),
         navigation:newNavigation(reactorCoreRules(configurationId).precisionCooldown),navigationMode:navigationModeFor(configurationId,anomalyId),rotationHazard:null,
         superconductorUsed:false,metronomeUsed:false,reserveRecalled:false,nextPromoted:false,driftUsed:false,
-        rotationRemaining:rotationInterval(relics,anomalyId,configurationId,0),
+        rotationRemaining:isTurnTrial(contract?.type,contract?.phase,contract?.campaignId)?Math.min(2,interval):interval,
         fields:permanentFields(relics.find(r=>r.id==='thermal_core')?.level??0,anomalyId)};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function validPhaseBoundary(before,after,relics,anomalyId,events=[],configurationId){
-    const reset=phaseReset(relics,anomalyId,configurationId);
+export function validPhaseBoundary(before,after,relics,anomalyId,events=[],configurationId,contract){
+    const reset=phaseReset(relics,anomalyId,configurationId,contract);
     if(!Object.entries(reset).every(([key,value])=>same(after[key],value)))return false;
     const kept=['angle','nextPiece','reservedPiece','reservePromoted','nextRotationDelta','supernovaPhase'];
     if(!kept.every(key=>same(before[key],after[key]))||after.crusherWalls!==(relics.some(r=>r.id==='sbriciolatore')?before.crusherWalls:0))return false;
