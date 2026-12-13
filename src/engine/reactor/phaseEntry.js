@@ -60,7 +60,7 @@ function planPhaseOpening(s,command,next){
     const blocks=prepared.blocks.map(block=>{const cleaned=cleanTerrainBlock({...block,parallaxFrost:undefined});if(!s.relics.some(r=>r.id==='sniper'&&r.level===3))delete cleaned.isSniperPromoted;return cleaned;});
     const difficulty=campaignDifficultyPhase(next.contract.phase,next.contract.campaignId);
     const count=next.contract.anomalyId==='petrifying'?0:echoOpeningWallCount(next.contract.campaignId,reactorWallCount(s.configurationId,difficulty),blocks.length);
-    const quarry=next.contract.type==='quarry',reset=phaseReset(s.relics,next.contract.anomalyId,s.configurationId);
+    const quarry=next.contract.type==='quarry',reset=phaseReset(s.relics,next.contract.anomalyId,s.configurationId,next.contract);
     const eligibleWalls=prepared.wallCells.filter(c=>(next.contract.anomalyId!=='event_horizon'||c.r!==2||c.c!==2)&&(!quarry||!reset.fields.some(f=>f.r===c.r&&f.c===c.c)));
     if(quarry)requireThat(prepared.hasOpenEntry&&eligibleWalls.length>=count+2,'Quarry geometry unavailable');
     if(count&&eligibleWalls.length){

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {atlasDestinations,atlasFrontier,routeAdmitted,SEEDED_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,atlasQuarryPhase} from '../atlas.js';
+import {availableAtlasDestinations,P14_ASCENT_ATLAS,atlasDestinations,atlasFrontier,routeAdmitted,SEEDED_ATLAS,FULL_ATLAS,P14_ATLAS,P16_ATLAS,atlasCampaignId,atlasBossPhases,atlasLimit,atlasQuarryPhase} from '../atlas.js';
 import {PILOT_BOSS_ANOMALIES} from '../anomalyLoadout.js';
 import {campaignForId,campaignDifficultyPhase} from '../campaignLayout.js';
 import {quarryIds,validQuarryBoard} from '../quarry.js';
@@ -24,6 +24,61 @@ function clear(seed){
     return {db,shop};
 }
 describe('Versioned deterministic curated Atlas',()=>{
+    it('keeps eight distinct boss offers on a surveyed route and preserves the original graph without the survey',()=>{
+        for(let i=0;i<32;i++){
+            const seed='turn-trial-'+i,research=buildResearchSnapshot({seed,configurationId}),mode=P14_ASCENT_ATLAS;
+            const survey={contract:{phase:2,type:'transit'},status:'shop',mission:true};
+            const offered=[];
+            for(const phase of atlasBossPhases(mode)){
+                const encounter=phase===3?survey:{contract:{phase:phase-1,type:'transit'},status:'shop'};
+                const state={atlasMode:mode,seed,research,encounter,history:phase===3?[{}]:[{},survey]};
+                const routes=availableAtlasDestinations(state);
+                expect(routes.map(r=>r.lane)).toEqual([-1,1]);
+                if(phase===3)expect(routes.some(r=>r.anomalyId==='kinetic')).toBe(true);
+                for(const r of routes){
+                    expect(routeAdmitted(state,phase,'boss',r.anomalyId)).toBe(true);
+                    expect(r.nodeId.endsWith(':p'+phase+':'+r.anomalyId)).toBe(true);
+                    offered.push(r.anomalyId);
+                }
+                const missed={...survey,mission:false};
+                const usual={...state,encounter:phase===3?missed:encounter,history:[{},missed]};
+                expect(availableAtlasDestinations(usual)).toEqual(atlasDestinations(seed,phase,{mode,research}));
+            }
+            expect(new Set(offered).size).toBe(8);
+        }
+    });
+    it.each(['core_cartographer:tracker','core_caliber:mandrel'])('plays the turn trial, claims its reward and enters Kinetic with %s',core=>{
+        const seed='first-turn-audit',research=buildResearchSnapshot({seed,configurationId:core});
+        const s=high(createInitialReactorDraft({runId:'turn-trial',seed,configurationId:core,research,atlasMode:P14_ASCENT_ATLAS}));
+        const db=storage();
+        let r=act(db,initializeDraft(db,s),shot);
+        r=act(db,r,{kind:'extract'});
+        r=act(db,r,{kind:'enter',type:'transit',maintenance:[]});
+        expect(r.snapshot.board.rotationRemaining).toBe(2);
+        // Three separated pieces: only the turn can bring them together.
+        const prepared=structuredClone(r.snapshot),db2=storage();
+        prepared.board.blocks=[0,2,4].map(c=>cube('sample-'+c,4,c,10));
+        prepared.board.nextPiece=1;prepared.board.angle=0;prepared.board.nextRotationDelta=90;
+        r=initializeDraft(db2,prepared);
+        r=act(db2,r,{...shot,lane:0});
+        expect(r.snapshot.encounter.bossProgress).toEqual([]);
+        r=act(db2,r,{...shot,lane:4});
+        expect(r.snapshot.encounter.mission).toBe(true);
+        expect(r.snapshot.encounter.bossProgress).toHaveLength(1);
+        r=act(db2,r,{kind:'extract'});
+        expect(r.snapshot.encounter.reward.breakdown.route).toBe(8);
+        const offers=availableAtlasDestinations(r.snapshot);
+        expect(offers.map(o=>o.anomalyId)).toContain('kinetic');
+        r=act(db2,r,{kind:'enter',type:'boss',anomalyId:'kinetic',maintenance:[]});
+        expect(r.snapshot.encounter.contract).toMatchObject({phase:3,anomalyId:'kinetic'});
+        const boss=high(structuredClone(r.snapshot)),db3=storage();
+        r=act(db3,initializeDraft(db3,boss),shot);
+        r=act(db3,r,{kind:'extract'});
+        expect(projectReactorRun(r.snapshot).rareDraft.offers).toContain('time_stasis');
+        r=act(db3,r,{kind:'claim-rare',id:'time_stasis'});
+        expect(r.snapshot.relics).toContainEqual({id:'time_stasis',level:1});
+
+    });
     it('always offers central Transit and two distinct side routes, two distinct bosses and covers all identities across 1000 seeds',()=>{
         const ordinary=new Map(),bosses=new Map();
         for(let i=0;i<1000;i++){

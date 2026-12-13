@@ -36,6 +36,7 @@ export const fieldCopy={
 };
 
 const missions={
+    'fracture-turn':['Prova d’assetto · Fai fondere dei cubi durante una rotazione per trovare la Cinetica al prossimo bivio.','Turn trial · Merge cubes during a rotation to reveal Kinetic at the next fork.'],
     parallax:['Centra il Faro 3 volte.','Hit the Beacon 3 times.'],
     gatekeeper:['Lancia in 4 corsie diverse.','Launch in 4 different lanes.'],
     kinetic:['Fai fusioni durante 2 rotazioni.','Merge during 2 board turns.'],
@@ -49,6 +50,12 @@ const missions={
     'probability-interference':['Fai 2 lanci con uno scambio di cubi o una scissione nel Prisma.','Make 2 launches with a cube swap or Prism split.'],
     'entropy-distortion':['Fai 2 lanci con assorbimento, deviazione o emissione di un cubo.','Make 2 launches with a cube absorption, deflection or emission.'],
 };
+export function turnTrialBrief(configurationId,lang){
+    const it=lang==='it';
+    if(configurationId.startsWith('core_caliber:'))return it?'Primo giro entro due lanci. Tieni in riserva il valore che ti serve per preparare il gruppo.':'First turn within two launches. Hold the value you need in reserve to set up the group.';
+    if(configurationId.startsWith('core_cartographer:'))return it?'Primo giro entro due lanci. Controlla se la corsia del Faro lascia vicini i cubi dopo il giro.':'First turn within two launches. Check whether the beacon lane leaves your cubes together after the turn.';
+    return it?'Primo giro entro due lanci. Lascia spazio tra cubi uguali perché la nuova gravità li riunisca.':'First turn within two launches. Leave space between equal cubes so the new gravity can bring them together.';
+}
 export function missionCopy(mission,lang){
     if(!mission)return '';
     return missions[mission.id]?.[lang==='it'?0:1]??mission[lang]??'';

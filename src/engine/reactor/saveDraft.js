@@ -282,7 +282,7 @@ export function commitDraft(storage,{expectedRaw,resolve,resolveEntry,resolveRes
             requireThat(next.contract.type!=='quarry'||quarrySurvivors(board).length===2&&hasEntry(board,s.seed,next.contract.phase,s.relics),'Invalid Quarry opening');
             requireThat(board.phoenixRespawns===0&&board.mirrorClones===0&&board.apocalypseEvents===0&&
                 Array.isArray(result.events??[])&&!(result.events??[]).some(e=>e.type==='rebirth'||e.type==='duplicate'&&e.values?.relic==='mirror'||e.type==='apocalypse'),'Invalid opening destruction counters');
-            requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[],s.configurationId),'Invalid phase counter reset');
+            requireThat(validPhaseBoundary(s.board,board,s.relics,next.contract.anomalyId,result.events??[],s.configurationId,next.contract),'Invalid phase counter reset');
             validateEconomyReceipts(s.board,board,s.relics,result,{kind:'opening',configurationId:s.configurationId});
             const proposals=result.evidence.proposals??[];
             for(const q of proposals)requireThat(s.relics.some(x=>x.id===q.sourceId&&x.level===q.level),'Unowned opening source');
